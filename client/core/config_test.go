@@ -1064,3 +1064,38 @@ func TestTestDelayStopsQueueingOnceTheTimeoutIsSpent(t *testing.T) {
 		t.Fatal("handleTestDelay outlived the timeout it was given, waiting for a slot")
 	}
 }
+
+func TestGuardGeoRulesDropsRulesWithoutGeoFiles(t *testing.T) {
+	home := t.TempDir()
+	previous := constant.Path.HomeDir()
+	constant.SetHomeDir(home)
+	t.Cleanup(func() { constant.SetHomeDir(previous) })
+
+	raw := config.DefaultRawConfig()
+	raw.Rule = []string{
+		"GEOSITE,CN,DIRECT",
+		"GEOIP,CN,DIRECT,no-resolve",
+		"DOMAIN-SUFFIX,example.com,DIRECT",
+		"MATCH,DIRECT",
+	}
+	raw.DNS.FallbackFilter.GeoIP = true
+	guardGeoRulesMode(raw, true)
+	if len(raw.Rule) != 2 || raw.Rule[0] != "DOMAIN-SUFFIX,example.com,DIRECT" {
+		t.Fatalf("rules after guard = %v, want geo rules dropped", raw.Rule)
+	}
+	if raw.DNS.FallbackFilter.GeoIP {
+		t.Fatal("fallback-filter geoip stayed on without MMDB")
+	}
+
+	// With the geo files present the rules survive untouched.
+	for _, name := range []string{"GEOSITE.dat", "GEOIP.metadb"} {
+		if err := os.WriteFile(filepath.Join(home, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw.Rule = []string{"GEOSITE,CN,DIRECT", "GEOIP,CN,DIRECT,no-resolve", "MATCH,DIRECT"}
+	guardGeoRulesMode(raw, true)
+	if len(raw.Rule) != 3 {
+		t.Fatalf("rules with geo files = %v, want all kept", raw.Rule)
+	}
+}

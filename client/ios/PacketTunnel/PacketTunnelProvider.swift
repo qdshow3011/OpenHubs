@@ -53,7 +53,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     /// note carries it so a killed setup still reports how close it was.
     private func stageNote(_ stage: String) -> String {
         let available = os_proc_available_memory() / (1024 * 1024)
-        return "stage: \(stage) (available memory \(available) MB)"
+        // Memory first: the app banner truncates long messages, and
+        // the figures are the evidence that must survive truncation.
+        return "stage: \(stage) | mem \(available)MB"
     }
 
     private func recordError(_ message: String) {
@@ -126,10 +128,19 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             let paramsSize = (try? FileManager.default.attributesOfItem(
                 atPath: home.appendingPathComponent("setup-params.json").path
             )[.size] as? NSNumber)?.intValue ?? -1
+            let geoNames = [
+                "GEOSITE.dat", "GEOIP.metadb", "GEOIP.dat", "ASN.mmdb",
+            ]
+            let geoState = geoNames.map { name in
+                let size = (try? FileManager.default.attributesOfItem(
+                    atPath: home.appendingPathComponent(name).path
+                )[.size] as? NSNumber)?.intValue ?? -1
+                return "\(name)=\(size)"
+            }.joined(separator: " ")
             self.recordError(
                 self.stageNote(
-                    "core setup starting, config.yaml \(configSize) bytes, "
-                        + "setup-params.json \(paramsSize) bytes"
+                    "core setup starting | cfg \(configSize)B "
+                        + "params \(paramsSize)B | \(geoState)"
                 )
             )
             var finished = false
