@@ -377,11 +377,14 @@ final class CoreChannel: NSObject {
                 result(
                     FlutterError(
                         code: "core_unavailable",
+                        // Provider stage first: it carries the
+                        // memory/config figures, and the banner
+                        // truncates the tail of long messages.
                         message:
-                            "VPN tunnel did not connect (status "
-                            + "\(self.statusName))"
-                            + (providerError.map { ": \($0)" }
-                                ?? "; no provider error recorded"),
+                            (providerError
+                                ?? "no provider error recorded")
+                            + " | VPN tunnel did not connect (status "
+                            + "\(self.statusName))",
                         details: nil
                     )
                 )

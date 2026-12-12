@@ -138,6 +138,7 @@ class CoreIOS extends CoreHandlerInterface {
       return _superseded(revision);
     }
     await _prepareGroupHome();
+    await _ensureGeoFiles();
     await _syncHomeFiles();
     final bool started;
     try {
@@ -150,9 +151,7 @@ class CoreIOS extends CoreHandlerInterface {
           false;
     } on PlatformException catch (error) {
       _wantsSession = false;
-      throw StateError(
-        'VPN隧道启动失败 ${error.message ?? error.code}',
-      );
+      throw StateError('VPN隧道启动失败 ${error.message ?? error.code}');
     } on MissingPluginException {
       _wantsSession = false;
       throw StateError('iOS VPN tunnel is not available on this platform');
@@ -506,6 +505,36 @@ class CoreIOS extends CoreHandlerInterface {
       params['setup'] = setup;
     }
     await file.safeWriteAsString(json.encode(params));
+  }
+
+  /// The geo data files ship as Flutter assets and CoreController
+  /// extracts them in init(), but on iOS init() only runs after the
+  /// tunnel is up. Without the files in the app group the extension
+  /// core downloads them synchronously while parsing GEOSITE/GEOIP
+  /// rules and setup hangs in connecting, so extract them here,
+  /// before the tunnel starts; _syncHomeFiles copies them over.
+  Future<void> _ensureGeoFiles() async {
+    final sandboxHome = _sandboxHome;
+    if (sandboxHome == null) {
+      return;
+    }
+    const geoFileNames = [MMDB, GEOIP, GEOSITE, ASN];
+    for (final name in geoFileNames) {
+      final file = File(join(sandboxHome, name));
+      try {
+        if (await file.exists() && await file.length() > 0) {
+          continue;
+        }
+        final data = await rootBundle.load('assets/data/$name');
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
+      } catch (error) {
+        commonPrint.log(
+          'Unable to extract geo data $name: $error',
+          logLevel: LogLevel.warning,
+        );
+      }
+    }
   }
 
   /// Without a base overlay the built config is the sandbox config.yaml;

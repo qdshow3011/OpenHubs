@@ -18,7 +18,6 @@ import (
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub"
-	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/hub/route"
 	authStore "github.com/metacubex/mihomo/listener/auth"
 	LC "github.com/metacubex/mihomo/listener/config"
@@ -110,11 +109,75 @@ func loadConfig(path string) (*config.Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg, err := executor.ParseWithBytes(buf)
+	raw, err := unmarshalRawConfig(buf)
+	if err != nil {
+		return nil, err
+	}
+	guardGeoRules(raw)
+	cfg, err := config.ParseRawConfig(raw)
 	if err != nil {
 		return nil, err
 	}
 	return withPlatformLimits(cfg), nil
+}
+
+// On iOS the core runs in the packet tunnel extension, where a missing
+// geo data file makes mihomo download it synchronously during rule
+// parsing (90s timeout, GitHub release URL): setup hangs in connecting
+// and the extension is killed before any error surfaces. The app
+// extracts the geo files from its assets before starting the tunnel;
+// if one is still missing, drop the rules that need it instead of
+// letting the parse reach the network. The MATCH tail rule keeps
+// routing working without the geo shortcuts.
+func guardGeoRules(raw *config.RawConfig) {
+	guardGeoRulesMode(raw, runtime.GOOS == "ios")
+}
+
+func guardGeoRulesMode(raw *config.RawConfig, enabled bool) {
+	if !enabled {
+		return
+	}
+	drop := map[string]bool{}
+	if !geoFilePresent("geosite") {
+		drop["GEOSITE"] = true
+	}
+	geoIPPresent := geoFilePresent("mmdb")
+	if raw.GeodataMode {
+		geoIPPresent = geoFilePresent("geoip")
+	}
+	if !geoIPPresent {
+		drop["GEOIP"] = true
+		drop["SRC-GEOIP"] = true
+		raw.DNS.FallbackFilter.GeoIP = false
+	}
+	if !geoFilePresent("asn") {
+		drop["IP-ASN"] = true
+		drop["SRC-IP-ASN"] = true
+	}
+	if len(drop) == 0 {
+		return
+	}
+	kept := raw.Rule[:0]
+	for _, rule := range raw.Rule {
+		kind, _, _ := strings.Cut(rule, ",")
+		if drop[strings.ToUpper(strings.TrimSpace(kind))] {
+			log.Warnln("ios: dropping %s rule, geo data file missing in app group", kind)
+			continue
+		}
+		kept = append(kept, rule)
+	}
+	raw.Rule = kept
+	for name, rules := range raw.SubRules {
+		keptSub := rules[:0]
+		for _, rule := range rules {
+			kind, _, _ := strings.Cut(rule, ",")
+			if drop[strings.ToUpper(strings.TrimSpace(kind))] {
+				continue
+			}
+			keptSub = append(keptSub, rule)
+		}
+		raw.SubRules[name] = keptSub
+	}
 }
 
 func withPlatformLimits(cfg *config.Config) *config.Config {
@@ -163,7 +226,9 @@ func applyConfig(params *SetupParams) error {
 	defer configMu.Unlock()
 
 	applyOptions(params.Options)
+	recordSetupStage("parsing config")
 	cfg, err := loadSetupConfig(params)
+	recordSetupStage("config parsed")
 	if err != nil {
 		// The fallback is what keeps the listeners serving while the host
 		// reports the error, but it applies a config with no proxies in it.
@@ -182,10 +247,14 @@ func applyConfig(params *SetupParams) error {
 	}
 
 	currentConfig = cfg
+	recordSetupStage("applying config to hub")
 	hub.ApplyConfig(cfg)
+	recordSetupStage("hub applied")
 	currentRuleTable.observe()
 	patchSelectGroup(params.SelectedMap)
+	recordSetupStage("updating listeners")
 	updateListeners(cfg)
+	recordSetupStage("listeners updated")
 	// After the listeners: a probe sent while the TUN is rebuilt carries the
 	// older epoch, and its failure goes with it.
 	bumpRouteEpoch()
