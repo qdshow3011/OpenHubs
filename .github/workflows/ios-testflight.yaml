@@ -42,6 +42,11 @@ on:
         required: false
         type: string
         default: ''
+      build_name:
+        description: 'Optional marketing version override, x.y.z (empty = pubspec version name)'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -81,9 +86,14 @@ jobs:
       - name: Self-check secrets and pick signing mode
         env:
           BUILD_NUMBER: ${{ inputs.build_number }}
+          BUILD_NAME: ${{ inputs.build_name }}
         run: |
           if [[ -n "$BUILD_NUMBER" && ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
             echo "::error::build_number must be digits only, got a non-numeric value."
+            exit 1
+          fi
+          if [[ -n "$BUILD_NAME" && ! "$BUILD_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::build_name must be x.y.z, got an invalid value."
             exit 1
           fi
           # Report presence by name only; values are never printed.
@@ -171,16 +181,25 @@ jobs:
           rustup show
           rustup target list --installed
 
-      - name: Apply build number override
-        if: inputs.build_number != ''
+      - name: Apply build name/number override
+        if: inputs.build_number != '' || inputs.build_name != ''
         env:
           BUILD_NUMBER: ${{ inputs.build_number }}
+          BUILD_NAME: ${{ inputs.build_name }}
         run: |
           # CI checkout only; the committed pubspec is untouched. Rewriting
-          # the build number here covers both the unsigned flutter build
+          # the version here covers both the unsigned flutter build
           # and the signed xcodebuild archive (via Generated.xcconfig).
-          sed -E "s/^(version: [^+]+)\+[0-9]+/\1+$BUILD_NUMBER/" client/pubspec.yaml > client/pubspec.yaml.tmp
-          mv client/pubspec.yaml.tmp client/pubspec.yaml
+          # iOS marketing version must keep increasing for TestFlight to
+          # offer updates, independently of the product version in pubspec.
+          if [[ -n "$BUILD_NAME" ]]; then
+            sed -E "s/^version: [^+]+/version: $BUILD_NAME/" client/pubspec.yaml > client/pubspec.yaml.tmp
+            mv client/pubspec.yaml.tmp client/pubspec.yaml
+          fi
+          if [[ -n "$BUILD_NUMBER" ]]; then
+            sed -E "s/^(version: [^+]+)\+[0-9]+/\1+$BUILD_NUMBER/" client/pubspec.yaml > client/pubspec.yaml.tmp
+            mv client/pubspec.yaml.tmp client/pubspec.yaml
+          fi
           grep '^version:' client/pubspec.yaml
 
       - name: Build iOS core (Mobile.xcframework)
