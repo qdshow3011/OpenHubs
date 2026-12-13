@@ -528,8 +528,7 @@ class CoreIOS extends CoreHandlerInterface {
         final fresh =
             stat.type != FileSystemEntityType.notFound &&
             stat.size > 0 &&
-            DateTime.now().difference(stat.modified) <
-                const Duration(days: 2);
+            DateTime.now().difference(stat.modified) < const Duration(days: 2);
         if (fresh) {
           continue;
         }
@@ -537,9 +536,7 @@ class CoreIOS extends CoreHandlerInterface {
           ..connectionTimeout = const Duration(seconds: 8);
         try {
           final request = await client.getUrl(
-            Uri.parse(
-              'https://aaa.getbesthubs.com/ruleset/geo/$kind/cn.mrs',
-            ),
+            Uri.parse('https://aaa.getbesthubs.com/ruleset/geo/$kind/cn.mrs'),
           );
           final response = await request.close().timeout(
             const Duration(seconds: 15),
