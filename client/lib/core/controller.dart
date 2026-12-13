@@ -141,7 +141,7 @@ extension type CoreController._(CoreHandlerInterface _interface)
   Future<String?> _validateConfigLocally(String path) async {
     commonPrint.log(
       'Core unavailable, validating config locally: $path',
-      logLevel: LogLevel.warning,
+      logLevel: LogLevel.info,
     );
     final Object? decoded;
     try {
@@ -224,6 +224,19 @@ extension type CoreController._(CoreHandlerInterface _interface)
     await (_interface.setupConfig(params), preloadInvoke()).wait;
   }
 
+  /// The disconnected startup apply has no Core to list providers from
+  /// (on iOS the tunnel is the Core); none are known until it starts.
+  Future<List<ExternalProvider>> getExternalProviders() async {
+    try {
+      return await _interface.getExternalProviders();
+    } catch (error) {
+      if (!isUnansweredCoreError(error)) {
+        rethrow;
+      }
+      return const [];
+    }
+  }
+
   Future<List<Group>> getProxiesGroups({
     required ProxiesSortType sortType,
     required DelayMap delayMap,
@@ -259,7 +272,7 @@ extension type CoreController._(CoreHandlerInterface _interface)
     final path = await appPath.getProfilePath(profileId.toString());
     commonPrint.log(
       'Core unavailable, reading proxies locally: $path',
-      logLevel: LogLevel.warning,
+      logLevel: LogLevel.info,
     );
     final decoded = loadPlainYaml(await File(path).readAsString());
     if (decoded is! Map) {
@@ -408,7 +421,7 @@ extension type CoreController._(CoreHandlerInterface _interface)
   Future<ProfileBase> _profileBaseLocally(String path) async {
     commonPrint.log(
       'Core unavailable, reading profile base locally: $path',
-      logLevel: LogLevel.warning,
+      logLevel: LogLevel.info,
     );
     final content = await File(path).readAsString();
     final decoded = loadPlainYaml(content);
