@@ -52,11 +52,11 @@ footer{padding:42px 0;background:#07142e;color:#a9bedd}.foot{display:flex;justif
 <a class="btn btn-light" href="/dashboard">进入个人中心</a>
 <a class="btn btn-ghost" href="/{{ $admin_path }}">管理后台</a>
 </div>
-<div class="hero-note">注册登录、套餐订购、流量查询与订阅管理，均可在个人中心完成。</div>
+<div class="hero-note">注册登录即开通全部节点，无套餐、无商店：VPN 每 G 流量 0.35 元、AI Token 按量扣费，余额与账单均可在个人中心查看。</div>
 <div class="stats">
 <div class="stat"><b>全新界面一键优选</b><span>首页 / AI应用 / 配置 / 我的</span></div>
 <div class="stat"><b>AI最佳模型试用</b><span>历史抽屉、助手、记忆、联网与生图</span></div>
-<div class="stat"><b>配置同步</b><span>账号、套餐、节点与用量自动同步</span></div>
+<div class="stat"><b>配置同步</b><span>账号、余额、节点与用量自动同步</span></div>
 <div class="stat"><b>v0.2.1</b><span>最新发行版本</span></div>
 </div>
 </div></div>
@@ -67,9 +67,9 @@ footer{padding:42px 0;background:#07142e;color:#a9bedd}.foot{display:flex;justif
 <div class="card"><div class="icon">🎯</div><h3>场景一键优选</h3><p>通用出境、流媒体、社交通讯、开发办公、AI 应用五大场景，AI 应用再分 ChatGPT、Claude、Muse、Gemini、通用 AI。选定节点前先用该场景的真实域名验证连通，通了才切换。</p></div>
 <div class="card"><div class="icon">🤖</div><h3>AI最佳模型试用</h3><p>ChatGPT 式对话界面：左侧历史会话抽屉，底部设置分模型试用、应用助手、工具调用、记忆、数据、接入、外观七组；联网搜索、图片生成、跨会话记忆与临时对话都在对话里完成。</p></div>
 <div class="card"><div class="icon">🧭</div><h3>智能分流</h3><p>国内直连、境外走代理，智能分流、全局代理、手动选择自由切换，出境网站自动走对线路。</p></div>
-<div class="card"><div class="icon">🔄</div><h3>配置同步与用量统计</h3><p>配置与套餐、权限组自动同步；VPN 流量与 Token 流量分别统计，按天默认看最近五天，更多查询可看 30 天或自定义范围并导出。</p></div>
-<div class="card"><div class="icon">👤</div><h3>账号与套餐</h3><p>启动即检测：未登录跳注册/登录，无订阅或到期、耗尽直接跳订阅窗口；注册登录后同步套餐、流量与 AI 额度，余额充值、订单、设备与兑换码统一管理。</p></div>
-<div class="card"><div class="icon">🩺</div><h3>节点与诊断</h3><p>按地区查看节点、倍率、延迟与在线状态；一键诊断登录、订阅、DNS 与本地端口，高级功能含 TUN、自定义规则与实时日志。</p></div>
+<div class="card"><div class="icon">🔄</div><h3>配置同步与用量统计</h3><p>配置与节点、余额自动同步，注册登录即开通全部节点；VPN 流量与 Token 流量分别统计，按天默认看最近五天，更多查询可看 30 天或自定义范围并导出。</p></div>
+<div class="card"><div class="icon">👤</div><h3>账号与余额</h3><p>启动即检测：未登录跳注册/登录，登录直达首页并开通全部节点；VPN 流量 0.35 元/G、AI Token 按量从同一余额扣费，最低充值 100 元，余额、账单、设备与兑换码统一管理。</p></div>
+<div class="card"><div class="icon">🩺</div><h3>节点与诊断</h3><p>按地区查看节点、倍率、延迟与在线状态；一键诊断登录、节点同步、DNS 与本地端口，高级功能含 TUN、自定义规则与实时日志。</p></div>
 </div></div></section>
 
 <section class="download" id="download"><div class="wrap">
@@ -103,7 +103,7 @@ footer{padding:42px 0;background:#07142e;color:#a9bedd}.foot{display:flex;justif
 <section id="guide"><div class="wrap">
 <div class="section-head"><div class="kicker">GUIDE</div><h2>三步开始使用</h2></div>
 <div class="steps">
-<div class="step"><b>01</b><h3>注册账号</h3><p>进入个人中心注册或登录，选择适合的套餐。</p></div>
+<div class="step"><b>01</b><h3>注册账号</h3><p>进入个人中心注册或登录，注册登录即开通全部节点；充值最低 100 元，余额按量扣费。</p></div>
 <div class="step"><b>02</b><h3>下载客户端</h3><p>按设备系统下载安装，用同一账号登录并同步。</p></div>
 <div class="step"><b>03</b><h3>选场景，一键连接</h3><p>选一个场景，节点与大模型自动配好并验证连通，点击连接即可开始使用。</p></div>
 </div></div></section>
@@ -111,16 +111,16 @@ footer{padding:42px 0;background:#07142e;color:#a9bedd}.foot{display:flex;justif
 <section id="faq" style="padding-top:0"><div class="wrap">
 <div class="section-head"><div class="kicker">FAQ</div><h2>常见问题</h2></div>
 <div class="faq">
-<details><summary>个人中心在哪里？</summary><p>点击页面顶部或首屏的“个人中心”，即可注册、登录、订购套餐并查看流量。</p></details>
+<details><summary>个人中心在哪里？</summary><p>点击页面顶部或首屏的“个人中心”，即可注册、登录、充值并查看余额与用量。</p></details>
 <details><summary>管理后台在哪里？</summary><p>点击页面顶部或首屏的“管理后台”，使用管理员账号登录。</p></details>
 <details><summary>Android 应该下载哪个？</summary><p>绝大多数手机选 arm64 版；较老的 32 位设备选 armv7 版。</p></details>
 <details><summary>场景一键优选是什么？</summary><p>你只选场景（例如 AI 应用里的 ChatGPT），系统自动挑最优节点和大模型，并在切换前用该场景的真实域名验证节点连通，验证通过才生效；手动改节点、改模型仍然保留。</p></details>
 <details><summary>iOS 能装吗？</summary><p>iOS 版已进入 TestFlight 测试：内部测试进行中，外部测试已提交苹果 Beta 审核，通过后可通过邀请在 TestFlight 安装。App Store 正式版上架时间待定，官网暂不提供 iOS 直接下载。</p></details>
-<details><summary>连接不上怎么办？</summary><p>先在客户端运行一键诊断，确认账号套餐、订阅同步和节点延迟，再切换节点重试。</p></details>
+<details><summary>连接不上怎么办？</summary><p>先在客户端运行一键诊断，确认账号余额、节点同步和节点延迟，再切换节点重试。</p></details>
 </div></div></section>
 
 <section style="padding-top:0"><div class="wrap"><div class="cta">
-<h2>现在开始使用 BestHubs</h2><p>下载客户端，或直接进入个人中心管理你的账号与套餐。</p>
+<h2>现在开始使用 BestHubs</h2><p>下载客户端，或直接进入个人中心管理你的账号与余额。</p>
 <div class="hero-actions" style="justify-content:center"><a class="btn btn-light" href="#download">下载客户端</a><a class="btn btn-ghost" href="/dashboard">个人中心</a><a class="btn btn-ghost" href="/{{ $admin_path }}">管理后台</a></div>
 </div></div></section>
 </main>

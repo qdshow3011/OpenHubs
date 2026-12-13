@@ -365,8 +365,8 @@
       var info = res[0] || {}, methods = res[1] || [];
       state.balance = info;
       var ov = state.overview || {};
-      var amounts = [50, 100, 200, 500, 1000];
-      setView(panelShell('余额与充值', '余额、充值与 AI 额度同一账号；价格与档位以系统实际显示为准。',
+      var amounts = [100, 200, 500, 1000];
+      setView(panelShell('余额与充值', '全系统取消套餐与商店，统一按量扣费：VPN 流量 0.35 元/G、AI Token 按量计费，同一余额结算；最低充值 100 元。',
         '<div class="cards">'
         + '<div class="card"><div class="muted">当前余额</div><div class="big">' + yuan(info.balance) + '</div>'
         + '<div class="muted">累计充值 ' + yuan(info.stats && info.stats.total_recharge) + ' · 累计消费 ' + yuan(info.stats && info.stats.total_spend) + '</div></div>'
@@ -374,7 +374,7 @@
         + '<div class="muted">' + (aiLocked() ? esc(lockReason()) : '对话与虚拟密钥共用同一额度池') + '</div></div></div>'
         + '<div class="card"><h3>充值</h3><div class="row" id="pc-amounts">'
         + amounts.map(function (a) { return '<button class="chip' + (a === 100 ? ' on' : '') + '" data-amount="' + a + '">¥' + a + '</button>'; }).join('')
-        + '</div><div class="field"><label>自定义金额（元）</label><input id="pc-amount" type="number" min="1" step="1" value="100"></div>'
+        + '</div><div class="field"><label>自定义金额（元，最低 100 元）</label><input id="pc-amount" type="number" min="100" step="1" value="100"></div>'
         + '<div class="field"><label>支付方式</label><select id="pc-method">'
         + (methods.length ? methods.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>'; }).join('') : '<option value="">暂无可用支付方式</option>')
         + '</select></div><button class="btn primary" id="pc-recharge">立即充值</button>'
@@ -393,7 +393,7 @@
       document.getElementById('pc-recharge').onclick = function () {
         var cents = Math.round(Number(amountInput.value) * 100);
         var method = document.getElementById('pc-method').value;
-        if (!cents || cents < 100) { toast('请输入有效充值金额'); return; }
+        if (!cents || cents < 10000) { toast('最低充值 100 元'); return; }
         if (!method) { toast('暂无可用支付方式'); return; }
         var btn = this; btn.disabled = true;
         api('/api/v1/user/balance/recharge', { method: 'POST', body: JSON.stringify({ amount: cents, method: Number(method) }) })
