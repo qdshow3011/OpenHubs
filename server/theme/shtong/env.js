@@ -1,7 +1,7 @@
 window.routerBase = 'http://127.0.0.1:8000/'
 window.settings = {
   // 站点名称
-  title: 'shtong',
+  title: 'BestHubs',
   // 主题色
   theme: {
     color: 'anyway', //可选default、blue、black、、darkblue
