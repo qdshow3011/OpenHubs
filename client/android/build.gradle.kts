@@ -20,6 +20,17 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+subprojects {
+    plugins.withId("com.android.library") {
+        val androidExt =
+            extensions.getByName("android")
+                as com.android.build.gradle.LibraryExtension
+        if (androidExt.compileSdk == null) {
+            androidExt.compileSdk = 37
+        }
+    }
+}
+
 gradle.projectsEvaluated {
     allprojects {
         tasks.withType<JavaCompile>().configureEach {
