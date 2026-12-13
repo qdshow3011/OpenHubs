@@ -23,6 +23,7 @@ import 'orders_view.dart';
 import 'plans_view.dart';
 import 'state.dart';
 import 'tickets_view.dart';
+import 'package:shtong/views/main_tabs/usage_pages.dart';
 
 class XboardView extends ConsumerStatefulWidget {
   const XboardView({super.key});
@@ -199,7 +200,7 @@ class _XboardAccountView extends ConsumerWidget {
               DecorationListItem(
                 title: Text(appLocalizations.xboardVpnUsageDaily),
               ),
-              for (final day in usage.daily.reversed)
+              for (final day in usage.daily.reversed.take(5))
                 DecorationListItem(
                   title: Text(day.date),
                   trailing: Text(
@@ -209,6 +210,11 @@ class _XboardAccountView extends ConsumerWidget {
                         : formatBytes(day.total),
                   ),
                 ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.moreCircle),
+                title: Text(appLocalizations.usageMoreQuery),
+                widget: const VpnTrafficView(),
+              ),
             ] else if (state.vpnUsageError != null)
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.warning),

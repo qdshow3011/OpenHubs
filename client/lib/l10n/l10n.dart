@@ -9258,6 +9258,216 @@ abstract class AppLocalizations {
   /// **'AI Apps'**
   String get navSelectModel;
 
+  /// No description provided for @navHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHome;
+
+  /// No description provided for @navConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Config'**
+  String get navConfig;
+
+  /// No description provided for @navMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Me'**
+  String get navMine;
+
+  /// No description provided for @homeRouteScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene'**
+  String get homeRouteScene;
+
+  /// No description provided for @homeRouteConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules'**
+  String get homeRouteConfig;
+
+  /// No description provided for @homeRouteProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy'**
+  String get homeRouteProxy;
+
+  /// No description provided for @homeConnectivityTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Connectivity test'**
+  String get homeConnectivityTest;
+
+  /// No description provided for @homeNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get homeNotConnected;
+
+  /// No description provided for @homeConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get homeConnected;
+
+  /// No description provided for @homeNoNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'No nodes yet. Sync your subscription first.'**
+  String get homeNoNodes;
+
+  /// No description provided for @configSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription & config'**
+  String get configSubscription;
+
+  /// No description provided for @configRulesRouting.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules & routing'**
+  String get configRulesRouting;
+
+  /// No description provided for @configVpnTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN traffic'**
+  String get configVpnTraffic;
+
+  /// No description provided for @configTokenTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'Token usage'**
+  String get configTokenTraffic;
+
+  /// No description provided for @configAiModel.
+  ///
+  /// In en, this message translates to:
+  /// **'AI model setup'**
+  String get configAiModel;
+
+  /// No description provided for @mineOverallUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall usage'**
+  String get mineOverallUsage;
+
+  /// No description provided for @usageMoreQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'More queries'**
+  String get usageMoreQuery;
+
+  /// No description provided for @usageLast5Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 5 days'**
+  String get usageLast5Days;
+
+  /// No description provided for @usageRange30.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get usageRange30;
+
+  /// No description provided for @usageRangeCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom range'**
+  String get usageRangeCustom;
+
+  /// No description provided for @usageExportCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV (copy)'**
+  String get usageExportCsv;
+
+  /// No description provided for @subscriptionRenew.
+  ///
+  /// In en, this message translates to:
+  /// **'Renew / buy'**
+  String get subscriptionRenew;
+
+  /// No description provided for @subscriptionExhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN traffic exhausted'**
+  String get subscriptionExhausted;
+
+  /// No description provided for @tokenExhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'Token quota exhausted'**
+  String get tokenExhausted;
+
+  /// No description provided for @ruleTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test a rule'**
+  String get ruleTest;
+
+  /// No description provided for @ruleTestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a domain, e.g. example.com'**
+  String get ruleTestHint;
+
+  /// No description provided for @ruleTestNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No added rule matches; the profile rules decide.'**
+  String get ruleTestNoMatch;
+
+  /// No description provided for @startupNoPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'No active plan yet. Pick a plan to continue.'**
+  String get startupNoPlan;
+
+  /// No description provided for @startupExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan has expired. Renew to continue.'**
+  String get startupExpired;
+
+  /// No description provided for @startupExhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your traffic is exhausted. Renew to continue.'**
+  String get startupExhausted;
+
+  /// No description provided for @overallUsageDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN and AI usage together: trend and share.'**
+  String get overallUsageDesc;
+
+  /// No description provided for @configCurrentSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Current subscription'**
+  String get configCurrentSubscription;
+
+  /// No description provided for @configUpdateSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Update subscription'**
+  String get configUpdateSubscription;
+
+  /// No description provided for @aiModelAliases.
+  ///
+  /// In en, this message translates to:
+  /// **'Model aliases'**
+  String get aiModelAliases;
+
+  /// No description provided for @aiModelSetupMethods.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup for other apps (tap to copy)'**
+  String get aiModelSetupMethods;
+
   /// No description provided for @appDisplayTitle.
   ///
   /// In en, this message translates to:

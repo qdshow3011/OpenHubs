@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:shtong/common/common.dart';
+import 'package:shtong/features/form/form.dart';
+import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -22,20 +24,31 @@ class AiUsageView extends ConsumerStatefulWidget {
   ConsumerState<AiUsageView> createState() => _AiUsageViewState();
 }
 
-enum _UsageRange { days7, days30, month }
+enum _UsageRange { days5, days30, month, custom }
 
 class _AiUsageViewState extends ConsumerState<AiUsageView> {
-  var _range = _UsageRange.days30;
+  var _range = _UsageRange.days5;
+  var _more = false;
+  final _from = TextEditingController();
+  final _to = TextEditingController();
   XboardAiUsageDetail? _detail;
   String? _error;
   var _loading = true;
   int? _selectedDay;
 
   int get _days => switch (_range) {
-    _UsageRange.days7 => 7,
+    _UsageRange.days5 => 5,
     _UsageRange.days30 => 30,
     _UsageRange.month => DateTime.now().day,
+    _UsageRange.custom => 366,
   };
+
+  @override
+  void dispose() {
+    _from.dispose();
+    _to.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -106,9 +119,12 @@ class _AiUsageViewState extends ConsumerState<AiUsageView> {
               size: TonalButtonSize.section,
               stretches: true,
               segments: [
-                (_UsageRange.days7, l10n.aiUsageRange7),
-                (_UsageRange.days30, l10n.aiUsageRange30),
-                (_UsageRange.month, l10n.aiUsageRangeMonth),
+                (_UsageRange.days5, l10n.usageLast5Days),
+                if (_more || _range != _UsageRange.days5) ...[
+                  (_UsageRange.days30, l10n.aiUsageRange30),
+                  (_UsageRange.month, l10n.aiUsageRangeMonth),
+                  (_UsageRange.custom, l10n.usageRangeCustom),
+                ],
               ],
               value: _range,
               onChanged: (range) {
@@ -117,6 +133,61 @@ class _AiUsageViewState extends ConsumerState<AiUsageView> {
               },
             ),
           ),
+          if (!_more && _range == _UsageRange.days5)
+            generateSection(
+              items: [
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.moreCircle),
+                  title: Text(l10n.usageMoreQuery),
+                  onPressed: () => setState(() => _more = true),
+                ),
+              ],
+            ),
+          if (_range == _UsageRange.custom)
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.listInsets.margin,
+              ),
+              child: Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: FormRowTextField(
+                      controller: _from,
+                      hintText: '2026-01-01',
+                      onFieldSubmitted: (_) => setState(() {}),
+                    ),
+                  ),
+                  const Text('–'),
+                  Expanded(
+                    child: FormRowTextField(
+                      controller: _to,
+                      hintText: '2026-01-31',
+                      onFieldSubmitted: (_) => setState(() {}),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (_detail != null)
+            generateSection(
+              items: [
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.export),
+                  title: Text(l10n.usageExportCsv),
+                  onPressed: () => unawaited(
+                    dialogs.copy(
+                      [
+                        'date,prompt_tokens,completion_tokens,cost_cents',
+                        for (final day in _visibleDaily(_detail!))
+                          '${day.date},${day.promptTokens},'
+                              '${day.completionTokens},${day.costCents}',
+                      ].join('\n'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           if (_error != null)
             generateSection(
               items: [
@@ -139,13 +210,25 @@ class _AiUsageViewState extends ConsumerState<AiUsageView> {
     );
   }
 
+  List<XboardAiUsageDay> _visibleDaily(XboardAiUsageDetail detail) {
+    if (_range != _UsageRange.custom) return detail.daily;
+    final from = DateTime.tryParse(_from.text.trim());
+    final to = DateTime.tryParse(_to.text.trim());
+    if (from == null || to == null) return detail.daily;
+    return [
+      for (final day in detail.daily)
+        if (DateTime.tryParse(day.date) case final date?)
+          if (!date.isBefore(from) && !date.isAfter(to)) day,
+    ];
+  }
+
   List<Widget> _sections(BuildContext context, XboardAiUsageDetail detail) {
     final l10n = context.appLocalizations;
     final quota = detail.quota;
     final selected =
         _selectedDay == null || _selectedDay! >= detail.daily.length
         ? null
-        : detail.daily[_selectedDay!];
+        : _visibleDaily(detail)[_selectedDay!];
     return [
       _quotaSection(context, detail),
       generateSection(
@@ -164,14 +247,14 @@ class _AiUsageViewState extends ConsumerState<AiUsageView> {
               children: [
                 const SizedBox(height: 8),
                 _DailyBars(
-                  daily: detail.daily,
+                  daily: _visibleDaily(detail),
                   selected: _selectedDay,
                   onSelect: (index) => setState(() => _selectedDay = index),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   selected == null
-                      ? (detail.daily.isEmpty
+                      ? (_visibleDaily(detail).isEmpty
                             ? l10n.aiUsageNoData
                             : '${detail.from} – ${detail.to}')
                       : l10n.aiUsageDayDetail(

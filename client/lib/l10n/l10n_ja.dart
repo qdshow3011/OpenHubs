@@ -4993,6 +4993,111 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navSelectModel => 'AIアプリ';
 
   @override
+  String get navHome => 'Home';
+
+  @override
+  String get navConfig => 'Config';
+
+  @override
+  String get navMine => 'Me';
+
+  @override
+  String get homeRouteScene => 'Scene';
+
+  @override
+  String get homeRouteConfig => 'Rules';
+
+  @override
+  String get homeRouteProxy => 'Proxy';
+
+  @override
+  String get homeConnectivityTest => 'Connectivity test';
+
+  @override
+  String get homeNotConnected => 'Not connected';
+
+  @override
+  String get homeConnected => 'Connected';
+
+  @override
+  String get homeNoNodes => 'No nodes yet. Sync your subscription first.';
+
+  @override
+  String get configSubscription => 'Subscription & config';
+
+  @override
+  String get configRulesRouting => 'Rules & routing';
+
+  @override
+  String get configVpnTraffic => 'VPN traffic';
+
+  @override
+  String get configTokenTraffic => 'Token usage';
+
+  @override
+  String get configAiModel => 'AI model setup';
+
+  @override
+  String get mineOverallUsage => 'Overall usage';
+
+  @override
+  String get usageMoreQuery => 'More queries';
+
+  @override
+  String get usageLast5Days => 'Last 5 days';
+
+  @override
+  String get usageRange30 => 'Last 30 days';
+
+  @override
+  String get usageRangeCustom => 'Custom range';
+
+  @override
+  String get usageExportCsv => 'Export CSV (copy)';
+
+  @override
+  String get subscriptionRenew => 'Renew / buy';
+
+  @override
+  String get subscriptionExhausted => 'VPN traffic exhausted';
+
+  @override
+  String get tokenExhausted => 'Token quota exhausted';
+
+  @override
+  String get ruleTest => 'Test a rule';
+
+  @override
+  String get ruleTestHint => 'Enter a domain, e.g. example.com';
+
+  @override
+  String get ruleTestNoMatch => 'No added rule matches; the profile rules decide.';
+
+  @override
+  String get startupNoPlan => 'No active plan yet. Pick a plan to continue.';
+
+  @override
+  String get startupExpired => 'Your plan has expired. Renew to continue.';
+
+  @override
+  String get startupExhausted => 'Your traffic is exhausted. Renew to continue.';
+
+  @override
+  String get overallUsageDesc => 'VPN and AI usage together: trend and share.';
+
+  @override
+  String get configCurrentSubscription => 'Current subscription';
+
+  @override
+  String get configUpdateSubscription => 'Update subscription';
+
+  @override
+  String get aiModelAliases => 'Model aliases';
+
+  @override
+  String get aiModelSetupMethods => 'Setup for other apps (tap to copy)';
+
+  @override
   String get appDisplayTitle => 'BestHubs-AIアプリアクセラレーター';
 
   @override

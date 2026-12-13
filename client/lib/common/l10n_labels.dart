@@ -12,11 +12,13 @@ extension PageLabelL10n on PageLabel {
   String labelFor({required bool isMobile}) {
     final appLocalizations = currentAppLocalizations;
     return switch (this) {
-      PageLabel.dashboard => appLocalizations.navLinkVpn,
+      PageLabel.dashboard => appLocalizations.navHome,
       PageLabel.proxies => appLocalizations.navNodeConfig,
       PageLabel.profiles => appLocalizations.profiles,
       PageLabel.tools => appLocalizations.navSystemSettings,
       PageLabel.ai => appLocalizations.navSelectModel,
+      PageLabel.config => appLocalizations.navConfig,
+      PageLabel.mine => appLocalizations.navMine,
       PageLabel.userCenter => appLocalizations.navUserCenter,
       PageLabel.account => appLocalizations.xboardAccount,
       PageLabel.logs => appLocalizations.logs,

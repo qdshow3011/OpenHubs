@@ -559,6 +559,8 @@ enum PageLabel {
   profiles,
   tools,
   ai,
+  config,
+  mine,
   userCenter,
   account,
   logs,

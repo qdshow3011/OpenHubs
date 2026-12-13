@@ -4922,6 +4922,111 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navSelectModel => 'AI应用';
 
   @override
+  String get navHome => '首页';
+
+  @override
+  String get navConfig => '配置';
+
+  @override
+  String get navMine => '我的';
+
+  @override
+  String get homeRouteScene => '场景';
+
+  @override
+  String get homeRouteConfig => '配置';
+
+  @override
+  String get homeRouteProxy => '代理';
+
+  @override
+  String get homeConnectivityTest => '连通性测试';
+
+  @override
+  String get homeNotConnected => '未连接';
+
+  @override
+  String get homeConnected => '已连接';
+
+  @override
+  String get homeNoNodes => '暂无节点，请先同步订阅。';
+
+  @override
+  String get configSubscription => '订阅与配置';
+
+  @override
+  String get configRulesRouting => '规则与分流';
+
+  @override
+  String get configVpnTraffic => 'VPN流量统计';
+
+  @override
+  String get configTokenTraffic => 'Token流量统计';
+
+  @override
+  String get configAiModel => 'AI模型配置';
+
+  @override
+  String get mineOverallUsage => '整体用量统计';
+
+  @override
+  String get usageMoreQuery => '更多查询';
+
+  @override
+  String get usageLast5Days => '最近五天';
+
+  @override
+  String get usageRange30 => '最近30天';
+
+  @override
+  String get usageRangeCustom => '自定义范围';
+
+  @override
+  String get usageExportCsv => '导出 CSV（复制）';
+
+  @override
+  String get subscriptionRenew => '续购';
+
+  @override
+  String get subscriptionExhausted => 'VPN流量已耗尽';
+
+  @override
+  String get tokenExhausted => 'Token额度已耗尽';
+
+  @override
+  String get ruleTest => '测试规则';
+
+  @override
+  String get ruleTestHint => '输入域名，如 example.com';
+
+  @override
+  String get ruleTestNoMatch => '无新增规则命中，由配置规则决定。';
+
+  @override
+  String get startupNoPlan => '尚未开通套餐，选择套餐后继续。';
+
+  @override
+  String get startupExpired => '套餐已到期，续购后继续。';
+
+  @override
+  String get startupExhausted => '流量已耗尽，续购后继续。';
+
+  @override
+  String get overallUsageDesc => 'VPN 与 AI 合并总览：趋势与占比。';
+
+  @override
+  String get configCurrentSubscription => '当前订阅';
+
+  @override
+  String get configUpdateSubscription => '更新订阅';
+
+  @override
+  String get aiModelAliases => '模型简称';
+
+  @override
+  String get aiModelSetupMethods => '其他软件配置方法（点按复制）';
+
+  @override
   String get appDisplayTitle => 'BestHubs-AI应用加速器';
 
   @override

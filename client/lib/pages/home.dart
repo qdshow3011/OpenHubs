@@ -4,6 +4,7 @@ import 'package:shtong/manager/app_manager.dart';
 import 'package:shtong/models/common.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/ui/icons/icons.dart';
+import 'package:shtong/views/main_tabs/startup_gate.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -32,7 +33,8 @@ class HomePage extends ConsumerWidget {
         ),
       );
     }
-    return HomeBackScopeContainer(
+    return StartupGate(
+      child: HomeBackScopeContainer(
       child: AppSidebarContainer(
         child: _HomeShell(
           child: Consumer(
@@ -56,6 +58,7 @@ class HomePage extends ConsumerWidget {
             },
           ),
         ),
+      ),
       ),
     );
   }

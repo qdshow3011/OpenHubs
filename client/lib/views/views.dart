@@ -11,3 +11,7 @@ export 'profiles/profiles.dart';
 export 'proxies/proxies.dart';
 export 'resources.dart';
 export 'tools.dart';
+export 'main_tabs/config_view.dart';
+export 'main_tabs/home_view.dart';
+export 'main_tabs/mine_view.dart';
+export 'main_tabs/usage_pages.dart';
