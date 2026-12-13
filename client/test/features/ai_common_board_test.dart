@@ -56,34 +56,63 @@ void main() {
     test('splits synced board into closed/open sorted by index', () {
       final overview = XboardAiOverview(
         models: [
-          _model('moonshotai/kimi-k3.1-pro', 'Kimi K3.1 Pro',
-              provider: 'moonshotai', index: 47, open: true, rank: 1),
-          _model('z-ai/glm-5.4', 'GLM-5.4',
-              provider: 'z-ai', index: 42, open: true, rank: 4),
-          _model('anthropic/claude-sonnet-5.5', 'Claude Sonnet 5.5',
-              provider: 'anthropic', index: 55, open: false, rank: 9),
-          _model('anthropic/claude-fable-5.2', 'Claude Fable 5.2',
-              provider: 'anthropic', index: 65, open: false, rank: 1),
+          _model(
+            'moonshotai/kimi-k3.1-pro',
+            'Kimi K3.1 Pro',
+            provider: 'moonshotai',
+            index: 47,
+            open: true,
+            rank: 1,
+          ),
+          _model(
+            'z-ai/glm-5.4',
+            'GLM-5.4',
+            provider: 'z-ai',
+            index: 42,
+            open: true,
+            rank: 4,
+          ),
+          _model(
+            'anthropic/claude-sonnet-5.5',
+            'Claude Sonnet 5.5',
+            provider: 'anthropic',
+            index: 55,
+            open: false,
+            rank: 9,
+          ),
+          _model(
+            'anthropic/claude-fable-5.2',
+            'Claude Fable 5.2',
+            provider: 'anthropic',
+            index: 65,
+            open: false,
+            rank: 1,
+          ),
           _model('vendor/off-board', 'Off Board', provider: 'vendor'),
         ],
       );
       final board = aiTrialBoardOf(overview);
-      expect(board.open.map((r) => r.model.id),
-          ['moonshotai/kimi-k3.1-pro', 'z-ai/glm-5.4']);
-      expect(board.closed.map((r) => r.model.id),
-          ['anthropic/claude-fable-5.2', 'anthropic/claude-sonnet-5.5']);
+      expect(board.open.map((r) => r.model.id), [
+        'moonshotai/kimi-k3.1-pro',
+        'z-ai/glm-5.4',
+      ]);
+      expect(board.closed.map((r) => r.model.id), [
+        'anthropic/claude-fable-5.2',
+        'anthropic/claude-sonnet-5.5',
+      ]);
       // Default trial model is the balanced closed pick (Sonnet 5.5).
-      expect(aiTrialDefaultModel(overview)?.id,
-          'anthropic/claude-sonnet-5.5');
+      expect(aiTrialDefaultModel(overview)?.id, 'anthropic/claude-sonnet-5.5');
     });
 
     test('snapshot matching fills board fields on older panels', () {
       final overview = XboardAiOverview(
         models: [
-          _model('moonshotai/kimi-k3.1-pro', 'Kimi K3.1 Pro',
-              provider: 'moonshotai'),
-          _model('openai/gpt-6.3-astra', 'GPT-6.3 Astra',
-              provider: 'openai'),
+          _model(
+            'moonshotai/kimi-k3.1-pro',
+            'Kimi K3.1 Pro',
+            provider: 'moonshotai',
+          ),
+          _model('openai/gpt-6.3-astra', 'GPT-6.3 Astra', provider: 'openai'),
         ],
       );
       final board = aiTrialBoardOf(overview);
