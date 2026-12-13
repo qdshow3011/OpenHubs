@@ -16,10 +16,7 @@ void main() {
 
     test('more queries cover 30 days, this month and custom spans', () {
       expect(statsRangeDays(StatsRange.last30), 30);
-      expect(
-        statsRangeDays(StatsRange.month, now: DateTime(2026, 12, 13)),
-        13,
-      );
+      expect(statsRangeDays(StatsRange.month, now: DateTime(2026, 12, 13)), 13);
       expect(statsRangeDays(StatsRange.custom, customDays: 90), 90);
     });
 

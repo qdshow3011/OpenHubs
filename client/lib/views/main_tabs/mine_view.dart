@@ -26,7 +26,9 @@ class _MineViewState extends ConsumerState<MineView> {
   @override
   void initState() {
     super.initState();
-    unawaited(ref.read(xboardProvider.notifier).init().catchError((Object _) {}));
+    unawaited(
+      ref.read(xboardProvider.notifier).init().catchError((Object _) {}),
+    );
   }
 
   @override

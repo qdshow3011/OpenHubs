@@ -77,9 +77,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
       selectedMap: ref.watch(selectedMapProvider),
     );
     final traffic = ref.watch(
-      trafficsProvider.select(
-        (state) => state.list.safeLast(const Traffic()),
-      ),
+      trafficsProvider.select((state) => state.list.safeLast(const Traffic())),
     );
     final groups = ref.watch(currentGroupsStateProvider).value;
     if (!_foldInit && groups.isNotEmpty) {
@@ -100,17 +98,15 @@ class _HomeViewState extends ConsumerState<HomeView> {
         IconButtonData(
           glyph: AppGlyphs.qrCode,
           tooltip: l10n.qrcode,
-          onPressed: () => unawaited(
-            BaseNavigator.push(context, const ScanPage()),
-          ),
+          onPressed: () =>
+              unawaited(BaseNavigator.push(context, const ScanPage())),
         ),
         IconButtonData(
           glyph: AppGlyphs.add,
           tooltip: l10n.addProfile,
-          onPressed: () =>
-              ref.read(currentPageLabelProvider.notifier).toPage(
-                PageLabel.config,
-              ),
+          onPressed: () => ref
+              .read(currentPageLabelProvider.notifier)
+              .toPage(PageLabel.config),
         ),
       ],
       body: ListView(
@@ -123,7 +119,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
             items: [
               ListItem.toggle(
                 leading: const GlyphIcon(AppGlyphs.vpn),
-                title: Text(running ? l10n.homeConnected : l10n.homeNotConnected),
+                title: Text(
+                  running ? l10n.homeConnected : l10n.homeNotConnected,
+                ),
                 subtitle: Text(status),
                 value: running,
                 onChanged: _setRunning,

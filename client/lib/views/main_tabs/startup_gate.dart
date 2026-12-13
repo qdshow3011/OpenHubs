@@ -62,8 +62,7 @@ class _StartupGateState extends ConsumerState<StartupGate> {
       expired: health == SubscriptionHealth.expired,
       trafficExhausted: health == SubscriptionHealth.trafficExhausted,
       syncFailed: state.syncError != null,
-      hasSubscriptionData:
-          state.subscribe != null || state.bootstrap != null,
+      hasSubscriptionData: state.subscribe != null || state.bootstrap != null,
     );
     if (gate == StartupGate.none) {
       _handled = true;

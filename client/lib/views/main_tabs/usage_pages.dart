@@ -17,7 +17,11 @@ import 'stats_logic.dart';
 /// Range picker shared by every daily statistic: five days by default,
 /// the rest behind the more-queries toggle.
 class StatsRangeBar extends StatefulWidget {
-  const StatsRangeBar({super.key, required this.range, required this.onChanged});
+  const StatsRangeBar({
+    super.key,
+    required this.range,
+    required this.onChanged,
+  });
 
   final StatsRange range;
   final ValueChanged<StatsRange> onChanged;
@@ -59,7 +63,9 @@ class _StatsRangeBarState extends State<StatsRangeBar> {
         ),
         if (!_more && widget.range == StatsRange.last5)
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: context.listInsets.margin),
+            padding: EdgeInsets.symmetric(
+              horizontal: context.listInsets.margin,
+            ),
             child: DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.moreCircle),
               title: Text(l10n.usageMoreQuery),
@@ -357,8 +363,7 @@ class _OverallUsageViewState extends ConsumerState<OverallUsageView> {
     final dates = <String>{
       for (final day in vpnDaily) day.date,
       for (final day in aiDaily) day.date,
-    }.toList()
-      ..sort();
+    }.toList()..sort();
     final vpnByDate = {for (final day in vpnDaily) day.date: day.total};
     final aiByDate = {for (final day in aiDaily) day.date: day.totalTokens};
     return Scaffold(
@@ -398,8 +403,7 @@ class _OverallUsageViewState extends ConsumerState<OverallUsageView> {
                   'Token: $aiTokens · ${formatCnyCents(aiCost)}',
                 ),
               ),
-              if (_error != null)
-                DecorationListItem(title: Text(_error!)),
+              if (_error != null) DecorationListItem(title: Text(_error!)),
               for (final date in dates.reversed)
                 DecorationListItem(
                   title: Text(date),
@@ -433,9 +437,7 @@ class _OverallUsageViewState extends ConsumerState<OverallUsageView> {
                 for (final slice in _ai!.byModel)
                   DecorationListItem(
                     title: Text(slice.label.isEmpty ? slice.key : slice.label),
-                    trailing: Text(
-                      '${slice.sharePercent.toStringAsFixed(1)}%',
-                    ),
+                    trailing: Text('${slice.sharePercent.toStringAsFixed(1)}%'),
                   ),
               ],
             ),

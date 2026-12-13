@@ -96,9 +96,7 @@ class _ConfigViewState extends ConsumerState<ConfigView> {
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.profiles),
                 title: Text(l10n.configCurrentSubscription),
-                subtitle: Text(
-                  subscribe?.plan?.name ?? l10n.xboardNoPlan,
-                ),
+                subtitle: Text(subscribe?.plan?.name ?? l10n.xboardNoPlan),
                 trailing: subscribe?.expireDate == null
                     ? null
                     : Text(subscribe!.expireDate!.show),
@@ -270,8 +268,7 @@ class _RuleTestViewState extends ConsumerState<RuleTestView> {
                 title: Text(l10n.ruleTest),
                 onPressed: _test,
               ),
-              if (_result != null)
-                DecorationListItem(title: Text(_result!)),
+              if (_result != null) DecorationListItem(title: Text(_result!)),
             ],
           ),
         ],

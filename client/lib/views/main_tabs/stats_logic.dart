@@ -85,10 +85,14 @@ StartupGate startupGateOf({
   String domain,
   Iterable<({String action, String? content, String? target})> rules,
 ) {
-  final host = domain.trim().toLowerCase().replaceFirst(
-    RegExp(r'^https?://'),
-    '',
-  ).split('/').first.split(':').first;
+  final host = domain
+      .trim()
+      .toLowerCase()
+      .replaceFirst(RegExp(r'^https?://'), '')
+      .split('/')
+      .first
+      .split(':')
+      .first;
   if (host.isEmpty) return null;
   for (final rule in rules) {
     final content = (rule.content ?? '').trim().toLowerCase();
