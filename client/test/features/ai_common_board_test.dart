@@ -193,7 +193,7 @@ void main() {
       final subtitle = aiModelSubtitle(l10n, model);
       expect(subtitle, contains('开源最强档'));
       expect(subtitle, contains(l10n.aiPriceTierStandard));
-      expect(subtitle, contains('262K'));
+      expect(subtitle, contains('262.1K'));
       expect(subtitle, contains(l10n.aiCapTools));
       expect(aiModelSubtitle(l10n, const XboardAiModel(id: 'x')), '');
     });
