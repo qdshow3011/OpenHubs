@@ -46,7 +46,7 @@ footer{padding:42px 0;background:#07142e;color:#a9bedd}.foot{display:flex;justif
 <span class="eyebrow">BestHubs v0.2.0 现已发布</span>
 <h1>AI 应用加速器<br><em>一键连接，畅行全球</em></h1>
 <p class="lead">BestHubs 是 AI 应用加速器。精选全球最佳线路，让 ChatGPT、Claude、Gemini 等 AI 应用更快打开、更稳连接；精选全球最佳大模型，一个账号直达约 20 个主流模型。只选场景，节点与大模型自动配好并验证连通；适用于电脑桌面、手机、PAD 等各类系统。</p>
-<div><span class="price-banner">VPN 流量每 GB 只需 <b>¥0.35</b>，用多少计多少，省钱又省事！</span></div>
+<div><span class="price-banner">VPN每G流量只需人民币<b>0.35</b>元，用多少计多少，省钱又省事！</span></div>
 <div class="hero-actions">
 <a class="btn btn-primary" href="#download">立即下载客户端</a>
 <a class="btn btn-light" href="/dashboard">进入个人中心</a>
