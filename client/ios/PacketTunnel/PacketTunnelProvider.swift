@@ -375,34 +375,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     private func scannedTunFileDescriptor() -> Int32? {
-        var ctlInfo = ctl_info()
-        withUnsafeMutablePointer(to: &ctlInfo.ctl_name) {
-            $0.withMemoryRebound(
-                to: CChar.self,
-                capacity: MemoryLayout.size(ofValue: $0.pointee)
-            ) {
-                _ = strcpy($0, "com.apple.net.utun_control")
-            }
-        }
+        // SYSPROTO_CONTROL / UTUN_OPT_IFNAME; the ctl_info types are
+        // not exposed to Swift without a C shim.
         for candidate: Int32 in 0...1024 {
-            var addr = sockaddr_ctl()
-            var ret: Int32 = -1
-            var len = socklen_t(MemoryLayout.size(ofValue: addr))
-            withUnsafeMutablePointer(to: &addr) {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    ret = getpeername(candidate, $0, &len)
-                }
-            }
-            if ret != 0 || addr.sc_family != AF_SYSTEM {
+            var name = [CChar](repeating: 0, count: 16)
+            var len = socklen_t(name.count)
+            let ret = getsockopt(candidate, 2, 2, &name, &len)
+            if ret != 0 {
                 continue
             }
-            if ctlInfo.ctl_id == 0 {
-                ret = ioctl(candidate, CTLIOCGINFO, &ctlInfo)
-                if ret != 0 {
-                    continue
-                }
-            }
-            if addr.sc_id == ctlInfo.ctl_id {
+            let interface = String(cString: name)
+            if interface.hasPrefix("utun") {
                 let fd = dup(candidate)
                 return fd >= 0 ? fd : nil
             }
