@@ -37,6 +37,9 @@
   {!! $theme_config['custom_html'] !!}
 <script>
 (function(){
+  // 下一版个人中心占用 /dashboard 后，旧版 SPA 迁到 /dashboard-legacy；
+  // 注入页规范地址随当前入口走，两处打开都不串页。
+  var BH_BASE=(window.location.pathname.indexOf('/dashboard-legacy')===0)?'/dashboard-legacy':'/dashboard';
   // “我的充值/我的余额”一级菜单：用户端为编译资产、无源码，
   // 故在壳页面注入：克隆左侧“我的订单”菜单项（样式/缩进/hover 与现有菜单一致），
   // 各自左侧换小图标；点击后页面嵌入框架右侧内容区，格式（标题层级/卡片/表格/
@@ -66,7 +69,7 @@
   // 注入页的规范地址：/dashboard#/ai、/dashboard#/recharge……
   // （原生 SPA 是 hash 路由，子路由都在 /dashboard#/xxx 下；裸路径 /ai、
   // /recharge 等只是旧兼容写法，打开后同样归一到 hash 形态。）
-  function pageUrl(page){ return '/dashboard#'+PAGES[page].path; }
+  function pageUrl(page){ return BH_BASE+'#'+PAGES[page].path; }
   // 从 hash 解析注入页：#/ai/models、#/recharge?trade_status=... 都要认
   // （hash 的 ? 之后是回跳参数，先剥掉再匹配）
   function matchPageFromHash(hash){
@@ -170,7 +173,7 @@
     var hp=matchPageFromHash(hash);
     if(hp){
       pendingPage=hp;
-      try{window.history.replaceState(null,'','/dashboard');}catch(e){}
+      try{window.history.replaceState(null,'',BH_BASE);}catch(e){}
       return;
     }
     if(hash.indexOf('#/')===0)return; // 原生 hash 路由（#/order、#/knowledge…），交给 SPA
@@ -179,7 +182,7 @@
       // 旧裸路径（/ai、/recharge、/balance、/plan）兼容：同样归一后挂载，
       // 地址最终也是 /dashboard#/xxx，不再保留裸路径
       pendingPage=hit;
-      try{window.history.replaceState(null,'','/dashboard');}catch(e){}
+      try{window.history.replaceState(null,'',BH_BASE);}catch(e){}
       return;
     }
     // 原生路径直达（如 /order、/knowledge、/login）：转成 hash 路由再启动，
@@ -191,7 +194,7 @@
       if(m)target=p;
     }
     if(target){
-      try{window.history.replaceState(null,'','/dashboard#'+target);}catch(e){}
+      try{window.history.replaceState(null,'',BH_BASE+'#'+target);}catch(e){}
     }
   })();
   function token(){
@@ -958,7 +961,7 @@
   }
   function aiBindGoPlan(el){
     el.querySelectorAll('[data-ai-goplan]').forEach(function(b){
-      b.onclick=function(){window.location.assign('/dashboard#/plan');};
+      b.onclick=function(){window.location.assign(BH_BASE+'#/plan');};
     });
   }
   function aiPageShell(title,inner){
@@ -1798,8 +1801,8 @@
   // 归一作为旧地址（/balance#/dashboard 等）进入时的兜底。
   function normalizePathForRouter(){
     try{
-      if(window.location.pathname!=='/dashboard'){
-        window.history.replaceState(null,'','/dashboard');
+      if(window.location.pathname!==BH_BASE){
+        window.history.replaceState(null,'',BH_BASE);
       }
     }catch(e){}
   }
@@ -1810,9 +1813,9 @@
     // /dashboard 路径下时转成绝对地址 /dashboard#/xxx 再整页打开；菜单项
     // 由下面的菜单逻辑接管（不经过这里，避免重复跳转）
     var anchor=t.closest('a[href^="#/"]');
-    if(anchor&&!anchor.closest('.n-menu-item-content')&&window.location.pathname!=='/dashboard'){
+    if(anchor&&!anchor.closest('.n-menu-item-content')&&window.location.pathname!==BH_BASE){
       event.preventDefault(); event.stopPropagation();
-      window.location.assign('/dashboard'+anchor.getAttribute('href'));
+      window.location.assign(BH_BASE+anchor.getAttribute('href'));
       return;
     }
     // 头像下拉“个人中心/登出”也是 router.push：先卸掉注入页再归一路径，
@@ -1842,7 +1845,7 @@
     var label=(content.textContent||'').trim();
     if(label.indexOf('购买订阅')>-1||label.indexOf('Purchase Subscription')>-1||label==='Plan'){
       event.preventDefault(); event.stopPropagation();
-      if(!activate('plan',true))window.location.assign('/dashboard#/plan');
+      if(!activate('plan',true))window.location.assign(BH_BASE+'#/plan');
       var mask2=document.querySelector('.n-drawer-mask');
       if(mask2&&window.innerWidth<1024)mask2.click();
       return;

@@ -79,10 +79,23 @@ Route::get('/', function () {
     ]);
 });
 
-foreach (['dashboard', 'login', 'register', 'forgetpassword', 'plan', 'order', 'node', 'traffic', 'invite', 'knowledge', 'ticket', 'profile', 'recharge', 'balance', 'ai'] as $path) {
-    Route::get('/' . $path, $dashboard);
-    Route::get('/' . $path . '/{any}', $dashboard)->where('any', '.*');
+// 下一版个人中心：以 AI最佳模型试用 对话为核心（参照 ChatGPT/LibreChat/LobeChat），
+// 余额/账单/密钥/邀请/公告/文档/VPN 状态收纳侧栏；未登录先跳注册/登录（含邀请码），
+// 登录后直达对话主界面。旧版 SPA 保留在 /dashboard-legacy（订单/工单等兼容入口），
+// 登录态与新版共用同一 localStorage 键，两边互通。
+$personalCenter = function () {
+    return view('personal-center', [
+        'title' => admin_setting('app_name', 'BestHubs'),
+        'version' => app(UpdateService::class)->getCurrentVersion(),
+    ]);
+};
+foreach (['dashboard', 'center', 'login', 'register', 'plan', 'order', 'node', 'traffic', 'invite', 'knowledge', 'ticket', 'profile', 'recharge', 'balance', 'ai'] as $path) {
+    Route::get('/' . $path, $personalCenter);
+    Route::get('/' . $path . '/{any}', $personalCenter)->where('any', '.*');
 }
+Route::get('/dashboard-legacy', $dashboard);
+Route::get('/dashboard-legacy/{any}', $dashboard)->where('any', '.*');
+Route::get('/forgetpassword', $dashboard);
 
 //TODO:: 兼容
 Route::get('/' . admin_setting('secure_path', admin_setting('frontend_admin_path', hash('crc32b', config('app.key')))), function () {

@@ -2,7 +2,7 @@
 window.routerBase = 'http://127.0.0.1:8000/'
 window.settings = {
   // 站点名称
-  title: 'shtong',
+  title: 'BestHubs',
   // 站点描述
   description: 'BestHubs',
   assets_path: '/assets',
