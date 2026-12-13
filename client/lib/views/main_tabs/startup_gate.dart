@@ -11,10 +11,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'stats_logic.dart';
 
-/// Cold-start routing: no local login -> register/login window; logged in
-/// without a usable plan -> shop window. The page the user was headed to
-/// stays underneath, so finishing either flow returns to that intent.
-/// A failed account sync never triggers a jump.
+/// Cold-start routing: no local login -> register/login window; logged
+/// in always lands on home, whatever the balance or trial state
+/// (section 16). The startup account sync also refreshes the model
+/// board and prices in the background (sections 4.3, 7).
 class StartupGate extends ConsumerStatefulWidget {
   const StartupGate({super.key, required this.child});
 
@@ -95,14 +95,8 @@ class _StartupGateState extends ConsumerState<StartupGate> {
           : const XboardPlansView(),
     );
     _open = false;
-    if (!mounted) return;
-    // After login, continue to the plan check; after a purchase the shop
-    // closes onto the original page, which is already underneath.
-    final state = ref.read(xboardProvider);
-    if (gate == StartupGateKind.login && state.authed) {
-      _handled = false;
-      await _check();
-    }
+    // After login the auth view has already routed to the home tab;
+    // nothing else intercepts, whatever the balance or trial state.
   }
 
   @override

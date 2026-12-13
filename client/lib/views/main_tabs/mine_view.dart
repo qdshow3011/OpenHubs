@@ -1,7 +1,12 @@
 import 'dart:async';
 
 import 'package:shtong/common/common.dart';
+import 'package:shtong/features/quick_connect/help_view.dart';
+import 'package:shtong/features/xboard/balance_view.dart';
+import 'package:shtong/features/xboard/invite_view.dart';
 import 'package:shtong/features/xboard/models.dart';
+import 'package:shtong/features/xboard/orders_view.dart';
+import 'package:shtong/views/about.dart';
 import 'package:shtong/features/xboard/plans_view.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/view.dart';
@@ -62,6 +67,9 @@ class _MineViewState extends ConsumerState<MineView> {
                       '${l10n.configVpnTraffic} '
                           '${formatBytes(subscribe.upload + subscribe.download)}'
                           ' / ${formatBytes(subscribe.transferEnable)}',
+                    if (state.aiLocked) '免费试用中 · 充值后开通 AI',
+                    if (state.balanceCents != null)
+                      '余额 ${formatCents(state.balanceCents!)}',
                   ].join(' · '),
                 ),
               ),
@@ -82,8 +90,46 @@ class _MineViewState extends ConsumerState<MineView> {
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.addCircle),
+                title: Text('余额充值'),
+                subtitle: Text(
+                  state.balanceCents == null
+                      ? '充值到账后 VPN 与 AI 全部开通'
+                      : '当前余额 ${formatCents(state.balanceCents!)}',
+                ),
+                widget: const XboardBalanceView(),
+              ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.exchanges),
+                title: const Text('账单'),
+                subtitle: const Text('订单、充值与消费记录'),
+                widget: const XboardOrdersView(),
+              ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.link),
+                title: Text(l10n.xboardInvite),
+                subtitle: const Text('邀请好友，首充达标得奖励'),
+                widget: const XboardInviteView(),
+              ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.info),
+                title: Text(l10n.announcements),
+                widget: const HelpView(),
+              ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.addCircle),
                 title: Text(l10n.aiChatGoShop),
                 widget: const XboardPlansView(),
+              ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.info),
+                title: const Text('帮助'),
+                subtitle: const Text('使用手册、公告与诊断'),
+                widget: const HelpView(),
+              ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.info),
+                title: Text(l10n.about),
+                widget: const AboutView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.tools),

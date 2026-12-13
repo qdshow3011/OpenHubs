@@ -309,10 +309,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sendFromPhonePermissionDenied =>
-      'Pour recevoir un lien depuis le téléphone, 四海通 a besoin de l\'autorisation Appareils à proximité, qui lui donne accès au réseau local. Activez-la dans les paramètres de l\'application.';
+      'Pour recevoir un lien depuis le téléphone, BestHubs a besoin de l\'autorisation Appareils à proximité, qui lui donne accès au réseau local. Activez-la dans les paramètres de l\'application.';
 
   @override
-  String get sendFromPhonePageTitle => 'Envoyer un lien à 四海通';
+  String get sendFromPhonePageTitle => 'Envoyer un lien à BestHubs';
 
   @override
   String get sendFromPhonePageHint =>
@@ -331,7 +331,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get shareQrcodeTip =>
-      'Scannez avec 四海通 sur un autre appareil pour importer ce profil.';
+      'Scannez avec BestHubs sur un autre appareil pour importer ce profil.';
 
   @override
   String get qrcodeTooLongTip =>
@@ -1197,7 +1197,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get disclaimerDesc =>
-      'Avant d\'utiliser 四海通 (« le Logiciel »), lisez attentivement cette déclaration et assurez-vous de bien la comprendre. Appuyer sur « Accepter » signifie que vous avez lu et compris ce qui suit. Si vous ne souhaitez pas continuer, appuyez sur « Quitter ».';
+      'Avant d\'utiliser BestHubs (« le Logiciel »), lisez attentivement cette déclaration et assurez-vous de bien la comprendre. Appuyer sur « Accepter » signifie que vous avez lu et compris ce qui suit. Si vous ne souhaitez pas continuer, appuyez sur « Quitter ».';
 
   @override
   String get disclaimerSoftwareTitle => 'Nature du logiciel';
@@ -2192,7 +2192,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get helperCorruptTip =>
-      'Service Helper indisponible ; le mode TUN ne peut pas être activé. Réinstallez 四海通 pour le rétablir.';
+      'Service Helper indisponible ; le mode TUN ne peut pas être activé. Réinstallez BestHubs pour le rétablir.';
 
   @override
   String get tunAuthorizationFailed =>
@@ -2203,12 +2203,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows a refusé d’exécuter 四海通Core.exe (erreur $code). Une stratégie de contrôle des applications, telle que Smart App Control ou AppLocker, bloque les programmes non signés ; autorisez 四海通 dans cette stratégie ou désactivez-la, puis réessayez.';
+    return 'Windows a refusé d’exécuter BestHubsCore.exe (erreur $code). Une stratégie de contrôle des applications, telle que Smart App Control ou AppLocker, bloque les programmes non signés ; autorisez BestHubs dans cette stratégie ou désactivez-la, puis réessayez.';
   }
 
   @override
   String get coreBlockedBySmartAppControlTip =>
-      'Windows Smart App Control a bloqué 四海通Core.exe car il n’est pas signé. Ouvrez Sécurité Windows → Contrôle des applications et du navigateur → Paramètres de Smart App Control, choisissez Désactivé, puis relancez 四海通. Smart App Control ne peut pas être réactivé sans réinstaller Windows.';
+      'Windows Smart App Control a bloqué BestHubsCore.exe car il n’est pas signé. Ouvrez Sécurité Windows → Contrôle des applications et du navigateur → Paramètres de Smart App Control, choisissez Désactivé, puis relancez BestHubs. Smart App Control ne peut pas être réactivé sans réinstaller Windows.';
 
   @override
   String get hideFromList => 'Masquer de la liste';
@@ -3057,7 +3057,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get initFailedTip =>
-      '四海通 a rencontré une erreur au démarrage et ne peut pas continuer. Copiez les détails pour signaler le problème. Si cela se reproduit, effacer les données permet généralement de relancer l’app.';
+      'BestHubs a rencontré une erreur au démarrage et ne peut pas continuer. Copiez les détails pour signaler le problème. Si cela se reproduit, effacer les données permet généralement de relancer l’app.';
 
   @override
   String get errorDetails => 'Détails de l’erreur';
@@ -3687,7 +3687,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmEnableTip =>
-      '四海通 pourra lire tout ce qui est envoyé aux hôtes déchiffrés, cookies et mots de passe compris. N’activez cette option que pour les hôtes à réécrire.';
+      'BestHubs pourra lire tout ce qui est envoyé aux hôtes déchiffrés, cookies et mots de passe compris. N’activez cette option que pour les hôtes à réécrire.';
 
   @override
   String get generateCertificate => 'Générer le certificat';
@@ -3697,7 +3697,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get regenerateCertificateTip =>
-      'Le nouveau certificat remplace l’actuel, que 四海通 retire des racines de confiance de cet appareil quand il le peut. Chaque autre appareil qui fait confiance à l’actuel doit installer le nouveau.';
+      'Le nouveau certificat remplace l’actuel, que BestHubs retire des racines de confiance de cet appareil quand il le peut. Chaque autre appareil qui fait confiance à l’actuel doit installer le nouveau.';
 
   @override
   String get exportCertificate => 'Exporter le certificat';
@@ -3786,7 +3786,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmInstallSystemCaTip =>
-      'Root a été détecté : le certificat sera ajouté aux certificats de confiance du système sous forme de module Magisk, KernelSU ou APatch « 四海通 MITM CA ». Toutes les applications de l’appareil lui feront alors confiance, et quiconque détient sa clé privée pourra déchiffrer le trafic HTTPS de l’appareil. Pour annuler, régénérez le certificat ou supprimez le module dans le gestionnaire root, puis redémarrez. Si root est refusé, il sera installé comme certificat utilisateur.';
+      'Root a été détecté : le certificat sera ajouté aux certificats de confiance du système sous forme de module Magisk, KernelSU ou APatch « BestHubs MITM CA ». Toutes les applications de l’appareil lui feront alors confiance, et quiconque détient sa clé privée pourra déchiffrer le trafic HTTPS de l’appareil. Pour annuler, régénérez le certificat ou supprimez le module dans le gestionnaire root, puis redémarrez. Si root est refusé, il sera installé comme certificat utilisateur.';
 
   @override
   String get mitmInstallUserCaTip =>
@@ -3812,7 +3812,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String mitmOldSystemCertificateLeftTip(Object name) {
-    return 'L’ancien certificat, $name, figure toujours parmi les certificats de confiance du système. Autorisez l’accès root à 四海通 dans votre gestionnaire root puis régénérez-le, ou supprimez-y le module « 四海通 MITM CA » et redémarrez.';
+    return 'L’ancien certificat, $name, figure toujours parmi les certificats de confiance du système. Autorisez l’accès root à BestHubs dans votre gestionnaire root puis régénérez-le, ou supprimez-y le module « BestHubs MITM CA » et redémarrez.';
   }
 
   @override
@@ -3838,14 +3838,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      'Le module root « 四海通 MITM CA » a ajouté le certificat au système. Autorisez l’accès root à 四海通 dans votre gestionnaire root puis réessayez, ou supprimez-y le module et redémarrez.';
+      'Le module root « BestHubs MITM CA » a ajouté le certificat au système. Autorisez l’accès root à BestHubs dans votre gestionnaire root puis réessayez, ou supprimez-y le module et redémarrez.';
 
   @override
   String get mitmDecryptHost => 'Déchiffrer cet hôte';
 
   @override
   String mitmDecryptHostTip(Object host) {
-    return 'Ajouter $host à la liste des noms d’hôte ? 四海通 pourra lire ce qui lui est envoyé, cookies et mots de passe compris.';
+    return 'Ajouter $host à la liste des noms d’hôte ? BestHubs pourra lire ce qui lui est envoyé, cookies et mots de passe compris.';
   }
 
   @override
@@ -3994,7 +3994,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmSkipDeviceRule =>
-      'Cette règle a besoin d’informations sur l’appareil ou le réseau que 四海通 ne peut pas lire';
+      'Cette règle a besoin d’informations sur l’appareil ou le réseau que BestHubs ne peut pas lire';
 
   @override
   String get mitmSkipRequirement =>
@@ -4002,7 +4002,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmSkipManagedCa =>
-      '四海通 gère le certificat de l’AC ; un module ne peut pas le modifier';
+      'BestHubs gère le certificat de l’AC ; un module ne peut pas le modifier';
 
   @override
   String get mitmSkipProxies =>
@@ -4010,11 +4010,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmSkipAppOnly =>
-      'Fonction propre à l’app d’origine, sans équivalent dans 四海通';
+      'Fonction propre à l’app d’origine, sans équivalent dans BestHubs';
 
   @override
   String get mitmSkipReflect =>
-      '四海通 ne peut pas renvoyer les paquets à leur expéditeur';
+      'BestHubs ne peut pas renvoyer les paquets à leur expéditeur';
 
   @override
   String get mitmSkipConditional =>
@@ -4179,7 +4179,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get updateRestartTip =>
-      '四海通 se ferme pour installer la mise à jour et se rouvre une fois terminée.';
+      'BestHubs se ferme pour installer la mise à jour et se rouvre une fois terminée.';
 
   @override
   String get updateDownloadFailed =>

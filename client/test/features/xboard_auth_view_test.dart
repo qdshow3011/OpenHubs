@@ -33,12 +33,13 @@ class _FakeXboard extends Xboard {
   }
 
   @override
-  Future<void> register(
+  Future<bool> register(
     String email,
     String password, {
     String? inviteCode,
   }) async {
     registeredEmail = email;
+    return false;
   }
 }
 

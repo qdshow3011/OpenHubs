@@ -400,15 +400,19 @@ class CatalogNode {
   final bool selected;
 
   bool get inSubscription => groupName != null;
-  bool get usable => inSubscription && !maintenance && online != false;
+
+  /// Online is a ranking signal only: upstream nodes have no agent
+  /// reporting it, so a false/absent flag must not make every node
+  /// ineligible (the one-click pick then reports no eligible node).
+  bool get usable => inSubscription && !maintenance;
 }
 
 const _regionKeywords = <String, List<String>>{
   '香港': ['香港', 'hong kong', 'hongkong', 'hk'],
   '澳门': ['澳门', '澳門', 'macao', 'macau', 'mo'],
-  '台湾': ['台湾', '台灣', 'taiwan', 'taipei', '台北', 'tw'],
-  '日本': ['日本', 'japan', 'tokyo', '东京', 'osaka', '大阪', 'jp'],
-  '新加坡': ['新加坡', 'singapore', 'sg'],
+  '台湾': ['台湾', '台灣', 'taiwan', 'taipei', '台北', '高雄', '台中', 'tw'],
+  '日本': ['日本', 'japan', 'tokyo', '东京', '東京', 'osaka', '大阪', '名古屋', '福冈', 'jp'],
+  '新加坡': ['新加坡', 'singapore', '狮城', 'sg'],
   '美国': [
     '美国',
     'united states',
@@ -425,16 +429,45 @@ const _regionKeywords = <String, List<String>>{
     '硅谷',
     'new york',
     '纽约',
+    '芝加哥',
+    'chicago',
+    '凤凰城',
+    '丹佛',
+    '迈阿密',
+    '波士顿',
+    '华盛顿',
+    '休斯顿',
+    '亚特兰大',
     'us',
   ],
-  '韩国': ['韩国', 'korea', 'seoul', '首尔', 'kr'],
-  '英国': ['英国', 'united kingdom', 'london', '伦敦', 'uk', 'gb'],
-  '德国': ['德国', 'germany', 'frankfurt', '法兰克福', 'de'],
-  '法国': ['法国', 'france', 'paris', '巴黎', 'fr'],
+  '韩国': ['韩国', '韓國', 'korea', 'seoul', '首尔', '首爾', '釜山', 'kr'],
+  '英国': [
+    '英国',
+    '英國',
+    'united kingdom',
+    'london',
+    '伦敦',
+    '倫敦',
+    '曼彻斯特',
+    'uk',
+    'gb',
+  ],
+  '德国': ['德国', '德國', 'germany', 'frankfurt', '法兰克福', '柏林', '慕尼黑', 'de'],
+  '法国': ['法国', '法國', 'france', 'paris', '巴黎', '马赛', 'fr'],
   '荷兰': ['荷兰', 'netherlands', 'amsterdam', '阿姆斯特丹', 'nl'],
-  '澳大利亚': ['澳大利亚', 'australia', 'sydney', '悉尼', 'au'],
-  '加拿大': ['加拿大', 'canada', 'toronto', '多伦多', 'ca'],
-  '印度': ['印度', 'india', 'mumbai', '孟买', 'in'],
+  '澳大利亚': [
+    '澳大利亚',
+    '澳大利亞',
+    'australia',
+    'sydney',
+    '悉尼',
+    '墨尔本',
+    '布里斯班',
+    '珀斯',
+    'au',
+  ],
+  '加拿大': ['加拿大', 'canada', 'toronto', '多伦多', '温哥华', '蒙特利尔', 'ca'],
+  '印度': ['印度', 'india', 'mumbai', '孟买', '德里', '班加罗尔', 'in'],
   '泰国': ['泰国', 'thailand', 'bangkok', '曼谷', 'th'],
   '越南': ['越南', 'vietnam', 'vn'],
   '菲律宾': ['菲律宾', 'philippines', 'manila', '马尼拉', 'ph'],
@@ -444,11 +477,91 @@ const _regionKeywords = <String, List<String>>{
   '土耳其': ['土耳其', 'turkey', 'istanbul', '伊斯坦布尔', 'tr'],
   '巴西': ['巴西', 'brazil', 'br'],
   '阿联酋': ['阿联酋', 'dubai', '迪拜', 'ae'],
-  '中国': ['中国', 'china', 'cn'],
+  '瑞士': ['瑞士', 'switzerland', 'zurich', '苏黎世', 'ch'],
+  '瑞典': ['瑞典', 'sweden', 'stockholm', '斯德哥尔摩', 'se'],
+  '西班牙': ['西班牙', 'spain', 'madrid', '马德里', 'es'],
+  '意大利': ['意大利', 'italy', 'milan', '米兰', 'it'],
+  '新西兰': ['新西兰', 'new zealand', 'auckland', '奥克兰', 'nz'],
+  '中国': ['中国', '中國', 'china', '大陆', '大陸', '内地', 'cn'],
 };
 
 /// Region from the panel field first, then tags, then the node name.
 /// Short codes only match as whole tokens so "AUS" never reads as US.
+const _flagRegionLabels = <String, String>{
+  'HK': '香港',
+  'MO': '澳门',
+  'TW': '台湾',
+  'JP': '日本',
+  'KR': '韩国',
+  'SG': '新加坡',
+  'US': '美国',
+  'CA': '加拿大',
+  'GB': '英国',
+  'DE': '德国',
+  'FR': '法国',
+  'NL': '荷兰',
+  'AU': '澳大利亚',
+  'IN': '印度',
+  'TH': '泰国',
+  'VN': '越南',
+  'PH': '菲律宾',
+  'MY': '马来西亚',
+  'ID': '印度尼西亚',
+  'RU': '俄罗斯',
+  'TR': '土耳其',
+  'BR': '巴西',
+  'AE': '阿联酋',
+  'CN': '中国',
+  'CH': '瑞士',
+  'SE': '瑞典',
+  'NO': '挪威',
+  'DK': '丹麦',
+  'FI': '芬兰',
+  'ES': '西班牙',
+  'IT': '意大利',
+  'PT': '葡萄牙',
+  'PL': '波兰',
+  'CZ': '捷克',
+  'AT': '奥地利',
+  'BE': '比利时',
+  'IE': '爱尔兰',
+  'NZ': '新西兰',
+  'ZA': '南非',
+  'MX': '墨西哥',
+  'AR': '阿根廷',
+  'CL': '智利',
+  'CO': '哥伦比亚',
+  'IL': '以色列',
+  'SA': '沙特',
+  'QA': '卡塔尔',
+  'PK': '巴基斯坦',
+  'BD': '孟加拉',
+  'KH': '柬埔寨',
+  'MM': '缅甸',
+  'LA': '老挝',
+  'MN': '蒙古',
+  'KZ': '哈萨克斯坦',
+  'UA': '乌克兰',
+  'RO': '罗马尼亚',
+  'HU': '匈牙利',
+  'GR': '希腊',
+  'EG': '埃及',
+  'NG': '尼日利亚',
+  'KE': '肯尼亚',
+};
+
+String? flagRegionCodeOf(String value) {
+  final letters = <int>[];
+  for (final rune in value.runes) {
+    if (rune >= 0x1F1E6 && rune <= 0x1F1FF) letters.add(rune);
+  }
+  if (letters.length < 2) return null;
+  return String.fromCharCodes([
+    0x41 + letters[0] - 0x1F1E6,
+    0x41 + letters[1] - 0x1F1E6,
+  ]);
+}
+
 String regionOfNode({
   String region = '',
   List<String> tags = const [],
@@ -456,6 +569,10 @@ String regionOfNode({
 }) {
   if (region.trim().isNotEmpty) return region.trim();
   final haystacks = [...tags, name];
+  for (final haystack in haystacks) {
+    final flag = flagRegionCodeOf(haystack);
+    if (flag != null) return _flagRegionLabels[flag] ?? flag;
+  }
   for (final entry in _regionKeywords.entries) {
     for (final keyword in entry.value) {
       for (final haystack in haystacks) {

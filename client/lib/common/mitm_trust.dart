@@ -16,7 +16,7 @@ import 'package:path/path.dart';
 /// The name of the leaf the Core signs for a trust store to verify.
 const mitmCheckHost = 'mitm-check.shtong.invalid';
 
-const mitmCertificateFileName = '四海通 CA.crt';
+const mitmCertificateFileName = 'BestHubs CA.crt';
 
 /// Named by the CA, so that a renewed one saved beside it is told apart.
 String mitmSavedFileName(MitmCertificate ca) => '${ca.subject}.crt';
@@ -369,7 +369,12 @@ class LinuxMitmTrustStore implements MitmTrustStore {
   final Future<String?> Function(String path) readFile;
   final Future<List<String>> Function(String path) listDirectory;
 
-  static const nickname = '四海通 MITM CA';
+  static const nickname = 'BestHubs MITM CA';
+
+  /// Pre-rename nickname; still recognised so an old install can be
+  /// checked and removed after the rename.
+  static const legacyNickname = '四海通 MITM CA';
+  static const nicknames = [nickname, legacyNickname];
 
   /// Where Go's crypto/x509 looks, which covers what most programs read.
   static const bundles = [
@@ -529,19 +534,22 @@ fi
     String database,
     MitmCertificate ca,
   ) async {
-    final result = await run(certutil, [
-      '-d',
-      'sql:$database',
-      '-L',
-      '-n',
-      nickname,
-      '-a',
-    ]);
-    if (result.exitCode != 0) {
-      return false;
+    for (final name in nicknames) {
+      final result = await run(certutil, [
+        '-d',
+        'sql:$database',
+        '-L',
+        '-n',
+        name,
+        '-a',
+      ]);
+      if (result.exitCode != 0) continue;
+      final listed = '${result.stdout}'.replaceAll(RegExp(r'\s'), '');
+      if (listed.contains(base64.encode(mitmCertificateDer(ca)))) {
+        return true;
+      }
     }
-    final listed = '${result.stdout}'.replaceAll(RegExp(r'\s'), '');
-    return listed.contains(base64.encode(mitmCertificateDer(ca)));
+    return false;
   }
 
   /// A CA for TLS needs `C` in the SSL field of the trust `certutil -L` lists.
@@ -552,11 +560,11 @@ fi
     }
     final flags = RegExp(r'^\s+([A-Za-z]*),[A-Za-z]*,[A-Za-z]*\s*$');
     for (final line in LineSplitter.split('${result.stdout}')) {
-      if (!line.startsWith(nickname)) {
-        continue;
-      }
-      if (flags.firstMatch(line.substring(nickname.length)) case final match?) {
-        return match.group(1)!.contains('C');
+      for (final name in nicknames) {
+        if (!line.startsWith(name)) continue;
+        if (flags.firstMatch(line.substring(name.length)) case final match?) {
+          return match.group(1)!.contains('C');
+        }
       }
     }
     return false;
@@ -615,7 +623,9 @@ fi
         return;
       }
       for (final database in databases.keys) {
-        await run(certutil, ['-d', 'sql:$database', '-D', '-n', nickname]);
+        for (final name in nicknames) {
+          await run(certutil, ['-d', 'sql:$database', '-D', '-n', name]);
+        }
         await _runChecked(run, certutil, [
           '-d',
           'sql:$database',
@@ -654,7 +664,9 @@ fi
         continue;
       }
       // `certutil -D` also fails on an absent nickname, so the listing decides.
-      await run(certutil, ['-d', 'sql:$database', '-D', '-n', nickname]);
+      for (final name in nicknames) {
+        await run(certutil, ['-d', 'sql:$database', '-D', '-n', name]);
+      }
       if (await _inDatabase(certutil, database, ca)) {
         removed = false;
       }

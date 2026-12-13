@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:collection/collection.dart';
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
@@ -69,6 +71,16 @@ class XboardState {
   final DateTime? lastSyncAt;
   final bool busy;
   final bool initialized;
+
+  XboardTrialInfo? get trial => bootstrap?.trial ?? userInfo?.trial;
+
+  /// Trial users get VPN only; AI stays locked until recharge.
+  bool get aiLocked => trial?.active == true && !trial!.expired;
+
+  int? get balanceCents =>
+      balanceInfo?.balance ?? userInfo?.balance ?? bootstrap?.balanceCents;
+
+  XboardPricing? get pricing => aiOverview?.pricing ?? bootstrap?.pricing;
 
   XboardState copyWith({
     String? baseUrl,
@@ -177,11 +189,24 @@ class Xboard extends _$Xboard {
     final baseUrl = savedBaseUrl.isEmpty ? defaultPanelBaseUrl : savedBaseUrl;
     final email = await preferences.getXboardEmail() ?? '';
     _authData = await preferences.getXboardAuthData();
+    XboardAiOverview? cachedOverview;
+    try {
+      final cached = await preferences.getAiOverviewCache();
+      if (cached != null && cached.isNotEmpty) {
+        final decoded = jsonDecode(cached);
+        if (decoded is Map<String, Object?>) {
+          cachedOverview = XboardAiOverview.fromJson(decoded);
+        }
+      }
+    } catch (_) {
+      cachedOverview = null;
+    }
     state = state.copyWith(
       baseUrl: baseUrl,
       email: email,
       authed: _authData != null && _authData!.isNotEmpty,
       initialized: true,
+      aiOverview: cachedOverview,
     );
     if (state.authed) {
       await syncAccount().catchError((Object _) {});
@@ -217,16 +242,30 @@ class Xboard extends _$Xboard {
     await syncAccount().catchError((Object _) {});
   }
 
-  Future<void> register(
+  /// Returns true when an invite code was supplied but rejected and
+  /// registration went through without it (invite codes are optional
+  /// and must never block registration).
+  Future<bool> register(
     String email,
     String password, {
     String? inviteCode,
   }) async {
-    final result = await _guarded(
-      () => _api().register(email, password, inviteCode: inviteCode),
-    );
+    var inviteDropped = false;
+    ({String token, String authData, bool isAdmin}) result;
+    try {
+      result = await _guarded(
+        () => _api().register(email, password, inviteCode: inviteCode),
+      );
+    } catch (error) {
+      final code = inviteCode?.trim() ?? '';
+      final mentionsInvite = error.toString().toLowerCase().contains('invite');
+      if (code.isEmpty || !mentionsInvite) rethrow;
+      inviteDropped = true;
+      result = await _guarded(() => _api().register(email, password));
+    }
     await _saveSession(email, result.token, result.authData);
     await syncAccount().catchError((Object _) {});
+    return inviteDropped;
   }
 
   Future<void> forgetPassword(
@@ -525,9 +564,14 @@ class Xboard extends _$Xboard {
     );
   }
 
+  /// Startup board/price sync: refreshes the model board and prices in
+  /// the background and caches the payload; a failure keeps the cache.
   Future<void> refreshAiOverview() async {
-    final overview = await _guarded(() => _api().aiOverview());
-    state = state.copyWith(aiOverview: overview);
+    final raw = await _guarded(() => _api().aiOverviewRaw());
+    state = state.copyWith(aiOverview: XboardAiOverview.fromJson(raw));
+    try {
+      await Preferences().saveAiOverviewCache(jsonEncode(raw));
+    } catch (_) {}
   }
 
   Future<XboardAiCreatedKey> createAiKey({
