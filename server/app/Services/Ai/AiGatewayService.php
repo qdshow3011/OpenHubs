@@ -111,7 +111,12 @@ class AiGatewayService
     /**
      * @throws AiQuotaException
      */
-    public function handle(string $endpoint, array $payload, User $user, ?AiKey $key, array $extraHeaders = []): JsonResponse|StreamedResponse
+    /**
+     * $options: reserve_extra_cents 额外预留（如联网搜索插件费）、
+     * flat_fee_cents 上游未实报 usage.cost 时的固定结算费、
+     * endpoint_label 用量记录的 endpoint 标注（如 chat+web_search）。
+     */
+    public function handle(string $endpoint, array $payload, User $user, ?AiKey $key, array $extraHeaders = [], array $options = []): JsonResponse|StreamedResponse
     {
         $requested = (string) ($payload['model'] ?? '');
         if ($requested === '') {
@@ -125,8 +130,9 @@ class AiGatewayService
             $payload['stream_options'] = array_merge($payload['stream_options'] ?? [], ['include_usage' => true]);
         }
 
-        $reserveCents = $this->entitlements->estimateReserveCents($model, $endpoint, $payload);
-        $usage = $this->entitlements->reserve($user, $key, $model->model_id, $endpoint, $reserveCents);
+        $reserveCents = $this->entitlements->estimateReserveCents($model, $endpoint, $payload)
+            + (int) ($options['reserve_extra_cents'] ?? 0);
+        $usage = $this->entitlements->reserve($user, $key, $model->model_id, $options['endpoint_label'] ?? $endpoint, $reserveCents);
 
         // 上游解析：模型所属渠道 / 默认渠道 / 环境变量密钥；无可用密钥 503
         $upstream = $this->upstreamCandidates($model);
@@ -157,11 +163,11 @@ class AiGatewayService
         }
 
         if ($stream) {
-            return $this->streamResponse($response, $usage, $model);
+            return $this->streamResponse($response, $usage, $model, (int) ($options['flat_fee_cents'] ?? 0));
         }
 
         $body = $response->json() ?? [];
-        [$tokens, $costCents] = $this->parseUsage(is_array($body) ? $body : [], $model);
+        [$tokens, $costCents] = $this->parseUsage(is_array($body) ? $body : [], $model, (int) ($options['flat_fee_cents'] ?? 0));
         $this->entitlements->settle($usage, $costCents, $tokens, $body['id'] ?? null);
         return response()->json($body, $response->status());
     }
@@ -219,11 +225,11 @@ class AiGatewayService
     }
 
     /** 流式转发：上游已在 handle() 内按序试密钥并成功，此处只消费响应流并结算 */
-    private function streamResponse(HttpResponse $response, $usage, AiModel $model): StreamedResponse|JsonResponse
+    private function streamResponse(HttpResponse $response, $usage, AiModel $model, int $flatFeeCents = 0): StreamedResponse|JsonResponse
     {
         $psrBody = $response->toPsrResponse()->getBody();
         $entitlements = $this->entitlements;
-        return response()->stream(function () use ($psrBody, $usage, $model, $entitlements) {
+        return response()->stream(function () use ($psrBody, $usage, $model, $entitlements, $flatFeeCents) {
             $buffer = '';
             try {
                 while (!$psrBody->eof()) {
@@ -244,7 +250,7 @@ class AiGatewayService
                 $entitlements->release($usage, 'failed');
                 return;
             }
-            [$tokens, $costCents, $requestId] = $this->parseStreamUsage($buffer, $model);
+            [$tokens, $costCents, $requestId] = $this->parseStreamUsage($buffer, $model, $flatFeeCents);
             $entitlements->settle($usage, $costCents, $tokens, $requestId);
         }, 200, [
             'Content-Type' => 'text/event-stream',
@@ -254,14 +260,14 @@ class AiGatewayService
     }
 
     /** @return array{0: array, 1: int} [tokens, cost_cents] */
-    public function parseUsage(array $body, AiModel $model): array
+    public function parseUsage(array $body, ?AiModel $model, int $flatFeeCents = 0): array
     {
         $usage = $body['usage'] ?? ($body['response']['usage'] ?? ($body['message']['usage'] ?? []));
-        return $this->usageToCost(is_array($usage) ? $usage : [], $model);
+        return $this->usageToCost(is_array($usage) ? $usage : [], $model, $flatFeeCents);
     }
 
     /** @return array{0: array, 1: int, 2: ?string} */
-    public function parseStreamUsage(string $buffer, AiModel $model): array
+    public function parseStreamUsage(string $buffer, AiModel $model, int $flatFeeCents = 0): array
     {
         $merged = [];
         $requestId = null;
@@ -290,12 +296,12 @@ class AiGatewayService
                 }
             }
         }
-        [$tokens, $costCents] = $this->usageToCost($merged, $model);
+        [$tokens, $costCents] = $this->usageToCost($merged, $model, $flatFeeCents);
         return [$tokens, $costCents, $requestId];
     }
 
     /** @return array{0: array, 1: int} */
-    private function usageToCost(array $usage, AiModel $model): array
+    private function usageToCost(array $usage, ?AiModel $model, int $flatFeeCents = 0): array
     {
         $tokens = [
             'prompt_tokens' => (int) ($usage['prompt_tokens'] ?? $usage['input_tokens'] ?? 0),
@@ -311,13 +317,110 @@ class AiGatewayService
             $credits = (float) $usage['cost'];
         } else {
             // 按 token 单价自算：输入/输出单价各乘本模型倍率（默认 1.0）
-            $credits = $tokens['prompt_tokens'] * (float) ($model->prompt_price ?? 0) * (float) ($model->prompt_multiplier ?? 1)
-                + $tokens['completion_tokens'] * (float) ($model->completion_price ?? 0) * (float) ($model->completion_multiplier ?? 1);
+            $credits = $tokens['prompt_tokens'] * (float) ($model?->prompt_price ?? 0) * (float) ($model?->prompt_multiplier ?? 1)
+                + $tokens['completion_tokens'] * (float) ($model?->completion_price ?? 0) * (float) ($model?->completion_multiplier ?? 1);
         }
         $cents = (int) ceil($credits * (float) config('ai.cny_per_credit', 7.60) * 100);
+        if (!isset($usage['cost']) && $flatFeeCents > 0) {
+            // 上游未实报成本：工具固定费兜底（如联网搜索/图片生成）
+            $cents += $flatFeeCents;
+        }
         if ($cents <= 0 && ($tokens['prompt_tokens'] > 0 || $tokens['completion_tokens'] > 0)) {
             $cents = 1;
         }
         return [$tokens, max(0, $cents)];
+    }
+
+    /**
+     * 图片生成（v0.2.0 阶段2）：OpenRouter chat/completions +
+     * modalities=[image,text]，图片在 choices[0].message.images[]。
+     * 计费走同一额度账本：预留 image_reserve_cents，结算上游
+     * usage.cost 实报优先，无实报按 image_price_cents 固定价。
+     *
+     * @return array{images: string[], text: string, model: string, cost_cents: int}
+     * @throws AiQuotaException
+     */
+    public function handleImage(User $user, string $prompt, ?string $modelId = null): array
+    {
+        if (!config('ai.image_generation_enabled', true)) {
+            throw new AiQuotaException('图片生成已关闭', 403, 'image_generation_disabled');
+        }
+        $modelId = $modelId ?: (string) config('ai.image_model', 'google/gemini-2.5-flash-image');
+        // 图片模型可能不在对话目录中；目录里有则用其渠道，否则默认渠道
+        $model = AiModel::where('model_id', $modelId)->where('enabled', true)->first();
+        $reserveCents = (int) config('ai.image_reserve_cents', 80);
+        $usage = $this->entitlements->reserve($user, null, $modelId, 'image_generation', $reserveCents);
+        $upstream = $this->upstreamCandidates($model);
+        if ($upstream['keys'] === []) {
+            $this->entitlements->release($usage, 'failed');
+            throw new AiQuotaException('AI 服务尚未配置上游密钥', 503, 'ai_not_configured');
+        }
+        $payload = [
+            'model' => $modelId,
+            'messages' => [['role' => 'user', 'content' => $prompt]],
+            'modalities' => ['image', 'text'],
+        ];
+        try {
+            $response = $this->attemptUpstream(
+                rtrim($upstream['base_url'], '/') . '/chat/completions',
+                $payload,
+                $upstream['keys'],
+                ['Content-Type' => 'application/json', 'X-Title' => 'BestHubs'],
+                false
+            );
+        } catch (\Throwable $e) {
+            $this->entitlements->release($usage, 'failed');
+            throw new AiQuotaException('AI 上游请求失败', 502, 'upstream_error');
+        }
+        if (!$response->successful()) {
+            $this->entitlements->release($usage, 'failed');
+            $body = $response->json();
+            $message = is_array($body) ? ($body['error']['message'] ?? 'AI 上游错误') : 'AI 上游错误';
+            throw new AiQuotaException((string) $message, $response->status(), 'upstream_error');
+        }
+        $body = $response->json() ?? [];
+        $images = self::extractImages(is_array($body) ? $body : []);
+        if ($images === []) {
+            $this->entitlements->release($usage, 'failed');
+            throw new AiQuotaException('图片生成未返回图片，请换个描述重试', 502, 'image_empty');
+        }
+        [$tokens, $costCents] = $this->parseUsage(
+            is_array($body) ? $body : [],
+            $model,
+            (int) config('ai.image_price_cents', 35)
+        );
+        $this->entitlements->settle($usage, $costCents, $tokens, $body['id'] ?? null);
+        $text = $body['choices'][0]['message']['content'] ?? '';
+        return [
+            'images' => $images,
+            'text' => is_string($text) ? $text : '',
+            'model' => $modelId,
+            'cost_cents' => $costCents,
+        ];
+    }
+
+    /** 从 OpenRouter 图片响应提取图片 data URI / URL 列表 */
+    public static function extractImages(array $body): array
+    {
+        $images = [];
+        $message = $body['choices'][0]['message'] ?? null;
+        if (is_array($message)) {
+            foreach (($message['images'] ?? []) as $image) {
+                $url = is_array($image) ? ($image['image_url']['url'] ?? $image['url'] ?? null) : null;
+                if (is_string($url) && $url !== '') {
+                    $images[] = $url;
+                }
+            }
+            // 部分模型把图片放在 content 数组的 image_url 部件里
+            if ($images === [] && is_array($message['content'] ?? null)) {
+                foreach ($message['content'] as $part) {
+                    $url = is_array($part) ? ($part['image_url']['url'] ?? null) : null;
+                    if (is_string($url) && $url !== '') {
+                        $images[] = $url;
+                    }
+                }
+            }
+        }
+        return $images;
     }
 }

@@ -15,20 +15,29 @@ import 'ai_common.dart';
 import 'models.dart';
 import 'state.dart';
 
-/// Model setup tab: seven-company featured cards with the three setup
+/// Which slice of the model page to render: [all] is the config page's
+/// AI模型配置 (trial + access together), [trial] is the AI settings
+/// 模型试用 group, [access] is the 接入 group. Same data, one source.
+enum AiModelsSection { all, trial, access }
+
+/// Model page: seven-company featured cards with the three setup
 /// methods and a parameter table per model, the user's default
 /// parameters, and the virtual-key + one-click config sections below.
+/// In trial mode tapping a model auto-configures the chat and returns
+/// to it; the parameter table stays one tap away on the info button.
 class AiModelsTab extends ConsumerStatefulWidget {
   const AiModelsTab({
     super.key,
     required this.overview,
     required this.onGoChat,
     this.subscribe,
+    this.section = AiModelsSection.all,
   });
 
   final XboardAiOverview overview;
   final XboardSubscribe? subscribe;
   final void Function(String modelId) onGoChat;
+  final AiModelsSection section;
 
   @override
   ConsumerState<AiModelsTab> createState() => _AiModelsTabState();
@@ -136,43 +145,50 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
                 ),
             ],
           ),
-        generateSection(
-          title: l10n.aiFeaturedModels,
-          items: [
-            FormRow(
-              title: l10n.aiChatSearchAll,
-              trailing: FormRowTextField(
-                controller: _searchController,
-                hintText: l10n.aiChatSearchAll,
-                autocorrect: false,
-                onChanged: (_) => setState(() {}),
-              ),
-            ),
-          ],
-        ),
-        if (query.isEmpty)
-          for (final group in groups)
-            generateSection(
-              title: group.company.isEmpty ? group.provider : group.company,
-              items: [
-                if (group.models.isEmpty)
-                  DecorationListItem(title: Text(l10n.aiModelFeaturedEmpty)),
-                for (final model in group.models) _modelCard(context, model),
-              ],
-            )
-        else
+        if (widget.section != AiModelsSection.access) ...[
           generateSection(
-            title: l10n.aiAllModels,
+            items: [DecorationListItem(title: Text(l10n.aiSetModelTrialDesc))],
+          ),
+          generateSection(
+            title: l10n.aiFeaturedModels,
             items: [
-              if (_overview.chatModels.where((m) => m.matches(query)).isEmpty)
-                DecorationListItem(title: Text(l10n.aiModelsEmpty)),
-              for (final model in _overview.chatModels)
-                if (model.matches(query)) _modelCard(context, model),
+              FormRow(
+                title: l10n.aiChatSearchAll,
+                trailing: FormRowTextField(
+                  controller: _searchController,
+                  hintText: l10n.aiChatSearchAll,
+                  autocorrect: false,
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
             ],
           ),
-        _defaultParamsSection(context),
-        _keysSection(context),
-        _oneClickSection(context),
+          if (query.isEmpty)
+            for (final group in groups)
+              generateSection(
+                title: group.company.isEmpty ? group.provider : group.company,
+                items: [
+                  if (group.models.isEmpty)
+                    DecorationListItem(title: Text(l10n.aiModelFeaturedEmpty)),
+                  for (final model in group.models) _modelCard(context, model),
+                ],
+              )
+          else
+            generateSection(
+              title: l10n.aiAllModels,
+              items: [
+                if (_overview.chatModels.where((m) => m.matches(query)).isEmpty)
+                  DecorationListItem(title: Text(l10n.aiModelsEmpty)),
+                for (final model in _overview.chatModels)
+                  if (model.matches(query)) _modelCard(context, model),
+              ],
+            ),
+          _defaultParamsSection(context),
+        ],
+        if (widget.section != AiModelsSection.trial) ...[
+          _keysSection(context),
+          _oneClickSection(context),
+        ],
       ],
     );
   }
@@ -189,8 +205,17 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
           if (isDefault) l10n.aiIsDefaultModel,
         ].join(' · '),
       ),
-      trailing: Text(l10n.aiGoChat),
-      onPressed: () => unawaited(_showModelDetail(model)),
+      trailing: widget.section == AiModelsSection.trial
+          ? TonalButton(
+              size: TonalButtonSize.bar,
+              glyph: AppGlyphs.info,
+              label: l10n.aiParamTable,
+              onPressed: () => unawaited(_showModelDetail(model)),
+            )
+          : Text(l10n.aiGoChat),
+      onPressed: widget.section == AiModelsSection.trial
+          ? () => widget.onGoChat(model.id)
+          : () => unawaited(_showModelDetail(model)),
     );
   }
 

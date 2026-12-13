@@ -8,9 +8,7 @@ import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'ai_apps_view.dart';
 import 'ai_chat_view.dart';
-import 'ai_models_view.dart';
 import 'models.dart';
 import 'plans_view.dart';
 import 'state.dart';
@@ -22,9 +20,10 @@ export 'ai_models_view.dart'
         parseAiKeyExpiryDays,
         parseAiKeySubquota;
 
-/// AI应用 page with three tabs: 对话 (auto-configured chat), 模型配置
-/// (featured models, keys, one-click configs) and 应用推荐 (popular AI
-/// apps with per-platform downloads).
+/// AI应用 page (v0.2.0 阶段2): a single ChatGPT-style conversation.
+/// History lives in the left drawer, model trial / assistants / tools /
+/// memory / data / access / appearance in its seven-group settings.
+/// 应用推荐入口已取消（服务端清单保留）。
 class XboardAiView extends ConsumerStatefulWidget {
   const XboardAiView({super.key});
 
@@ -33,10 +32,7 @@ class XboardAiView extends ConsumerStatefulWidget {
 }
 
 class _XboardAiViewState extends ConsumerState<XboardAiView> {
-  var _tab = 0;
   String? _loadError;
-  String? _pendingModelId;
-  var _pendingNonce = 0;
 
   @override
   void initState() {
@@ -143,11 +139,6 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
         ],
       );
     }
-    final descriptions = [
-      l10n.aiTabChatDesc,
-      l10n.aiTabModelConfigDesc,
-      l10n.aiTabAppRecommendDesc,
-    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -163,61 +154,8 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
             ],
           ),
         _quotaStrip(context, state, overview),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            context.listInsets.margin,
-            8,
-            context.listInsets.margin,
-            8,
-          ),
-          child: SegmentedControl<int>(
-            size: TonalButtonSize.section,
-            stretches: true,
-            segments: [
-              (0, l10n.aiTabChat),
-              (1, l10n.aiTabModelConfig),
-              (2, l10n.aiTabAppRecommend),
-            ],
-            value: _tab,
-            onChanged: (tab) => setState(() => _tab = tab),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            context.listInsets.margin,
-            0,
-            context.listInsets.margin,
-            4,
-          ),
-          child: Text(
-            descriptions[_tab],
-            style: AppTextStyle.footnote
-                .of(context)
-                .copyWith(color: context.colorScheme.onSurfaceVariant),
-          ),
-        ),
         Expanded(
-          child: IndexedStack(
-            index: _tab,
-            children: [
-              AiChatTab(
-                overview: overview,
-                onRefresh: _refresh,
-                pendingModelId: _pendingModelId,
-                pendingNonce: _pendingNonce,
-              ),
-              AiModelsTab(
-                overview: overview,
-                subscribe: state.subscribe,
-                onGoChat: (modelId) => setState(() {
-                  _pendingModelId = modelId;
-                  _pendingNonce++;
-                  _tab = 0;
-                }),
-              ),
-              AiAppsTab(overview: overview),
-            ],
-          ),
+          child: AiChatTab(overview: overview, onRefresh: _refresh),
         ),
       ],
     );

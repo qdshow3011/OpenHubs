@@ -6,9 +6,12 @@ import 'package:flutter/widgets.dart';
 /// renderer (no HTML, no images) so model output can never inject layout
 /// beyond text.
 class AiMarkdown extends StatelessWidget {
-  const AiMarkdown({super.key, required this.text});
+  const AiMarkdown({super.key, required this.text, this.codeTheme = 'auto'});
 
   final String text;
+
+  /// auto 跟随主题 / dark 深色代码块 / light 浅色代码块（外观设置）。
+  final String codeTheme;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +44,11 @@ class AiMarkdown extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(10),
         decoration: ShapeDecoration(
-          color: context.colorScheme.onSurfaceVariant.withValues(alpha: 0.12),
+          color: switch (codeTheme) {
+            'dark' => const Color(0xFF1E1E1E),
+            'light' => const Color(0xFFF2F2F2),
+            _ => context.colorScheme.onSurfaceVariant.withValues(alpha: 0.12),
+          },
           shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(10),
           ),
@@ -52,7 +59,14 @@ class AiMarkdown extends StatelessWidget {
             block.text,
             style: AppTextStyle.footnote
                 .of(context)
-                .copyWith(fontFamily: 'JetBrainsMono'),
+                .copyWith(
+                  fontFamily: 'JetBrainsMono',
+                  color: switch (codeTheme) {
+                    'dark' => const Color(0xFFE8E8E8),
+                    'light' => const Color(0xFF1A1A1A),
+                    _ => null,
+                  },
+                ),
           ),
         ),
       ),

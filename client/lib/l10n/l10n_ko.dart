@@ -5070,109 +5070,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get navSelectModel => 'AI 앱';
 
   @override
-  String get navHome => 'Home';
-
-  @override
-  String get navConfig => 'Config';
-
-  @override
-  String get navMine => 'Me';
-
-  @override
-  String get homeRouteScene => 'Scene';
-
-  @override
-  String get homeRouteConfig => 'Rules';
-
-  @override
-  String get homeRouteProxy => 'Proxy';
-
-  @override
-  String get homeConnectivityTest => 'Connectivity test';
-
-  @override
-  String get homeNotConnected => 'Not connected';
-
-  @override
-  String get homeConnected => 'Connected';
-
-  @override
-  String get homeNoNodes => 'No nodes yet. Sync your subscription first.';
-
-  @override
-  String get configSubscription => 'Subscription & config';
-
-  @override
-  String get configRulesRouting => 'Rules & routing';
-
-  @override
-  String get configVpnTraffic => 'VPN traffic';
-
-  @override
-  String get configTokenTraffic => 'Token usage';
-
-  @override
-  String get configAiModel => 'AI model setup';
-
-  @override
-  String get mineOverallUsage => 'Overall usage';
-
-  @override
-  String get usageMoreQuery => 'More queries';
-
-  @override
-  String get usageLast5Days => 'Last 5 days';
-
-  @override
-  String get usageRange30 => 'Last 30 days';
-
-  @override
-  String get usageRangeCustom => 'Custom range';
-
-  @override
-  String get usageExportCsv => 'Export CSV (copy)';
-
-  @override
-  String get subscriptionRenew => 'Renew / buy';
-
-  @override
-  String get subscriptionExhausted => 'VPN traffic exhausted';
-
-  @override
-  String get tokenExhausted => 'Token quota exhausted';
-
-  @override
-  String get ruleTest => 'Test a rule';
-
-  @override
-  String get ruleTestHint => 'Enter a domain, e.g. example.com';
-
-  @override
-  String get ruleTestNoMatch => 'No added rule matches; the profile rules decide.';
-
-  @override
-  String get startupNoPlan => 'No active plan yet. Pick a plan to continue.';
-
-  @override
-  String get startupExpired => 'Your plan has expired. Renew to continue.';
-
-  @override
-  String get startupExhausted => 'Your traffic is exhausted. Renew to continue.';
-
-  @override
-  String get overallUsageDesc => 'VPN and AI usage together: trend and share.';
-
-  @override
-  String get configCurrentSubscription => 'Current subscription';
-
-  @override
-  String get configUpdateSubscription => 'Update subscription';
-
-
-  @override
-  String get aiModelSetupMethods => 'Setup for other apps (tap to copy)';
-
-  @override
   String get appDisplayTitle => 'BestHubs-AI 앱 가속기';
 
   @override
@@ -5905,4 +5802,335 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get scenePickNoNode => 'No node available';
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navConfig => 'Config';
+
+  @override
+  String get navMine => 'Me';
+
+  @override
+  String get homeRouteScene => 'Scene';
+
+  @override
+  String get homeRouteConfig => 'Rules';
+
+  @override
+  String get homeRouteProxy => 'Proxy';
+
+  @override
+  String get homeConnectivityTest => 'Connectivity test';
+
+  @override
+  String get homeNotConnected => 'Not connected';
+
+  @override
+  String get homeConnected => 'Connected';
+
+  @override
+  String get homeNoNodes => 'No nodes yet. Sync your subscription first.';
+
+  @override
+  String get configSubscription => 'Subscription & config';
+
+  @override
+  String get configRulesRouting => 'Rules & routing';
+
+  @override
+  String get configVpnTraffic => 'VPN traffic';
+
+  @override
+  String get configTokenTraffic => 'Token usage';
+
+  @override
+  String get configAiModel => 'AI model setup';
+
+  @override
+  String get mineOverallUsage => 'Overall usage';
+
+  @override
+  String get usageMoreQuery => 'More queries';
+
+  @override
+  String get usageLast5Days => 'Last 5 days';
+
+  @override
+  String get usageRange30 => 'Last 30 days';
+
+  @override
+  String get usageRangeCustom => 'Custom range';
+
+  @override
+  String get usageExportCsv => 'Export CSV (copy)';
+
+  @override
+  String get subscriptionRenew => 'Renew / buy';
+
+  @override
+  String get subscriptionExhausted => 'VPN traffic exhausted';
+
+  @override
+  String get tokenExhausted => 'Token quota exhausted';
+
+  @override
+  String get ruleTest => 'Test a rule';
+
+  @override
+  String get ruleTestHint => 'Enter a domain, e.g. example.com';
+
+  @override
+  String get ruleTestNoMatch =>
+      'No added rule matches; the profile rules decide.';
+
+  @override
+  String get startupNoPlan => 'No active plan yet. Pick a plan to continue.';
+
+  @override
+  String get startupExpired => 'Your plan has expired. Renew to continue.';
+
+  @override
+  String get startupExhausted =>
+      'Your traffic is exhausted. Renew to continue.';
+
+  @override
+  String get overallUsageDesc => 'VPN and AI usage together: trend and share.';
+
+  @override
+  String get configCurrentSubscription => 'Current subscription';
+
+  @override
+  String get configUpdateSubscription => 'Update subscription';
+
+  @override
+  String get aiModelSetupMethods => 'Setup for other apps (tap to copy)';
+
+  @override
+  String get aiDrawerHistory => 'Chat history';
+
+  @override
+  String get aiChatSearchSessions => 'Search chats';
+
+  @override
+  String get aiChatStop => 'Stop';
+
+  @override
+  String get aiChatEditResend => 'Edit & resend';
+
+  @override
+  String get aiChatAttach => 'Attach';
+
+  @override
+  String get aiChatFileAttached => 'File attached';
+
+  @override
+  String get aiChatVoice => 'Voice input';
+
+  @override
+  String get aiChatVoiceUnsupported =>
+      'Voice input is not available on this device; use keyboard dictation or type.';
+
+  @override
+  String get aiChatReadAloud => 'Read aloud';
+
+  @override
+  String get aiChatTemporary => 'Temporary chat';
+
+  @override
+  String get aiChatTemporaryDesc =>
+      'This chat is not saved to history and does not use memory.';
+
+  @override
+  String get aiToolWebSearch => 'Web search';
+
+  @override
+  String get aiToolImageGen => 'Image generation';
+
+  @override
+  String get aiToolProcess => 'Tool activity';
+
+  @override
+  String get aiSetModelTrial => 'Model trial';
+
+  @override
+  String get aiSetModelTrialDesc =>
+      'Tap a model to auto-configure the chat with its parameters; context is kept.';
+
+  @override
+  String get aiSetAssistants => 'Assistants';
+
+  @override
+  String get aiSetTools => 'Tools';
+
+  @override
+  String get aiSetMemory => 'Memory';
+
+  @override
+  String get aiSetData => 'Data';
+
+  @override
+  String get aiSetAccess => 'Access';
+
+  @override
+  String get aiSetAppearance => 'Appearance';
+
+  @override
+  String get aiCustomInstruction => 'Custom instructions';
+
+  @override
+  String get aiCustomInstructionHint => 'e.g. Be concise, conclusion first';
+
+  @override
+  String get aiAssistantNew => 'New assistant';
+
+  @override
+  String get aiAssistantName => 'Assistant name';
+
+  @override
+  String get aiAssistantDesc => 'One-line description';
+
+  @override
+  String get aiAssistantPrompt => 'System prompt';
+
+  @override
+  String get aiAssistantUse => 'Use this assistant';
+
+  @override
+  String get aiAssistantCurrent => 'Current assistant';
+
+  @override
+  String get aiAssistantNone => 'No assistant';
+
+  @override
+  String get aiAssistantDeleteConfirm => 'Delete this assistant?';
+
+  @override
+  String get aiToolWebSearchDesc =>
+      'Searches the web before answering, billed per use from AI quota.';
+
+  @override
+  String get aiToolImageUnderstanding => 'Image understanding';
+
+  @override
+  String get aiToolImageUnderstandingDesc =>
+      'Attach an image in the composer; vision models answer about it.';
+
+  @override
+  String get aiToolFileParse => 'File parsing';
+
+  @override
+  String get aiToolFileParseDesc =>
+      'Attach a text file in the composer; its content is sent with the message.';
+
+  @override
+  String get aiToolImageGenDesc =>
+      'Describe an image to generate it, billed per image from AI quota.';
+
+  @override
+  String get aiToolVoiceDesc =>
+      'Voice input and read-aloud via device speech services.';
+
+  @override
+  String get aiToolPerUse => 'About per use';
+
+  @override
+  String get aiToolPerImage => 'About per image';
+
+  @override
+  String get aiMemoryEnabled => 'Cross-chat memory';
+
+  @override
+  String get aiMemoryDesc =>
+      'When on, memory entries are provided to the model each chat; temporary chats skip them.';
+
+  @override
+  String get aiMemoryAdd => 'Add memory';
+
+  @override
+  String get aiMemoryHint =>
+      'e.g. I live in Qingdao and prefer concise answers';
+
+  @override
+  String get aiMemoryEmpty => 'No memory entries yet';
+
+  @override
+  String get aiMemoryClear => 'Clear all memory';
+
+  @override
+  String get aiMemoryClearConfirm => 'Clear all memory entries?';
+
+  @override
+  String get aiDataExport => 'Export history';
+
+  @override
+  String get aiDataExportDesc =>
+      'Copy all chats as JSON to the clipboard for backup.';
+
+  @override
+  String get aiDataImport => 'Import history';
+
+  @override
+  String get aiDataImportDesc =>
+      'Paste a previously exported JSON to merge into local history.';
+
+  @override
+  String get aiDataImportHint => 'Paste exported JSON';
+
+  @override
+  String get aiDataImported => 'Chats imported';
+
+  @override
+  String get aiDataImportFailed => 'Import failed: not a valid history JSON.';
+
+  @override
+  String get aiDataClear => 'Clear all history';
+
+  @override
+  String get aiDataClearConfirm =>
+      'Clear all chat history? This cannot be undone.';
+
+  @override
+  String get aiDataTokenStats => 'Token usage';
+
+  @override
+  String get aiAppearanceTheme => 'Theme';
+
+  @override
+  String get aiAppearanceFontSize => 'Font size';
+
+  @override
+  String get aiAppearanceDensity => 'Message density';
+
+  @override
+  String get aiAppearanceDensityCompact => 'Compact';
+
+  @override
+  String get aiAppearanceDensityComfortable => 'Comfortable';
+
+  @override
+  String get aiAppearanceCodeTheme => 'Code theme';
+
+  @override
+  String get aiAppearanceCodeAuto => 'Follow theme';
+
+  @override
+  String get aiAppearanceCodeDark => 'Dark code';
+
+  @override
+  String get aiAppearanceCodeLight => 'Light code';
+
+  @override
+  String get aiAppearanceLanguageDesc =>
+      'Language is switched in system settings and applies app-wide.';
+
+  @override
+  String get aiChatImageGenerating => 'Generating image…';
+
+  @override
+  String get aiChatWebSearching => 'Searching the web…';
+
+  @override
+  String get aiSaved => 'Saved';
 }

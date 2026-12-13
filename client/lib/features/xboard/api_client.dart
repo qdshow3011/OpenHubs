@@ -586,6 +586,88 @@ class XboardApiClient {
     );
   }
 
+  /// 图片生成（工具）：prompt -> 图片 data URI，计费走 AI 额度账本。
+  Future<AiGeneratedImages> aiGenerateImage({required String prompt}) async {
+    final data = await _post('/api/v1/user/ai/images', {'prompt': prompt});
+    final result = aiGeneratedImagesFromJson(data);
+    if (result.images.isEmpty) {
+      throw const XboardException('AI returned no image');
+    }
+    return result;
+  }
+
+  Future<XboardAiAssistant> aiCreateAssistant({
+    required String name,
+    String? description,
+    required String systemPrompt,
+    String? modelId,
+    double? temperature,
+    double? topP,
+    int? maxTokens,
+  }) async {
+    final data = await _post('/api/v1/user/ai/assistants', {
+      'name': name,
+      if (description != null && description.isNotEmpty)
+        'description': description,
+      'system_prompt': systemPrompt,
+      if (modelId != null && modelId.isNotEmpty) 'model_id': modelId,
+      'temperature': ?temperature,
+      'top_p': ?topP,
+      if (maxTokens != null && maxTokens > 0) 'max_tokens': maxTokens,
+    });
+    return XboardAiAssistant.fromJson(data);
+  }
+
+  Future<XboardAiAssistant> aiUpdateAssistant(
+    int id, {
+    required String name,
+    String? description,
+    required String systemPrompt,
+    String? modelId,
+    double? temperature,
+    double? topP,
+    int? maxTokens,
+  }) async {
+    final data = await _post('/api/v1/user/ai/assistants/$id/update', {
+      'name': name,
+      'description': description,
+      'system_prompt': systemPrompt,
+      'model_id': modelId,
+      'temperature': temperature,
+      'top_p': topP,
+      'max_tokens': maxTokens,
+    });
+    return XboardAiAssistant.fromJson(data);
+  }
+
+  Future<void> aiDeleteAssistant(int id) async {
+    await _postBool('/api/v1/user/ai/assistants/$id/delete', const {});
+  }
+
+  Future<XboardAiMemory> aiCreateMemory(String content) async {
+    final data = await _post('/api/v1/user/ai/memories', {'content': content});
+    return XboardAiMemory.fromJson(data);
+  }
+
+  Future<void> aiDeleteMemory(int id) async {
+    await _postBool('/api/v1/user/ai/memories/$id/delete', const {});
+  }
+
+  Future<void> aiClearMemories() async {
+    await _postBool('/api/v1/user/ai/memories/clear', const {});
+  }
+
+  Future<XboardAiChatSetting> aiUpdateChatSettings({
+    bool? memoryEnabled,
+    String? customInstruction,
+  }) async {
+    final data = await _post('/api/v1/user/ai/chat-settings', {
+      'memory_enabled': ?memoryEnabled,
+      'custom_instruction': ?customInstruction,
+    });
+    return XboardAiChatSetting.fromJson(data);
+  }
+
   Future<XboardVpnUsageByNode> vpnUsageByNode({String range = '30d'}) async {
     return XboardVpnUsageByNode.fromJson(
       await _get('/api/v1/user/stat/vpnUsageByNode', {'range': range}),
@@ -641,6 +723,9 @@ class XboardApiClient {
     double? temperature,
     double? topP,
     int? maxTokens,
+    bool webSearch = false,
+    bool temporary = false,
+    String? assistantId,
   }) async* {
     final response = await _dio.postUri(
       _uri('/api/v1/user/ai/chat'),
@@ -651,6 +736,9 @@ class XboardApiClient {
         temperature: temperature,
         topP: topP,
         maxTokens: maxTokens,
+        webSearch: webSearch,
+        temporary: temporary,
+        assistantId: assistantId,
       ),
       options: Options(
         headers: {..._authHeaders, 'Content-Type': 'application/json'},
@@ -731,6 +819,9 @@ class XboardApiClient {
     double? temperature,
     double? topP,
     int? maxTokens,
+    bool webSearch = false,
+    bool temporary = false,
+    String? assistantId,
   }) async {
     final response = await _dio.postUri(
       _uri('/api/v1/user/ai/chat'),
@@ -740,6 +831,9 @@ class XboardApiClient {
         temperature: temperature,
         topP: topP,
         maxTokens: maxTokens,
+        webSearch: webSearch,
+        temporary: temporary,
+        assistantId: assistantId,
       ),
       options: Options(
         headers: {..._authHeaders, 'Content-Type': 'application/json'},
@@ -909,6 +1003,9 @@ Map<String, Object?> aiChatPayload({
   double? temperature,
   double? topP,
   int? maxTokens,
+  bool webSearch = false,
+  bool temporary = false,
+  String? assistantId,
 }) {
   return {
     if (model != null && model.isNotEmpty) 'model': model,
@@ -917,5 +1014,28 @@ Map<String, Object?> aiChatPayload({
     'temperature': ?temperature,
     'top_p': ?topP,
     if (maxTokens != null && maxTokens > 0) 'max_tokens': maxTokens,
+    if (webSearch) 'web_search': true,
+    if (temporary) 'temporary': true,
+    if (assistantId != null && assistantId.isNotEmpty)
+      'assistant_id': assistantId,
   };
+}
+
+/// 图片生成结果：图片 data URI 列表与本次结算（人民币分）。
+typedef AiGeneratedImages = ({List<String> images, String text, int costCents});
+
+/// 解析图片生成响应（面板信封 data 或裸体均可）；无图返回空列表。
+AiGeneratedImages aiGeneratedImagesFromJson(Map<String, Object?> json) {
+  final data = xboardAsMap(json['data']) ?? json;
+  final images = data['images'];
+  return (
+    images: images is List
+        ? [
+            for (final item in images)
+              if (item is String) item,
+          ]
+        : const <String>[],
+    text: xboardAsString(data['text']),
+    costCents: xboardAsInt(data['cost_cents']),
+  );
 }

@@ -4,6 +4,7 @@ import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/form/form.dart';
 import 'package:shtong/models/clash_config.dart' show RuleExt;
+import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/features/xboard/ai_models_view.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/plans_view.dart';
@@ -332,9 +333,12 @@ class _AiModelConfigViewState extends ConsumerState<AiModelConfigView> {
           : AiModelsTab(
               overview: overview,
               subscribe: state.subscribe,
-              onGoChat: (_) => ref
-                  .read(currentPageLabelProvider.notifier)
-                  .toPage(PageLabel.ai),
+              onGoChat: (modelId) {
+                ref.read(aiPendingModelProvider.notifier).pick(modelId);
+                ref
+                    .read(currentPageLabelProvider.notifier)
+                    .toPage(PageLabel.ai);
+              },
             ),
     );
   }

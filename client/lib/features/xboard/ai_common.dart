@@ -1,4 +1,5 @@
 import 'package:shtong/l10n/l10n.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'models.dart';
 
@@ -83,3 +84,19 @@ XboardAiModel? aiBalancedModel(List<XboardAiModel> models) {
   }
   return models.isEmpty ? null : models.first;
 }
+
+/// Model handed to the chat from elsewhere (config page AI模型配置):
+/// setting it auto-configures the chat on next build, context kept.
+class AiPendingModelNotifier extends Notifier<({String id, int nonce})?> {
+  @override
+  ({String id, int nonce})? build() => null;
+
+  void pick(String id) {
+    state = (id: id, nonce: (state?.nonce ?? 0) + 1);
+  }
+}
+
+final aiPendingModelProvider =
+    NotifierProvider<AiPendingModelNotifier, ({String id, int nonce})?>(
+      AiPendingModelNotifier.new,
+    );

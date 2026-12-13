@@ -48,8 +48,7 @@
     plan:{label:'购买订阅',path:'/plan'},
     'ai-overview':{label:'AI总览',path:'/ai'},
     'ai-chat':{label:'AI对话',path:'/ai/chat'},
-    'ai-models':{label:'模型配置',path:'/ai/models'},
-    'ai-apps':{label:'应用推荐',path:'/ai/apps'},
+    'ai-models':{label:'模型试用',path:'/ai/models'},
     'ai-keys':{label:'我的虚拟密钥',path:'/ai/keys'},
     'ai-usage':{label:'我的消费记录',path:'/ai/usage'},
     'ai-redeem':{label:'我的兑换码',path:'/ai/redeem'},
@@ -814,8 +813,7 @@
   var AI_SUBS=[
     {key:'ai-overview',label:'AI总览',path:'/ai',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>'},
     {key:'ai-chat',label:'AI对话',path:'/ai/chat',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'},
-    {key:'ai-models',label:'模型配置',path:'/ai/models',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3"/></svg>'},
-    {key:'ai-apps',label:'应用推荐',path:'/ai/apps',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>'},
+    {key:'ai-models',label:'模型试用',path:'/ai/models',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3"/></svg>'},
     {key:'ai-keys',label:'我的虚拟密钥',path:'/ai/keys',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="14" r="4"/><path d="M11 11l8-8M16 6l2.5 2.5M13.5 8.5L16 11"/></svg>'},
     {key:'ai-usage',label:'我的消费记录',path:'/ai/usage',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="3.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="3.5" cy="18" r="1" fill="currentColor" stroke="none"/></svg>'},
     {key:'ai-redeem',label:'我的兑换码',path:'/ai/redeem',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4"/><path d="M5 12v8h14v-8M12 8v12M12 8s-4 0-4-2.5S12 3 12 8zm0 0s4 0 4-2.5S12 3 12 8z"/></svg>'},
@@ -1267,40 +1265,14 @@
       +'；本月已消费 '+yuan((mc.this_month||{}).cost_cents)+'，上月同期 '+yuan((mc.last_month_same_period||{}).cost_cents)
       +(mc.change_percent!=null?'（'+(mc.change_percent>=0?'+':'')+mc.change_percent+'%）':'')+'。</p>';
   }
-  function buildAiApps(){
-    var el=aiPageShell('应用推荐',
-      '<div class="bh-card"><h3 class="bh-card-title">热门 AI 应用</h3>'
-      +'<p class="bh-label">各平台官方下载地址，当前设备平台优先展示；地区可用性如实标注，装完配合客户端场景优选走对线路。</p>'
-      +'<div data-ai-apps><div class="bh-empty">加载中…</div></div></div>');
-    if(!token()){el.querySelector('[data-ai-apps]').innerHTML='<div class="bh-empty">请先登录</div>';return el;}
-    var ua=navigator.userAgent||'';
-    var current=/iPhone|iPad|iPod/i.test(ua)?'ios':/Android/i.test(ua)?'android':/Macintosh|Mac OS/i.test(ua)?'macos':/Windows/i.test(ua)?'windows':'web';
-    var labels={ios:'iOS',android:'Android',windows:'Windows',macos:'macOS',web:'网页版'};
-    loadAiOverview(false).then(function(d){
-      var apps=d.app_recommendations||[];
-      el.querySelector('[data-ai-apps]').innerHTML=apps.length?apps.map(function(a){
-        var links=Object.keys(labels).filter(function(k){return a.downloads&&a.downloads[k];}).map(function(k){
-          var primary=k===current;
-          return '<a class="bh-btn bh-btn-sm" style="text-decoration:none;'+(primary?'font-weight:700':'opacity:.75')+'" target="_blank" rel="noopener" href="'+esc(a.downloads[k])+'">'+labels[k]+(primary?'（当前设备）':'')+'</a>';
-        }).join(' ');
-        return '<div style="padding:14px 0;border-bottom:1px solid var(--n-border-color,#eee)">'
-          +'<strong>'+esc(a.name)+'</strong> <span class="bh-label">'+esc(a.company)+'</span>'
-          +'<p class="bh-label" style="margin:6px 0">'+esc(a.tagline||'')+'</p>'
-          +'<div style="display:flex;gap:8px;flex-wrap:wrap">'+links+'</div>'
-          +(a.region_note?'<p class="bh-label" style="margin:6px 0 0">'+esc(a.region_note)+'</p>':'')
-          +'</div>';
-      }).join(''):'<div class="bh-empty">暂无应用推荐</div>';
-    }).catch(function(e){
-      el.querySelector('[data-ai-apps]').innerHTML='<div class="bh-empty">加载失败：'+esc((e&&e.message)||'请刷新重试')+'</div>';
-    });
-    return el;
-  }
   function buildAiChat(){
     var el=aiPageShell('AI对话',
       '<div class="bh-card"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">'
       +'<select class="bh-select" data-ai-chat-model style="min-width:240px"><option value="">自动配置（默认模型）</option></select>'
       +'<span class="bh-label" data-ai-chat-status>已自动配置：默认模型</span>'
-      +'<span class="bh-label" data-ai-chat-quota></span></div>'
+      +'<span class="bh-label" data-ai-chat-quota></span>'
+      +'<label class="bh-label"><input type="checkbox" data-ai-chat-web> 联网搜索</label>'
+      +'<label class="bh-label"><input type="checkbox" data-ai-chat-image> 图片生成</label></div>'
       +'<div data-ai-chat-messages style="margin:16px 0;display:flex;flex-direction:column;gap:12px;min-height:200px"></div>'
       +'<div style="display:flex;gap:12px;align-items:flex-end"><textarea class="bh-code" data-ai-chat-input style="min-height:64px;flex:1" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>'
       +'<button class="bh-btn" data-ai-chat-send style="min-width:96px">发送</button></div>'
@@ -1347,8 +1319,23 @@
       var reply=bubble('assistant','…');
       var btn=el.querySelector('[data-ai-chat-send]');
       btn.disabled=true;
+      if(el.querySelector('[data-ai-chat-image]').checked){
+        fetch('/api/v1/user/ai/images',{method:'POST',headers:{'Content-Type':'application/json','Authorization':token()||''},body:JSON.stringify({prompt:text})})
+          .then(function(r){return r.json();})
+          .then(function(j){
+            var d=j&&j.data;
+            if(!d||!d.images||!d.images.length)throw new Error((j&&j.message)||'图片生成失败');
+            reply.textContent=d.text||'';
+            d.images.forEach(function(src){var img=document.createElement('img');img.src=src;img.style.cssText='max-width:100%;border-radius:8px;display:block;margin-top:8px';reply.appendChild(img);});
+            history.push({role:'assistant',content:'[图片生成] '+text});
+          })
+          .catch(function(e){reply.textContent='图片生成失败：'+((e&&e.message)||'请重试');history.pop();})
+          .then(function(){btn.disabled=false;});
+        return;
+      }
       var body={messages:history,stream:true};
       if(select.value)body.model=select.value;
+      if(el.querySelector('[data-ai-chat-web]').checked)body.web_search=true;
       fetch('/api/v1/user/ai/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':token()||''},body:JSON.stringify(body)})
         .then(function(r){
           if(!r.ok)return r.text().then(function(t){throw new Error(t||('请求失败（'+r.status+'）'));});
@@ -1396,7 +1383,6 @@
     switch(key){
       case 'ai-chat': return buildAiChat();
       case 'ai-models': return buildAiModels();
-      case 'ai-apps': return buildAiApps();
       case 'ai-keys': return buildAiKeys();
       case 'ai-usage': return buildAiUsage();
       case 'ai-redeem': return buildAiRedeem();

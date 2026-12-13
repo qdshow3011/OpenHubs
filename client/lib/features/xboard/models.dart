@@ -1566,6 +1566,118 @@ class XboardAiUsageSummary {
   final List<XboardAiUsageBucket> byKey;
 }
 
+/// 应用助手（`assistants`）：预设（preset:x）与自建（user:{id}）统一形态，
+/// 对话时以 [id] 引用，服务端注入系统提示与默认参数。
+class XboardAiAssistant {
+  const XboardAiAssistant({
+    required this.id,
+    this.name = '',
+    this.description = '',
+    this.systemPrompt = '',
+    this.modelId,
+    this.temperature,
+    this.topP,
+    this.maxTokens,
+    this.isPreset = false,
+  });
+
+  factory XboardAiAssistant.fromJson(Map<String, Object?> json) {
+    final modelId = json['model_id'];
+    return XboardAiAssistant(
+      id: xboardAsString(json['id']),
+      name: xboardAsString(json['name']),
+      description: xboardAsString(json['description']),
+      systemPrompt: xboardAsString(json['system_prompt']),
+      modelId: modelId is String && modelId.isNotEmpty ? modelId : null,
+      temperature: xboardAsNullableDouble(json['temperature']),
+      topP: xboardAsNullableDouble(json['top_p']),
+      maxTokens: xboardAsNullableInt(json['max_tokens']),
+      isPreset: xboardAsBool(json['is_preset']),
+    );
+  }
+
+  final String id;
+  final String name;
+  final String description;
+  final String systemPrompt;
+  final String? modelId;
+  final double? temperature;
+  final double? topP;
+  final int? maxTokens;
+  final bool isPreset;
+
+  int? get userId =>
+      id.startsWith('user:') ? int.tryParse(id.substring(5)) : null;
+}
+
+/// 跨会话记忆条目（`memories`）。
+class XboardAiMemory {
+  const XboardAiMemory({required this.id, this.content = '', this.source = ''});
+
+  factory XboardAiMemory.fromJson(Map<String, Object?> json) {
+    return XboardAiMemory(
+      id: xboardAsInt(json['id']),
+      content: xboardAsString(json['content']),
+      source: xboardAsString(json['source']),
+    );
+  }
+
+  final int id;
+  final String content;
+  final String source;
+}
+
+/// 对话设置（`chat_setting`）：记忆开关与自定义指令。
+class XboardAiChatSetting {
+  const XboardAiChatSetting({
+    this.memoryEnabled = true,
+    this.customInstruction,
+  });
+
+  factory XboardAiChatSetting.fromJson(Map<String, Object?> json) {
+    final instruction = json['custom_instruction'];
+    return XboardAiChatSetting(
+      memoryEnabled: xboardAsBool(json['memory_enabled'], true),
+      customInstruction: instruction is String && instruction.isNotEmpty
+          ? instruction
+          : null,
+    );
+  }
+
+  final bool memoryEnabled;
+  final String? customInstruction;
+}
+
+/// 工具开关与定价（`tools`）：联网搜索/图片生成，价格为人民币分。
+class XboardAiTools {
+  const XboardAiTools({
+    this.webSearchEnabled = true,
+    this.webSearchPriceCents = 16,
+    this.imageGenerationEnabled = true,
+    this.imageModel = '',
+    this.imagePriceCents = 35,
+  });
+
+  factory XboardAiTools.fromJson(Map<String, Object?> json) {
+    return XboardAiTools(
+      webSearchEnabled: xboardAsBool(json['web_search_enabled'], true),
+      webSearchPriceCents: xboardAsInt(json['web_search_price_cents'], 16),
+      imageGenerationEnabled: xboardAsBool(
+        json['image_generation_enabled'],
+        true,
+      ),
+      imageModel: xboardAsString(json['image_model']),
+      imagePriceCents: xboardAsInt(json['image_price_cents'], 35),
+    );
+  }
+
+  final bool webSearchEnabled;
+  final int webSearchPriceCents;
+  final bool imageGenerationEnabled;
+  final String imageModel;
+  final int imagePriceCents;
+}
+
 class XboardAiOverview {
   const XboardAiOverview({
     this.entitlement,
@@ -1577,6 +1689,10 @@ class XboardAiOverview {
     this.keys = const [],
     this.usageSummary = const XboardAiUsageSummary(),
     this.aiBaseUrl = '',
+    this.assistants = const [],
+    this.memories = const [],
+    this.chatSetting = const XboardAiChatSetting(),
+    this.tools = const XboardAiTools(),
   });
 
   factory XboardAiOverview.fromJson(Map<String, Object?> json) {
@@ -1588,6 +1704,10 @@ class XboardAiOverview {
     final sceneModels = json['scene_models'];
     final keys = json['keys'];
     final usage = xboardAsMap(json['usage_summary']);
+    final assistants = json['assistants'];
+    final memories = json['memories'];
+    final chatSetting = xboardAsMap(json['chat_setting']);
+    final tools = xboardAsMap(json['tools']);
     return XboardAiOverview(
       entitlement: entitlement == null
           ? null
@@ -1637,6 +1757,26 @@ class XboardAiOverview {
           ? const XboardAiUsageSummary()
           : XboardAiUsageSummary.fromJson(usage),
       aiBaseUrl: xboardAsString(json['ai_base_url']),
+      assistants: assistants is List
+          ? [
+              for (final item in assistants)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiAssistant.fromJson(map),
+            ]
+          : const [],
+      memories: memories is List
+          ? [
+              for (final item in memories)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiMemory.fromJson(map),
+            ]
+          : const [],
+      chatSetting: chatSetting == null
+          ? const XboardAiChatSetting()
+          : XboardAiChatSetting.fromJson(chatSetting),
+      tools: tools == null
+          ? const XboardAiTools()
+          : XboardAiTools.fromJson(tools),
     );
   }
 
@@ -1655,6 +1795,21 @@ class XboardAiOverview {
   final List<XboardAiKey> keys;
   final XboardAiUsageSummary usageSummary;
   final String aiBaseUrl;
+
+  /// 应用助手（预设+自建）、跨会话记忆、对话设置与工具定价（v0.2.0 阶段2）；
+  /// 旧面板不下发时为空/默认，界面据此降级。
+  final List<XboardAiAssistant> assistants;
+  final List<XboardAiMemory> memories;
+  final XboardAiChatSetting chatSetting;
+  final XboardAiTools tools;
+
+  XboardAiAssistant? assistantById(String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final assistant in assistants) {
+      if (assistant.id == id) return assistant;
+    }
+    return null;
+  }
 
   bool get hasEntitlement => entitlement != null;
 
@@ -1679,10 +1834,14 @@ class XboardAiChatMessage {
     required this.role,
     required this.content,
     this.imageDataUri,
+    this.toolNote,
   });
 
   final String role;
   final String content;
+
+  /// 工具过程折叠说明（联网搜索/图片生成等），仅本地展示，不发给模型。
+  final String? toolNote;
 
   /// `data:image/...;base64,...` for an attached picture, sent as an
   /// OpenAI `image_url` content part the gateway forwards upstream.

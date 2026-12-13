@@ -122,6 +122,17 @@ class UserRoute
             // 应用推荐清单（只读下发）
             $router->get('/ai/app-recommendations', [AiController::class, 'appRecommendations']);
             $router->post('/ai/chat', [AiController::class, 'chat']);
+            // v0.2.0 阶段2：图片生成、应用助手、跨会话记忆、对话设置
+            $router->post('/ai/images', [AiController::class, 'generateImage']);
+            $router->get('/ai/assistants', [AiController::class, 'assistants']);
+            $router->post('/ai/assistants', [AiController::class, 'createAssistant']);
+            $router->post('/ai/assistants/{id}/update', [AiController::class, 'updateAssistant']);
+            $router->post('/ai/assistants/{id}/delete', [AiController::class, 'deleteAssistant']);
+            $router->get('/ai/memories', [AiController::class, 'memories']);
+            $router->post('/ai/memories', [AiController::class, 'createMemory']);
+            $router->post('/ai/memories/clear', [AiController::class, 'clearMemories']);
+            $router->post('/ai/memories/{id}/delete', [AiController::class, 'deleteMemory']);
+            $router->post('/ai/chat-settings', [AiController::class, 'updateChatSettings']);
             // AI 额度兑换码（个人中心“我的兑换码”页调用；控制器方法已上线，路由此前漏注册）
             $router->post('/ai/redeem', [AiController::class, 'redeem']);
             $router->get('/ai/redeem-codes', [AiController::class, 'myRedeemCodes']);

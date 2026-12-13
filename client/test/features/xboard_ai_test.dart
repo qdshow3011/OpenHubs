@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/preferences.dart';
 import '../helpers/test_app.dart';
 
 class _Adapter implements HttpClientAdapter {
@@ -321,6 +322,7 @@ void main() {
 
   group('ai view', () {
     Future<void> pumpAi(WidgetTester tester, XboardState state) async {
+      await mockPreferences();
       tester.view.physicalSize = const Size(1200, 4800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -360,39 +362,49 @@ void main() {
       expect(find.text('查看AI与组合套餐'), findsOneWidget);
     });
 
-    testWidgets('entitlement shows quota and the three ai tabs', (
-      tester,
-    ) async {
-      await pumpAi(
-        tester,
-        XboardState(
-          authed: true,
-          initialized: true,
-          subscribe: const XboardSubscribe(
-            upload: 10,
-            download: 20,
-            transferEnable: 1000,
+    testWidgets(
+      'entitlement shows quota and single chat with drawer settings',
+      (tester) async {
+        await pumpAi(
+          tester,
+          XboardState(
+            authed: true,
+            initialized: true,
+            subscribe: const XboardSubscribe(
+              upload: 10,
+              download: 20,
+              transferEnable: 1000,
+            ),
+            aiOverview: XboardAiOverview.fromJson(_overviewJson()),
           ),
-          aiOverview: XboardAiOverview.fromJson(_overviewJson()),
-        ),
-      );
-      expect(find.textContaining('¥86.66'), findsWidgets);
-      expect(find.text('对话'), findsOneWidget);
-      expect(find.text('模型配置'), findsOneWidget);
-      expect(find.text('应用推荐'), findsOneWidget);
-      // Chat opens auto-configured on the catalog model.
-      expect(find.textContaining('已自动配置：GPT X'), findsOneWidget);
-      expect(find.text('GPT X'), findsWidgets);
-      await tester.tap(find.text('模型配置'));
-      await tester.pump();
-      expect(find.text('VPN流量'), findsOneWidget);
-      expect(find.text('Cursor'), findsWidgets);
-      expect(find.text('Cherry Studio'), findsOneWidget);
-      await tester.tap(find.text('应用推荐'));
-      await tester.pump();
-      expect(find.textContaining('ChatGPT'), findsWidgets);
-      expect(find.textContaining('Claude'), findsWidgets);
-    });
+        );
+        expect(find.textContaining('¥86.66'), findsWidgets);
+        // 三页签已取消：无模型配置/应用推荐页签，打开即对话。
+        expect(find.text('模型配置'), findsNothing);
+        expect(find.text('应用推荐'), findsNothing);
+        expect(find.textContaining('已自动配置：GPT X'), findsOneWidget);
+        expect(find.text('GPT X'), findsWidgets);
+        // 左上抽屉：历史会话 + 底部设置。
+        await tester.tap(find.text('会话'));
+        await tester.pump();
+        expect(find.text('历史会话'), findsOneWidget);
+        expect(find.text('搜索会话'), findsOneWidget);
+        await tester.tap(find.text('设置'));
+        await tester.pump();
+        for (final group in ['模型试用', '应用助手', '工具调用', '记忆', '数据', '接入', '外观']) {
+          expect(find.text(group), findsWidgets, reason: group);
+        }
+        // 模型试用点击模型自动配置并回对话。
+        await tester.tap(find.text('模型试用').first);
+        await tester.pump();
+        expect(find.text('GPT X'), findsWidgets);
+        await tester.ensureVisible(find.text('GPT X').last);
+        await tester.pump();
+        await tester.tap(find.text('GPT X').last);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('已选择并自动配置：GPT X'), findsOneWidget);
+      },
+    );
 
     testWidgets('tapping a model opens its note and copies it', (tester) async {
       final copied = <String>[];
@@ -419,9 +431,15 @@ void main() {
           aiOverview: XboardAiOverview.fromJson(_overviewJson()),
         ),
       );
-      await tester.tap(find.text('模型配置'));
+      await tester.tap(find.text('会话'));
       await tester.pump();
-      await tester.tap(find.text('GPT X').first);
+      await tester.tap(find.text('设置'));
+      await tester.pump();
+      await tester.tap(find.text('模型试用').first);
+      await tester.pump();
+      await tester.ensureVisible(find.text('参数').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('参数').last);
       // The note is selectable text, whose blinking caret keeps scheduling
       // frames, so pump a bounded window instead of pumpAndSettle here.
       await tester.pump();

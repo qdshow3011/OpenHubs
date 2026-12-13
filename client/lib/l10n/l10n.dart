@@ -9258,211 +9258,6 @@ abstract class AppLocalizations {
   /// **'AI Apps'**
   String get navSelectModel;
 
-  /// No description provided for @navHome.
-  ///
-  /// In en, this message translates to:
-  /// **'Home'**
-  String get navHome;
-
-  /// No description provided for @navConfig.
-  ///
-  /// In en, this message translates to:
-  /// **'Config'**
-  String get navConfig;
-
-  /// No description provided for @navMine.
-  ///
-  /// In en, this message translates to:
-  /// **'Me'**
-  String get navMine;
-
-  /// No description provided for @homeRouteScene.
-  ///
-  /// In en, this message translates to:
-  /// **'Scene'**
-  String get homeRouteScene;
-
-  /// No description provided for @homeRouteConfig.
-  ///
-  /// In en, this message translates to:
-  /// **'Rules'**
-  String get homeRouteConfig;
-
-  /// No description provided for @homeRouteProxy.
-  ///
-  /// In en, this message translates to:
-  /// **'Proxy'**
-  String get homeRouteProxy;
-
-  /// No description provided for @homeConnectivityTest.
-  ///
-  /// In en, this message translates to:
-  /// **'Connectivity test'**
-  String get homeConnectivityTest;
-
-  /// No description provided for @homeNotConnected.
-  ///
-  /// In en, this message translates to:
-  /// **'Not connected'**
-  String get homeNotConnected;
-
-  /// No description provided for @homeConnected.
-  ///
-  /// In en, this message translates to:
-  /// **'Connected'**
-  String get homeConnected;
-
-  /// No description provided for @homeNoNodes.
-  ///
-  /// In en, this message translates to:
-  /// **'No nodes yet. Sync your subscription first.'**
-  String get homeNoNodes;
-
-  /// No description provided for @configSubscription.
-  ///
-  /// In en, this message translates to:
-  /// **'Subscription & config'**
-  String get configSubscription;
-
-  /// No description provided for @configRulesRouting.
-  ///
-  /// In en, this message translates to:
-  /// **'Rules & routing'**
-  String get configRulesRouting;
-
-  /// No description provided for @configVpnTraffic.
-  ///
-  /// In en, this message translates to:
-  /// **'VPN traffic'**
-  String get configVpnTraffic;
-
-  /// No description provided for @configTokenTraffic.
-  ///
-  /// In en, this message translates to:
-  /// **'Token usage'**
-  String get configTokenTraffic;
-
-  /// No description provided for @configAiModel.
-  ///
-  /// In en, this message translates to:
-  /// **'AI model setup'**
-  String get configAiModel;
-
-  /// No description provided for @mineOverallUsage.
-  ///
-  /// In en, this message translates to:
-  /// **'Overall usage'**
-  String get mineOverallUsage;
-
-  /// No description provided for @usageMoreQuery.
-  ///
-  /// In en, this message translates to:
-  /// **'More queries'**
-  String get usageMoreQuery;
-
-  /// No description provided for @usageLast5Days.
-  ///
-  /// In en, this message translates to:
-  /// **'Last 5 days'**
-  String get usageLast5Days;
-
-  /// No description provided for @usageRange30.
-  ///
-  /// In en, this message translates to:
-  /// **'Last 30 days'**
-  String get usageRange30;
-
-  /// No description provided for @usageRangeCustom.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom range'**
-  String get usageRangeCustom;
-
-  /// No description provided for @usageExportCsv.
-  ///
-  /// In en, this message translates to:
-  /// **'Export CSV (copy)'**
-  String get usageExportCsv;
-
-  /// No description provided for @subscriptionRenew.
-  ///
-  /// In en, this message translates to:
-  /// **'Renew / buy'**
-  String get subscriptionRenew;
-
-  /// No description provided for @subscriptionExhausted.
-  ///
-  /// In en, this message translates to:
-  /// **'VPN traffic exhausted'**
-  String get subscriptionExhausted;
-
-  /// No description provided for @tokenExhausted.
-  ///
-  /// In en, this message translates to:
-  /// **'Token quota exhausted'**
-  String get tokenExhausted;
-
-  /// No description provided for @ruleTest.
-  ///
-  /// In en, this message translates to:
-  /// **'Test a rule'**
-  String get ruleTest;
-
-  /// No description provided for @ruleTestHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a domain, e.g. example.com'**
-  String get ruleTestHint;
-
-  /// No description provided for @ruleTestNoMatch.
-  ///
-  /// In en, this message translates to:
-  /// **'No added rule matches; the profile rules decide.'**
-  String get ruleTestNoMatch;
-
-  /// No description provided for @startupNoPlan.
-  ///
-  /// In en, this message translates to:
-  /// **'No active plan yet. Pick a plan to continue.'**
-  String get startupNoPlan;
-
-  /// No description provided for @startupExpired.
-  ///
-  /// In en, this message translates to:
-  /// **'Your plan has expired. Renew to continue.'**
-  String get startupExpired;
-
-  /// No description provided for @startupExhausted.
-  ///
-  /// In en, this message translates to:
-  /// **'Your traffic is exhausted. Renew to continue.'**
-  String get startupExhausted;
-
-  /// No description provided for @overallUsageDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'VPN and AI usage together: trend and share.'**
-  String get overallUsageDesc;
-
-  /// No description provided for @configCurrentSubscription.
-  ///
-  /// In en, this message translates to:
-  /// **'Current subscription'**
-  String get configCurrentSubscription;
-
-  /// No description provided for @configUpdateSubscription.
-  ///
-  /// In en, this message translates to:
-  /// **'Update subscription'**
-  String get configUpdateSubscription;
-
-
-  /// No description provided for @aiModelSetupMethods.
-  ///
-  /// In en, this message translates to:
-  /// **'Setup for other apps (tap to copy)'**
-  String get aiModelSetupMethods;
-
   /// No description provided for @appDisplayTitle.
   ///
   /// In en, this message translates to:
@@ -10805,6 +10600,636 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No node available'**
   String get scenePickNoNode;
+
+  /// No description provided for @navHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHome;
+
+  /// No description provided for @navConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Config'**
+  String get navConfig;
+
+  /// No description provided for @navMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Me'**
+  String get navMine;
+
+  /// No description provided for @homeRouteScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene'**
+  String get homeRouteScene;
+
+  /// No description provided for @homeRouteConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules'**
+  String get homeRouteConfig;
+
+  /// No description provided for @homeRouteProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy'**
+  String get homeRouteProxy;
+
+  /// No description provided for @homeConnectivityTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Connectivity test'**
+  String get homeConnectivityTest;
+
+  /// No description provided for @homeNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get homeNotConnected;
+
+  /// No description provided for @homeConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get homeConnected;
+
+  /// No description provided for @homeNoNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'No nodes yet. Sync your subscription first.'**
+  String get homeNoNodes;
+
+  /// No description provided for @configSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription & config'**
+  String get configSubscription;
+
+  /// No description provided for @configRulesRouting.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules & routing'**
+  String get configRulesRouting;
+
+  /// No description provided for @configVpnTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN traffic'**
+  String get configVpnTraffic;
+
+  /// No description provided for @configTokenTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'Token usage'**
+  String get configTokenTraffic;
+
+  /// No description provided for @configAiModel.
+  ///
+  /// In en, this message translates to:
+  /// **'AI model setup'**
+  String get configAiModel;
+
+  /// No description provided for @mineOverallUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall usage'**
+  String get mineOverallUsage;
+
+  /// No description provided for @usageMoreQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'More queries'**
+  String get usageMoreQuery;
+
+  /// No description provided for @usageLast5Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 5 days'**
+  String get usageLast5Days;
+
+  /// No description provided for @usageRange30.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get usageRange30;
+
+  /// No description provided for @usageRangeCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom range'**
+  String get usageRangeCustom;
+
+  /// No description provided for @usageExportCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV (copy)'**
+  String get usageExportCsv;
+
+  /// No description provided for @subscriptionRenew.
+  ///
+  /// In en, this message translates to:
+  /// **'Renew / buy'**
+  String get subscriptionRenew;
+
+  /// No description provided for @subscriptionExhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN traffic exhausted'**
+  String get subscriptionExhausted;
+
+  /// No description provided for @tokenExhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'Token quota exhausted'**
+  String get tokenExhausted;
+
+  /// No description provided for @ruleTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test a rule'**
+  String get ruleTest;
+
+  /// No description provided for @ruleTestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a domain, e.g. example.com'**
+  String get ruleTestHint;
+
+  /// No description provided for @ruleTestNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No added rule matches; the profile rules decide.'**
+  String get ruleTestNoMatch;
+
+  /// No description provided for @startupNoPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'No active plan yet. Pick a plan to continue.'**
+  String get startupNoPlan;
+
+  /// No description provided for @startupExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan has expired. Renew to continue.'**
+  String get startupExpired;
+
+  /// No description provided for @startupExhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your traffic is exhausted. Renew to continue.'**
+  String get startupExhausted;
+
+  /// No description provided for @overallUsageDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN and AI usage together: trend and share.'**
+  String get overallUsageDesc;
+
+  /// No description provided for @configCurrentSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Current subscription'**
+  String get configCurrentSubscription;
+
+  /// No description provided for @configUpdateSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Update subscription'**
+  String get configUpdateSubscription;
+
+  /// No description provided for @aiModelSetupMethods.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup for other apps (tap to copy)'**
+  String get aiModelSetupMethods;
+
+  /// No description provided for @aiDrawerHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat history'**
+  String get aiDrawerHistory;
+
+  /// No description provided for @aiChatSearchSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chats'**
+  String get aiChatSearchSessions;
+
+  /// No description provided for @aiChatStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get aiChatStop;
+
+  /// No description provided for @aiChatEditResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit & resend'**
+  String get aiChatEditResend;
+
+  /// No description provided for @aiChatAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach'**
+  String get aiChatAttach;
+
+  /// No description provided for @aiChatFileAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'File attached'**
+  String get aiChatFileAttached;
+
+  /// No description provided for @aiChatVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice input'**
+  String get aiChatVoice;
+
+  /// No description provided for @aiChatVoiceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice input is not available on this device; use keyboard dictation or type.'**
+  String get aiChatVoiceUnsupported;
+
+  /// No description provided for @aiChatReadAloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Read aloud'**
+  String get aiChatReadAloud;
+
+  /// No description provided for @aiChatTemporary.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary chat'**
+  String get aiChatTemporary;
+
+  /// No description provided for @aiChatTemporaryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'This chat is not saved to history and does not use memory.'**
+  String get aiChatTemporaryDesc;
+
+  /// No description provided for @aiToolWebSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Web search'**
+  String get aiToolWebSearch;
+
+  /// No description provided for @aiToolImageGen.
+  ///
+  /// In en, this message translates to:
+  /// **'Image generation'**
+  String get aiToolImageGen;
+
+  /// No description provided for @aiToolProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool activity'**
+  String get aiToolProcess;
+
+  /// No description provided for @aiSetModelTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Model trial'**
+  String get aiSetModelTrial;
+
+  /// No description provided for @aiSetModelTrialDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a model to auto-configure the chat with its parameters; context is kept.'**
+  String get aiSetModelTrialDesc;
+
+  /// No description provided for @aiSetAssistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants'**
+  String get aiSetAssistants;
+
+  /// No description provided for @aiSetTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get aiSetTools;
+
+  /// No description provided for @aiSetMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get aiSetMemory;
+
+  /// No description provided for @aiSetData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data'**
+  String get aiSetData;
+
+  /// No description provided for @aiSetAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Access'**
+  String get aiSetAccess;
+
+  /// No description provided for @aiSetAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get aiSetAppearance;
+
+  /// No description provided for @aiCustomInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom instructions'**
+  String get aiCustomInstruction;
+
+  /// No description provided for @aiCustomInstructionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Be concise, conclusion first'**
+  String get aiCustomInstructionHint;
+
+  /// No description provided for @aiAssistantNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New assistant'**
+  String get aiAssistantNew;
+
+  /// No description provided for @aiAssistantName.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant name'**
+  String get aiAssistantName;
+
+  /// No description provided for @aiAssistantDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'One-line description'**
+  String get aiAssistantDesc;
+
+  /// No description provided for @aiAssistantPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'System prompt'**
+  String get aiAssistantPrompt;
+
+  /// No description provided for @aiAssistantUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this assistant'**
+  String get aiAssistantUse;
+
+  /// No description provided for @aiAssistantCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current assistant'**
+  String get aiAssistantCurrent;
+
+  /// No description provided for @aiAssistantNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No assistant'**
+  String get aiAssistantNone;
+
+  /// No description provided for @aiAssistantDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this assistant?'**
+  String get aiAssistantDeleteConfirm;
+
+  /// No description provided for @aiToolWebSearchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Searches the web before answering, billed per use from AI quota.'**
+  String get aiToolWebSearchDesc;
+
+  /// No description provided for @aiToolImageUnderstanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Image understanding'**
+  String get aiToolImageUnderstanding;
+
+  /// No description provided for @aiToolImageUnderstandingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach an image in the composer; vision models answer about it.'**
+  String get aiToolImageUnderstandingDesc;
+
+  /// No description provided for @aiToolFileParse.
+  ///
+  /// In en, this message translates to:
+  /// **'File parsing'**
+  String get aiToolFileParse;
+
+  /// No description provided for @aiToolFileParseDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach a text file in the composer; its content is sent with the message.'**
+  String get aiToolFileParseDesc;
+
+  /// No description provided for @aiToolImageGenDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe an image to generate it, billed per image from AI quota.'**
+  String get aiToolImageGenDesc;
+
+  /// No description provided for @aiToolVoiceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice input and read-aloud via device speech services.'**
+  String get aiToolVoiceDesc;
+
+  /// No description provided for @aiToolPerUse.
+  ///
+  /// In en, this message translates to:
+  /// **'About per use'**
+  String get aiToolPerUse;
+
+  /// No description provided for @aiToolPerImage.
+  ///
+  /// In en, this message translates to:
+  /// **'About per image'**
+  String get aiToolPerImage;
+
+  /// No description provided for @aiMemoryEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cross-chat memory'**
+  String get aiMemoryEnabled;
+
+  /// No description provided for @aiMemoryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When on, memory entries are provided to the model each chat; temporary chats skip them.'**
+  String get aiMemoryDesc;
+
+  /// No description provided for @aiMemoryAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add memory'**
+  String get aiMemoryAdd;
+
+  /// No description provided for @aiMemoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. I live in Qingdao and prefer concise answers'**
+  String get aiMemoryHint;
+
+  /// No description provided for @aiMemoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No memory entries yet'**
+  String get aiMemoryEmpty;
+
+  /// No description provided for @aiMemoryClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all memory'**
+  String get aiMemoryClear;
+
+  /// No description provided for @aiMemoryClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all memory entries?'**
+  String get aiMemoryClearConfirm;
+
+  /// No description provided for @aiDataExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export history'**
+  String get aiDataExport;
+
+  /// No description provided for @aiDataExportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy all chats as JSON to the clipboard for backup.'**
+  String get aiDataExportDesc;
+
+  /// No description provided for @aiDataImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import history'**
+  String get aiDataImport;
+
+  /// No description provided for @aiDataImportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a previously exported JSON to merge into local history.'**
+  String get aiDataImportDesc;
+
+  /// No description provided for @aiDataImportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste exported JSON'**
+  String get aiDataImportHint;
+
+  /// No description provided for @aiDataImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats imported'**
+  String get aiDataImported;
+
+  /// No description provided for @aiDataImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed: not a valid history JSON.'**
+  String get aiDataImportFailed;
+
+  /// No description provided for @aiDataClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all history'**
+  String get aiDataClear;
+
+  /// No description provided for @aiDataClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all chat history? This cannot be undone.'**
+  String get aiDataClearConfirm;
+
+  /// No description provided for @aiDataTokenStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Token usage'**
+  String get aiDataTokenStats;
+
+  /// No description provided for @aiAppearanceTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get aiAppearanceTheme;
+
+  /// No description provided for @aiAppearanceFontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Font size'**
+  String get aiAppearanceFontSize;
+
+  /// No description provided for @aiAppearanceDensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Message density'**
+  String get aiAppearanceDensity;
+
+  /// No description provided for @aiAppearanceDensityCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get aiAppearanceDensityCompact;
+
+  /// No description provided for @aiAppearanceDensityComfortable.
+  ///
+  /// In en, this message translates to:
+  /// **'Comfortable'**
+  String get aiAppearanceDensityComfortable;
+
+  /// No description provided for @aiAppearanceCodeTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Code theme'**
+  String get aiAppearanceCodeTheme;
+
+  /// No description provided for @aiAppearanceCodeAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow theme'**
+  String get aiAppearanceCodeAuto;
+
+  /// No description provided for @aiAppearanceCodeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark code'**
+  String get aiAppearanceCodeDark;
+
+  /// No description provided for @aiAppearanceCodeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light code'**
+  String get aiAppearanceCodeLight;
+
+  /// No description provided for @aiAppearanceLanguageDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Language is switched in system settings and applies app-wide.'**
+  String get aiAppearanceLanguageDesc;
+
+  /// No description provided for @aiChatImageGenerating.
+  ///
+  /// In en, this message translates to:
+  /// **'Generating image…'**
+  String get aiChatImageGenerating;
+
+  /// No description provided for @aiChatWebSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching the web…'**
+  String get aiChatWebSearching;
+
+  /// No description provided for @aiSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get aiSaved;
 }
 
 class _AppLocalizationsDelegate

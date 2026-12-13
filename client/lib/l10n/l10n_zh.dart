@@ -4922,109 +4922,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navSelectModel => 'AI应用';
 
   @override
-  String get navHome => '首页';
-
-  @override
-  String get navConfig => '配置';
-
-  @override
-  String get navMine => '我的';
-
-  @override
-  String get homeRouteScene => '场景';
-
-  @override
-  String get homeRouteConfig => '配置';
-
-  @override
-  String get homeRouteProxy => '代理';
-
-  @override
-  String get homeConnectivityTest => '连通性测试';
-
-  @override
-  String get homeNotConnected => '未连接';
-
-  @override
-  String get homeConnected => '已连接';
-
-  @override
-  String get homeNoNodes => '暂无节点，请先同步订阅。';
-
-  @override
-  String get configSubscription => '订阅与配置';
-
-  @override
-  String get configRulesRouting => '规则与分流';
-
-  @override
-  String get configVpnTraffic => 'VPN流量统计';
-
-  @override
-  String get configTokenTraffic => 'Token流量统计';
-
-  @override
-  String get configAiModel => 'AI模型配置';
-
-  @override
-  String get mineOverallUsage => '整体用量统计';
-
-  @override
-  String get usageMoreQuery => '更多查询';
-
-  @override
-  String get usageLast5Days => '最近五天';
-
-  @override
-  String get usageRange30 => '最近30天';
-
-  @override
-  String get usageRangeCustom => '自定义范围';
-
-  @override
-  String get usageExportCsv => '导出 CSV（复制）';
-
-  @override
-  String get subscriptionRenew => '续购';
-
-  @override
-  String get subscriptionExhausted => 'VPN流量已耗尽';
-
-  @override
-  String get tokenExhausted => 'Token额度已耗尽';
-
-  @override
-  String get ruleTest => '测试规则';
-
-  @override
-  String get ruleTestHint => '输入域名，如 example.com';
-
-  @override
-  String get ruleTestNoMatch => '无新增规则命中，由配置规则决定。';
-
-  @override
-  String get startupNoPlan => '尚未开通套餐，选择套餐后继续。';
-
-  @override
-  String get startupExpired => '套餐已到期，续购后继续。';
-
-  @override
-  String get startupExhausted => '流量已耗尽，续购后继续。';
-
-  @override
-  String get overallUsageDesc => 'VPN 与 AI 合并总览：趋势与占比。';
-
-  @override
-  String get configCurrentSubscription => '当前订阅';
-
-  @override
-  String get configUpdateSubscription => '更新订阅';
-
-
-  @override
-  String get aiModelSetupMethods => '其他软件配置方法（点按复制）';
-
-  @override
   String get appDisplayTitle => 'BestHubs-AI应用加速器';
 
   @override
@@ -5738,4 +5635,319 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scenePickNoNode => '暂无可用节点';
+
+  @override
+  String get navHome => '首页';
+
+  @override
+  String get navConfig => '配置';
+
+  @override
+  String get navMine => '我的';
+
+  @override
+  String get homeRouteScene => '场景';
+
+  @override
+  String get homeRouteConfig => '配置';
+
+  @override
+  String get homeRouteProxy => '代理';
+
+  @override
+  String get homeConnectivityTest => '连通性测试';
+
+  @override
+  String get homeNotConnected => '未连接';
+
+  @override
+  String get homeConnected => '已连接';
+
+  @override
+  String get homeNoNodes => '暂无节点，请先同步订阅。';
+
+  @override
+  String get configSubscription => '订阅与配置';
+
+  @override
+  String get configRulesRouting => '规则与分流';
+
+  @override
+  String get configVpnTraffic => 'VPN流量统计';
+
+  @override
+  String get configTokenTraffic => 'Token流量统计';
+
+  @override
+  String get configAiModel => 'AI模型配置';
+
+  @override
+  String get mineOverallUsage => '整体用量统计';
+
+  @override
+  String get usageMoreQuery => '更多查询';
+
+  @override
+  String get usageLast5Days => '最近五天';
+
+  @override
+  String get usageRange30 => '最近30天';
+
+  @override
+  String get usageRangeCustom => '自定义范围';
+
+  @override
+  String get usageExportCsv => '导出 CSV（复制）';
+
+  @override
+  String get subscriptionRenew => '续购';
+
+  @override
+  String get subscriptionExhausted => 'VPN流量已耗尽';
+
+  @override
+  String get tokenExhausted => 'Token额度已耗尽';
+
+  @override
+  String get ruleTest => '测试规则';
+
+  @override
+  String get ruleTestHint => '输入域名，如 example.com';
+
+  @override
+  String get ruleTestNoMatch => '无新增规则命中，由配置规则决定。';
+
+  @override
+  String get startupNoPlan => '尚未开通套餐，选择套餐后继续。';
+
+  @override
+  String get startupExpired => '套餐已到期，续购后继续。';
+
+  @override
+  String get startupExhausted => '流量已耗尽，续购后继续。';
+
+  @override
+  String get overallUsageDesc => 'VPN 与 AI 合并总览：趋势与占比。';
+
+  @override
+  String get configCurrentSubscription => '当前订阅';
+
+  @override
+  String get configUpdateSubscription => '更新订阅';
+
+  @override
+  String get aiModelSetupMethods => '其他软件配置方法（点按复制）';
+
+  @override
+  String get aiDrawerHistory => '历史会话';
+
+  @override
+  String get aiChatSearchSessions => '搜索会话';
+
+  @override
+  String get aiChatStop => '停止';
+
+  @override
+  String get aiChatEditResend => '编辑重发';
+
+  @override
+  String get aiChatAttach => '附件';
+
+  @override
+  String get aiChatFileAttached => '已附文件';
+
+  @override
+  String get aiChatVoice => '语音输入';
+
+  @override
+  String get aiChatVoiceUnsupported => '当前设备不支持语音输入，请使用键盘语音或手动输入。';
+
+  @override
+  String get aiChatReadAloud => '朗读';
+
+  @override
+  String get aiChatTemporary => '临时对话';
+
+  @override
+  String get aiChatTemporaryDesc => '本次对话不保存到历史，也不使用跨会话记忆。';
+
+  @override
+  String get aiToolWebSearch => '联网搜索';
+
+  @override
+  String get aiToolImageGen => '图片生成';
+
+  @override
+  String get aiToolProcess => '工具过程';
+
+  @override
+  String get aiSetModelTrial => '模型试用';
+
+  @override
+  String get aiSetModelTrialDesc => '点击模型即自动配置对话窗口，参数带入、上下文保留，直接输入试用。';
+
+  @override
+  String get aiSetAssistants => '应用助手';
+
+  @override
+  String get aiSetTools => '工具调用';
+
+  @override
+  String get aiSetMemory => '记忆';
+
+  @override
+  String get aiSetData => '数据';
+
+  @override
+  String get aiSetAccess => '接入';
+
+  @override
+  String get aiSetAppearance => '外观';
+
+  @override
+  String get aiCustomInstruction => '自定义指令';
+
+  @override
+  String get aiCustomInstructionHint => '例如：回答简洁，先给结论';
+
+  @override
+  String get aiAssistantNew => '新建助手';
+
+  @override
+  String get aiAssistantName => '助手名称';
+
+  @override
+  String get aiAssistantDesc => '一句话说明';
+
+  @override
+  String get aiAssistantPrompt => '系统提示词';
+
+  @override
+  String get aiAssistantUse => '使用此助手';
+
+  @override
+  String get aiAssistantCurrent => '当前助手';
+
+  @override
+  String get aiAssistantNone => '不使用助手';
+
+  @override
+  String get aiAssistantDeleteConfirm => '确定删除这个助手吗？';
+
+  @override
+  String get aiToolWebSearchDesc => '回答前联网检索并引用来源，按次计费走 AI 额度。';
+
+  @override
+  String get aiToolImageUnderstanding => '图片理解';
+
+  @override
+  String get aiToolImageUnderstandingDesc => '在输入框添加图片，视觉模型直接看图回答。';
+
+  @override
+  String get aiToolFileParse => '文件解析';
+
+  @override
+  String get aiToolFileParseDesc => '在输入框添加文本文件，内容随消息发送给模型。';
+
+  @override
+  String get aiToolImageGenDesc => '输入描述生成图片，按张计费走 AI 额度。';
+
+  @override
+  String get aiToolVoiceDesc => '语音输入与朗读（设备系统能力）。';
+
+  @override
+  String get aiToolPerUse => '每次约';
+
+  @override
+  String get aiToolPerImage => '每张约';
+
+  @override
+  String get aiMemoryEnabled => '跨会话记忆';
+
+  @override
+  String get aiMemoryDesc => '开启后记忆条目会在每次对话时提供给模型；临时对话不使用。';
+
+  @override
+  String get aiMemoryAdd => '添加记忆';
+
+  @override
+  String get aiMemoryHint => '例如：我住在青岛，偏好简洁回答';
+
+  @override
+  String get aiMemoryEmpty => '还没有记忆条目';
+
+  @override
+  String get aiMemoryClear => '清除全部记忆';
+
+  @override
+  String get aiMemoryClearConfirm => '确定清除全部记忆吗？';
+
+  @override
+  String get aiDataExport => '导出历史';
+
+  @override
+  String get aiDataExportDesc => '复制全部会话 JSON 到剪贴板，可保存为文件备份。';
+
+  @override
+  String get aiDataImport => '导入历史';
+
+  @override
+  String get aiDataImportDesc => '粘贴此前导出的 JSON，合并到本机历史。';
+
+  @override
+  String get aiDataImportHint => '粘贴导出的 JSON';
+
+  @override
+  String get aiDataImported => '已导入会话';
+
+  @override
+  String get aiDataImportFailed => '导入失败：内容不是有效的历史 JSON。';
+
+  @override
+  String get aiDataClear => '清除全部历史';
+
+  @override
+  String get aiDataClearConfirm => '确定清除全部会话历史吗？删除后无法恢复。';
+
+  @override
+  String get aiDataTokenStats => 'Token流量统计';
+
+  @override
+  String get aiAppearanceTheme => '深浅主题';
+
+  @override
+  String get aiAppearanceFontSize => '字体大小';
+
+  @override
+  String get aiAppearanceDensity => '消息密度';
+
+  @override
+  String get aiAppearanceDensityCompact => '紧凑';
+
+  @override
+  String get aiAppearanceDensityComfortable => '舒适';
+
+  @override
+  String get aiAppearanceCodeTheme => '代码主题';
+
+  @override
+  String get aiAppearanceCodeAuto => '跟随主题';
+
+  @override
+  String get aiAppearanceCodeDark => '深色代码';
+
+  @override
+  String get aiAppearanceCodeLight => '浅色代码';
+
+  @override
+  String get aiAppearanceLanguageDesc => '语言在系统设置中切换，全局生效。';
+
+  @override
+  String get aiChatImageGenerating => '正在生成图片…';
+
+  @override
+  String get aiChatWebSearching => '正在联网搜索…';
+
+  @override
+  String get aiSaved => '已保存';
 }

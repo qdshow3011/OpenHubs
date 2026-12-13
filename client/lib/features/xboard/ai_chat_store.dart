@@ -100,6 +100,7 @@ class AiChatSession {
     required this.updatedAt,
     this.title = '',
     this.modelId,
+    this.assistantId,
     this.params = const AiChatParams(),
     this.messages = const [],
   });
@@ -115,6 +116,11 @@ class AiChatSession {
           json['model_id'] is String && (json['model_id'] as String).isNotEmpty
           ? json['model_id'] as String
           : null,
+      assistantId:
+          json['assistant_id'] is String &&
+              (json['assistant_id'] as String).isNotEmpty
+          ? json['assistant_id'] as String
+          : null,
       params: params == null
           ? const AiChatParams()
           : AiChatParams.fromJson(params),
@@ -128,6 +134,9 @@ class AiChatSession {
                     imageDataUri: map['image'] is String
                         ? map['image'] as String
                         : null,
+                    toolNote: map['tool_note'] is String
+                        ? map['tool_note'] as String
+                        : null,
                   ),
             ]
           : const [],
@@ -140,6 +149,9 @@ class AiChatSession {
   final int updatedAt;
   final String title;
   final String? modelId;
+
+  /// 应用助手 id（preset:x / user:{id}）；null 不使用助手。
+  final String? assistantId;
   final AiChatParams params;
   final List<XboardAiChatMessage> messages;
 
@@ -148,6 +160,8 @@ class AiChatSession {
     String? title,
     String? modelId,
     bool clearModel = false,
+    String? assistantId,
+    bool clearAssistant = false,
     AiChatParams? params,
     List<XboardAiChatMessage>? messages,
   }) {
@@ -156,6 +170,7 @@ class AiChatSession {
       updatedAt: updatedAt ?? this.updatedAt,
       title: title ?? this.title,
       modelId: clearModel ? null : (modelId ?? this.modelId),
+      assistantId: clearAssistant ? null : (assistantId ?? this.assistantId),
       params: params ?? this.params,
       messages: messages ?? this.messages,
     );
@@ -166,6 +181,7 @@ class AiChatSession {
     'updated_at': updatedAt,
     'title': title,
     if (modelId != null) 'model_id': modelId,
+    if (assistantId != null) 'assistant_id': assistantId,
     'params': params.toJson(),
     'messages': [
       for (final message in messages)
@@ -173,6 +189,7 @@ class AiChatSession {
           'role': message.role,
           'content': message.content,
           if (message.imageDataUri != null) 'image': message.imageDataUri,
+          if (message.toolNote != null) 'tool_note': message.toolNote,
         },
     ],
   };
@@ -233,6 +250,7 @@ class AiChatStore {
   static const _sessionsKey = 'besthubs.ai.chat.sessions.v1';
   static const _defaultModelKey = 'besthubs.ai.chat.defaultModel';
   static const _defaultParamsKey = 'besthubs.ai.chat.defaultParams';
+  static const _prefsKey = 'besthubs.ai.chat.prefs.v1';
 
   Future<SharedPreferences?> _prefs() async {
     try {
@@ -301,4 +319,63 @@ class AiChatStore {
     final prefs = await _prefs();
     await prefs?.setString(_defaultParamsKey, jsonEncode(params.toJson()));
   }
+
+  /// 工具开关与外观偏好（本地）：webSearch/imageGen/density/codeTheme。
+  Future<Map<String, Object?>> loadPrefs() async {
+    final prefs = await _prefs();
+    final raw = prefs?.getString(_prefsKey);
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      return xboardAsMap(decoded) ?? const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> savePrefs(Map<String, Object?> values) async {
+    final prefs = await _prefs();
+    final merged = {...await loadPrefs(), ...values};
+    await prefs?.setString(_prefsKey, jsonEncode(merged));
+  }
+}
+
+/// 历史导出：全部会话 JSON（与本地存储同格式，可再导入）。
+String aiChatExportJson(List<AiChatSession> sessions) {
+  return jsonEncode({
+    'app': 'besthubs',
+    'kind': 'ai-chat-history',
+    'version': 1,
+    'sessions': [for (final session in sessions) session.toJson()],
+  });
+}
+
+/// 历史导入解析：接受导出包或裸会话数组；无效内容返回 null（不抛）。
+List<AiChatSession>? aiChatImportJson(String raw) {
+  try {
+    final decoded = jsonDecode(raw.trim());
+    final list = decoded is List ? decoded : xboardAsMap(decoded)?['sessions'];
+    if (list is! List) return null;
+    final sessions = [
+      for (final item in list)
+        if (xboardAsMap(item) case final map?) AiChatSession.fromJson(map),
+    ].where((session) => session.id.isNotEmpty).toList();
+    return sessions;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// 导入合并：按 id 去重，已有会话保留本地版本，新会话按时间并入。
+List<AiChatSession> aiChatMergeSessions(
+  List<AiChatSession> local,
+  List<AiChatSession> imported,
+) {
+  final ids = {for (final session in local) session.id};
+  final merged = [
+    ...local,
+    for (final session in imported)
+      if (!ids.contains(session.id)) session,
+  ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  return merged.take(100).toList();
 }

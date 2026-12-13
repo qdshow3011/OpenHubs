@@ -1,4 +1,3 @@
-import 'package:shtong/features/xboard/ai_apps_view.dart';
 import 'package:shtong/features/xboard/ai_chat_store.dart';
 import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/features/xboard/ai_markdown.dart';
@@ -224,7 +223,6 @@ void main() {
       expect(overview.appRecommendations, isEmpty);
       expect(overview.chatSettings.imageInputEnabled, isTrue);
       expect(aiFeaturedGroupsOf(overview).single.company, 'openai');
-      expect(aiAppFallbackCatalog, hasLength(9));
     });
 
     test('usage summary detail parses quota, slices and forecast', () {
@@ -424,6 +422,100 @@ void main() {
       expect(find.text('客户端对话'), findsOneWidget);
       expect(find.textContaining('预计可用 17 天'), findsOneWidget);
       expect(find.text('本月 vs 上月'), findsOneWidget);
+    });
+  });
+  group('v0.2.0 stage2', () {
+    test('overview parses assistants, memories, settings and tools', () {
+      final overview = XboardAiOverview.fromJson({
+        'assistants': [
+          {
+            'id': 'preset:coding',
+            'name': '编程助手',
+            'description': '写代码',
+            'system_prompt': '你是工程师',
+            'is_preset': true,
+          },
+          {
+            'id': 'user:3',
+            'name': '我的助手',
+            'system_prompt': '只说要点',
+            'model_id': 'openai/gpt-x',
+            'temperature': 0.3,
+            'is_preset': false,
+          },
+        ],
+        'memories': [
+          {'id': 1, 'content': '住在青岛', 'source': 'manual'},
+        ],
+        'chat_setting': {'memory_enabled': false, 'custom_instruction': '先给结论'},
+        'tools': {
+          'web_search_enabled': true,
+          'web_search_price_cents': 16,
+          'image_generation_enabled': true,
+          'image_model': 'google/gemini-2.5-flash-image',
+          'image_price_cents': 35,
+        },
+      });
+      expect(overview.assistants, hasLength(2));
+      expect(overview.assistantById('user:3')?.userId, 3);
+      expect(overview.assistantById('preset:coding')?.isPreset, isTrue);
+      expect(overview.memories.single.content, '住在青岛');
+      expect(overview.chatSetting.memoryEnabled, isFalse);
+      expect(overview.chatSetting.customInstruction, '先给结论');
+      expect(overview.tools.webSearchPriceCents, 16);
+      expect(overview.tools.imagePriceCents, 35);
+    });
+
+    test('chat payload carries tool flags only when set', () {
+      final plain = aiChatPayload(
+        messages: const [XboardAiChatMessage(role: 'user', content: 'hi')],
+      );
+      expect(plain.containsKey('web_search'), isFalse);
+      expect(plain.containsKey('assistant_id'), isFalse);
+      final tooled = aiChatPayload(
+        messages: const [XboardAiChatMessage(role: 'user', content: 'hi')],
+        webSearch: true,
+        temporary: true,
+        assistantId: 'preset:coding',
+      );
+      expect(tooled['web_search'], isTrue);
+      expect(tooled['temporary'], isTrue);
+      expect(tooled['assistant_id'], 'preset:coding');
+    });
+
+    test('history export/import round-trips and merges by id', () {
+      const session = AiChatSession(
+        id: '1',
+        updatedAt: 100,
+        title: '你好',
+        assistantId: 'preset:coding',
+        messages: [
+          XboardAiChatMessage(role: 'user', content: '你好'),
+          XboardAiChatMessage(
+            role: 'assistant',
+            content: '好',
+            toolNote: '联网搜索',
+          ),
+        ],
+      );
+      final exported = aiChatExportJson([session]);
+      final imported = aiChatImportJson(exported);
+      expect(imported, hasLength(1));
+      expect(imported!.single.assistantId, 'preset:coding');
+      expect(imported.single.messages.last.toolNote, '联网搜索');
+      expect(aiChatImportJson('not json'), isNull);
+      final merged = aiChatMergeSessions([session], imported);
+      expect(merged, hasLength(1));
+    });
+
+    test('generated images parse from envelope data', () {
+      final result = aiGeneratedImagesFromJson({
+        'images': ['data:image/png;base64,AAAA'],
+        'text': '画好了',
+        'cost_cents': 35,
+      });
+      expect(result.images, ['data:image/png;base64,AAAA']);
+      expect(result.costCents, 35);
     });
   });
 }

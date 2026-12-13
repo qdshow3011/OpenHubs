@@ -570,6 +570,9 @@ class Xboard extends _$Xboard {
     double? temperature,
     double? topP,
     int? maxTokens,
+    bool webSearch = false,
+    bool temporary = false,
+    String? assistantId,
   }) {
     return _guarded(
       () => _api().aiChat(
@@ -578,6 +581,9 @@ class Xboard extends _$Xboard {
         temperature: temperature,
         topP: topP,
         maxTokens: maxTokens,
+        webSearch: webSearch,
+        temporary: temporary,
+        assistantId: assistantId,
       ),
     );
   }
@@ -588,6 +594,9 @@ class Xboard extends _$Xboard {
     double? temperature,
     double? topP,
     int? maxTokens,
+    bool webSearch = false,
+    bool temporary = false,
+    String? assistantId,
   }) {
     return _api().aiChatStream(
       model: model,
@@ -595,7 +604,83 @@ class Xboard extends _$Xboard {
       temperature: temperature,
       topP: topP,
       maxTokens: maxTokens,
+      webSearch: webSearch,
+      temporary: temporary,
+      assistantId: assistantId,
     );
+  }
+
+  Future<AiGeneratedImages> aiGenerateImage(String prompt) {
+    return _guarded(() => _api().aiGenerateImage(prompt: prompt));
+  }
+
+  Future<void> aiCreateAssistant({
+    required String name,
+    String? description,
+    required String systemPrompt,
+    String? modelId,
+  }) async {
+    await _guarded(
+      () => _api().aiCreateAssistant(
+        name: name,
+        description: description,
+        systemPrompt: systemPrompt,
+        modelId: modelId,
+      ),
+    );
+    await refreshAiOverview().catchError((Object _) {});
+  }
+
+  Future<void> aiUpdateAssistant(
+    int id, {
+    required String name,
+    String? description,
+    required String systemPrompt,
+    String? modelId,
+  }) async {
+    await _guarded(
+      () => _api().aiUpdateAssistant(
+        id,
+        name: name,
+        description: description,
+        systemPrompt: systemPrompt,
+        modelId: modelId,
+      ),
+    );
+    await refreshAiOverview().catchError((Object _) {});
+  }
+
+  Future<void> aiDeleteAssistant(int id) async {
+    await _guarded(() => _api().aiDeleteAssistant(id));
+    await refreshAiOverview().catchError((Object _) {});
+  }
+
+  Future<void> aiCreateMemory(String content) async {
+    await _guarded(() => _api().aiCreateMemory(content));
+    await refreshAiOverview().catchError((Object _) {});
+  }
+
+  Future<void> aiDeleteMemory(int id) async {
+    await _guarded(() => _api().aiDeleteMemory(id));
+    await refreshAiOverview().catchError((Object _) {});
+  }
+
+  Future<void> aiClearMemories() async {
+    await _guarded(() => _api().aiClearMemories());
+    await refreshAiOverview().catchError((Object _) {});
+  }
+
+  Future<void> aiUpdateChatSettings({
+    bool? memoryEnabled,
+    String? customInstruction,
+  }) async {
+    await _guarded(
+      () => _api().aiUpdateChatSettings(
+        memoryEnabled: memoryEnabled,
+        customInstruction: customInstruction,
+      ),
+    );
+    await refreshAiOverview().catchError((Object _) {});
   }
 
   Future<List<XboardAiAppRecommendation>> aiAppRecommendations() {
