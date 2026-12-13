@@ -97,7 +97,18 @@ class ModelRankingService
     {
         try {
             $catalog = $this->fetchCatalog();
-            $ranked = $this->fetchRankings();
+            try {
+                $ranked = $this->fetchRankings();
+            } catch (\Throwable $rankError) {
+                // OpenRouter 无独立 rankings 接口（/rankings/benchmarks 实测 404）：
+                // 智能指数就在 /models 的 benchmarks.artificial_analysis 里，
+                // 以目录数据兜底梳理，口径同源。
+                $ranked = $this->rankedFromCatalog($catalog);
+                if ($ranked === []) {
+                    throw $rankError;
+                }
+                Log::warning('model ranking source fallback to catalog benchmarks', ['error' => $rankError->getMessage()]);
+            }
             $entries = $this->select($ranked, $catalog);
             if (count(array_filter($entries, fn ($e) => $e['group'] === 'closed')) < self::CLOSED_LIMIT
                 || count(array_filter($entries, fn ($e) => $e['group'] === 'open')) < self::OPEN_LIMIT) {
@@ -130,14 +141,16 @@ class ModelRankingService
                 continue;
             }
             $catalog[(string) $item['id']] = [
-                'name' => (string) ($item['name'] ?? $item['id']),
+                // 目录名带厂商前缀（"Anthropic: Claude ..."），展示名去掉前缀
+                'name' => preg_replace('/^[^:]{1,40}:\s+/', '', (string) ($item['name'] ?? $item['id'])),
                 'prompt_price' => isset($item['pricing']['prompt']) ? (string) $item['pricing']['prompt'] : null,
                 'completion_price' => isset($item['pricing']['completion']) ? (string) $item['pricing']['completion'] : null,
                 'context_length' => $item['context_length'] ?? null,
                 // 目录若带基准字段一并带出，供排行榜源缺失时兜底
                 'index' => $item['benchmarks']['artificial_analysis']['intelligence_index']
                     ?? $item['intelligence_index'] ?? null,
-                'open_source' => $item['open_source'] ?? $item['is_open_source'] ?? null,
+                // 真实字段为 is_open_weight（2026-12-13 实测 /models 形状）
+                'open_source' => $item['is_open_weight'] ?? $item['open_source'] ?? $item['is_open_source'] ?? null,
             ];
         }
         return $catalog;
@@ -179,11 +192,31 @@ class ModelRankingService
                 'name' => (string) ($item['name'] ?? $id),
                 'provider' => (string) ($item['provider'] ?? (strstr($id, '/', true) ?: 'unknown')),
                 'index' => (int) round((float) $index),
-                'open_source' => (bool) ($item['open_source'] ?? $item['is_open_source'] ?? $item['open_weights'] ?? false),
+                'open_source' => (bool) ($item['is_open_weight'] ?? $item['open_source'] ?? $item['is_open_source'] ?? $item['open_weights'] ?? false),
             ];
         }
         if ($out === []) {
             throw new RuntimeException('OpenRouter 排行榜无可用智能指数数据，保留上一日结果');
+        }
+        return $out;
+    }
+
+    /** 从 /models 目录 benchmarks 梳理榜单行（rankings 接口不可用时兜底） */
+    private function rankedFromCatalog(array $catalog): array
+    {
+        $out = [];
+        foreach ($catalog as $id => $item) {
+            $index = $item['index'] ?? null;
+            if ($index === null || !is_numeric($index)) {
+                continue;
+            }
+            $out[] = [
+                'model_id' => (string) $id,
+                'name' => (string) ($item['name'] ?? $id),
+                'provider' => (string) (strstr((string) $id, '/', true) ?: 'unknown'),
+                'index' => (int) round((float) $index),
+                'open_source' => (bool) ($item['open_source'] ?? false),
+            ];
         }
         return $out;
     }
@@ -197,8 +230,11 @@ class ModelRankingService
             if (!isset($catalog[$r['model_id']]) && !isset($catalog[$base])) {
                 continue; // 已下架或无可用端点，跳过顺延
             }
-            if (!isset($best[$base]) || $r['index'] > $best[$base]['index']) {
-                $best[$base] = $r + ['model_id' => isset($catalog[$r['model_id']]) ? $r['model_id'] : $base];
+            $candidateId = isset($catalog[$r['model_id']]) ? $r['model_id'] : $base;
+            if (!isset($best[$base]) || $r['index'] > $best[$base]['index']
+                || ($r['index'] === $best[$base]['index'] && $candidateId === $base && $best[$base]['model_id'] !== $base)) {
+                // 同分变体（:batch/:tee 等）优先基础 id，避免榜单指向变体端点
+                $best[$base] = array_merge($r, ['model_id' => $candidateId]);
             }
         }
         $closed = [];
