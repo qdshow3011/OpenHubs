@@ -5,7 +5,6 @@ import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/form/form.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
-import 'package:shtong/features/quick_connect/scene_memory.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
@@ -17,13 +16,14 @@ import 'package:shtong/providers/providers.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/views/dashboard/widgets/scene_pick.dart';
 import 'package:shtong/widgets/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// v0.2.2 home (Shadowrocket-style): one top card with node connect,
-/// scene pick and connectivity test, then the full node list grouped
-/// by region. Routing is fixed smart routing (Mode.rule); the old
-/// scene/config/proxy/direct segment is gone everywhere.
+/// Home (Shadowrocket-style): one top card with node connect, scene
+/// pick and connectivity test, then every node in one flat list (no
+/// region grouping or folding), exactly one checked. Routing is fixed
+/// smart routing (Mode.rule); blocks are focusable in visual order.
 class HomeView extends ConsumerStatefulWidget {
   const HomeView({super.key});
 
@@ -33,7 +33,6 @@ class HomeView extends ConsumerStatefulWidget {
 
 class _HomeViewState extends ConsumerState<HomeView> {
   var _nodeQuery = '';
-  final _folded = <String>{};
   var _testing = false;
 
   @override
@@ -127,6 +126,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
             '↑ ${traffic.up.traffic.show}/s ↓ ${traffic.down.traffic.show}/s',
           ].join(' · ')
         : l10n.homeNotConnected;
+    final accountStrip = _accountStrip(context);
     return Scaffold(
       title: l10n.appDisplayTitle,
       iconActions: [
@@ -137,75 +137,107 @@ class _HomeViewState extends ConsumerState<HomeView> {
               unawaited(BaseNavigator.push(context, const ScanPage())),
         ),
       ],
-      body: ListView(
-        padding: context.listInsets.page().copyWith(
-          top: context.sectionsTopPadding,
-          bottom: 20 + context.bottomInset,
-        ),
-        children: [
-          generateSection(
-            items: [
-              ListItem.toggle(
-                leading: const GlyphIcon(AppGlyphs.vpn),
-                title: EmojiText(
-                  nodeName ?? l10n.homeNotConnected,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+      body: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: Shortcuts(
+          shortcuts: const {
+            SingleActivator(LogicalKeyboardKey.arrowDown):
+                DirectionalFocusIntent(TraversalDirection.down),
+            SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(
+              TraversalDirection.up,
+            ),
+            SingleActivator(LogicalKeyboardKey.arrowLeft):
+                DirectionalFocusIntent(TraversalDirection.left),
+            SingleActivator(LogicalKeyboardKey.arrowRight):
+                DirectionalFocusIntent(TraversalDirection.right),
+            SingleActivator(LogicalKeyboardKey.tab): NextFocusIntent(),
+            SingleActivator(LogicalKeyboardKey.tab, shift: true):
+                PreviousFocusIntent(),
+          },
+          child: ListView(
+            padding: context.listInsets.page().copyWith(
+              top: context.sectionsTopPadding,
+              bottom: 20 + context.bottomInset,
+            ),
+            children: [
+              HomeFocusBlock(
+                order: 1,
+                onActivate: () => _setRunning(!running),
+                child: generateSection(
+                  items: [
+                    ListItem.toggle(
+                      leading: const GlyphIcon(AppGlyphs.vpn),
+                      title: EmojiText(
+                        nodeName ?? l10n.homeNotConnected,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(status),
+                      value: running,
+                      onChanged: _setRunning,
+                    ),
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.target),
+                      title: Text(l10n.homeScenePick),
+                      subtitle: Text(_scenarioLabel(scenario)),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onPressed: _openScenePick,
+                    ),
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.bolt),
+                      title: Text(l10n.homeConnectivityTest),
+                      subtitle: Text(l10n.actionDelayTest),
+                      trailing: _testing ? const Text('…') : null,
+                      onPressed: groups.isEmpty
+                          ? null
+                          : () => unawaited(_connectivityTest(groups)),
+                    ),
+                  ],
                 ),
-                subtitle: Text(status),
-                value: running,
-                onChanged: _setRunning,
               ),
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.target),
-                title: Text(l10n.homeScenePick),
-                subtitle: Text(_scenarioLabel(scenario)),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onPressed: _openScenePick,
-              ),
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.bolt),
-                title: Text(l10n.homeConnectivityTest),
-                subtitle: Text(l10n.actionDelayTest),
-                trailing: _testing ? const Text('…') : null,
-                onPressed: groups.isEmpty
-                    ? null
-                    : () => unawaited(_connectivityTest(groups)),
+              if (accountStrip != null)
+                HomeFocusBlock(order: 2, child: accountStrip),
+              HomeFocusBlock(
+                order: 3,
+                child: _nodeSection(context, selection?.node),
               ),
             ],
           ),
-          _accountStrip(context),
-          ..._nodeSections(context),
-        ],
+        ),
       ),
     );
   }
 
-  /// Balance-first strip: only trial / insufficient / banned accounts
-  /// get a banner row, with a recharge entry. No usage numbers here.
-  Widget _accountStrip(BuildContext context) {
+  /// Only trial / insufficient / banned accounts get a banner row,
+  /// with trial remainder and a recharge entry; null when hidden so
+  /// no invisible focus stop is left behind.
+  Widget? _accountStrip(BuildContext context) {
     final l10n = context.appLocalizations;
     final state = ref.watch(xboardProvider);
-    if (!state.authed) return const SizedBox.shrink();
+    if (!state.authed) return null;
     final status = state.accountStatus;
-    if (status == 'active' || status.isEmpty) {
-      return const SizedBox.shrink();
-    }
+    if (status == 'active' || status.isEmpty) return null;
+    final trial = state.trial;
+    final days = state.aiLocked ? trial?.daysLeft() : null;
     final title = switch (status) {
-      'trial' => l10n.accountStatusTrial,
+      'trial' => '免费试用中 · 试用期仅 VPN，充值后开通 AI',
       'banned' => l10n.accountStatusBanned,
       _ => l10n.accountStatusInsufficient,
     };
+    final subtitle = [
+      if (state.balanceCents != null)
+        '${l10n.xboardBalance} ${formatCents(state.balanceCents!)}',
+      if (state.aiLocked && trial != null && trial.trafficTotalBytes > 0)
+        '试用流量剩余 ${formatBytes(trial.remainingBytes)}'
+            ' / ${formatBytes(trial.trafficTotalBytes)}',
+      if (days != null) '剩余 $days 天',
+    ].join(' · ');
     return generateSection(
       items: [
         DecorationListItem(
           leading: const GlyphIcon(AppGlyphs.warning),
           title: Text(title),
-          subtitle: state.balanceCents == null
-              ? null
-              : Text(
-                  '${l10n.xboardBalance} ${formatCents(state.balanceCents!)}',
-                ),
+          subtitle: subtitle.isEmpty ? null : Text(subtitle),
           trailing: status == 'banned' ? null : Text(l10n.xboardRecharge),
           onPressed: status == 'banned'
               ? null
@@ -217,10 +249,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
     );
   }
 
-  /// All nodes (login grants every node), grouped by region with
-  /// folding, delay-sorted, searchable; tapping selects the node for
-  /// the current scene, the info button opens details.
-  List<Widget> _nodeSections(BuildContext context) {
+  /// All nodes (login grants every node) in one flat list: scene
+  /// candidates first, favorites and recent nodes ahead, then delay
+  /// ascending, region inside the row, searchable. Exactly one node
+  /// carries the check, matching the effective selection; tapping
+  /// selects it for the current scene, the info button opens details.
+  Widget _nodeSection(BuildContext context, String? current) {
     final l10n = context.appLocalizations;
     final scenario = ref.watch(overseasScenarioProvider).canonical;
     final xboard = ref.watch(xboardProvider);
@@ -232,81 +266,79 @@ class _HomeViewState extends ConsumerState<HomeView> {
       delays: {for (final byName in delayMap.values) ...byName},
       marks: ref.watch(proxyMarksProvider),
     );
-    final memory = ref.watch(sceneNodeMemoryProvider).of(scenario);
     var nodes = [
       for (final node in catalog)
         if (node.inSubscription) node,
     ];
-    nodes = sortCatalog(nodes, NodeSort.delay);
+    final rankedNames = {
+      for (final node in rankScenarioNodes(catalog, scenario)) node.name,
+    };
+    nodes = [
+      for (final node in nodes)
+        if (rankedNames.contains(node.name)) node,
+      for (final node in nodes)
+        if (!rankedNames.contains(node.name)) node,
+    ];
+    nodes = sortHomeNodes(nodes);
     final query = _nodeQuery.trim();
     if (query.isNotEmpty) nodes = filterCatalog(nodes, query);
-    final byRegion = <String, List<CatalogNode>>{};
-    for (final node in nodes) {
-      byRegion.putIfAbsent(node.region, () => []).add(node);
-    }
-    return [
-      generateSection(
-        title: l10n.homeAllNodes,
-        items: [
-          FormRow(
-            title: l10n.search,
-            trailing: FormRowTextField(
-              hintText: l10n.homeAllNodes,
-              autocorrect: false,
-              onChanged: (value) => setState(() => _nodeQuery = value),
-            ),
+    final memory = ref.watch(sceneNodeMemoryProvider).of(scenario);
+    final checked = effectiveSelectedNodeName(
+      nodes,
+      preferred: memory?.nodeName ?? current,
+    );
+    return generateSection(
+      title: l10n.homeAllNodes,
+      items: [
+        FormRow(
+          title: l10n.search,
+          trailing: FormRowTextField(
+            hintText: '名称 / 地区',
+            autocorrect: false,
+            onChanged: (value) => setState(() => _nodeQuery = value),
           ),
-          if (nodes.isEmpty) DecorationListItem(title: Text(l10n.homeNoNodes)),
-        ],
-      ),
-      for (final entry in byRegion.entries)
-        generateSection(
-          title: entry.key.isEmpty ? l10n.homeAllNodes : entry.key,
-          actions: [
-            IconButtonData(
-              glyph: _folded.contains(entry.key)
-                  ? AppGlyphs.chevronDown
-                  : AppGlyphs.chevronUp,
-              tooltip: entry.key,
-              onPressed: () => setState(() {
-                _folded.contains(entry.key)
-                    ? _folded.remove(entry.key)
-                    : _folded.add(entry.key);
-              }),
-            ),
-          ],
-          items: [
-            if (!_folded.contains(entry.key))
-              for (final node in entry.value)
-                _nodeRow(context, scenario, node, memory),
-          ],
         ),
-    ];
+        if (nodes.isEmpty) DecorationListItem(title: Text(l10n.homeNoNodes)),
+        for (final node in nodes.take(120))
+          _nodeRow(
+            context,
+            scenario: scenario,
+            node: node,
+            checked: node.name == checked,
+            manual: memory?.manual == true && memory?.nodeName == node.name,
+            trial: xboard.aiLocked,
+          ),
+      ],
+    );
   }
 
   Widget _nodeRow(
-    BuildContext context,
-    OverseasScenario scenario,
-    CatalogNode node,
-    SceneNodeMemory? memory,
-  ) {
+    BuildContext context, {
+    required OverseasScenario scenario,
+    required CatalogNode node,
+    required bool checked,
+    required bool manual,
+    required bool trial,
+  }) {
     final l10n = context.appLocalizations;
-    final selected = memory?.nodeName == node.name || node.selected;
     final rate = node.rate ?? 1;
+    final locked = trial && rate > 1;
     final delay = node.delayMs;
     return DecorationListItem(
+      isSelected: checked,
       leading: GlyphIcon(
-        selected ? AppGlyphs.checkCircle : AppGlyphs.proxies,
-        color: selected ? context.colorScheme.primary : null,
+        checked ? AppGlyphs.check : AppGlyphs.proxies,
+        color: checked ? context.colorScheme.primary : null,
       ),
       title: EmojiText(node.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         [
+          if (node.region.isNotEmpty) node.region,
           if (node.type.isNotEmpty) node.type.toUpperCase(),
-          '${formatProxyRate(rate)}x',
-          if (node.online == true) '●',
-          if (memory?.manual == true && memory?.nodeName == node.name)
-            l10n.select,
+          '${formatProxyRate(rate)} 倍率',
+          if (node.online == true) '在线',
+          if (manual) '已手动指定',
+          if (locked) '充值后可用',
         ].join(' · '),
       ),
       trailing: Row(
@@ -327,9 +359,15 @@ class _HomeViewState extends ConsumerState<HomeView> {
           ),
         ],
       ),
-      onPressed: () => unawaited(
-        ref.read(scenePickProvider.notifier).applyManual(scenario, node.name),
-      ),
+      onPressed: locked
+          ? () => unawaited(
+              BaseNavigator.push(context, const XboardBalanceView()),
+            )
+          : () => unawaited(
+              ref
+                  .read(scenePickProvider.notifier)
+                  .applyManual(scenario, node.name),
+            ),
     );
   }
 
@@ -339,6 +377,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     CatalogNode node,
   ) {
     final l10n = context.appLocalizations;
+    final locked = ref.read(xboardProvider).aiLocked && (node.rate ?? 1) > 1;
     unawaited(
       showNestedSheet<void>(
         context,
@@ -358,24 +397,97 @@ class _HomeViewState extends ConsumerState<HomeView> {
                       '${formatProxyRate(node.rate ?? 1)}x',
                       if (node.delayMs != null && node.delayMs! > 0)
                         '${node.delayMs} ms',
+                      if (locked) '充值后可用',
                     ].join(' · '),
                   ),
                 ),
                 DecorationListItem(
                   leading: const GlyphIcon(AppGlyphs.checkCircle),
-                  title: Text(l10n.select),
+                  title: Text(locked ? l10n.xboardRecharge : l10n.select),
                   onPressed: () {
                     Navigator.of(sheetContext).pop();
-                    unawaited(
-                      ref
-                          .read(scenePickProvider.notifier)
-                          .applyManual(scenario, node.name),
-                    );
+                    if (locked) {
+                      unawaited(
+                        BaseNavigator.push(context, const XboardBalanceView()),
+                      );
+                    } else {
+                      unawaited(
+                        ref
+                            .read(scenePickProvider.notifier)
+                            .applyManual(scenario, node.name),
+                      );
+                    }
                   },
                 ),
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One focusable home block: touch, keyboard arrows/Tab and TV remote
+/// all land here in visual order, the focused block is ringed, and
+/// Enter / remote select / Space runs [onActivate]. Inner controls
+/// stay reachable as the next stops after the block itself, so no
+/// home area is a focus dead zone.
+class HomeFocusBlock extends StatefulWidget {
+  const HomeFocusBlock({
+    super.key,
+    required this.order,
+    required this.child,
+    this.onActivate,
+  });
+
+  final double order;
+  final Widget child;
+  final VoidCallback? onActivate;
+
+  @override
+  State<HomeFocusBlock> createState() => _HomeFocusBlockState();
+}
+
+class _HomeFocusBlockState extends State<HomeFocusBlock> {
+  var _focused = false;
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || widget.onActivate == null) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.space ||
+        key == LogicalKeyboardKey.gameButtonA) {
+      widget.onActivate!();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusTraversalOrder(
+      order: NumericFocusOrder(widget.order),
+      child: Focus(
+        onFocusChange: (value) => setState(() => _focused = value),
+        onKeyEvent: _onKey,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: ShapeDecoration(
+            shape: AppShape.all(16).copyWith(
+              side: BorderSide(
+                color: _focused
+                    ? context.colorScheme.primary
+                    : const Color(0x00000000),
+                width: 2,
+              ),
+            ),
+          ),
+          child: widget.child,
         ),
       ),
     );

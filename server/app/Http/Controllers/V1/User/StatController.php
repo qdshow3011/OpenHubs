@@ -72,7 +72,9 @@ class StatController extends Controller
             'cycle_used' => $used,
             'quota' => $quota,
             'remaining' => $quota === null ? null : max(0, $quota - $used),
-            'plan' => $user->plan ? $user->plan->name : null,
+            'group_name' => $user->group_id ? \App\Models\ServerGroup::whereKey($user->group_id)->value('name') : null,
+            // 兼容旧字段名，内容已改权限组名（方案3第5/15项）
+            'plan' => $user->group_id ? \App\Models\ServerGroup::whereKey($user->group_id)->value('name') : null,
             'expired_at' => $user->expired_at ? (int) $user->expired_at : null,
             'daily' => $daily,
         ]);

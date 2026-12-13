@@ -9,12 +9,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'models.dart';
-import 'balance_view.dart';
 import 'state.dart';
 
 /// AI usage charts page (system settings entry). Charts are drawn with
 /// CustomPaint on purpose: the app has no chart dependency, the three
-/// shapes needed here (bars, two lines, a ring) are small, and a new
+/// shapes needed here (bars and two lines) are small, and a new
 /// package would need version pinning against the pinned Flutter SDK.
 class AiUsageView extends ConsumerStatefulWidget {
   const AiUsageView({super.key});
@@ -223,13 +222,11 @@ class _AiUsageViewState extends ConsumerState<AiUsageView> {
 
   List<Widget> _sections(BuildContext context, XboardAiUsageDetail detail) {
     final l10n = context.appLocalizations;
-    final quota = detail.quota;
     final selected =
         _selectedDay == null || _selectedDay! >= detail.daily.length
         ? null
         : _visibleDaily(detail)[_selectedDay!];
     return [
-      _quotaSection(context, detail),
       generateSection(
         title: l10n.aiUsageDailyTrend,
         items: [
@@ -318,32 +315,6 @@ class _AiUsageViewState extends ConsumerState<AiUsageView> {
         ],
       ),
       generateSection(
-        title: l10n.aiUsageForecast,
-        items: [
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.clock),
-            title: Text(
-              detail.forecastDays == null
-                  ? l10n.aiUsageForecastNone
-                  : l10n.aiUsageForecastDays(
-                      formatCnyCents(detail.forecastAvgDailyCents),
-                      detail.forecastDays.toString(),
-                      detail.forecastExhaustDate ?? '',
-                    ),
-            ),
-            subtitle: quota.periodEnd > 0
-                ? Text(
-                    l10n.aiUsagePeriodEnd(
-                      DateTime.fromMillisecondsSinceEpoch(
-                        quota.periodEnd * 1000,
-                      ).show,
-                    ),
-                  )
-                : null,
-          ),
-        ],
-      ),
-      generateSection(
         title: l10n.aiUsageMonthCompare,
         items: [
           DecorationListItem(
@@ -378,133 +349,6 @@ class _AiUsageViewState extends ConsumerState<AiUsageView> {
         ],
       ),
     ];
-  }
-
-  Widget _quotaSection(BuildContext context, XboardAiUsageDetail detail) {
-    final l10n = context.appLocalizations;
-    final quota = detail.quota;
-    if (!quota.active && quota.totalCents <= 0) {
-      return generateSection(
-        title: l10n.aiUsageQuotaOverview,
-        items: [
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.sparkle),
-            title: Text(l10n.aiNoEntitlement),
-            subtitle: Text(l10n.aiNoEntitlementDesc),
-          ),
-          ListItem.open(
-            leading: const GlyphIcon(AppGlyphs.sparkle),
-            title: Text(l10n.mineBalanceRecharge),
-            widget: const XboardBalanceView(),
-          ),
-        ],
-      );
-    }
-    final color = switch (quota.alertLevel) {
-      'critical' => context.colorScheme.error,
-      'warning' => context.colorScheme.warning,
-      _ => context.colorScheme.primary,
-    };
-    return generateSection(
-      title: l10n.aiUsageQuotaOverview,
-      items: [
-        DecorationListItem(
-          title: Text(quota.planName ?? l10n.aiQuota),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 92,
-                    height: 92,
-                    child: CustomPaint(
-                      painter: _QuotaRingPainter(
-                        fraction: quota.usedFraction,
-                        color: color,
-                        track: context.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.18,
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          '${quota.usedPercent.toStringAsFixed(0)}%',
-                          style: AppTextStyle.headline.of(context),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${l10n.aiUsageRemaining} '
-                          '${formatCnyCents(quota.remainingCents)}'
-                          ' / ${formatCnyCents(quota.totalCents)}',
-                          style: AppTextStyle.callout.of(
-                            context,
-                            emphasized: true,
-                          ),
-                        ),
-                        Text(
-                          '${l10n.aiUsed} '
-                          '${formatCnyCents(quota.totalUsedCents)} · '
-                          '${l10n.aiUsageUsedPercent(quota.usedPercent.toStringAsFixed(1))}',
-                        ),
-                        if (quota.reservedCents > 0)
-                          Text(
-                            '${l10n.aiReserved} '
-                            '${formatCnyCents(quota.reservedCents)}',
-                          ),
-                        if (quota.addonTotalCents > 0)
-                          Text(
-                            l10n.aiUsageAddonRemaining(
-                              formatCnyCents(quota.addonRemainingCents),
-                            ),
-                          ),
-                        if (quota.addonExpiresAt > 0)
-                          Text(
-                            l10n.aiUsageAddonExpires(
-                              DateTime.fromMillisecondsSinceEpoch(
-                                quota.addonExpiresAt * 1000,
-                              ).show,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              LinearProgressIndicator(
-                minHeight: 6,
-                value: quota.usedFraction,
-                backgroundColor: context.colorScheme.primary.opacity15,
-              ),
-              if (quota.alertLevel != 'normal') ...[
-                const SizedBox(height: 6),
-                Text(
-                  quota.alertLevel == 'critical'
-                      ? l10n.aiQuotaWarning95
-                      : l10n.aiQuotaWarning80,
-                  style: AppTextStyle.footnote
-                      .of(context)
-                      .copyWith(color: color),
-                ),
-              ],
-            ],
-          ),
-        ),
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.sparkle),
-          title: Text(l10n.mineBalanceRecharge),
-          widget: const XboardBalanceView(),
-        ),
-      ],
-    );
   }
 
   Widget _shareRow(
@@ -549,50 +393,6 @@ class _AiUsageViewState extends ConsumerState<AiUsageView> {
       ),
     );
   }
-}
-
-class _QuotaRingPainter extends CustomPainter {
-  const _QuotaRingPainter({
-    required this.fraction,
-    required this.color,
-    required this.track,
-  });
-
-  final double fraction;
-  final Color color;
-  final Color track;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final stroke = size.shortestSide * 0.11;
-    final arcRect = rect.deflate(stroke / 2 + 1);
-    final trackPaint = Paint()
-      ..color = track
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(arcRect, 0, math.pi * 2, false, trackPaint);
-    if (fraction <= 0) return;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      arcRect,
-      -math.pi / 2,
-      math.pi * 2 * fraction.clamp(0.0, 1.0),
-      false,
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_QuotaRingPainter oldDelegate) =>
-      fraction != oldDelegate.fraction ||
-      color != oldDelegate.color ||
-      track != oldDelegate.track;
 }
 
 class _DailyBars extends StatelessWidget {

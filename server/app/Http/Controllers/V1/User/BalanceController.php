@@ -44,7 +44,9 @@ class BalanceController extends Controller {
         $logs = $query->orderByDesc('id')->forPage($page, $perPage)->get()
             ->map(fn($l) => [
                 'id' => $l->id, 'amount' => (int)$l->amount, 'balance_after' => (int)$l->balance_after,
-                'type' => $l->type, 'trade_no' => $l->trade_no, 'remark' => $l->remark,
+                'type' => $l->type, 'type_label' => \App\Services\Billing\WalletService::typeLabel($l->type),
+                'source_label' => \App\Services\Billing\WalletService::typeLabel($l->type),
+                'trade_no' => $l->trade_no, 'remark' => $l->remark,
                 'created_at' => $l->created_at ? (is_numeric($l->created_at) ? (int)$l->created_at : $l->created_at->timestamp) : null,
             ]);
         $stats = [

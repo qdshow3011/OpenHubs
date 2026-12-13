@@ -198,11 +198,9 @@ void main() {
       'proxies: []',
     );
     expect(await File(join(group.path, MMDB)).exists(), isTrue);
-    final params =
-        json.decode(
-              await File(join(group.path, 'setup-params.json')).readAsString(),
-            )
-            as Map;
+    final params = json.decode(
+      await File(join(group.path, 'setup-params.json')).readAsString(),
+    ) as Map;
     expect((params['init'] as Map)['home-dir'], group.path);
   });
 
@@ -225,16 +223,75 @@ void main() {
       (arguments['base'] as Map)['path'],
       join(group.path, 'profiles', '1.yaml'),
     );
-    final params =
-        json.decode(
-              await File(join(group.path, 'setup-params.json')).readAsString(),
-            )
-            as Map;
+    final params = json.decode(
+      await File(join(group.path, 'setup-params.json')).readAsString(),
+    ) as Map;
     expect(
       ((params['setup'] as Map)['base'] as Map)['path'],
       join(group.path, 'profiles', '1.yaml'),
     );
     expect((params['init'] as Map)['version'], 17);
+  });
+
+  test('setupConfig rewrites sandbox paths embedded in the overlay', () async {
+    await core.start();
+    await core.init(InitParams(homeDir: sandbox.path, version: 17));
+    coreCalls.clear();
+    final providerPath = join(
+      sandbox.path,
+      'profiles',
+      'providers',
+      '1',
+      'rules',
+      'abc',
+    );
+    await core.setupConfig(
+      SetupParams(
+        base: SetupBase(
+          path: join(sandbox.path, 'profiles', '1.yaml'),
+          overlay: 'rule-providers:\n  cn:\n    path: $providerPath\n',
+        ),
+        selectedMap: const {},
+        options: const CoreOptions(testUrl: defaultTestUrl),
+      ),
+    );
+    final arguments = coreCalls.single['arguments'] as Map;
+    final overlay = (arguments['base'] as Map)['overlay'] as String;
+    expect(overlay, contains(join(group.path, 'profiles', 'providers')));
+    expect(overlay, isNot(contains(sandbox.path)));
+    final params = json.decode(
+      await File(join(group.path, 'setup-params.json')).readAsString(),
+    ) as Map;
+    final persisted =
+        ((params['setup'] as Map)['base'] as Map)['overlay'] as String;
+    expect(persisted, isNot(contains(sandbox.path)));
+  });
+
+  test('built config and provider files sync into the app group', () async {
+    final provider = File(
+      join(sandbox.path, 'providers', 'rules', 'cached.mrs'),
+    );
+    await provider.parent.create(recursive: true);
+    await provider.writeAsBytes([1, 2, 3]);
+    await File(join(sandbox.path, 'config.yaml')).writeAsString(
+      'rule-providers:\n  cn:\n    path: '
+      '${join(sandbox.path, 'providers', 'rules', 'cached.mrs')}\n',
+    );
+    await core.init(InitParams(homeDir: sandbox.path, version: 17));
+    await core.setupConfig(
+      const SetupParams(
+        selectedMap: {},
+        options: CoreOptions(testUrl: defaultTestUrl),
+      ),
+    );
+    final built = await File(join(group.path, 'config.yaml')).readAsString();
+    expect(built, contains(join(group.path, 'providers', 'rules')));
+    expect(built, isNot(contains(sandbox.path)));
+    expect(
+      await File(join(group.path, 'providers', 'rules', 'cached.mrs'))
+          .readAsBytes(),
+      [1, 2, 3],
+    );
   });
 
   test('setupConfig while stopped only persists for the next start', () async {
@@ -246,11 +303,9 @@ void main() {
       ),
     );
     expect(coreCalls, isEmpty);
-    final params =
-        json.decode(
-              await File(join(group.path, 'setup-params.json')).readAsString(),
-            )
-            as Map;
+    final params = json.decode(
+      await File(join(group.path, 'setup-params.json')).readAsString(),
+    ) as Map;
     expect(params['setup'], isNotNull);
   });
 

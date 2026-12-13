@@ -718,6 +718,39 @@ int _recommendedCompare(CatalogNode a, CatalogNode b) {
   return (a.rate ?? double.infinity).compareTo(b.rate ?? double.infinity);
 }
 
+/// Home node order (plan3 item 2): one flat list, favorites and recent
+/// nodes first, then delay ascending; unmeasured nodes go last and the
+/// input order breaks ties so the list never jumps between rebuilds.
+List<CatalogNode> sortHomeNodes(List<CatalogNode> nodes) {
+  final indexed = nodes.indexed.toList();
+  indexed.sort((a, b) {
+    final favorite = (b.$2.favorite ? 1 : 0).compareTo(a.$2.favorite ? 1 : 0);
+    if (favorite != 0) return favorite;
+    final recent = (b.$2.recent ? 1 : 0).compareTo(a.$2.recent ? 1 : 0);
+    if (recent != 0) return recent;
+    final delay = _delayRank(a.$2).compareTo(_delayRank(b.$2));
+    if (delay != 0) return delay;
+    return a.$1.compareTo(b.$1);
+  });
+  return [for (final (_, node) in indexed) node];
+}
+
+/// The single checked node on home (plan3 item 1): the preferred name
+/// (scene memory / current selection) when it is in the list, else the
+/// first catalog-selected node; never more than one name.
+String? effectiveSelectedNodeName(
+  List<CatalogNode> nodes, {
+  String? preferred,
+}) {
+  if (preferred != null && nodes.any((node) => node.name == preferred)) {
+    return preferred;
+  }
+  for (final node in nodes) {
+    if (node.selected) return node.name;
+  }
+  return null;
+}
+
 /// Region groups in first-appearance order of the already sorted list.
 Map<String, List<CatalogNode>> groupCatalogByRegion(List<CatalogNode> nodes) {
   final grouped = <String, List<CatalogNode>>{};

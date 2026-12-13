@@ -5,6 +5,7 @@ namespace Tests\Feature\Billing;
 use App\Models\AiEntitlement;
 use App\Models\AiModel;
 use App\Models\BalanceLog;
+use App\Models\InviteCommission;
 use App\Models\InviteReward;
 use App\Models\Notice;
 use App\Models\Plan;
@@ -115,34 +116,37 @@ class BalanceBillingTest extends TestCase
         $this->assertSame(10000, (int) $user->refresh()->balance);
     }
 
-    public function test_invite_reward_first_recharge_rules_and_clawback(): void
+    public function test_invite_commission_per_recharge_and_clawback(): void
     {
+        // 方案3第12项：每笔充值按 8% 返佣（取代首充固定 ¥100）
         $this->balanceMode();
         $inviter = $this->makeUser(['register_device_id' => 'dev-inviter']);
         InviteRewardService::ensureCode($inviter);
         $invitee = $this->makeUser(['invite_user_id' => $inviter->id, 'register_device_id' => 'dev-invitee']);
         InviteRewardService::recordRegistration($invitee, $inviter->invite_code);
-        // 首充不足 ¥100 不发、不追溯
+        // 首充 ¥50 返 ¥4
         $small = RechargeOrder::create(['user_id' => $invitee->id, 'trade_no' => 'T' . uniqid(),
             'amount' => 5000, 'status' => RechargeOrder::STATUS_PENDING]);
         BalanceService::creditRecharge($small->trade_no);
-        $this->assertSame(InviteReward::STATUS_REJECTED, InviteReward::where('invitee_id', $invitee->id)->value('status'));
-        $this->assertSame(0, (int) $inviter->refresh()->balance);
-
-        // 另一被邀请人首充 ¥100 发 ¥100
-        $invitee2 = $this->makeUser(['invite_user_id' => $inviter->id, 'register_device_id' => 'dev-2']);
-        InviteRewardService::recordRegistration($invitee2, $inviter->invite_code);
-        $order = RechargeOrder::create(['user_id' => $invitee2->id, 'trade_no' => 'T' . uniqid(),
+        $this->assertSame(400, (int) $inviter->refresh()->balance);
+        // 第二笔 ¥100 再返 ¥8（每笔都返，不设上限）
+        $order = RechargeOrder::create(['user_id' => $invitee->id, 'trade_no' => 'T' . uniqid(),
             'amount' => 10000, 'status' => RechargeOrder::STATUS_PENDING]);
         BalanceService::creditRecharge($order->trade_no);
-        $this->assertSame(10000, (int) $inviter->refresh()->balance);
-        $this->assertSame(InviteReward::STATUS_PAID, InviteReward::where('invitee_id', $invitee2->id)->value('status'));
-        // 首充退款扣回（可记负额：先花掉奖励再扣回）
+        $this->assertSame(1200, (int) $inviter->refresh()->balance);
+        $this->assertSame(1200, InviteRewardService::totalCommissionFor($inviter->id));
+        $this->assertSame(2, InviteCommission::where('inviter_id', $inviter->id)->count());
+        // 重复回调不重复返佣
+        BalanceService::creditRecharge($order->trade_no);
+        $this->assertSame(1200, (int) $inviter->refresh()->balance);
+        // 第二笔退款扣回对应返佣 ¥8（可记负额：先花掉再扣回）
         $inviter->balance = 0;
         $inviter->save();
         $this->assertTrue(BalanceService::markRefunded($order->trade_no));
-        $this->assertSame(-10000, (int) $inviter->refresh()->balance);
-        $this->assertSame(InviteReward::STATUS_CLAWED_BACK, InviteReward::where('invitee_id', $invitee2->id)->value('status'));
+        $this->assertSame(-800, (int) $inviter->refresh()->balance);
+        $this->assertSame(InviteCommission::STATUS_CLAWED_BACK,
+            InviteCommission::where('recharge_trade_no', $order->trade_no)->value('status'));
+        $this->assertSame(400, InviteRewardService::totalCommissionFor($inviter->id));
     }
 
     public function test_token_reserve_settle_debits_balance(): void

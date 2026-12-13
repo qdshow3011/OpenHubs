@@ -48,6 +48,12 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
 
   Future<void> _refresh() async {
     try {
+      if (ref.read(xboardProvider).aiLocked) {
+        await ref
+            .read(xboardProvider.notifier)
+            .refreshBalance()
+            .catchError((Object _) {});
+      }
       await ref.read(xboardProvider.notifier).refreshAiOverview();
       if (mounted) setState(() => _loadError = null);
     } catch (e) {
@@ -166,11 +172,10 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
     );
   }
 
-  /// Trial period: VPN only, AI locked with a recharge entry and no
-  /// model prices shown (scheme section 9.3).
+  /// Trial period (plan3 item 4): the AI page itself, no chat UI and
+  /// no trial interstitial; a small note says Token is locked, with a
+  /// recharge entry. Recharging unlocks in place on return.
   Widget _trialLocked(BuildContext context, XboardState state) {
-    final trial = state.trial;
-    final days = trial?.daysLeft();
     return ListView(
       padding: context.listInsets.page().copyWith(
         top: context.sectionsTopPadding,
@@ -178,26 +183,20 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
       ),
       children: [
         generateSection(
-          title: '免费试用',
           items: [
-            DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.lock),
-              title: const Text('试用期仅 VPN，充值后开通 AI'),
-              subtitle: Text(
-                [
-                  if (trial != null && trial.trafficTotalBytes > 0)
-                    '试用流量剩余 ${formatBytes(trial.remainingBytes)}'
-                        ' / ${formatBytes(trial.trafficTotalBytes)}',
-                  if (days != null) '剩余 $days 天',
-                  'AI 对话、模型试用与虚拟密钥在充值后开通',
-                ].join(' · '),
-              ),
+            const DecorationListItem(
+              leading: GlyphIcon(AppGlyphs.lock),
+              title: const Text('试用期 Token 功能锁定，充值后开通'),
+              subtitle: const Text('试用期仅 VPN；充值到账后 AI 对话与模型全部开通'),
             ),
-            ListItem.open(
+            DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.addCircle),
-              title: const Text('充值开通 AI'),
+              title: const Text('充值开通'),
               subtitle: const Text('最低充值 ¥100，到账后 VPN 与 AI 全部开通'),
-              widget: const XboardBalanceView(),
+              onPressed: () async {
+                await BaseNavigator.push(context, const XboardBalanceView());
+                if (mounted) await _refresh();
+              },
             ),
           ],
         ),

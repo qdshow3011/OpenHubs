@@ -122,10 +122,14 @@ class CommonAction extends _$CommonAction {
       _trafficAccumulator.prune(now);
       await Preferences().saveXboardTrafficTotals(_trafficAccumulator.encode());
     } catch (error) {
-      commonPrint.log(
-        'Traffic report snapshot failed: $error',
-        logLevel: coreFailureLogLevel(error),
-      );
+      // No core yet (tunnel down or still starting) is the normal
+      // pre-connect state, not a failure worth a log line every tick.
+      if (!isUnansweredCoreError(error)) {
+        commonPrint.log(
+          'Traffic report snapshot failed: $error',
+          logLevel: coreFailureLogLevel(error),
+        );
+      }
     }
   }
 
@@ -212,10 +216,12 @@ class CommonAction extends _$CommonAction {
     try {
       return await request();
     } catch (error) {
-      commonPrint.log(
-        'updateTraffic error: $error',
-        logLevel: coreFailureLogLevel(error),
-      );
+      if (!isUnansweredCoreError(error)) {
+        commonPrint.log(
+          'updateTraffic error: $error',
+          logLevel: coreFailureLogLevel(error),
+        );
+      }
       return null;
     }
   }

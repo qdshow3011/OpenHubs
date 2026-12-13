@@ -414,15 +414,97 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('GPT X').last);
       await tester.pumpAndSettle();
-      // Model dialog: exactly 复制备注/去对话/关闭.
-      expect(find.text('复制备注'), findsOneWidget);
-      expect(find.text('去对话'), findsOneWidget);
-      await tester.tap(find.text('去对话'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('已选择并自动配置：GPT X'), findsOneWidget);
+      // Plan3: tapping a trial model goes straight to chat, no dialog.
+      expect(find.text('复制备注'), findsNothing);
+      expect(find.text('有问题，随便问'), findsOneWidget);
     });
 
-    testWidgets('tapping a model opens its note and copies it', (tester) async {
+    testWidgets(
+      'entitlement opens single chat, drawer groups split more/settings',
+      (tester) async {
+        await pumpAi(
+          tester,
+          XboardState(
+            authed: true,
+            initialized: true,
+            subscribe: const XboardSubscribe(
+              upload: 10,
+              download: 20,
+              transferEnable: 1000,
+            ),
+            aiOverview: XboardAiOverview.fromJson(_overviewJson()),
+          ),
+        );
+        // No quota strip in the merged chat header.
+        expect(find.textContaining('¥86.66'), findsNothing);
+        // 三页签已取消：无模型配置/应用推荐页签，打开即对话。
+        expect(find.text('模型配置'), findsNothing);
+        expect(find.text('应用推荐'), findsNothing);
+        expect(find.textContaining('已自动配置：GPT X'), findsOneWidget);
+        expect(find.text('GPT X'), findsWidgets);
+        // 左上抽屉：聊天历史 + 更多/设置分开承载七组。
+        await tester.tap(find.bySemanticsLabel('会话'));
+        await tester.pump();
+        expect(find.text('聊天'), findsOneWidget);
+        expect(find.text('查询会话'), findsOneWidget);
+        await tester.tap(find.text('设置'));
+        await tester.pump();
+        for (final group in ['记忆', '数据', '接入', '外观']) {
+          expect(find.text(group), findsWidgets, reason: group);
+        }
+        await tester.tap(find.text('关闭'));
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel('会话'));
+        await tester.pump();
+        await tester.tap(find.text('更多'));
+        await tester.pump();
+        for (final group in ['模型试用', '应用助手', '工具调用', '联网搜索']) {
+          expect(find.text(group), findsWidgets, reason: group);
+        }
+        // 模型试用点击模型直达对话（方案3无弹窗），自动配置并回对话。
+        await tester.tap(find.text('模型试用').first);
+        await tester.pump();
+        expect(find.text('GPT X'), findsWidgets);
+        await tester.ensureVisible(find.text('GPT X').last);
+        await tester.pump();
+        await tester.tap(find.text('GPT X').last);
+        await tester.pumpAndSettle();
+        expect(find.text('有问题，随便问'), findsOneWidget);
+      },
+    );
+
+    testWidgets('tapping a model sets it as default, no detail dialog', (
+      tester,
+    ) async {
+      await pumpAi(
+        tester,
+        XboardState(
+          authed: true,
+          initialized: true,
+          aiOverview: XboardAiOverview.fromJson(_overviewJson()),
+        ),
+      );
+      await tester.tap(find.bySemanticsLabel('会话'));
+      await tester.pump();
+      await tester.tap(find.text('设置'));
+      await tester.pump();
+      await tester.tap(find.text('接入').first);
+      await tester.pump();
+      await tester.ensureVisible(find.text('默认模型'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('默认模型'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('GPT X').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining(RegExp(r'已设为.*默认.*GPT X')), findsOneWidget);
+      expect(find.text('复制备注'), findsNothing);
+      expect(find.textContaining('目录排名'), findsNothing);
+    });
+
+    testWidgets('tapping a trial model goes straight to chat, no note dialog', (
+      tester,
+    ) async {
       final copied = <String>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
@@ -456,19 +538,12 @@ void main() {
       await tester.ensureVisible(find.text('GPT X').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('GPT X').last);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.textContaining('目录排名: 1 / 1'), findsOneWidget);
-      expect(find.text('复制备注'), findsOneWidget);
-      await tester.tap(find.text('复制备注'));
-      await tester.pump();
-      expect(copied, hasLength(1));
-      expect(copied.single, contains('GPT X (openai/gpt-x)'));
-      expect(copied.single, contains('目录排名: 1 / 1'));
-      await tester.tap(find.text('关闭'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      // Plan3 item 10: no note dialog, straight to chat.
       expect(find.textContaining('目录排名: 1 / 1'), findsNothing);
+      expect(find.text('复制备注'), findsNothing);
+      expect(copied, isEmpty);
+      expect(find.text('有问题，随便问'), findsOneWidget);
     });
   });
 

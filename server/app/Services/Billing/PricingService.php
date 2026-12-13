@@ -24,8 +24,10 @@ class PricingService
         'balance_warn_cents' => [500, '余额预警阈值', '分（¥5），低于强提示阈值 ¥1'],
         'balance_strong_warn_cents' => [100, '余额强提示阈值', '分（¥1）'],
         'device_limit' => [8, '设备数上限', '台'],
-        'invite_reward_cents' => [10000, '邀请奖励金额', '分（¥100）'],
-        'invite_first_recharge_min_cents' => [10000, '邀请奖励首充门槛', '分（¥100）'],
+        // 方案3第12项：邀请按被邀请人每笔充值返佣，默认 8%，后台可调、
+        // 调整经调价公告即时生效、只影响调整后的新充值（逐笔记录比例快照）。
+        // 旧固定奖励参数 invite_reward_cents / invite_first_recharge_min_cents 已废止。
+        'invite_commission_rate_percent' => [8.0, '邀请返佣比例', '%（被邀请人每笔充值返佣）'],
         'trial_traffic_gb' => [10, '免费试用流量', 'GB'],
         'trial_days' => [7, '免费试用天数', '天'],
         'balance_default_group_id' => [0, '余额制默认权限组', '0=自动取套餐最常用组'],
@@ -124,7 +126,8 @@ class PricingService
             return max(0, (int) $value);
         }
         if (is_float($default)) {
-            return max(0.0, (float) $value);
+            $v = max(0.0, (float) $value);
+            return $param === 'invite_commission_rate_percent' ? min(100.0, $v) : $v;
         }
         return (string) $value;
     }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:shtong/common/common.dart';
+import 'package:shtong/features/quick_connect/announcements_view.dart';
 import 'package:shtong/features/quick_connect/help_view.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
 import 'package:shtong/features/xboard/billing_view.dart';
@@ -101,6 +102,7 @@ class _MineViewState extends ConsumerState<MineView> {
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
                 title: Text(l10n.mineHelp),
+                subtitle: const Text('客户端使用手册与客服'),
                 widget: const HelpView(),
               ),
               ListItem.open(

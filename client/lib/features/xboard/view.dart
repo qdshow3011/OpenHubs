@@ -16,7 +16,6 @@ import 'package:shtong/features/quick_connect/help_view.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/views/about.dart';
 
-import 'ai_view.dart';
 import 'balance_view.dart';
 import 'api_client.dart';
 import 'devices_view.dart';
@@ -153,25 +152,8 @@ class _XboardAccountView extends ConsumerWidget {
             ),
           ],
         ),
-        if (state.announcements.isNotEmpty)
-          generateSection(
-            title: appLocalizations.announcements,
-            items: [
-              for (final item in state.announcements)
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.info),
-                  title: Text(item.title),
-                  subtitle: item.content.isEmpty ? null : Text(item.content),
-                ),
-            ],
-          ),
         generateSection(
           items: [
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.sparkle),
-              title: Text(appLocalizations.aiModels),
-              widget: const XboardAiView(),
-            ),
             ListItem.open(
               leading: const GlyphIcon(AppGlyphs.sparkle),
               title: Text(appLocalizations.mineBalanceRecharge),
@@ -214,13 +196,8 @@ class _XboardAccountView extends ConsumerWidget {
             ),
             ListItem.open(
               leading: const GlyphIcon(AppGlyphs.info),
-              title: Text(appLocalizations.announcements),
-              widget: const HelpView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.info),
               title: const Text('帮助'),
-              subtitle: const Text('使用手册、公告与诊断'),
+              subtitle: const Text('客户端使用手册与客服'),
               widget: const HelpView(),
             ),
             ListItem.open(

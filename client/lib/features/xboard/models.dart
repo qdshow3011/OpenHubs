@@ -138,6 +138,7 @@ class XboardPlan {
     this.productType = '',
     this.aiQuotaCents,
     this.aiKeyLimit,
+    this.groupName = '',
   });
 
   factory XboardPlan.fromJson(Map<String, Object?> json) {
@@ -166,6 +167,7 @@ class XboardPlan {
         json['ai_quota_cents'] ?? json['ai_quota_cny_cents'],
       ),
       aiKeyLimit: xboardAsNullableInt(json['ai_key_limit']),
+      groupName: xboardGroupNameOf(json),
     );
   }
 
@@ -194,6 +196,10 @@ class XboardPlan {
   final String productType;
   final int? aiQuotaCents;
   final int? aiKeyLimit;
+
+  /// Permission group the plan grants, when the panel sends it; the
+  /// config label shows this instead of the plan name.
+  final String groupName;
 
   bool get soldOut => capacityLimit is String;
 
@@ -240,6 +246,23 @@ class XboardPlan {
   }
 }
 
+/// Permission-group name from any of the shapes the panel may send:
+/// `group_name`, a nested `group`/`permission_group` object, or the
+/// plan's own group fields. Empty when the panel sends none.
+String xboardGroupNameOf(Map<String, Object?> json) {
+  final direct = xboardAsString(
+    json['group_name'] ?? json['permission_group_name'],
+  );
+  if (direct.isNotEmpty) return direct;
+  for (final key in const ['group', 'permission_group']) {
+    final nested = xboardAsMap(json[key]);
+    final name = xboardAsString(nested?['name']);
+    if (name.isNotEmpty) return name;
+  }
+  final plan = xboardAsMap(json['plan']);
+  return plan == null ? '' : xboardGroupNameOf(plan);
+}
+
 class XboardSubscribe {
   const XboardSubscribe({
     this.planId,
@@ -256,6 +279,7 @@ class XboardSubscribe {
     this.resetDay = 0,
     this.subscribeUrl = '',
     this.plan,
+    this.groupName = '',
   });
 
   factory XboardSubscribe.fromJson(Map<String, Object?> json) {
@@ -275,6 +299,7 @@ class XboardSubscribe {
       resetDay: xboardAsInt(json['reset_day']),
       subscribeUrl: xboardAsString(json['subscribe_url']),
       plan: plan is Map<String, Object?> ? XboardPlan.fromJson(plan) : null,
+      groupName: xboardGroupNameOf(json),
     );
   }
 
@@ -292,6 +317,10 @@ class XboardSubscribe {
   final int resetDay;
   final String subscribeUrl;
   final XboardPlan? plan;
+
+  /// Permission group name; the imported config is labelled with this,
+  /// never with the plan name.
+  final String groupName;
 
   SubscriptionInfo get subscriptionInfo {
     return SubscriptionInfo(
@@ -1098,6 +1127,7 @@ class XboardBootstrap {
   const XboardBootstrap({
     this.email = '',
     this.planName = '',
+    this.groupName = '',
     this.expiredAt = 0,
     this.transferEnable = 0,
     this.upload = 0,
@@ -1132,6 +1162,9 @@ class XboardBootstrap {
     return XboardBootstrap(
       email: xboardAsString(user['email']),
       planName: xboardAsString(user['plan_name'] ?? subscription['plan_name']),
+      groupName: xboardGroupNameOf(user).isNotEmpty
+          ? xboardGroupNameOf(user)
+          : xboardGroupNameOf(subscription),
       expiredAt: xboardAsEpochSeconds(user['expired_at']),
       transferEnable: xboardAsInt(
         user['transfer_enable'] ?? subscription['transfer_enable'],
@@ -1187,6 +1220,7 @@ class XboardBootstrap {
 
   final String email;
   final String planName;
+  final String groupName;
   final int expiredAt;
   final int transferEnable;
   final int upload;
@@ -1607,6 +1641,7 @@ class XboardAiKey {
     required this.id,
     this.name = '',
     this.keyPrefix = '',
+    this.secret = '',
     this.monthlySubquotaCents,
     this.usedCents = 0,
     this.remainingCents,
@@ -1614,6 +1649,7 @@ class XboardAiKey {
     this.enabled = true,
     this.lastUsedAt = 0,
     this.expiresAt = 0,
+    this.createdAt = 0,
   });
 
   factory XboardAiKey.fromJson(Map<String, Object?> json) {
@@ -1621,6 +1657,7 @@ class XboardAiKey {
       id: xboardAsInt(json['id']),
       name: xboardAsString(json['name']),
       keyPrefix: xboardAsString(json['key_prefix']),
+      secret: xboardAsString(json['secret'] ?? json['api_key']),
       monthlySubquotaCents: xboardAsNullableInt(
         json['monthly_subquota_cny_cents'],
       ),
@@ -1630,12 +1667,19 @@ class XboardAiKey {
       enabled: xboardAsBool(json['enabled'], true),
       lastUsedAt: xboardAsEpochSeconds(json['last_used_at']),
       expiresAt: xboardAsEpochSeconds(json['expires_at']),
+      createdAt: xboardAsEpochSeconds(json['created_at']),
     );
   }
 
   final int id;
   final String name;
   final String keyPrefix;
+
+  /// Full key, permanently shown in the key list (plan3 item 9). The
+  /// panel must return it in the overview `keys[]` as `secret` (or
+  /// `api_key`); empty on panels that still only return it once at
+  /// creation, where the list falls back to [keyPrefix].
+  final String secret;
   final int? monthlySubquotaCents;
   final int usedCents;
   final int? remainingCents;
@@ -1643,6 +1687,9 @@ class XboardAiKey {
   final bool enabled;
   final int lastUsedAt;
   final int expiresAt;
+
+  /// Epoch seconds; 0 when the panel did not report a creation time.
+  final int createdAt;
 }
 
 /// A freshly created key: [secret] is shown once and never stored.

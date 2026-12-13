@@ -72,8 +72,13 @@ class XboardState {
 
   XboardTrialInfo? get trial => bootstrap?.trial ?? userInfo?.trial;
 
-  /// Trial users get VPN only; AI stays locked until recharge.
-  bool get aiLocked => trial?.active == true && !trial!.expired;
+  /// Trial users get VPN only; AI stays locked until recharge. Any
+  /// positive balance voids the trial at once (plan3 item 4): VPN and
+  /// Token both bill against the balance, no re-login needed.
+  bool get aiLocked =>
+      trial?.active == true &&
+      !trial!.expired &&
+      (balanceCents == null || balanceCents! <= 0);
 
   int? get balanceCents =>
       balanceInfo?.balance ?? userInfo?.balance ?? bootstrap?.balanceCents;
@@ -507,6 +512,9 @@ class Xboard extends _$Xboard {
         plan: planName.isNotEmpty
             ? XboardPlan(id: current?.plan?.id ?? 0, name: planName)
             : current?.plan,
+        groupName: bootstrap.groupName.isNotEmpty
+            ? bootstrap.groupName
+            : (current?.groupName ?? ''),
       ),
     );
   }
@@ -600,6 +608,17 @@ class Xboard extends _$Xboard {
 
   Future<bool> testAiKey({required String baseUrl, required String secret}) {
     return _api().testAiKey(baseUrl: baseUrl, secret: secret);
+  }
+
+  Future<void> updateAiKey(
+    int id, {
+    required String name,
+    List<String> allowedModels = const [],
+  }) async {
+    await _guarded(
+      () => _api().aiUpdateKey(id, name: name, allowedModels: allowedModels),
+    );
+    await refreshAiOverview().catchError((Object _) {});
   }
 
   Future<void> setAiKeyEnabled(int id, bool enabled) async {
@@ -784,10 +803,21 @@ class Xboard extends _$Xboard {
           .read(profilesActionProvider.notifier)
           .upsertProfileFromLink(
             subscribe.subscribeUrl,
-            label: 'BestHubs',
+            label: _configLabel(subscribe),
             previousLink: previousUrl,
           );
     }
+  }
+
+  /// The config is labelled with the permission group name, never the
+  /// plan name (plans are gone; a stale label like a plan name must not
+  /// survive a sync). Panels that send no group name yet get the
+  /// generic label instead of the plan name.
+  String _configLabel(XboardSubscribe subscribe) {
+    final groupName = subscribe.groupName.isNotEmpty
+        ? subscribe.groupName
+        : (state.bootstrap?.groupName ?? '');
+    return groupName.isNotEmpty ? groupName : 'BestHubs';
   }
 
   /// Imports or updates the URL profile for the panel subscription in
@@ -802,7 +832,7 @@ class Xboard extends _$Xboard {
           .read(profilesActionProvider.notifier)
           .upsertProfileFromLink(
             subscribe.subscribeUrl,
-            label: 'BestHubs',
+            label: _configLabel(subscribe),
             makeCurrent: true,
           ),
     );

@@ -240,3 +240,57 @@ class AiDrawerOpenNotifier extends Notifier<bool> {
 final aiDrawerOpenProvider = NotifierProvider<AiDrawerOpenNotifier, bool>(
   AiDrawerOpenNotifier.new,
 );
+
+/// Combined CNY price per 1M tokens (input + output), null when the
+/// panel has not priced the model in CNY yet.
+double? aiModelCnyPrice(XboardAiModel model) {
+  final input = model.promptPriceCnyPer1m;
+  final output = model.completionPriceCnyPer1m;
+  if (input == null && output == null) return null;
+  return (input ?? 0) + (output ?? 0);
+}
+
+/// Cheapest model of the curated board (plan3 item 8): lowest combined
+/// CNY unit price; USD list price only when no board model carries a
+/// CNY price, so units never mix in one comparison.
+XboardAiModel? aiCheapestBoardModel(XboardAiOverview overview) {
+  final board = aiTrialBoardOf(overview);
+  final models = [
+    for (final row in board.closed) row.model,
+    for (final row in board.open) row.model,
+  ];
+  if (models.isEmpty) return null;
+  final priced = [
+    for (final model in models)
+      if (aiModelCnyPrice(model) != null) model,
+  ];
+  if (priced.isNotEmpty) {
+    priced.sort((a, b) => aiModelCnyPrice(a)!.compareTo(aiModelCnyPrice(b)!));
+    return priced.first;
+  }
+  final usd = [...models]
+    ..sort((a, b) {
+      final priceA =
+          (a.promptPrice ?? double.infinity) +
+          (a.completionPrice ?? double.infinity);
+      final priceB =
+          (b.promptPrice ?? double.infinity) +
+          (b.completionPrice ?? double.infinity);
+      return priceA.compareTo(priceB);
+    });
+  return usd.first;
+}
+
+/// Next auto key name (plan3 item 9): BH-001, BH-002, ... continuing
+/// after the highest existing BH number so names never collide.
+String nextBhKeyName(Iterable<String> existingNames) {
+  var highest = 0;
+  final pattern = RegExp(r'^BH-(\d+)$', caseSensitive: false);
+  for (final name in existingNames) {
+    final match = pattern.firstMatch(name.trim());
+    if (match == null) continue;
+    final value = int.tryParse(match.group(1)!) ?? 0;
+    if (value > highest) highest = value;
+  }
+  return 'BH-${(highest + 1).toString().padLeft(3, '0')}';
+}

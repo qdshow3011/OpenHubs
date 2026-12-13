@@ -73,6 +73,7 @@ class UserRoute
             // Notice
             $router->get('/notice/fetch', [NoticeController::class, 'fetch']);
             $router->post('/notice/read', [NoticeController::class, 'markRead']);
+            $router->get('/notice/detail', [NoticeController::class, 'detail']);
             // Ticket
             $router->post('/ticket/reply', [TicketController::class, 'reply']);
             $router->post('/ticket/close', [TicketController::class, 'close']);
@@ -121,8 +122,10 @@ class UserRoute
             $router->get('/stat/vpnUsageByNode', [StatController::class, 'vpnUsageByNode']);
             // AI 大模型
             $router->get('/ai/overview', [AiController::class, 'overview']);
-            $router->get('/ai/keys', [AiController::class, 'keys']);
+            // 方案3：本人密钥清单返回完整密钥（listKeys/toOwnerArray）
+            $router->get('/ai/keys', [AiController::class, 'listKeys']);
             $router->post('/ai/keys', [AiController::class, 'createKey']);
+            $router->post('/ai/keys/{id}/update', [AiController::class, 'updateKey']);
             $router->post('/ai/keys/{id}/disable', [AiController::class, 'disableKey']);
             $router->post('/ai/keys/{id}/enable', [AiController::class, 'enableKey']);
             $router->post('/ai/keys/{id}/delete', [AiController::class, 'deleteKey']);
