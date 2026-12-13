@@ -49,6 +49,11 @@ class UserService
 
     public function isAvailable(User $user)
     {
+        if (\App\Services\Billing\PricingService::isBalanceMode()) {
+            // 余额制：余额为正或试用有效即可用 VPN（方案 6.1/9.1）
+            return !$user->banned
+                && ((int) $user->balance > 0 || \App\Services\Billing\TrialService::isActive($user));
+        }
         if (!$user->banned && $user->transfer_enable && ($user->expired_at > time() || $user->expired_at === NULL)) {
             return true;
         }
@@ -57,6 +62,18 @@ class UserService
 
     public function getAvailableUsers()
     {
+        if (\App\Services\Billing\PricingService::isBalanceMode()) {
+            return User::where('banned', 0)
+                ->where(function ($query) {
+                    $query->where('balance', '>', 0)
+                        ->orWhere(function ($q) {
+                            $q->where('trial_status', 'active')
+                                ->where('trial_expires_at', '>', time())
+                                ->whereRaw('trial_used_bytes < trial_traffic_bytes');
+                        });
+                })
+                ->get();
+        }
         return User::whereRaw('u + d < transfer_enable')
             ->where(function ($query) {
                 $query->where('expired_at', '>=', time())
@@ -96,7 +113,8 @@ class UserService
             return false;
         }
         $user->balance = $user->balance + $balance;
-        if ($user->balance < 0) {
+        // 入账（充值/奖励）允许抵扣负额后仍为负；扣费不允许透支到负（宽限/扣回走 WalletService）
+        if ($user->balance < 0 && $balance < 0) {
             return false;
         }
         if (!$user->save()) {
@@ -191,8 +209,16 @@ class UserService
         // 处理计划
         if (isset($data['plan_id'])) {
             $this->setPlanForUser($user, $data['plan_id'], $data['expired_at'] ?? null);
+        } elseif (\App\Services\Billing\PricingService::isBalanceMode()) {
+            // 余额制：默认权限组 + 统一设备上限；试用在注册落库后开通
+            $user->group_id = $user->group_id ?: \App\Services\Billing\PlanMigrationService::defaultGroupId();
+            $user->device_limit = (int) \App\Services\Billing\PricingService::get('device_limit');
+            $user->transfer_enable = 0;
         } else {
             $this->setTryOutPlan(user: $user);
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('v2_user', 'invite_code')) {
+            \App\Services\Billing\InviteRewardService::ensureCode($user);
         }
 
         return $user;

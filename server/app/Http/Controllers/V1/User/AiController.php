@@ -66,6 +66,14 @@ class AiController extends Controller
         $entitlement = $this->entitlements->overview($user);
         return $this->success([
             'entitlement' => $entitlement['active'] ? $entitlement : null,
+            // 余额制：余额/试用/榜单/价格同源下发（方案 1/3/4/9 节）
+            'billing' => [
+                'billing_mode' => \App\Services\Billing\PricingService::get('billing_mode'),
+                'balance_cents' => (int) $user->balance,
+                'trial' => \App\Services\Billing\TrialService::statusArray($user),
+                'pricing' => \App\Services\Billing\PricingService::all(),
+                'ranking' => \App\Services\Ai\ModelRankingService::current(),
+            ],
             'models' => $models,
             // v0.1.20 模型配置页：七家精选分组（含参数展示值），客户端/个人中心共用
             'featured_models' => AiModel::featuredGroups(),
@@ -111,7 +119,8 @@ class AiController extends Controller
         $user = User::find($request->user()->id);
         $overview = $this->entitlements->overview($user);
         if (!$overview['active']) {
-            return $this->fail([402, '尚未开通 AI 大模型权益']);
+            return $this->fail([402, ($overview['status'] ?? null) === 'trial_only'
+                ? '试用期仅 VPN，充值后开通 AI' : '尚未开通 AI 大模型权益']);
         }
         if ($overview['key_limit'] !== null
             && AiKey::where('user_id', $user->id)->count() >= $overview['key_limit']) {
@@ -188,7 +197,13 @@ class AiController extends Controller
             if ($redeem->expires_at !== null && $redeem->expires_at <= time()) {
                 return $this->fail([400, '该兑换码已过期']);
             }
-            $this->entitlements->grantAddon($user, (int) $redeem->amount_cents, null, 'ai_redeem:' . $redeem->code);
+            if (\App\Services\Billing\PricingService::isBalanceMode()) {
+                // 余额制：兑换码直接入统一余额
+                \App\Services\Billing\WalletService::apply((int) $user->id, (int) $redeem->amount_cents,
+                    \App\Services\Billing\WalletService::TYPE_REDEEM, 'ai_redeem:' . $redeem->code, 'AI 兑换码入余额');
+            } else {
+                $this->entitlements->grantAddon($user, (int) $redeem->amount_cents, null, 'ai_redeem:' . $redeem->code);
+            }
             $redeem->status = 'redeemed';
             $redeem->used_by = $user->id;
             $redeem->used_at = time();

@@ -31,6 +31,8 @@ return [
     // OpenRouter 真实密钥仅从环境变量读取，绝不下发客户端、绝不进后台配置
     'openrouter_api_key' => env('OPENROUTER_API_KEY'),
     'openrouter_base_url' => $aiSetting('ai_openrouter_base_url', env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1')),
+    // 模型榜单每日抓取源（Artificial Analysis 智能指数），后台 pricing_ranking_source_url 可覆盖
+    'ranking_source_url' => env('AI_RANKING_SOURCE_URL', 'https://openrouter.ai/api/v1/rankings/benchmarks'),
     // 人民币内部结算汇率：1 credit 折合人民币元，含充值费用与安全余量，月初确定
     'cny_per_credit' => (float) $aiSetting('ai_cny_per_credit', env('AI_CNY_PER_CREDIT', 7.60)),
     // 全站月度 AI 成本熔断上限（人民币分），0 表示不限制

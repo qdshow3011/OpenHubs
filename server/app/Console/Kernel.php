@@ -45,6 +45,9 @@ class Kernel extends ConsoleKernel
         // cleanup stale online_count (GC for Redis TTL expiration)
         $schedule->command('cleanup:online-status')->everyFiveMinutes()->onOneServer();
         $schedule->command('upstream-subscriptions:sync')->everyMinute()->onOneServer()->withoutOverlapping(10);
+        // 余额制：流量每日汇总扣费（结算昨天）、模型榜单每日抓取（方案 4/6.3 节）
+        $schedule->command('besthubs:settle-traffic-billing')->dailyAt('0:20')->onOneServer()->withoutOverlapping(30);
+        $schedule->command('besthubs:sync-model-ranking')->dailyAt('3:10')->onOneServer()->withoutOverlapping(30);
         // backup Timing
         // if (env('ENABLE_AUTO_BACKUP_AND_UPDATE', false)) {
         //     $schedule->command('backup:database', ['true'])->daily()->onOneServer();

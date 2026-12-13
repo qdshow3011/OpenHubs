@@ -100,23 +100,16 @@ class RegisterService
      */
     public function handleInviteCode(string $inviteCode): int|null
     {
-        $inviteCodeModel = InviteCode::where('code', $inviteCode)
-            ->where('status', InviteCode::STATUS_UNUSED)
-            ->first();
-
-        if (!$inviteCodeModel) {
+        // 专属永久邀请码优先，旧单次码兼容（方案第 8 节）；
+        // 非强制邀请时无效码不阻断注册，按无邀请处理
+        $resolved = \App\Services\Billing\InviteRewardService::resolveCode($inviteCode);
+        if (!$resolved['valid']) {
             if ((int) admin_setting('invite_force', 0)) {
                 throw new ApiException(__('Invalid invitation code'));
             }
             return null;
         }
-
-        if (!(int) admin_setting('invite_never_expire', 0)) {
-            $inviteCodeModel->status = InviteCode::STATUS_USED;
-            $inviteCodeModel->save();
-        }
-
-        return $inviteCodeModel->user_id;
+        return $resolved['inviter_id'];
     }
 
 
@@ -167,6 +160,10 @@ class RegisterService
 
             throw $exception;
         }
+
+        // 余额制：登记邀请奖励待发记录 + 开通免费试用（仅 VPN，方案 8/9 节）
+        \App\Services\Billing\InviteRewardService::recordRegistration($user, $inviteCode ? (string) $inviteCode : null);
+        \App\Services\Billing\TrialService::grantOnRegister($user, $request->input('device_id') ? (string) $request->input('device_id') : null);
 
         HookManager::call('user.register.after', $user);
 

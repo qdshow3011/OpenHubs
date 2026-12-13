@@ -155,6 +155,13 @@ class AiController extends Controller
             'prompt_multiplier' => (float) ($model->prompt_multiplier ?? 1),
             'completion_multiplier' => (float) ($model->completion_multiplier ?? 1),
             'sort' => (int) $model->sort,
+            'ranking_group' => $model->ranking_group ?? null,
+            'ranking_rank' => isset($model->ranking_rank) ? (int) $model->ranking_rank : null,
+            'intelligence_index' => isset($model->intelligence_index) ? (int) $model->intelligence_index : null,
+            'is_open_source' => (bool) ($model->is_open_source ?? false),
+            'admin_disabled' => (bool) ($model->admin_disabled ?? false),
+            'prompt_price_cny_per_1m' => \App\Services\Billing\PricingService::tokenPriceCnyPer1m($model->prompt_price),
+            'completion_price_cny_per_1m' => \App\Services\Billing\PricingService::tokenPriceCnyPer1m($model->completion_price),
             'channel_id' => $model->channel_id,
             'display_params_locked' => (bool) $model->display_params_locked,
         ]);
@@ -172,6 +179,8 @@ class AiController extends Controller
             return $this->fail([404, '模型不存在']);
         }
         $model->enabled = (bool) $validated['enabled'];
+        // 手动停用标记：榜单每日抓取不自动恢复启用（方案 4.2）
+        $model->admin_disabled = !$validated['enabled'];
         $model->save();
         return $this->success(array_merge($model->toPublicArray(), ['enabled' => (bool) $model->enabled]));
     }

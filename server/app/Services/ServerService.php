@@ -54,7 +54,10 @@ class ServerService
      */
     public static function getAvailableServers(User $user): array
     {
+        $trialOnly = \App\Services\Billing\TrialService::isTrialOnly($user);
         $servers = Server::whereJsonContains('group_ids', (string) $user->group_id)
+            // 试用期仅标准节点（倍率≤1），高倍率节点充值后可用（方案 9.1）
+            ->when($trialOnly, fn ($q) => $q->where('rate', '<=', 1))
             ->where('show', true)
             ->where(function ($query) {
                 $query->whereNull('transfer_enable')
@@ -103,14 +106,30 @@ class ServerService
         if (empty($groupIds)) {
             return collect();
         }
-        $users = User::toBase()
+        $query = User::toBase()
             ->whereIn('group_id', $groupIds)
-            ->whereRaw('u + d < transfer_enable')
-            ->where(function ($query) {
-                $query->where('expired_at', '>=', time())
-                    ->orWhere('expired_at', NULL);
-            })
-            ->where('banned', 0)
+            ->where('banned', 0);
+        if (\App\Services\Billing\PricingService::isBalanceMode()) {
+            // 余额制：余额为正可用全部节点；试用中仅标准节点（倍率≤1）
+            $trialAllowed = (float) ($node->rate ?? 1) <= 1;
+            $query->where(function ($q) use ($trialAllowed) {
+                $q->where('balance', '>', 0);
+                if ($trialAllowed) {
+                    $q->orWhere(function ($t) {
+                        $t->where('trial_status', 'active')
+                            ->where('trial_expires_at', '>', time())
+                            ->whereRaw('trial_used_bytes < trial_traffic_bytes');
+                    });
+                }
+            });
+        } else {
+            $query->whereRaw('u + d < transfer_enable')
+                ->where(function ($query) {
+                    $query->where('expired_at', '>=', time())
+                        ->orWhere('expired_at', NULL);
+                });
+        }
+        $users = $query
             ->select([
                 'id',
                 'uuid',

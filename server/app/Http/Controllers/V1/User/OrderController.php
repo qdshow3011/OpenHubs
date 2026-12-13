@@ -64,6 +64,10 @@ class OrderController extends Controller
 
     public function save(OrderSave $request)
     {
+        if (\App\Services\Billing\PricingService::isBalanceMode()) {
+            // 取消套餐改充值余额制（方案 6.1）：套餐下单关闭，引导充值
+            return $this->fail([400, '已取消套餐制，请充值余额按量使用']);
+        }
         $request->validate([
             'plan_id' => 'required|exists:App\Models\Plan,id',
             'period' => 'required|string'

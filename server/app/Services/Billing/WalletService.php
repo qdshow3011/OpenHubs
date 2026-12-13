@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Services\Billing;
+
+use App\Models\BalanceLog;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * 统一人民币余额账本（方案第 6 节）：充值 / 流量 / Token / 邀请奖励
+ * 同一余额、同一流水表 v2_balance_log，按 type 筛选即统一账单。
+ * 金额一律人民币分。扣费允许记负额（宽限流量、邀请奖励扣回），
+ * 后续充值先抵负额——余额字段本身即净额，无需另设欠额字段。
+ */
+class WalletService
+{
+    public const TYPE_RECHARGE = 'recharge';
+    public const TYPE_TRAFFIC = 'traffic';
+    public const TYPE_TOKEN = 'token';
+    public const TYPE_INVITE_REWARD = 'invite_reward';
+    public const TYPE_INVITE_CLAWBACK = 'invite_clawback';
+    public const TYPE_MIGRATION = 'migration';
+    public const TYPE_ADMIN_ADJUST = 'admin_adjust';
+    public const TYPE_REDEEM = 'redeem';
+    public const TYPE_REFUND = 'refund';
+
+    /** 入账/扣费统一入口。$amountCents 正入账、负扣费；返回变动后余额。 */
+    public static function apply(int $userId, int $amountCents, string $type, ?string $tradeNo = null, ?string $remark = null, ?array $meta = null): int
+    {
+        return DB::transaction(function () use ($userId, $amountCents, $type, $tradeNo, $remark, $meta) {
+            $user = User::lockForUpdate()->findOrFail($userId);
+            $user->balance = (int) $user->balance + $amountCents;
+            $user->save();
+            if ($amountCents !== 0 && Schema::hasTable('v2_balance_log')) {
+                BalanceLog::create([
+                    'user_id' => $userId,
+                    'amount' => $amountCents,
+                    'balance_after' => (int) $user->balance,
+                    'type' => $type,
+                    'trade_no' => $tradeNo,
+                    'remark' => $remark,
+                    'meta' => $meta !== null && Schema::hasColumn('v2_balance_log', 'meta')
+                        ? json_encode($meta, JSON_UNESCAPED_UNICODE) : null,
+                ]);
+            }
+            return (int) $user->balance;
+        });
+    }
+
+    public static function balanceOf(int $userId): int
+    {
+        return (int) User::whereKey($userId)->value('balance');
+    }
+
+    /** 统一账单：按类型筛选（traffic/token/recharge/invite_reward...），分页 */
+    public static function bill(int $userId, ?string $type = null, int $page = 1, int $perPage = 50): array
+    {
+        $query = BalanceLog::where('user_id', $userId);
+        if ($type !== null && $type !== '' && $type !== 'all') {
+            // 邀请奖励含扣回，合并筛选
+            if ($type === 'invite') {
+                $query->whereIn('type', [self::TYPE_INVITE_REWARD, self::TYPE_INVITE_CLAWBACK]);
+            } else {
+                $query->where('type', $type);
+            }
+        }
+        $total = (clone $query)->count();
+        $logs = $query->orderByDesc('id')->forPage(max(1, $page), min(100, max(1, $perPage)))->get()
+            ->map(fn ($l) => [
+                'id' => $l->id,
+                'amount_cents' => (int) $l->amount,
+                'balance_after_cents' => (int) $l->balance_after,
+                'type' => $l->type,
+                'trade_no' => $l->trade_no,
+                'remark' => $l->remark,
+                'meta' => isset($l->meta) && is_string($l->meta) ? json_decode($l->meta, true) : null,
+                'created_at' => $l->created_at ? (is_numeric($l->created_at) ? (int) $l->created_at : $l->created_at->timestamp) : null,
+            ])->values()->all();
+        return ['logs' => $logs, 'total' => $total, 'page' => max(1, $page), 'per_page' => min(100, max(1, $perPage))];
+    }
+
+    /** 今日流量/Token 费用（分，首页展示） */
+    public static function todaySpend(int $userId): array
+    {
+        $start = strtotime(date('Y-m-d'));
+        $sum = fn (string $type) => (int) abs(BalanceLog::where('user_id', $userId)
+            ->where('type', $type)->where('amount', '<', 0)
+            ->where('created_at', '>=', $start)->sum('amount'));
+        return [
+            'traffic_cents' => $sum(self::TYPE_TRAFFIC),
+            'token_cents' => $sum(self::TYPE_TOKEN),
+        ];
+    }
+
+    /** 余额预警级别：ok / warn（<¥5 或用户自设）/ strong（<¥1） */
+    public static function warnLevel(User $user): string
+    {
+        $balance = (int) $user->balance;
+        if ($balance < (int) PricingService::get('balance_strong_warn_cents')) {
+            return 'strong';
+        }
+        $warn = $user->balance_warn_cents !== null
+            ? (int) $user->balance_warn_cents
+            : (int) PricingService::get('balance_warn_cents');
+        return $balance < $warn ? 'warn' : 'ok';
+    }
+}

@@ -125,7 +125,24 @@ class Setting
             
             $this->loadedSettings = $settings;
         } catch (\Throwable) {
-            $this->loadedSettings = [];
+            // Redis 不可用时直读 DB，保证价格参数等配置仍生效
+            try {
+                $settings = array_change_key_case(
+                    SettingModel::pluck('value', 'name')->toArray(),
+                    CASE_LOWER
+                );
+                foreach ($settings as $key => $value) {
+                    if (is_string($value)) {
+                        $decoded = json_decode($value, true);
+                        if (json_last_error() === JSON_ERROR_NONE) {
+                            $settings[$key] = $decoded;
+                        }
+                    }
+                }
+                $this->loadedSettings = $settings;
+            } catch (\Throwable) {
+                $this->loadedSettings = [];
+            }
         }
     }
 
@@ -134,7 +151,11 @@ class Setting
      */
     private function flush(): void
     {
-        $this->cache->forget(self::CACHE_KEY);
+        try {
+            $this->cache->forget(self::CACHE_KEY);
+        } catch (\Throwable) {
+            // Redis 不可用时以 DB 为准，请求内缓存失效即可，不阻断保存
+        }
         $this->loadedSettings = null;
     }
 }

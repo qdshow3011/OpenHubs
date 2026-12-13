@@ -17,6 +17,11 @@ class AiModel extends Model
         'context_length' => 'integer',
         'max_output_tokens' => 'integer',
         'featured_sort' => 'integer',
+        'is_open_source' => 'boolean',
+        'admin_disabled' => 'boolean',
+        'ever_ranked' => 'boolean',
+        'ranking_rank' => 'integer',
+        'intelligence_index' => 'integer',
         'default_temperature' => 'float',
         'default_top_p' => 'float',
     ];
@@ -84,7 +89,9 @@ class AiModel extends Model
         $promptPrice = (float) ($this->prompt_price ?? 0);
         $completionPrice = (float) ($this->completion_price ?? 0);
         $priceTier = $promptPrice <= 0 ? 'free' : ($promptPrice < 0.000001 ? 'economy' : ($promptPrice < 0.000005 ? 'standard' : 'flagship'));
-        // 参数展示值人民币口径：上游 credits/token × 结算汇率 × 100 万 = 元/百万 token
+        // 人民币展示价：余额制下 基础价(美元/token) × 倍率(默认1.8) × 汇率 × 100万（方案第3节）；
+        // 套餐制沿用旧结算汇率口径，迁移翻转前不改变现行展示。
+        $balanceMode = \App\Services\Billing\PricingService::isBalanceMode();
         $cnyPerCredit = (float) config('ai.cny_per_credit', 7.60);
         $maxOutput = $this->max_output_tokens ?? (int) config('ai.default_max_output_tokens', 2048);
         return [
@@ -115,8 +122,16 @@ class AiModel extends Model
             'price_tier' => $priceTier,
             'prompt_price' => $this->prompt_price,
             'completion_price' => $this->completion_price,
-            'prompt_price_cny_per_1m' => round($promptPrice * $cnyPerCredit * 1000000, 4),
-            'completion_price_cny_per_1m' => round($completionPrice * $cnyPerCredit * 1000000, 4),
+            'prompt_price_cny_per_1m' => $balanceMode
+                ? \App\Services\Billing\PricingService::tokenPriceCnyPer1m($this->prompt_price)
+                : round($promptPrice * $cnyPerCredit * 1000000, 4),
+            'completion_price_cny_per_1m' => $balanceMode
+                ? \App\Services\Billing\PricingService::tokenPriceCnyPer1m($this->completion_price)
+                : round($completionPrice * $cnyPerCredit * 1000000, 4),
+            'ranking_group' => $this->ranking_group ?? null,
+            'ranking_rank' => isset($this->ranking_rank) ? (int) $this->ranking_rank : null,
+            'intelligence_index' => isset($this->intelligence_index) ? (int) $this->intelligence_index : null,
+            'is_open_source' => (bool) ($this->is_open_source ?? false),
             'default_params' => [
                 'temperature' => $this->default_temperature ?? 0.7,
                 'top_p' => $this->default_top_p ?? 1.0,

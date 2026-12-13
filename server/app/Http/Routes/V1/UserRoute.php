@@ -19,6 +19,7 @@ use App\Http\Controllers\V1\User\TicketController;
 use App\Http\Controllers\V1\User\UserController;
 use App\Http\Controllers\V1\User\AiController;
 use App\Http\Controllers\V1\User\BalanceController;
+use App\Http\Controllers\V1\User\ClientSyncController;
 use Illuminate\Contracts\Routing\Registrar;
 
 class UserRoute
@@ -56,6 +57,13 @@ class UserRoute
             $router->get('/balance/recharge/orders', [BalanceController::class, 'rechargeOrders']);
             $router->post('/balance/recharge/continue', [BalanceController::class, 'continueRecharge']);
             $router->post('/balance/recharge/cancel', [BalanceController::class, 'cancelRecharge']);
+            // 统一账单 / 价格参数 / 预警阈值（余额制）
+            $router->get('/balance/bill', [BalanceController::class, 'bill']);
+            $router->get('/balance/pricing', [BalanceController::class, 'pricing']);
+            $router->post('/balance/warn-threshold', [BalanceController::class, 'setWarnThreshold']);
+            // 客户端启动同步：榜单 + 价格 + 余额/试用
+            $router->get('/client/sync', [ClientSyncController::class, 'sync'])
+                ->middleware('throttle:60,1');
             // Plan
             $router->get('/plan/fetch', [PlanController::class, 'fetch']);
             // Invite
@@ -64,6 +72,7 @@ class UserRoute
             $router->get('/invite/details', [InviteController::class, 'details']);
             // Notice
             $router->get('/notice/fetch', [NoticeController::class, 'fetch']);
+            $router->post('/notice/read', [NoticeController::class, 'markRead']);
             // Ticket
             $router->post('/ticket/reply', [TicketController::class, 'reply']);
             $router->post('/ticket/close', [TicketController::class, 'close']);

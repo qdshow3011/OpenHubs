@@ -158,7 +158,8 @@ class AiModelSyncService
                     'endpoints' => $kind === 'embedding'
                         ? ['embeddings']
                         : ['chat/completions', 'responses', 'messages'],
-                    'enabled' => true,
+                    // 手动停用不自动恢复（方案 4.2）
+                    'enabled' => !($model->admin_disabled ?? false),
                     'sort' => $sort++,
                 ]);
                 // 参数展示值以同步为准；管理员校正锁定后不再覆盖
@@ -177,8 +178,11 @@ class AiModelSyncService
                 }
                 $model->save();
             }
-            // 目录外旧模型停用（不删除，保留历史用量可追溯）
-            AiModel::whereNotIn('model_id', $keepIds)->update(['enabled' => false]);
+            // 目录外旧模型停用（不删除，保留历史用量可追溯）；
+            // 精选榜单模型由榜单抓取维护，不在此停用
+            AiModel::whereNotIn('model_id', $keepIds)
+                ->whereNull('ranking_group')
+                ->update(['enabled' => false]);
             return [
                 'chat' => count(array_filter($selected, fn ($s) => $s[1] === 'chat')),
                 'embedding' => count(array_filter($selected, fn ($s) => $s[1] === 'embedding')),

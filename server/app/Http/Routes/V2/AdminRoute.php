@@ -25,6 +25,7 @@ use App\Http\Controllers\V2\Admin\ThemeController;
 use App\Http\Controllers\V2\Admin\TrafficResetController;
 use App\Http\Controllers\V2\Admin\AiController;
 use App\Http\Controllers\V2\Admin\BalanceController;
+use App\Http\Controllers\V2\Admin\BillingController;
 use Illuminate\Contracts\Routing\Registrar;
 
 class AdminRoute
@@ -109,6 +110,20 @@ class AdminRoute
                 $router->post('/adjust', [BalanceController::class, 'adjust']);
                 $router->get('/recharge-orders', [BalanceController::class, 'rechargeOrders']);
                 $router->get('/logs', [BalanceController::class, 'logs']);
+            });
+
+            // 余额制：价格参数 / 榜单 / 邀请奖励 / 流量扣费 / 迁移对账
+            $router->group(['prefix' => 'billing'], function ($router) {
+                $router->get('/pricing', [BillingController::class, 'pricing']);
+                $router->post('/pricing/save', [BillingController::class, 'savePricing']);
+                $router->get('/price-change-logs', [BillingController::class, 'priceChangeLogs']);
+                $router->get('/ranking', [BillingController::class, 'ranking']);
+                $router->post('/ranking/sync', [BillingController::class, 'syncRanking']);
+                $router->get('/invite-rewards', [BillingController::class, 'inviteRewards']);
+                $router->post('/invite-rewards/freeze', [BillingController::class, 'freezeInviteReward']);
+                $router->get('/traffic-billing-logs', [BillingController::class, 'trafficBillingLogs']);
+                $router->get('/migration-report', [BillingController::class, 'migrationReport']);
+                $router->post('/refund-recharge', [BillingController::class, 'refundRecharge']);
             });
 
             // Mail Templates

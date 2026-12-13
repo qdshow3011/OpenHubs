@@ -312,15 +312,25 @@ class AiGatewayService
                 ?? $usage['input_tokens_details']['cached_tokens']
                 ?? $usage['cache_read_input_tokens'] ?? 0),
         ];
-        if (isset($usage['cost']) && is_numeric($usage['cost'])) {
+        if (\App\Services\Billing\PricingService::isBalanceMode()) {
+            // 余额制（方案第3节）：基础价 × 倍率(默认1.8) × 汇率；上游实报成本(美元)同口径
+            if (isset($usage['cost']) && is_numeric($usage['cost'])) {
+                $cents = \App\Services\Billing\PricingService::usdCostToCents((float) $usage['cost']);
+            } else {
+                $cents = \App\Services\Billing\PricingService::tokenCostCents(
+                    $tokens['prompt_tokens'], $tokens['completion_tokens'],
+                    $model?->prompt_price, $model?->completion_price);
+            }
+        } elseif (isset($usage['cost']) && is_numeric($usage['cost'])) {
             // 上游已报成本：按实报结算，不再乘倍率
             $credits = (float) $usage['cost'];
+            $cents = (int) ceil($credits * (float) config('ai.cny_per_credit', 7.60) * 100);
         } else {
             // 按 token 单价自算：输入/输出单价各乘本模型倍率（默认 1.0）
             $credits = $tokens['prompt_tokens'] * (float) ($model?->prompt_price ?? 0) * (float) ($model?->prompt_multiplier ?? 1)
                 + $tokens['completion_tokens'] * (float) ($model?->completion_price ?? 0) * (float) ($model?->completion_multiplier ?? 1);
+            $cents = (int) ceil($credits * (float) config('ai.cny_per_credit', 7.60) * 100);
         }
-        $cents = (int) ceil($credits * (float) config('ai.cny_per_credit', 7.60) * 100);
         if (!isset($usage['cost']) && $flatFeeCents > 0) {
             // 上游未实报成本：工具固定费兜底（如联网搜索/图片生成）
             $cents += $flatFeeCents;
