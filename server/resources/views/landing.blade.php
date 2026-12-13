@@ -17,7 +17,8 @@ header{position:fixed;inset:0 0 auto;z-index:20;background:rgba(8,18,38,.78);bac
 .hero{padding:158px 0 92px;color:#fff;background:radial-gradient(circle at 82% 18%,rgba(45,212,191,.42),transparent 34%),radial-gradient(circle at 12% 82%,rgba(37,99,235,.5),transparent 38%),linear-gradient(135deg,#07142e,#0b2d5c 58%,#073b4c)}
 .eyebrow{display:inline-block;padding:6px 13px;border:1px solid rgba(94,234,212,.45);border-radius:999px;color:#99f6e4;background:rgba(20,184,166,.12);font-size:14px;font-weight:700}
 h1{font-size:clamp(44px,7vw,82px);line-height:1.05;letter-spacing:-.055em;margin:24px 0 20px;max-width:850px}h1 em{font-style:normal;color:#5eead4}
-.lead{font-size:clamp(17px,2.3vw,22px);color:#d7e5ff;max-width:760px;margin:0 0 34px}.hero-actions{display:flex;flex-wrap:wrap;gap:14px}.hero-actions .btn{min-height:54px;padding:0 28px;font-size:17px}
+.lead{font-size:clamp(17px,2.3vw,22px);color:#d7e5ff;max-width:760px;margin:0 0 22px}
+.price-banner{display:inline-block;margin:0 0 30px;padding:12px 22px;border-radius:999px;background:linear-gradient(135deg,rgba(94,234,212,.22),rgba(37,99,235,.25));border:1px solid rgba(94,234,212,.55);color:#ccfbf1;font-size:clamp(16px,2.2vw,21px);font-weight:800;letter-spacing:.01em}.price-banner b{color:#5eead4;font-size:1.25em}.hero-actions{display:flex;flex-wrap:wrap;gap:14px}.hero-actions .btn{min-height:54px;padding:0 28px;font-size:17px}
 .hero-note{margin-top:18px;color:#a9bedd;font-size:14px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:58px}
 .stat{padding:22px;border:1px solid rgba(255,255,255,.14);border-radius:20px;background:rgba(255,255,255,.07)}.stat b{display:block;font-size:24px}.stat span{color:#b9cbe8;font-size:14px}
 section{padding:88px 0}.section-head{max-width:760px;margin-bottom:42px}.kicker{color:#0f766e;font-weight:850;letter-spacing:.12em;font-size:13px}h2{font-size:clamp(32px,4.5vw,50px);line-height:1.15;letter-spacing:-.04em;margin:10px 0 14px}.section-head p{color:#5b6b82;font-size:18px;margin:0}
@@ -45,6 +46,7 @@ footer{padding:42px 0;background:#07142e;color:#a9bedd}.foot{display:flex;justif
 <span class="eyebrow">BestHubs v0.2.0 现已发布</span>
 <h1>AI 应用加速器<br><em>一键连接，畅行全球</em></h1>
 <p class="lead">BestHubs 是 AI 应用加速器。精选全球最佳线路，让 ChatGPT、Claude、Gemini 等 AI 应用更快打开、更稳连接；精选全球最佳大模型，一个账号直达约 20 个主流模型。只选场景，节点与大模型自动配好并验证连通；适用于电脑桌面、手机、PAD 等各类系统。</p>
+<div><span class="price-banner">VPN 流量每 GB 只需 <b>¥0.35</b>，用多少计多少，省钱又省事！</span></div>
 <div class="hero-actions">
 <a class="btn btn-primary" href="#download">立即下载客户端</a>
 <a class="btn btn-light" href="/dashboard">进入个人中心</a>
