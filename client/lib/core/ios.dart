@@ -538,7 +538,7 @@ class CoreIOS extends CoreHandlerInterface {
         try {
           final request = await client.getUrl(
             Uri.parse(
-              'https://getbesthubs.com/ruleset/geo/$kind/cn.mrs',
+              'https://aaa.getbesthubs.com/ruleset/geo/$kind/cn.mrs',
             ),
           );
           final response = await request.close().timeout(

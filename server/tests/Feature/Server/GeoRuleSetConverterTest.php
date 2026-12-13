@@ -35,7 +35,7 @@ class GeoRuleSetConverterTest extends TestCase
             $this->assertStringStartsNotWith('GEOIP,', $rule);
         }
         $provider = $converted['rule-providers']['bh-geosite-cn'];
-        $this->assertSame('https://getbesthubs.com/ruleset/geo/geosite/cn.mrs', $provider['url']);
+        $this->assertSame('https://aaa.getbesthubs.com/ruleset/geo/geosite/cn.mrs', $provider['url']);
         $this->assertSame('domain', $provider['behavior']);
         $this->assertSame('mrs', $provider['format']);
         $this->assertSame(172800, $provider['interval']);

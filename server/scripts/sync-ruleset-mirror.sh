@@ -1,7 +1,7 @@
 #!/bin/sh
 # Sync per-category .mrs rule sets from MetaCubeX/meta-rules-dat into
 # the getbesthubs.com mirror. Clients fetch
-# https://getbesthubs.com/ruleset/geo/<kind>/<category>.mrs instead
+# https://aaa.getbesthubs.com/ruleset/geo/<kind>/<category>.mrs instead
 # of GitHub, which is unreliable from mainland networks.
 #
 # Usage: sync-ruleset-mirror.sh [target-dir]

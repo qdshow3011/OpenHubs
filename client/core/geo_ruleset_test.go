@@ -41,7 +41,7 @@ func TestConvertGeoRulesToMirrorRuleSets(t *testing.T) {
 		t.Fatalf("rules = %v, want %v", raw.Rule, want)
 	}
 	provider := raw.RuleProvider["bh-geosite-cn"]
-	if provider["url"] != "https://getbesthubs.com/ruleset/geo/geosite/cn.mrs" ||
+	if provider["url"] != "https://aaa.getbesthubs.com/ruleset/geo/geosite/cn.mrs" ||
 		provider["behavior"] != "domain" || provider["format"] != "mrs" ||
 		provider["interval"] != 172800 {
 		t.Fatalf("geosite-cn provider = %v", provider)

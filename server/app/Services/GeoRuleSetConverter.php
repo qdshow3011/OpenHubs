@@ -13,7 +13,7 @@ namespace App\Services;
 // 0.1.20 core strips them locally as its fallback).
 class GeoRuleSetConverter
 {
-    public const MIRROR_BASE = 'https://getbesthubs.com/ruleset';
+    public const MIRROR_BASE = 'https://aaa.getbesthubs.com/ruleset';
     public const INTERVAL_SECONDS = 172800;
     public const MIN_CLIENT_VERSION = '0.2.0';
 
