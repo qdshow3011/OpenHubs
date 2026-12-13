@@ -216,6 +216,10 @@ class BalanceBillingTest extends TestCase
         $this->assertSame('Claude Fable 5.2', $current['closed'][0]['name']);
         $this->assertSame(65, $current['closed'][0]['intelligence_index']);
         $this->assertSame('DeepSeek V4.1 Flash', $current['open'][5]['name']);
+        // 默认模型落在榜单内：开源默认=开源第一（Kimi K3.1 Pro），闭源默认=Sonnet
+        $this->assertSame('moonshotai/kimi-k3.1-pro', $current['defaults']['open_model_id']);
+        $this->assertSame($current['open'][0]['id'], $current['defaults']['open_model_id']);
+        $this->assertSame('anthropic/claude-sonnet-5.5', $current['defaults']['closed_model_id']);
         $this->assertDatabaseCount('v2_ai_model_ranking_snapshot', 16);
         // 种子不公告
         $this->assertSame(0, Notice::where('kind', 'model_new')->count());
