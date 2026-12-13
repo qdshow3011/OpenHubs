@@ -101,6 +101,7 @@ class _DashboardEditorState extends ConsumerState<DashboardEditor>
         .read(appSettingProvider.notifier)
         .update(
           (state) => state.copyWith(
+            dashboardScenePickMigrated: true,
             dashboardWidgets: _keepingOtherPlatforms(
               state.dashboardWidgets,
               shown,

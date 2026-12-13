@@ -36,6 +36,12 @@ class Request {
   Request() {
     dio = Dio(BaseOptions(headers: {'User-Agent': browserUa}));
     _clashDio = Dio();
+    releaseDio = Dio(BaseOptions(headers: {'User-Agent': browserUa}));
+    _installAdapters();
+  }
+
+  void _installAdapters() {
+    dio.httpClientAdapter = IOHttpClientAdapter();
     _clashDio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
         final client = HttpClient();
@@ -46,7 +52,6 @@ class Request {
         return client;
       },
     );
-    releaseDio = Dio(BaseOptions(headers: {'User-Agent': browserUa}));
     releaseDio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
         return HttpClient()
@@ -55,6 +60,14 @@ class Request {
       },
     );
   }
+
+  /// IOHttpClientAdapter caches the HttpClient it first creates, so a client
+  /// created under one HttpOverrides (e.g. the test binding's 400 mock)
+  /// keeps answering after the override is lifted or restored. Tests that
+  /// lift the override for real loopback traffic reset the adapters on both
+  /// sides so no cached client leaks into another test file.
+  @visibleForTesting
+  void resetHttpClientsForTesting() => _installAdapters();
 
   String _findProxy(Uri uri) {
     final read = _read;

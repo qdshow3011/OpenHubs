@@ -38,7 +38,7 @@ void main() {
       if (item.modes.contains(mode)) item.label,
   ];
 
-  test('the main menu is the five fixed entries on desktop and mobile', () {
+  test('the main menu is the four fixed entries on desktop and mobile', () {
     for (final capturing in [false, true]) {
       for (final mode in [
         NavigationItemMode.desktop,
@@ -46,24 +46,25 @@ void main() {
       ]) {
         expect(labelsFor(mode, capturing: capturing), [
           PageLabel.dashboard,
-          PageLabel.proxies,
           PageLabel.ai,
-          PageLabel.userCenter,
-          PageLabel.tools,
+          PageLabel.config,
+          PageLabel.mine,
         ], reason: '$mode capturing=$capturing');
       }
     }
   });
 
-  test('mobile takes the short menu labels, desktop the full ones', () {
+  test('menu labels are unified on mobile and desktop', () {
     loadAppLocalizations(const Locale('zh'));
     addTearDown(() => loadAppLocalizations(const Locale('en')));
-    expect(PageLabel.dashboard.labelFor(isMobile: true), '一键连接');
-    expect(PageLabel.dashboard.labelFor(isMobile: false), '一键连接VPN');
+    expect(PageLabel.dashboard.labelFor(isMobile: true), '首页');
+    expect(PageLabel.dashboard.labelFor(isMobile: false), '首页');
     expect(PageLabel.ai.labelFor(isMobile: true), 'AI应用');
-    expect(PageLabel.ai.labelFor(isMobile: false), '精选大模型应用');
-    expect(PageLabel.userCenter.labelFor(isMobile: true), '用户中心');
-    expect(PageLabel.userCenter.labelFor(isMobile: false), '用户中心');
+    expect(PageLabel.ai.labelFor(isMobile: false), 'AI应用');
+    expect(PageLabel.config.labelFor(isMobile: true), '配置');
+    expect(PageLabel.config.labelFor(isMobile: false), '配置');
+    expect(PageLabel.mine.labelFor(isMobile: true), '我的');
+    expect(PageLabel.mine.labelFor(isMobile: false), '我的');
   });
 
   test('logs open from the tools list alone', () {
@@ -76,11 +77,11 @@ void main() {
     }
   });
 
-  test('requests and resources stay reachable from the tools list', () {
-    expect(labelsFor(NavigationItemMode.moreFull), [PageLabel.requests]);
-    expect(
-      labelsFor(NavigationItemMode.more),
-      containsAll([PageLabel.resources, PageLabel.logs]),
-    );
+  test('requests and resources live in config, not the tab bar', () {
+    for (final mode in NavigationItemMode.values) {
+      expect(labelsFor(mode), isNot(contains(PageLabel.requests)));
+      expect(labelsFor(mode), isNot(contains(PageLabel.resources)));
+    }
+    expect(labelsFor(NavigationItemMode.more), contains(PageLabel.logs));
   });
 }

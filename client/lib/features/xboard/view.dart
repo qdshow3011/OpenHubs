@@ -5,7 +5,6 @@ import 'package:shtong/features/form/form.dart';
 import 'package:shtong/l10n/l10n.dart';
 import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
-import 'package:shtong/ui/ui.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -24,6 +23,7 @@ import 'orders_view.dart';
 import 'plans_view.dart';
 import 'state.dart';
 import 'tickets_view.dart';
+import 'package:shtong/views/main_tabs/usage_pages.dart';
 
 class XboardView extends ConsumerStatefulWidget {
   const XboardView({super.key});
@@ -44,7 +44,9 @@ class _XboardViewState extends ConsumerState<XboardView> {
     final state = ref.watch(xboardProvider);
     final appLocalizations = context.appLocalizations;
     return Scaffold(
-      title: appLocalizations.navUserCenter,
+      title: state.authed
+          ? appLocalizations.navUserCenter
+          : appLocalizations.xboard,
       body: NullStatusSwitcher(
         isLoading: !state.initialized,
         child: state.authed
@@ -198,7 +200,7 @@ class _XboardAccountView extends ConsumerWidget {
               DecorationListItem(
                 title: Text(appLocalizations.xboardVpnUsageDaily),
               ),
-              for (final day in usage.daily.reversed)
+              for (final day in usage.daily.reversed.take(5))
                 DecorationListItem(
                   title: Text(day.date),
                   trailing: Text(
@@ -208,6 +210,11 @@ class _XboardAccountView extends ConsumerWidget {
                         : formatBytes(day.total),
                   ),
                 ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.moreCircle),
+                title: Text(appLocalizations.usageMoreQuery),
+                widget: const VpnTrafficView(),
+              ),
             ] else if (state.vpnUsageError != null)
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.warning),
@@ -419,9 +426,19 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   late final TextEditingController _confirmPasswordController;
   late final TextEditingController _codeController;
   late final TextEditingController _inviteController;
+  final _emailFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  final _confirmFocus = FocusNode();
+  final _inviteFocus = FocusNode();
+  final _codeFocus = FocusNode();
   var _mode = _XboardAuthMode.login;
   var _saving = false;
+  var _advancedExpanded = false;
   String? _error;
+  String? _urlError;
+  String? _emailError;
+  String? _passwordError;
+  String? _confirmError;
 
   @override
   void initState() {
@@ -442,6 +459,11 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
     _confirmPasswordController.dispose();
     _codeController.dispose();
     _inviteController.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
+    _confirmFocus.dispose();
+    _inviteFocus.dispose();
+    _codeFocus.dispose();
     super.dispose();
   }
 
@@ -453,22 +475,47 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
     };
   }
 
+  void _setMode(_XboardAuthMode mode) {
+    setState(() {
+      _mode = mode;
+      _error = null;
+      _emailError = null;
+      _passwordError = null;
+      _confirmError = null;
+    });
+  }
+
   Future<void> _submit() async {
+    if (_saving) return;
     final appLocalizations = context.appLocalizations;
     final url = _urlController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     if (!isValidPanelBaseUrl(url)) {
-      setState(() => _error = appLocalizations.xboardInvalidPanelUrl);
+      setState(() {
+        _error = appLocalizations.xboardInvalidPanelUrl;
+        _urlError = appLocalizations.xboardInvalidPanelUrl;
+        _advancedExpanded = true;
+      });
       return;
     }
     if (email.isEmpty) {
-      setState(() => _error = appLocalizations.xboardEmail);
+      setState(() => _emailError = appLocalizations.xboardEmail);
+      _emailFocus.requestFocus();
+      return;
+    }
+    if (!email.contains('@') || email.startsWith('@') || email.endsWith('@')) {
+      setState(() => _emailError = appLocalizations.authEmailInvalid);
+      _emailFocus.requestFocus();
       return;
     }
     setState(() {
       _saving = true;
       _error = null;
+      _urlError = null;
+      _emailError = null;
+      _passwordError = null;
+      _confirmError = null;
     });
     try {
       final notifier = ref.read(xboardProvider.notifier);
@@ -497,123 +544,455 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
       }
     } catch (e) {
       if (mounted) {
-        setState(
-          () => _error = userFacingErrorMessage(e, context.appLocalizations),
-        );
+        final message = userFacingErrorMessage(e, context.appLocalizations);
+        setState(() {
+          if (message == appLocalizations.xboardPasswordTooShort) {
+            _passwordError = message;
+          } else if (message == appLocalizations.xboardPasswordMismatch) {
+            _confirmError = message;
+          } else {
+            _error = message;
+          }
+        });
       }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
+  void _sendCode() {
+    final appLocalizations = context.appLocalizations;
+    final email = _emailController.text.trim();
+    if (email.isEmpty) {
+      setState(() => _emailError = appLocalizations.xboardEmail);
+      _emailFocus.requestFocus();
+      return;
+    }
+    unawaited(
+      globalState.safeRun(
+        () => ref.read(xboardProvider.notifier).sendEmailCode(email),
+        silence: false,
+        title: appLocalizations.xboardSendCode,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final l10n = context.appLocalizations;
     final isRegister = _mode == _XboardAuthMode.register;
     final isForget = _mode == _XboardAuthMode.forget;
-    return FormPage(
-      title: appLocalizations.xboard,
-      onSave: _submit,
-      saveLabel: _modeLabel(_mode, appLocalizations),
-      saving: _saving,
-      error: _error,
+    final form = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
       children: [
-        generateSection(
-          items: [
-            ListItem<_XboardAuthMode>.options(
-              leading: const GlyphIcon(AppGlyphs.account),
-              title: Text(appLocalizations.xboardAccount),
-              options: _XboardAuthMode.values,
-              value: _mode,
-              textBuilder: (mode) => _modeLabel(mode, appLocalizations),
-              onChanged: (mode) {
-                setState(() => _mode = mode);
-              },
-            ),
-            FormRow(
-              title: appLocalizations.advancedPanelSettings,
-              trailing: FormRowTextField(
-                controller: _urlController,
-                hintText: appLocalizations.xboardPanelUrlHint,
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.next,
-                autocorrect: false,
-                inputFormatters: TextInputLimits.limit(TextInputLimits.url),
+        const _BrandHeader(),
+        if (isForget)
+          Row(
+            spacing: 8,
+            children: [
+              IconButton(
+                tooltip: l10n.back,
+                icon: const GlyphIcon(AppGlyphs.chevronBack),
+                onPressed: _saving
+                    ? null
+                    : () => _setMode(_XboardAuthMode.login),
               ),
-            ),
-            FormRow(
-              title: appLocalizations.xboardEmail,
-              trailing: FormRowTextField(
-                controller: _emailController,
-                hintText: appLocalizations.required,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autocorrect: false,
+              Text(
+                l10n.xboardForgetPassword,
+                style: AppTextStyle.headline.of(context, emphasized: true),
               ),
-            ),
-            FormRow(
-              title: isForget
-                  ? appLocalizations.xboardNewPassword
-                  : appLocalizations.xboardPassword,
-              trailing: FormRowSecretTextField(
-                controller: _passwordController,
-                hintText: appLocalizations.required,
-                textInputAction: isRegister || isForget
-                    ? TextInputAction.next
-                    : TextInputAction.done,
-                onFieldSubmitted: (_) => _submit(),
-              ),
-            ),
-            if (isRegister)
-              FormRow(
-                title: appLocalizations.xboardConfirmPassword,
-                trailing: FormRowSecretTextField(
-                  controller: _confirmPasswordController,
-                  hintText: appLocalizations.required,
-                  textInputAction: TextInputAction.next,
-                ),
-              ),
-            if (isRegister)
-              FormRow(
-                title: appLocalizations.xboardInviteCodeOptional,
-                trailing: FormRowTextField(
-                  controller: _inviteController,
-                  hintText: appLocalizations.optional,
-                  textInputAction: TextInputAction.done,
-                  autocorrect: false,
-                  onFieldSubmitted: (_) => _submit(),
-                ),
-              ),
-            if (isForget)
-              FormRow(
-                title: appLocalizations.xboardEmailCode,
-                trailing: FormRowTextField(
-                  controller: _codeController,
-                  hintText: appLocalizations.required,
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.done,
-                  onFieldSubmitted: (_) => _submit(),
-                ),
-              ),
-            if (isForget)
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.send),
-                title: Text(appLocalizations.xboardSendCode),
-                onPressed: () {
-                  final email = _emailController.text.trim();
-                  if (email.isEmpty) return;
-                  unawaited(
-                    globalState.safeRun(
-                      () => ref
-                          .read(xboardProvider.notifier)
-                          .sendEmailCode(email),
-                      silence: false,
-                      title: appLocalizations.xboardSendCode,
-                    ),
-                  );
-                },
-              ),
+            ],
+          )
+        else
+          SegmentedControl<_XboardAuthMode>(
+            segments: [
+              (_XboardAuthMode.login, l10n.xboardLogin),
+              (_XboardAuthMode.register, l10n.xboardRegister),
+            ],
+            value: _mode,
+            onChanged: _saving ? (_) {} : _setMode,
+          ),
+        ErrorBanner(message: _error),
+        _AuthField(
+          label: l10n.xboardEmail,
+          controller: _emailController,
+          focusNode: _emailFocus,
+          glyph: AppGlyphs.account,
+          hintText: context.appLocalizations.authEmailHint,
+          errorText: _emailError,
+          enabled: !_saving,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.email, AutofillHints.username],
+          onSubmitted: (_) => _passwordFocus.requestFocus(),
+        ),
+        _AuthField(
+          label: isForget ? l10n.xboardNewPassword : l10n.xboardPassword,
+          controller: _passwordController,
+          focusNode: _passwordFocus,
+          glyph: AppGlyphs.lock,
+          hintText: context.appLocalizations.authPasswordHint,
+          errorText: _passwordError,
+          enabled: !_saving,
+          obscure: true,
+          textInputAction: isRegister || isForget
+              ? TextInputAction.next
+              : TextInputAction.done,
+          autofillHints: [
+            isRegister || isForget
+                ? AutofillHints.newPassword
+                : AutofillHints.password,
           ],
+          onSubmitted: (_) {
+            if (isRegister) {
+              _confirmFocus.requestFocus();
+            } else if (isForget) {
+              _codeFocus.requestFocus();
+            } else {
+              unawaited(_submit());
+            }
+          },
+        ),
+        if (_mode == _XboardAuthMode.login)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: _saving
+                  ? null
+                  : () => _setMode(_XboardAuthMode.forget),
+              child: Text(l10n.xboardForgetPassword),
+            ),
+          ),
+        if (isRegister)
+          _AuthField(
+            label: l10n.xboardConfirmPassword,
+            controller: _confirmPasswordController,
+            focusNode: _confirmFocus,
+            glyph: AppGlyphs.lock,
+            hintText: context.appLocalizations.authConfirmPasswordHint,
+            errorText: _confirmError,
+            enabled: !_saving,
+            obscure: true,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.newPassword],
+            onSubmitted: (_) => _inviteFocus.requestFocus(),
+          ),
+        if (isRegister)
+          _AuthField(
+            label: l10n.xboardInviteCodeOptional,
+            controller: _inviteController,
+            focusNode: _inviteFocus,
+            glyph: AppGlyphs.key,
+            hintText: l10n.optional,
+            enabled: !_saving,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => unawaited(_submit()),
+          ),
+        if (isForget) ...[
+          _AuthField(
+            label: l10n.xboardEmailCode,
+            controller: _codeController,
+            focusNode: _codeFocus,
+            glyph: AppGlyphs.send,
+            hintText: context.appLocalizations.authCodeHint,
+            enabled: !_saving,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            onSubmitted: (_) => unawaited(_submit()),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: _saving ? null : _sendCode,
+              child: Text(l10n.xboardSendCode),
+            ),
+          ),
+        ],
+        SizedBox(
+          height: 52,
+          child: FilledButton(
+            style: ButtonStyle.from(shape: AppShape.all(20)),
+            onPressed: _saving ? null : () => unawaited(_submit()),
+            child: _saving
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: 8,
+                    children: [
+                      ActivityIndicator(
+                        size: 16,
+                        color: context.colorScheme.onPrimary,
+                      ),
+                      Text(_modeLabel(_mode, l10n)),
+                    ],
+                  )
+                : Text(
+                    isForget
+                        ? l10n.xboardResetPassword
+                        : _modeLabel(_mode, l10n),
+                  ),
+          ),
+        ),
+        if (!isForget)
+          Center(
+            child: TextButton(
+              onPressed: _saving
+                  ? null
+                  : () => _setMode(
+                      isRegister
+                          ? _XboardAuthMode.login
+                          : _XboardAuthMode.register,
+                    ),
+              child: Text(
+                isRegister
+                    ? context.appLocalizations.authToLogin
+                    : context.appLocalizations.authToRegister,
+              ),
+            ),
+          ),
+        _advancedSettings(context),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 600;
+        final content = AutofillGroup(child: form);
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            wide ? 24 : 20,
+            context.contentTopPadding,
+            wide ? 24 : 20,
+            24 + context.bottomInset,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: wide
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 28,
+                        vertical: 32,
+                      ),
+                      decoration: ShapeDecoration(
+                        color: SurfaceLevel.card.colorOf(context.colorScheme),
+                        shape: AppShape.all(28).copyWith(
+                          side: BorderSide(
+                            color: context.colorScheme.outlineVariant,
+                          ),
+                        ),
+                      ),
+                      child: content,
+                    )
+                  : content,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _advancedSettings(BuildContext context) {
+    final l10n = context.appLocalizations;
+    final colorScheme = context.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PressSurface(
+          fill: Colors.transparent,
+          shape: AppShape.all(16),
+          onPressed: () =>
+              setState(() => _advancedExpanded = !_advancedExpanded),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              spacing: 8,
+              children: [
+                GlyphIcon(
+                  AppGlyphs.settings,
+                  size: 18,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                Expanded(
+                  child: Text(
+                    context.appLocalizations.advancedSettings,
+                    style: AppTextStyle.footnote
+                        .of(context, emphasized: true)
+                        .copyWith(color: colorScheme.onSurfaceVariant),
+                  ),
+                ),
+                GlyphIcon(
+                  _advancedExpanded
+                      ? AppGlyphs.chevronUp
+                      : AppGlyphs.chevronDown,
+                  size: 18,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_advancedExpanded)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: _AuthField(
+              label: l10n.xboardPanelUrl,
+              controller: _urlController,
+              glyph: AppGlyphs.link,
+              hintText: l10n.xboardPanelUrlHint,
+              errorText: _urlError,
+              enabled: !_saving,
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.done,
+              inputFormatters: TextInputLimits.limit(TextInputLimits.url),
+              onSubmitted: (_) => unawaited(_submit()),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Brand head for the auth page: graphic logo (hub-nodes mark), app name
+/// and tagline.
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    return Column(
+      spacing: 8,
+      children: [
+        const _BrandLogo(),
+        const SizedBox(height: 4),
+        Text(
+          'BestHubs',
+          style: AppTextStyle.title1.of(context, emphasized: true),
+        ),
+        Text(
+          context.appLocalizations.brandTagline,
+          style: AppTextStyle.subheadline
+              .of(context)
+              .copyWith(color: colorScheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
+class _BrandLogo extends StatelessWidget {
+  const _BrandLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    // The logo artwork carries its own rounded teal tile with transparent
+    // corners, so it sits directly on light and dark surfaces alike.
+    return ClipPath(
+      clipper: ShapeBorderClipper(shape: AppShape.all(18)),
+      child: const Image(
+        image: AssetImage('assets/images/logo.png'),
+        width: 76,
+        height: 76,
+      ),
+    );
+  }
+}
+
+class _AuthField extends StatefulWidget {
+  const _AuthField({
+    required this.label,
+    required this.controller,
+    required this.glyph,
+    required this.hintText,
+    this.focusNode,
+    this.errorText,
+    this.enabled = true,
+    this.obscure = false,
+    this.keyboardType,
+    this.textInputAction,
+    this.autofillHints,
+    this.inputFormatters,
+    this.onSubmitted,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final Glyph glyph;
+  final String hintText;
+  final FocusNode? focusNode;
+  final String? errorText;
+  final bool enabled;
+  final bool obscure;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
+  final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  State<_AuthField> createState() => _AuthFieldState();
+}
+
+class _AuthFieldState extends State<_AuthField> {
+  var _obscured = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.appLocalizations;
+    final colorScheme = context.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Text(
+          widget.label,
+          style: AppTextStyle.footnote
+              .of(context, emphasized: true)
+              .copyWith(color: colorScheme.onSurfaceVariant),
+        ),
+        FilledInputTheme(
+          borderRadius: BorderRadius.circular(20),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 16,
+          ),
+          child: TextField(
+            controller: widget.controller,
+            focusNode: widget.focusNode,
+            enabled: widget.enabled,
+            keyboardType: widget.keyboardType,
+            textInputAction: widget.textInputAction,
+            obscureText: widget.obscure && _obscured,
+            autocorrect: false,
+            enableSuggestions: !widget.obscure,
+            autofillHints: widget.autofillHints,
+            inputFormatters: widget.inputFormatters,
+            onSubmitted: widget.onSubmitted,
+            decoration: InputDecoration(
+              hintText: widget.hintText,
+              errorText: widget.errorText,
+              prefixIcon: GlyphIcon(
+                widget.glyph,
+                size: 20,
+                color: colorScheme.onSurfaceVariant,
+              ),
+              suffixIcon: widget.obscure
+                  ? IconButton(
+                      tooltip: _obscured
+                          ? l10n.showPassword
+                          : l10n.hidePassword,
+                      icon: GlyphIcon(
+                        _obscured ? AppGlyphs.eye : AppGlyphs.eyeOff,
+                        size: 20,
+                      ),
+                      onPressed: widget.enabled
+                          ? () => setState(() => _obscured = !_obscured)
+                          : null,
+                    )
+                  : null,
+            ),
+          ),
         ),
       ],
     );

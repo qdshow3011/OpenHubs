@@ -160,6 +160,7 @@ void main() {
         DashboardWidget.currentOutbound,
         DashboardWidget.networkSpeed,
         DashboardWidget.outboundMode,
+        DashboardWidget.scenePick,
       ]);
 
       final alone = AppSettingProps.fromJson({
@@ -168,6 +169,7 @@ void main() {
       expect(alone.dashboardWidgets, [
         DashboardWidget.currentOutbound,
         DashboardWidget.outboundMode,
+        DashboardWidget.scenePick,
         DashboardWidget.networkSpeed,
       ]);
     });
@@ -178,6 +180,7 @@ void main() {
       });
       expect(restored.dashboardWidgets, [
         DashboardWidget.currentOutbound,
+        DashboardWidget.scenePick,
         DashboardWidget.networkSpeed,
         DashboardWidget.profiles,
       ]);
@@ -187,6 +190,7 @@ void main() {
       });
       expect(both.dashboardWidgets, [
         DashboardWidget.currentOutbound,
+        DashboardWidget.scenePick,
         DashboardWidget.networkSpeed,
       ]);
     });
@@ -213,8 +217,55 @@ void main() {
         ['runTime'],
       ]) {
         final restored = AppSettingProps.fromJson({'dashboardWidgets': saved});
-        expect(restored.dashboardWidgets, [DashboardWidget.currentOutbound]);
+        expect(restored.dashboardWidgets, [
+          DashboardWidget.currentOutbound,
+          DashboardWidget.scenePick,
+        ]);
       }
+    });
+
+    test('a saved layout gains the scene pick card behind the connect '
+        'cards, keeping its order', () {
+      final restored = AppSettingProps.fromJson({
+        'dashboardWidgets': [
+          'profiles',
+          'currentOutbound',
+          'networkSpeed',
+          'vpnButton',
+          'proxyGroups',
+        ],
+      });
+      expect(restored.dashboardWidgets, [
+        DashboardWidget.profiles,
+        DashboardWidget.currentOutbound,
+        DashboardWidget.networkSpeed,
+        DashboardWidget.vpnButton,
+        DashboardWidget.scenePick,
+        DashboardWidget.proxyGroups,
+      ]);
+    });
+
+    test('a removed scene pick card stays removed once the editor saved', () {
+      final restored = AppSettingProps.fromJson({
+        'dashboardWidgets': ['currentOutbound', 'outboundMode'],
+        'dashboardScenePickMigrated': true,
+      });
+      expect(restored.dashboardWidgets, [
+        DashboardWidget.currentOutbound,
+        DashboardWidget.outboundMode,
+      ]);
+      expect(restored.dashboardScenePickMigrated, true);
+    });
+
+    test('a layout already carrying the scene pick card is untouched', () {
+      final restored = AppSettingProps.fromJson({
+        'dashboardWidgets': ['currentOutbound', 'scenePick', 'profiles'],
+      });
+      expect(restored.dashboardWidgets, [
+        DashboardWidget.currentOutbound,
+        DashboardWidget.scenePick,
+        DashboardWidget.profiles,
+      ]);
     });
 
     test('the outbound IP card left its place to the intranet one', () {
@@ -228,6 +279,7 @@ void main() {
       });
       expect(restored.dashboardWidgets, [
         DashboardWidget.currentOutbound,
+        DashboardWidget.scenePick,
         DashboardWidget.intranetIp,
         DashboardWidget.profiles,
       ]);
@@ -251,6 +303,7 @@ void main() {
         DashboardWidget.connectionStats,
         DashboardWidget.networkTakeover,
         DashboardWidget.vpnButton,
+        DashboardWidget.scenePick,
       ]);
     });
 
@@ -1210,6 +1263,7 @@ void main() {
 
       expect(props.dashboardWidgets, [
         DashboardWidget.currentOutbound,
+        DashboardWidget.scenePick,
         DashboardWidget.proxyGroups,
       ]);
       expect(props.hideIp, true);
@@ -1232,7 +1286,11 @@ void main() {
           'memoryInfo',
           'overrideNtpButton',
         ]),
-        [DashboardWidget.currentOutbound, DashboardWidget.memoryInfo],
+        [
+          DashboardWidget.currentOutbound,
+          DashboardWidget.scenePick,
+          DashboardWidget.memoryInfo,
+        ],
       );
     });
 

@@ -17,7 +17,9 @@ class AuthRegister extends FormRequest
     {
         return [
             'email' => 'required|email:strict|max:64',
-            'password' => 'required|min:8'
+            'password' => 'required|min:8',
+            'invite_code' => 'nullable|string|max:32',
+            'device_id' => 'nullable|string|max:128'
         ];
     }
 

@@ -47,6 +47,9 @@ Finder _portField(String label) => find.descendant(
 void main() {
   final cases = <String, Widget>{
     'dashboard': const DashboardView(),
+    'home': const HomeView(),
+    'config tab': const ConfigView(),
+    'mine': const MineView(),
     'proxies': const ProxiesView(),
     'profiles': const ProfilesView(),
     'requests': const RequestsView(),

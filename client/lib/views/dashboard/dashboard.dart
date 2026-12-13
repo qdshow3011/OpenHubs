@@ -152,6 +152,7 @@ class _DesktopDashboard extends StatelessWidget {
     final middleHeight = (compact ? 152 : 176) * scale;
     final tablesHeight = connectionsTableMinHeight(density, scale);
     final summaryHeight = (compact ? 112 : 120) * scale;
+    final sceneHeight = 192 * scale;
     return LayoutBuilder(
       builder: (context, constraints) {
         final room =
@@ -211,6 +212,7 @@ class _DesktopDashboard extends StatelessWidget {
                   const RepaintBoundary(child: OutboundModeBar()),
                 ),
                 sized(controlHeight, row(switches)),
+                const RepaintBoundary(child: ScenePickCard()),
                 sized(
                   middleHeight,
                   row(const [(1, IntranetIpCard()), (1, ProfilesCard())]),
@@ -237,6 +239,7 @@ class _DesktopDashboard extends StatelessWidget {
             controlHeight,
             row([(2, const OutboundModeBar()), ...switches]),
           ),
+          const RepaintBoundary(child: ScenePickCard()),
           sized(
             middleHeight,
             row([
@@ -256,8 +259,9 @@ class _DesktopDashboard extends StatelessWidget {
             padding.vertical +
             topHeight +
             controlHeight +
+            sceneHeight +
             middleHeight +
-            gap * 3;
+            gap * 4;
         final tablesFit = constraints.maxHeight >= rowsHeight + tablesHeight;
         final fills = constraints.maxHeight >= rowsHeight + summaryHeight;
         return SingleChildScrollView(

@@ -45,7 +45,12 @@ class BalanceController extends Controller {
             'total_spend' => (int)abs(BalanceLog::where('user_id', $user->id)->where('amount', '<', 0)->sum('amount')),
         ];
         return $this->success(['balance' => (int)$user->balance, 'logs' => $logs, 'logs_total' => $total,
-            'page' => $page, 'per_page' => $perPage, 'stats' => $stats]);
+            'page' => $page, 'per_page' => $perPage, 'stats' => $stats,
+            'billing_mode' => \App\Services\Billing\PricingService::get('billing_mode'),
+            'pricing' => \App\Services\Billing\PricingService::all(),
+            'trial' => \App\Services\Billing\TrialService::statusArray($user),
+            'warn_level' => \App\Services\Billing\WalletService::warnLevel($user),
+            'today_spend' => \App\Services\Billing\WalletService::todaySpend($user->id)]);
     }
     public function rechargeOrders(Request $request) {
         $page = max(1, (int)$request->input('page', 1));
@@ -85,8 +90,11 @@ class BalanceController extends Controller {
         return $this->success(true);
     }
     public function recharge(Request $request) {
+        // 最低充值后台可调（默认 ¥100，方案 6.2）；档位 100/200/500/1000 亦可自定义
+        $minCents = \App\Services\Billing\PricingService::isBalanceMode()
+            ? (int) \App\Services\Billing\PricingService::get('recharge_min_cents') : 100;
         $request->validate([
-            'amount' => 'required|integer|min:100|max:10000000',
+            'amount' => 'required|integer|min:' . $minCents . '|max:10000000',
             'method' => 'required|integer',
         ]);
         $payment = Payment::find($request->input('method'));
@@ -157,5 +165,32 @@ class BalanceController extends Controller {
         } catch (\Throwable) {
             // 同步失败不抛错：页面轮询/下次打开会再试，状态仍以本地库为准
         }
+    }
+
+    /** 统一账单（方案 6.4）：type=traffic/token/recharge/invite/all */
+    public function bill(Request $request) {
+        $result = \App\Services\Billing\WalletService::bill(
+            $request->user()->id,
+            $request->input('type'),
+            max(1, (int)$request->input('page', 1)),
+            min(100, max(1, (int)$request->input('per_page', 50)))
+        );
+        $user = User::findOrFail($request->user()->id);
+        $result['balance'] = (int)$user->balance;
+        $result['today_spend'] = \App\Services\Billing\WalletService::todaySpend($user->id);
+        return $this->success($result);
+    }
+    /** 价格参数（客户端/个人中心同步，方案第 7 节） */
+    public function pricing(Request $request) {
+        return $this->success(\App\Services\Billing\PricingService::all());
+    }
+    /** 余额预警阈值用户可调（方案 6.2） */
+    public function setWarnThreshold(Request $request) {
+        $request->validate(['warn_cents' => 'required|integer|min:0|max:1000000']);
+        $user = User::findOrFail($request->user()->id);
+        $user->balance_warn_cents = (int)$request->input('warn_cents');
+        $user->save();
+        return $this->success(['warn_cents' => $user->balance_warn_cents,
+            'warn_level' => \App\Services\Billing\WalletService::warnLevel($user)]);
     }
 }

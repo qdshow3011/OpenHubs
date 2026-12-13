@@ -278,7 +278,12 @@ String? selectedProxyName(Ref ref, String groupName) {
   Ref ref,
 ) {
   final isProxies = ref.watch(
-    currentPageLabelProvider.select((state) => state == PageLabel.proxies),
+    currentPageLabelProvider.select(
+      (state) =>
+          state == PageLabel.proxies ||
+          state == PageLabel.dashboard ||
+          state == PageLabel.config,
+    ),
   );
   final sortNum = ref.watch(sortNumProvider);
   final sortType = ref.watch(

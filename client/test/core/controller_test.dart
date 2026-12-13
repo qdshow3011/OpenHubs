@@ -168,9 +168,9 @@ void main() {
       });
 
       test('validates locally when the Core is not connected', () async {
-        File(path).writeAsStringSync(
-          'proxies:\n  - name: node\n    type: ss\n',
-        );
+        File(
+          path,
+        ).writeAsStringSync('proxies:\n  - name: node\n    type: ss\n');
         when(() => mock.validateConfig(path)).thenThrow(
           const CoreMethodException(
             code: 'core_unavailable',
@@ -239,9 +239,7 @@ void main() {
       });
 
       test('changeProxy persists the pick when the Core is down', () async {
-        when(
-          () => mock.changeProxy(any()),
-        ).thenThrow(
+        when(() => mock.changeProxy(any())).thenThrow(
           const CoreMethodException(
             code: 'core_unavailable',
             message: 'not connected',

@@ -53,7 +53,16 @@ void main() {
   setUp(() async {
     final bindingOverrides = HttpOverrides.current;
     HttpOverrides.global = null;
-    addTearDown(() => HttpOverrides.global = bindingOverrides);
+    // The shared Request singleton caches its HttpClient in the Dio
+    // adapter: reset it so a client created under the binding's mock (by
+    // an earlier file in the same bundle) does not keep answering 400,
+    // and reset again after restoring so the real client does not leak
+    // into later files that expect the mock.
+    request.resetHttpClientsForTesting();
+    addTearDown(() {
+      HttpOverrides.global = bindingOverrides;
+      request.resetHttpClientsForTesting();
+    });
     home = await Directory.systemTemp.createTemp('mitm_modules_action');
     addTearDown(() => home.delete(recursive: true));
     await useAppPaths(home);

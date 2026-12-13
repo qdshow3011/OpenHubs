@@ -23,11 +23,13 @@ const defaultMitm = Mitm();
 const baselineDnsOverrideKeys = {
   DnsOverrideKey.enable,
   DnsOverrideKey.enhancedMode,
+  DnsOverrideKey.cacheAlgorithm,
   DnsOverrideKey.nameserver,
 };
 const baselineDns = Dns(
   enable: true,
   enhancedMode: DnsMode.fakeIp,
+  cacheAlgorithm: DnsCacheAlgorithm.arc,
   nameserver: ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'],
 );
 const defaultGeoXUrl = {

@@ -14,6 +14,7 @@ import (
 	"github.com/metacubex/mihomo/component/age"
 	"github.com/metacubex/mihomo/component/auth"
 	"github.com/metacubex/mihomo/component/dialer"
+	"github.com/metacubex/mihomo/component/process"
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/constant"
@@ -125,12 +126,13 @@ func loadConfig(path string) (*config.Config, error) {
 	return withPlatformLimits(cfg), nil
 }
 
-// On iOS the core runs in the packet tunnel extension. Anything that
-// makes config parsing touch the network or build large matchers
-// (geo data download, GEOSITE matcher construction, remote provider
-// fetch) hangs setup in connecting until the extension is killed, so
-// those are stripped before parsing. The MATCH tail rule keeps
-// routing working without the geo shortcuts.
+// On iOS the core runs in the packet tunnel extension, where building
+// a GEOSITE matcher or downloading geo data during parsing hangs setup
+// until the extension is killed. Geo rules are converted to
+// per-category .mrs rule sets (see geo_ruleset.go) instead of being
+// dropped, so domestic-direct routing survives. Http proxy providers
+// are still stripped: subscription nodes arrive inline, and a remote
+// node list fetch only spends the extension's memory budget.
 func guardGeoRules(raw *config.RawConfig) {
 	guardGeoRulesMode(raw, runtime.GOOS == "ios")
 }
@@ -139,39 +141,15 @@ func guardGeoRulesMode(raw *config.RawConfig, enabled bool) {
 	if !enabled {
 		return
 	}
-	// Geo rules are dropped on iOS even when the data files are present:
-	// building the GEOSITE,CN succinct matcher parses the whole
-	// GEOSITE.dat inside the packet tunnel extension, and with the
-	// extension's memory limit the parse never finishes (stage stuck
-	// at "parsing config", heap 2MB, tunnel killed in connecting).
-	// A .cn suffix rule keeps most domestic traffic direct; the MATCH
-	// tail keeps everything else routing through the proxy.
-	drop := map[string]bool{
-		"GEOSITE": true, "GEOIP": true, "SRC-GEOIP": true,
-		"IP-ASN": true, "SRC-IP-ASN": true,
-	}
-	raw.DNS.FallbackFilter.GeoIP = false
-	raw.GeodataMode = false
-	raw.GeoAutoUpdate = false
-	if raw.DNS.NameServerPolicy != nil {
-		for pair := raw.DNS.NameServerPolicy.Oldest(); pair != nil; {
-			next := pair.Next()
-			if strings.HasPrefix(strings.ToLower(pair.Key), "geosite:") {
-				raw.DNS.NameServerPolicy.Delete(pair.Key)
-			}
-			pair = next
-		}
-	}
-	// Remote providers fetch synchronously while parsing; in the
-	// extension that blocks setup on the network. Drop http providers
-	// and the rules/groups that reference them.
-	removedRuleProviders := map[string]bool{}
-	for name, mapping := range raw.RuleProvider {
-		if providerType(mapping) == "http" {
-			removedRuleProviders[name] = true
-			delete(raw.RuleProvider, name)
-		}
-	}
+	convertedCnDirect := convertGeoRules(raw)
+	// Slim defaults for the extension: error logs, no process lookup,
+	// no IPv6, ARC DNS cache. The overlay already carries mode/TUN/DNS
+	// from the client; these only cap what a profile may raise.
+	raw.LogLevel = log.ERROR
+	raw.FindProcessMode = process.FindProcessOff
+	raw.IPv6 = false
+	raw.DNS.IPv6 = false
+	raw.DNS.CacheAlgorithm = "arc"
 	removedProxyProviders := map[string]bool{}
 	for name, mapping := range raw.ProxyProvider {
 		if providerType(mapping) == "http" {
@@ -195,36 +173,21 @@ func guardGeoRulesMode(raw *config.RawConfig, enabled bool) {
 			group["use"] = kept
 		}
 	}
-	filter := func(rules []string) []string {
-		kept := make([]string, 0, len(rules))
-		for _, rule := range rules {
-			parts := strings.Split(rule, ",")
-			kind := strings.ToUpper(strings.TrimSpace(parts[0]))
-			if drop[kind] {
-				continue
+	// Until the geosite-cn file is cached its provider matches
+	// nothing, so keep the .cn suffix direct rule in front of MATCH
+	// for that first run; the app prefetches the file before the
+	// tunnel starts, which makes this the rare path.
+	if convertedCnDirect && !ruleSetCached("geosite", "cn") {
+		for i, rule := range raw.Rule {
+			if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(rule)), "MATCH") {
+				raw.Rule = append(raw.Rule, "")
+				copy(raw.Rule[i+1:], raw.Rule[i:])
+				raw.Rule[i] = "DOMAIN-SUFFIX,cn,DIRECT"
+				break
 			}
-			if kind == "RULE-SET" && len(parts) > 1 &&
-				removedRuleProviders[strings.TrimSpace(parts[1])] {
-				continue
-			}
-			kept = append(kept, rule)
-		}
-		return kept
-	}
-	raw.Rule = filter(raw.Rule)
-	for name, rules := range raw.SubRules {
-		raw.SubRules[name] = filter(rules)
-	}
-	// Domestic direct without geo: insert .cn suffix before MATCH.
-	for i, rule := range raw.Rule {
-		if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(rule)), "MATCH") {
-			raw.Rule = append(raw.Rule, "")
-			copy(raw.Rule[i+1:], raw.Rule[i:])
-			raw.Rule[i] = "DOMAIN-SUFFIX,cn,DIRECT"
-			break
 		}
 	}
-	log.Warnln("ios: geo rules and remote providers stripped for tunnel parse")
+	log.Warnln("ios: geo rules converted to mirror rule sets for tunnel parse")
 }
 
 func providerType(mapping map[string]any) string {
@@ -248,6 +211,9 @@ func withPlatformLimits(cfg *config.Config) *config.Config {
 		cfg.General.Tun.Enable = false
 		cfg.General.GeoAutoUpdate = false
 		cfg.General.Sniffing = false
+		cfg.General.LogLevel = log.ERROR
+		cfg.General.FindProcessMode = process.FindProcessOff
+		cfg.General.IPv6 = false
 		cfg.DNS.Listen = ""
 		cfg.Profile.StoreSelected = false
 		cfg.Profile.StoreFakeIP = false

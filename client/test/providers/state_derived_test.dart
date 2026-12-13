@@ -370,10 +370,9 @@ void main() {
     final mobile = container.read(currentNavigationItemsStateProvider).value;
     expect(mobile.map((item) => item.label), [
       PageLabel.dashboard,
-      PageLabel.proxies,
       PageLabel.ai,
-      PageLabel.userCenter,
-      PageLabel.tools,
+      PageLabel.config,
+      PageLabel.mine,
     ]);
     expect(
       mobile.map((item) => item.label),
@@ -391,7 +390,7 @@ void main() {
     expect(desktop.currentIndex, greaterThan(0));
     expect(
       desktop.navigationItems[desktop.currentIndex].label,
-      PageLabel.proxies,
+      PageLabel.config,
     );
 
     container
@@ -402,11 +401,11 @@ void main() {
           .read(navigationStateProvider)
           .navigationItems[container.read(navigationStateProvider).currentIndex]
           .label,
-      PageLabel.proxies,
+      PageLabel.config,
     );
   });
 
-  test('requests stays in the tools list and shows under node settings', () {
+  test('requests leaves the tools list and shows under config', () {
     container
         .read(currentPageLabelProvider.notifier)
         .toPage(PageLabel.requests);
@@ -437,10 +436,11 @@ void main() {
             .read(viewSizeProvider.notifier)
             .update((_) => Size(maxMobileWidth.toDouble(), 800));
         expect(bar().contains(PageLabel.requests), joinsBar, reason: reason);
-        expect(tools().contains(PageLabel.requests), !joinsBar, reason: reason);
+        expect(tools().contains(PageLabel.requests), isFalse, reason: reason);
+        expect(tools().contains(PageLabel.resources), isFalse, reason: reason);
         expect(
           container.read(shownPageLabelProvider),
-          PageLabel.proxies,
+          PageLabel.config,
           reason: reason,
         );
 
@@ -450,7 +450,7 @@ void main() {
         expect(bar(), isNot(contains(PageLabel.requests)), reason: reason);
         expect(
           container.read(shownPageLabelProvider),
-          PageLabel.proxies,
+          PageLabel.config,
           reason: reason,
         );
       }

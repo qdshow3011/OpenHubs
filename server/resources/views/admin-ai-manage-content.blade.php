@@ -40,7 +40,7 @@
   <div class="ai-head">
     <div>
       <h1>AI管理</h1>
-      <div class="muted">AI渠道、模型目录、虚拟密钥、用户额度、消费日志、统计、兑换码与系统配置。密钥只显示是否已配置，绝不回显明文。</div>
+      <div class="muted">AI渠道、模型目录、应用推荐、虚拟密钥、用户额度、消费日志、统计、兑换码与系统配置。密钥只显示是否已配置，绝不回显明文。</div>
     </div>
     @unless($embedded ?? false)
     <a class="back" href="/{{ $secure_path }}">返回后台</a>
@@ -49,6 +49,7 @@
   <div class="tabs" data-role="tabs">
     <button class="secondary" data-tab="channels">AI渠道管理</button>
     <button class="secondary" data-tab="models">AI模型目录</button>
+    <button class="secondary" data-tab="apps">应用推荐管理</button>
     <button class="secondary" data-tab="keys">AI虚拟密钥</button>
     <button class="secondary" data-tab="quotas">AI用户额度</button>
     <button class="secondary" data-tab="logs">AI消费日志</button>
@@ -97,13 +98,49 @@
       <div><label>所属渠道</label><select data-field="m-channel-id"><option value="">不指定</option></select></div>
       <div><label>排序</label><input data-field="m-sort" type="number" step="1" value="0"></div>
       <div><label>启用</label><select data-field="m-enabled"><option value="1">启用</option><option value="0">停用</option></select></div>
+      <div><label>精选（模型配置页展示）</label><select data-field="m-is-featured"><option value="0">否</option><option value="1">是（每家建议 1-2 个）</option></select></div>
+      <div><label>精选排序（小在前）</label><input data-field="m-featured-sort" type="number" step="1" value="0"></div>
+      <div><label>最大输出（tokens，展示值）</label><input data-field="m-max-output" type="number" step="1" min="0" placeholder="留空以目录同步为准"></div>
+      <div><label>默认温度（展示值）</label><input data-field="m-default-temperature" type="number" step="0.1" min="0" max="2" placeholder="如 0.7"></div>
+      <div><label>默认 top_p（展示值）</label><input data-field="m-default-top-p" type="number" step="0.05" min="0" max="1" placeholder="如 1"></div>
+      <div><label>定位一句话</label><input data-field="m-tagline" placeholder="如 旗舰推理 / 均衡全能 / 快速便宜"></div>
     </div>
+    <div class="muted">精选标记与排序供客户端、个人中心“模型配置”下发（七家：OpenAI、Anthropic、Google、xAI、Meta、DeepSeek、通义千问）；同步扩到七家、只给新模型设默认精选，不覆盖人工标记。最大输出/默认温度/top_p/定位手填后锁定，同步不再覆盖。</div>
     <div class="toolbar">
       <button class="primary" data-role="save-model">保存模型</button>
       <button class="secondary" data-role="cancel-model-edit" hidden>取消编辑</button>
       <span class="muted" data-role="model-edit-hint"></span>
     </div>
     <div data-role="models"></div>
+  </section>
+
+  <section class="card" data-ai-section="apps" hidden>
+    <div class="card-head"><h2>应用推荐管理</h2><button class="secondary" data-role="load-apps">刷新</button></div>
+    <div class="muted">热门 AI 应用清单，保存后客户端与个人中心“应用推荐”下发即生效、不用出包。各平台填官方下载地址；该平台无官方应用时留空，地区可用性如实标注（如 iOS 需境外 Apple ID）。</div>
+    <div class="grid">
+      <div><label>应用标识 slug（小写字母/数字/连字符）</label><input data-field="app-slug" placeholder="如 chatgpt"></div>
+      <div><label>应用名</label><input data-field="app-name" placeholder="如 ChatGPT"></div>
+      <div><label>公司</label><input data-field="app-company" placeholder="如 OpenAI"></div>
+      <div><label>一句话用途</label><input data-field="app-tagline" placeholder="如 通用对话与写作助手"></div>
+      <div><label>iOS 下载地址（App Store）</label><input data-field="app-ios-url" placeholder="https://apps.apple.com/..."></div>
+      <div><label>Android 下载地址（Google Play/官网）</label><input data-field="app-android-url" placeholder="https://play.google.com/..."></div>
+      <div><label>Windows 下载地址</label><input data-field="app-windows-url" placeholder="无官方应用留空"></div>
+      <div><label>macOS 下载地址</label><input data-field="app-macos-url" placeholder="无官方应用留空"></div>
+      <div><label>网页版地址</label><input data-field="app-web-url" placeholder="https://..."></div>
+      <div><label>地区可用性标注</label><input data-field="app-region-note" placeholder="如 iOS 需境外 Apple ID；国内网络需加速"></div>
+      <div><label>联动场景 key</label><input data-field="app-scene-key" placeholder="如 ai.chatgpt / ai.general"></div>
+      <div><label>排序（小在前）</label><input data-field="app-sort" type="number" step="1" value="0"></div>
+      <div><label>启用</label><select data-field="app-enabled"><option value="1">启用</option><option value="0">停用</option></select></div>
+    </div>
+    <div class="toolbar">
+      <button class="primary" data-role="save-app">保存应用</button>
+      <button class="secondary" data-role="cancel-app-edit" hidden>取消编辑</button>
+      <span class="muted" data-role="app-edit-hint"></span>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>排序</th><th>应用</th><th>公司</th><th>用途</th><th>平台地址</th><th>地区标注</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody data-role="apps"></tbody>
+    </table></div>
   </section>
 
   <section class="card" data-ai-section="keys" hidden>
@@ -225,6 +262,8 @@
       <div><label>AI别名 besthubs/balanced</label><input data-alias="besthubs/balanced"></div>
       <div><label>AI别名 besthubs/coding</label><input data-alias="besthubs/coding"></div>
       <div><label>AI别名 besthubs/flagship</label><input data-alias="besthubs/flagship"></div>
+      <div><label>对话图片输入</label><select data-cfg="chat_image_input_enabled"><option value="1">开启</option><option value="0">关闭</option></select></div>
+      <div><label>默认对话模型（模型 ID 或别名）</label><input data-cfg="chat_default_model" placeholder="如 besthubs/balanced"></div>
     </div>
     <div class="toolbar"><button class="primary" data-role="save-config">保存AI配置</button><span class="muted">AI密钥不在此保存，请在服务器环境变量 OPENROUTER_API_KEY 中配置；渠道密钥请在“AI渠道管理”中配置。</span></div>
   </section>
@@ -246,6 +285,8 @@
     var redeemPage = 1, redeemLastPage = 1;
     var editingChannelId = null;
     var editingModelId = null;
+    var editingAppId = null;
+    var appsCache = [];
     var channelsCache = [];
     function token() {
       // 管理端 SPA 登录时把 token 存进 sessionStorage，键是 pinia 持久化前缀 + 键名：
@@ -339,6 +380,7 @@
     function loadSection(key) {
       if (key === 'channels') loadChannels();
       else if (key === 'models') { loadChannelsIntoModelForm(); loadModels(); }
+      else if (key === 'apps') loadApps();
       else if (key === 'keys') loadKeys();
       else if (key === 'quotas') { loadEntitlements(); loadQuotaLogs(); }
       else if (key === 'logs') loadLogs();
@@ -481,13 +523,15 @@
         var providers = Object.keys(byProvider);
         el('models').innerHTML = providers.length ? providers.map(function (p) {
           return '<h3>AI模型公司：' + esc(p) + '</h3><div class="table-wrap"><table>'
-            + '<thead><tr><th>AI模型</th><th>名称</th><th>类型</th><th>上下文</th><th>单价（入/出）</th><th>倍率（入/出）</th><th>状态</th><th></th></tr></thead><tbody>'
+            + '<thead><tr><th>AI模型</th><th>名称</th><th>类型</th><th>精选</th><th>上下文</th><th>单价（入/出）</th><th>倍率（入/出）</th><th>状态</th><th></th></tr></thead><tbody>'
             + byProvider[p].map(function (m) {
-              return '<tr><td>' + esc(m.id) + '</td><td>' + esc(m.name) + '</td><td>' + esc(m.kind) + '</td><td>' + (m.context_length || '-') + '</td>'
+              return '<tr><td>' + esc(m.id) + '</td><td>' + esc(m.name) + '</td><td>' + esc(m.kind) + '</td>'
+                + '<td>' + (m.is_featured ? '<span class="badge">精选 #' + (m.featured_sort != null ? m.featured_sort : 0) + '</span>' : '-') + '</td><td>' + (m.context_length || '-') + '</td>'
                 + '<td>' + (m.prompt_price != null ? m.prompt_price : '-') + ' / ' + (m.completion_price != null ? m.completion_price : '-') + '</td>'
                 + '<td>×' + (m.prompt_multiplier != null ? m.prompt_multiplier : 1) + ' / ×' + (m.completion_multiplier != null ? m.completion_multiplier : 1) + '</td>'
                 + '<td>' + (m.enabled ? '已启用' : '已停用') + '</td>'
-                + '<td><button class="secondary small" data-model-toggle="' + esc(m.id) + '" data-enabled="' + (m.enabled ? '0' : '1') + '">' + (m.enabled ? '停用' : '启用') + '</button>'
+                + '<td><button class="secondary small" data-model-featured="' + esc(m.id) + '" data-featured="' + (m.is_featured ? '0' : '1') + '">' + (m.is_featured ? '取消精选' : '设精选') + '</button>'
+                + '<button class="secondary small" data-model-toggle="' + esc(m.id) + '" data-enabled="' + (m.enabled ? '0' : '1') + '">' + (m.enabled ? '停用' : '启用') + '</button>'
                 + '<button class="secondary small" data-model-edit="' + esc(m.id) + '">编辑</button>'
                 + '<button class="danger small" data-model-delete="' + esc(m.id) + '">删除</button></td></tr>';
             }).join('') + '</tbody></table></div>';
@@ -496,6 +540,12 @@
           btn.onclick = function () {
             api('/ai/models/toggle', { method: 'POST', body: JSON.stringify({ model_id: btn.dataset.modelToggle, enabled: btn.dataset.enabled === '1' }) })
               .then(function () { loadModels(); });
+          };
+        });
+        root.querySelectorAll('[data-model-featured]').forEach(function (btn) {
+          btn.onclick = function () {
+            api('/ai/models/update', { method: 'POST', body: JSON.stringify({ model_id: btn.dataset.modelFeatured, is_featured: btn.dataset.featured === '1' }) })
+              .then(function (r) { if (r.status !== 'success') alert(failMsg(r, '精选标记保存失败')); loadModels(); });
           };
         });
         root.querySelectorAll('[data-model-edit]').forEach(function (btn) {
@@ -520,6 +570,12 @@
               field('m-channel-id').value = found.channel_id != null ? String(found.channel_id) : '';
               field('m-sort').value = found.sort != null ? found.sort : '0';
               field('m-enabled').value = found.enabled ? '1' : '0';
+              field('m-is-featured').value = found.is_featured ? '1' : '0';
+              field('m-featured-sort').value = found.featured_sort != null ? found.featured_sort : '0';
+              field('m-max-output').value = found.max_output_tokens != null ? found.max_output_tokens : '';
+              field('m-default-temperature').value = found.default_params && found.default_params.temperature != null ? found.default_params.temperature : '';
+              field('m-default-top-p').value = found.default_params && found.default_params.top_p != null ? found.default_params.top_p : '';
+              field('m-tagline').value = found.tagline || '';
               el('model-edit-hint').textContent = '正在编辑模型 ' + found.id + '（价格/倍率留空表示不改动）';
               el('cancel-model-edit').hidden = false;
             });
@@ -543,6 +599,8 @@
         kind: field('m-kind').value,
         sort: Number(field('m-sort').value || 0),
         enabled: field('m-enabled').value === '1',
+        is_featured: field('m-is-featured').value === '1',
+        featured_sort: Number(field('m-featured-sort').value || 0),
       };
       if (!body.model_id || !body.name || !body.provider) { alert('请填写模型 ID、名称与服务商'); return; }
       var ctx = field('m-context').value;
@@ -557,6 +615,14 @@
       if (cm !== '') body.completion_multiplier = Number(cm);
       var ch = field('m-channel-id').value;
       if (ch !== '') body.channel_id = Number(ch);
+      var mo = field('m-max-output').value;
+      if (mo !== '') body.max_output_tokens = Number(mo);
+      var dt = field('m-default-temperature').value;
+      if (dt !== '') body.default_temperature = Number(dt);
+      var dp = field('m-default-top-p').value;
+      if (dp !== '') body.default_top_p = Number(dp);
+      var tg = field('m-tagline').value.trim();
+      if (tg !== '') body.tagline = tg;
       var path = '/ai/models/create';
       if (editingModelId) { path = '/ai/models/update'; body.model_id = editingModelId; }
       api(path, { method: 'POST', body: JSON.stringify(body) }).then(function (r) {
@@ -567,11 +633,13 @@
     }
     function resetModelForm() {
       editingModelId = null;
-      ['m-model-id', 'm-name', 'm-provider', 'm-context', 'm-prompt-price', 'm-completion-price', 'm-prompt-mult', 'm-completion-mult'].forEach(function (n) { field(n).value = ''; });
+      ['m-model-id', 'm-name', 'm-provider', 'm-context', 'm-prompt-price', 'm-completion-price', 'm-prompt-mult', 'm-completion-mult', 'm-max-output', 'm-default-temperature', 'm-default-top-p', 'm-tagline'].forEach(function (n) { field(n).value = ''; });
       field('m-model-id').disabled = false;
       field('m-kind').value = 'chat';
       field('m-sort').value = '0';
       field('m-enabled').value = '1';
+      field('m-is-featured').value = '0';
+      field('m-featured-sort').value = '0';
       field('m-channel-id').value = '';
       el('model-edit-hint').textContent = '';
       el('cancel-model-edit').hidden = true;
@@ -580,6 +648,95 @@
       api('/ai/sync-models', { method: 'POST', body: '{}' }).then(function (r) {
         alert(failMsg(r, 'AI模型同步完成')); loadModels();
       }).catch(function () { alert('AI模型同步失败'); });
+    }
+
+    /* ---- 应用推荐管理 ---- */
+    function loadApps() {
+      api('/ai/app-recommendations').then(function (r) {
+        var list = (r.data && r.data.apps) || [];
+        appsCache = list;
+        el('apps').innerHTML = list.map(function (a) {
+          var platforms = [['iOS', a.ios_url], ['Android', a.android_url], ['Windows', a.windows_url], ['macOS', a.macos_url], ['网页版', a.web_url]]
+            .filter(function (pair) { return pair[1]; })
+            .map(function (pair) { return '<a href="' + esc(pair[1]) + '" target="_blank" rel="noopener">' + pair[0] + '</a>'; })
+            .join(' · ') || '-';
+          return '<tr><td>' + a.sort + '</td><td>' + esc(a.name) + '<br><span class="muted">' + esc(a.slug) + '</span></td>'
+            + '<td>' + esc(a.company) + '</td><td>' + esc(a.tagline || '-') + '</td><td>' + platforms + '</td>'
+            + '<td>' + esc(a.region_note || '-') + '</td>'
+            + '<td>' + (a.enabled ? '已启用' : '已停用') + '</td>'
+            + '<td><button class="secondary small" data-app-toggle="' + a.id + '" data-enabled="' + (a.enabled ? '0' : '1') + '">' + (a.enabled ? '停用' : '启用') + '</button>'
+            + '<button class="secondary small" data-app-edit="' + a.id + '">编辑</button>'
+            + '<button class="danger small" data-app-delete="' + a.id + '">删除</button></td></tr>';
+        }).join('') || '<tr><td colspan="8" class="empty">暂无应用推荐</td></tr>';
+        root.querySelectorAll('[data-app-toggle]').forEach(function (btn) {
+          btn.onclick = function () {
+            api('/ai/app-recommendations/toggle', { method: 'POST', body: JSON.stringify({ id: Number(btn.dataset.appToggle), enabled: btn.dataset.enabled === '1' }) })
+              .then(function () { loadApps(); });
+          };
+        });
+        root.querySelectorAll('[data-app-edit]').forEach(function (btn) {
+          btn.onclick = function () {
+            var found = null;
+            appsCache.forEach(function (x) { if (String(x.id) === btn.dataset.appEdit) found = x; });
+            if (!found) return;
+            editingAppId = found.id;
+            field('app-slug').value = found.slug || '';
+            field('app-name').value = found.name || '';
+            field('app-company').value = found.company || '';
+            field('app-tagline').value = found.tagline || '';
+            field('app-ios-url').value = found.ios_url || '';
+            field('app-android-url').value = found.android_url || '';
+            field('app-windows-url').value = found.windows_url || '';
+            field('app-macos-url').value = found.macos_url || '';
+            field('app-web-url').value = found.web_url || '';
+            field('app-region-note').value = found.region_note || '';
+            field('app-scene-key').value = found.scene_key || '';
+            field('app-sort').value = found.sort != null ? found.sort : '0';
+            field('app-enabled').value = found.enabled ? '1' : '0';
+            el('app-edit-hint').textContent = '正在编辑应用 ' + found.name;
+            el('cancel-app-edit').hidden = false;
+          };
+        });
+        root.querySelectorAll('[data-app-delete]').forEach(function (btn) {
+          btn.onclick = function () {
+            if (!confirm('确定删除该应用推荐吗？客户端与个人中心将不再下发。')) return;
+            api('/ai/app-recommendations/delete', { method: 'POST', body: JSON.stringify({ id: Number(btn.dataset.appDelete) }) }).then(function (r) {
+              alert(failMsg(r, '应用已删除')); loadApps();
+            }).catch(function () { alert('删除应用失败'); });
+          };
+        });
+      }).catch(function () {});
+    }
+    function saveApp() {
+      var body = {
+        slug: field('app-slug').value.trim(),
+        name: field('app-name').value.trim(),
+        company: field('app-company').value.trim(),
+        sort: Number(field('app-sort').value || 0),
+        enabled: field('app-enabled').value === '1',
+      };
+      if (!body.slug || !body.name || !body.company) { alert('请填写应用标识 slug、应用名与公司'); return; }
+      [['tagline', 'app-tagline'], ['ios_url', 'app-ios-url'], ['android_url', 'app-android-url'],
+       ['windows_url', 'app-windows-url'], ['macos_url', 'app-macos-url'], ['web_url', 'app-web-url'],
+       ['region_note', 'app-region-note'], ['scene_key', 'app-scene-key']].forEach(function (pair) {
+        var v = field(pair[1]).value.trim();
+        body[pair[0]] = v === '' ? null : v;
+      });
+      var path = '/ai/app-recommendations/create';
+      if (editingAppId) { path = '/ai/app-recommendations/update'; body.id = editingAppId; }
+      api(path, { method: 'POST', body: JSON.stringify(body) }).then(function (r) {
+        if (r.status === 'success') {
+          alert('应用已保存'); resetAppForm(); loadApps();
+        } else { alert(failMsg(r, '保存应用失败')); }
+      }).catch(function () { alert('保存应用失败'); });
+    }
+    function resetAppForm() {
+      editingAppId = null;
+      ['app-slug', 'app-name', 'app-company', 'app-tagline', 'app-ios-url', 'app-android-url', 'app-windows-url', 'app-macos-url', 'app-web-url', 'app-region-note', 'app-scene-key'].forEach(function (n) { field(n).value = ''; });
+      field('app-sort').value = '0';
+      field('app-enabled').value = '1';
+      el('app-edit-hint').textContent = '';
+      el('cancel-app-edit').hidden = true;
     }
 
     /* ---- AI虚拟密钥 ---- */
@@ -784,7 +941,10 @@
     function loadConfig() {
       api('/ai/config/fetch').then(function (r) {
         var d = r.data || {};
-        root.querySelectorAll('[data-cfg]').forEach(function (input) { input.value = d[input.dataset.cfg] == null ? '' : d[input.dataset.cfg]; });
+        root.querySelectorAll('[data-cfg]').forEach(function (input) {
+          var v = d[input.dataset.cfg];
+          input.value = v == null ? '' : (typeof v === 'boolean' ? (v ? '1' : '0') : v);
+        });
         root.querySelectorAll('[data-alias]').forEach(function (input) { input.value = (d.aliases || {})[input.dataset.alias] || ''; });
         el('key-status').textContent = d.openrouter_key_configured ? 'AI密钥已配置' : 'AI密钥未配置';
       }).catch(function () {});
@@ -793,7 +953,9 @@
       var body = { aliases: {} };
       root.querySelectorAll('[data-cfg]').forEach(function (input) {
         var v = input.value;
-        body[input.dataset.cfg] = input.type === 'number' ? Number(v) : v;
+        if (input.dataset.cfg === 'chat_image_input_enabled') body[input.dataset.cfg] = v === '1';
+        else if (input.dataset.cfg === 'chat_default_model') body[input.dataset.cfg] = v.trim() === '' ? null : v.trim();
+        else body[input.dataset.cfg] = input.type === 'number' ? Number(v) : v;
       });
       root.querySelectorAll('[data-alias]').forEach(function (input) { if (input.value) body.aliases[input.dataset.alias] = input.value; });
       api('/ai/config/save', { method: 'POST', body: JSON.stringify(body) }).then(function (r) {
@@ -822,6 +984,9 @@
     el('cancel-model-edit').onclick = resetModelForm;
     el('load-models').onclick = loadModels;
     el('sync-models').onclick = syncModels;
+    el('save-app').onclick = saveApp;
+    el('cancel-app-edit').onclick = resetAppForm;
+    el('load-apps').onclick = loadApps;
     el('create-key').onclick = createKey;
     el('load-keys').onclick = function () { keysPage = 1; loadKeys(); };
     el('keys-prev').onclick = function () { if (keysPage > 1) { keysPage--; loadKeys(); } };

@@ -8,6 +8,7 @@ import 'package:shtong/pages/home.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
+import 'package:shtong/views/main_tabs/startup_gate.dart';
 import 'package:shtong/views/navigation.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/gestures.dart';
@@ -613,6 +614,7 @@ Rect _painted(WidgetTester tester, RenderObject box, Rect resting) {
 }
 
 void main() {
+  StartupGate.enabled = false;
   setUp(() {
     navigationPort = navigation;
     addTearDown(() => navigationPort = null);

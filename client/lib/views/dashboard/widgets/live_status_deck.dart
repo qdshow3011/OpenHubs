@@ -887,9 +887,10 @@ class _StatusCard extends ConsumerWidget {
           style: AppTextStyle.headline.of(context),
         ),
         const SizedBox(height: 2),
-        SelectableText(
+        Text(
           body,
           maxLines: 6,
+          overflow: TextOverflow.ellipsis,
           style: AppTextStyle.footnote
               .of(context)
               .copyWith(
