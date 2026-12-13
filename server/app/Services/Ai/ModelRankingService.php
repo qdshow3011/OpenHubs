@@ -58,13 +58,20 @@ class ModelRankingService
                 'is_open_source' => (bool) $m->is_open_source,
                 'available' => (bool) $m->enabled && $m->prompt_price !== null,
             ]))->values()->all();
+        $closed = $group('closed');
+        $open = $group('open');
+        // 默认模型必须落在当前榜单内：闭源默认均衡档 Sonnet（不在榜时回退闭源第一），
+        // 开源默认榜单开源第一（当前 Kimi K3.1 Pro；原硬编码 DeepSeek V4.1 Flash 已不在榜）。
+        $closedIds = array_column($closed, 'id');
         return [
-            'closed' => $group('closed'),
-            'open' => $group('open'),
+            'closed' => $closed,
+            'open' => $open,
             'updated_at' => $models->max('ranking_updated_at') ? (int) $models->max('ranking_updated_at') : null,
             'defaults' => [
-                'closed_model_id' => 'anthropic/claude-sonnet-5.5',
-                'open_model_id' => 'deepseek/deepseek-v4.1-flash',
+                'closed_model_id' => in_array('anthropic/claude-sonnet-5.5', $closedIds, true)
+                    ? 'anthropic/claude-sonnet-5.5'
+                    : ($closed[0]['id'] ?? 'anthropic/claude-sonnet-5.5'),
+                'open_model_id' => $open[0]['id'] ?? 'moonshotai/kimi-k3.1-pro',
             ],
         ];
     }
