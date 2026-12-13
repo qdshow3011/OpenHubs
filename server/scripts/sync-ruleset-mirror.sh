@@ -41,7 +41,7 @@ sync_one() {
     size="$(stat -c%s "$tmp")"
     magic="$(head -c4 "$tmp" | od -An -tx1 | tr -d ' \n')"
     # .mrs payloads are zstd frames (magic 28b52ffd).
-    if [ "$size" -lt 1024 ] || [ "$magic" != "28b52ffd" ]; then
+    if [ "$size" -lt 100 ] || [ "$magic" != "28b52ffd" ]; then
         echo "WARN: invalid .mrs $url size=$size magic=$magic" >&2
         rm -f "$tmp"
         [ "$category" = "cn" ] && FAILED=1
