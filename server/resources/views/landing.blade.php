@@ -52,18 +52,18 @@ footer{padding:42px 0;background:#07142e;color:#a9bedd}.foot{display:flex;justif
 </div>
 <div class="hero-note">注册登录、套餐订购、流量查询与订阅管理，均可在个人中心完成。</div>
 <div class="stats">
-<div class="stat"><b>四标签新界面</b><span>首页 / AI应用 / 配置 / 我的</span></div>
-<div class="stat"><b>AI 单对话</b><span>历史抽屉、助手、记忆、联网与生图</span></div>
+<div class="stat"><b>全新界面一键优选</b><span>首页 / AI应用 / 配置 / 我的</span></div>
+<div class="stat"><b>AI最佳模型试用</b><span>历史抽屉、助手、记忆、联网与生图</span></div>
 <div class="stat"><b>配置同步</b><span>账号、套餐、节点与用量自动同步</span></div>
 <div class="stat"><b>v0.2.0</b><span>最新发行版本</span></div>
 </div>
 </div></div>
 
 <section id="features"><div class="wrap">
-<div class="section-head"><div class="kicker">FEATURES</div><h2>简单操作，完整能力</h2><p>v0.2.0 全新四标签界面：首页、AI应用、配置、我的。把线路、节点与大模型收进一个清晰的客户端里，日常使用只需登录、选场景、点连接。</p></div>
+<div class="section-head"><div class="kicker">FEATURES</div><h2>简单操作，完整能力</h2><p>全新界面一键优选：首页、AI应用、配置、我的。把线路、节点与大模型收进一个清晰的客户端里，日常使用只需登录、选场景、点连接。</p></div>
 <div class="grid">
 <div class="card"><div class="icon">🎯</div><h3>场景一键优选</h3><p>通用出境、流媒体、社交通讯、开发办公、AI 应用五大场景，AI 应用再分 ChatGPT、Claude、Muse、Gemini、通用 AI。选定节点前先用该场景的真实域名验证连通，通了才切换。</p></div>
-<div class="card"><div class="icon">🤖</div><h3>AI应用：单对话</h3><p>ChatGPT 式单对话界面：左侧历史会话抽屉，底部设置分模型试用、应用助手、工具调用、记忆、数据、接入、外观七组；联网搜索、图片生成、跨会话记忆与临时对话都在对话里完成。</p></div>
+<div class="card"><div class="icon">🤖</div><h3>AI最佳模型试用</h3><p>ChatGPT 式对话界面：左侧历史会话抽屉，底部设置分模型试用、应用助手、工具调用、记忆、数据、接入、外观七组；联网搜索、图片生成、跨会话记忆与临时对话都在对话里完成。</p></div>
 <div class="card"><div class="icon">🧭</div><h3>智能分流</h3><p>国内直连、境外走代理，智能分流、全局代理、手动选择自由切换，出境网站自动走对线路。</p></div>
 <div class="card"><div class="icon">🔄</div><h3>配置同步与用量统计</h3><p>配置与套餐、权限组自动同步；VPN 流量与 Token 流量分别统计，按天默认看最近五天，更多查询可看 30 天或自定义范围并导出。</p></div>
 <div class="card"><div class="icon">👤</div><h3>账号与套餐</h3><p>启动即检测：未登录跳注册/登录，无订阅或到期、耗尽直接跳订阅窗口；注册登录后同步套餐、流量与 AI 额度，余额充值、订单、设备与兑换码统一管理。</p></div>
