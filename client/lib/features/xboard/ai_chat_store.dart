@@ -249,6 +249,7 @@ XboardAiModel? aiChatDowngradeModel(
 class AiChatStore {
   static const _sessionsKey = 'besthubs.ai.chat.sessions.v1';
   static const _defaultModelKey = 'besthubs.ai.chat.defaultModel';
+  static const _defaultModelManualKey = 'besthubs.ai.chat.defaultModelManual';
   static const _defaultParamsKey = 'besthubs.ai.chat.defaultParams';
   static const _prefsKey = 'besthubs.ai.chat.prefs.v1';
 
@@ -293,12 +294,24 @@ class AiChatStore {
     return value == null || value.isEmpty ? null : value;
   }
 
-  Future<void> saveDefaultModel(String? modelId) async {
+  /// Whether the saved default model was picked by hand (plan3 item
+  /// 8): a manual pick survives board updates, an automatic cheapest
+  /// pick follows them. Absent flag with a saved model counts as
+  /// manual, so pre-plan3 picks are kept.
+  Future<bool> loadDefaultModelManual() async {
+    final prefs = await _prefs();
+    return prefs?.getBool(_defaultModelManualKey) ??
+        (await loadDefaultModel()) != null;
+  }
+
+  Future<void> saveDefaultModel(String? modelId, {bool manual = true}) async {
     final prefs = await _prefs();
     if (modelId == null || modelId.isEmpty) {
       await prefs?.remove(_defaultModelKey);
+      await prefs?.remove(_defaultModelManualKey);
     } else {
       await prefs?.setString(_defaultModelKey, modelId);
+      await prefs?.setBool(_defaultModelManualKey, manual);
     }
   }
 

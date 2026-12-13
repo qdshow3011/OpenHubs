@@ -172,11 +172,7 @@ class _ConfigViewState extends ConsumerState<ConfigView> {
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.dataUsage),
                 title: Text(l10n.configVpnTraffic),
-                widget: VpnTrafficView(
-                  onOpenRequests: () => unawaited(
-                    pushNestedPage<void>(context, const RequestsView()),
-                  ),
-                ),
+                widget: const VpnTrafficView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.sparkle),

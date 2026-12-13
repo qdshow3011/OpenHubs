@@ -556,6 +556,20 @@ class XboardApiClient {
     return XboardAiCreatedKey.fromJson(data);
   }
 
+  /// Edit a key's app name / allowed models (plan3 item 9). Panel
+  /// contract: POST /api/v1/user/ai/keys/{id}/update with
+  /// {name, allowed_models}; an empty allowed_models means all models.
+  Future<void> aiUpdateKey(
+    int id, {
+    required String name,
+    List<String> allowedModels = const [],
+  }) async {
+    await _postBool('/api/v1/user/ai/keys/$id/update', {
+      'name': name,
+      'allowed_models': allowedModels,
+    });
+  }
+
   Future<void> aiDisableKey(int id) async {
     await _postBool('/api/v1/user/ai/keys/$id/disable', const {});
   }

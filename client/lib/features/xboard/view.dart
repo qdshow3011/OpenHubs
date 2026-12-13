@@ -16,7 +16,6 @@ import 'package:shtong/features/quick_connect/help_view.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/views/about.dart';
 
-import 'ai_view.dart';
 import 'balance_view.dart';
 import 'api_client.dart';
 import 'devices_view.dart';
@@ -27,6 +26,7 @@ import 'orders_view.dart';
 import 'plans_view.dart';
 import 'state.dart';
 import 'tickets_view.dart';
+
 import 'package:shtong/views/main_tabs/usage_pages.dart';
 
 class XboardView extends ConsumerStatefulWidget {
@@ -110,27 +110,6 @@ class _XboardAccountView extends ConsumerWidget {
                 title: Text(appLocalizations.xboardTraffic),
                 subtitle: SubscriptionInfoView(
                   subscriptionInfo: subscribe.subscriptionInfo,
-                ),
-              ),
-            if (state.aiOverview?.entitlement case final entitlement?)
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.sparkle),
-                title: Text(appLocalizations.aiQuota),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${appLocalizations.aiRemaining} '
-                      '${formatCnyCents(entitlement.remainingCents)}'
-                      ' / ${formatCnyCents(entitlement.totalCents)}',
-                    ),
-                    const SizedBox(height: 4),
-                    LinearProgressIndicator(
-                      minHeight: 4,
-                      value: entitlement.usedFraction,
-                      backgroundColor: context.colorScheme.primary.opacity15,
-                    ),
-                  ],
                 ),
               ),
             if (subscribe != null && subscribe.resetDay > 0)
@@ -297,25 +276,8 @@ class _XboardAccountView extends ConsumerWidget {
             ),
           ],
         ),
-        if (state.announcements.isNotEmpty)
-          generateSection(
-            title: appLocalizations.announcements,
-            items: [
-              for (final item in state.announcements)
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.info),
-                  title: Text(item.title),
-                  subtitle: item.content.isEmpty ? null : Text(item.content),
-                ),
-            ],
-          ),
         generateSection(
           items: [
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.sparkle),
-              title: Text(appLocalizations.aiModels),
-              widget: const XboardAiView(),
-            ),
             ListItem.open(
               leading: const GlyphIcon(AppGlyphs.sparkle),
               title: Text(appLocalizations.xboardPlans),
@@ -358,13 +320,8 @@ class _XboardAccountView extends ConsumerWidget {
             ),
             ListItem.open(
               leading: const GlyphIcon(AppGlyphs.info),
-              title: Text(appLocalizations.announcements),
-              widget: const HelpView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.info),
               title: const Text('帮助'),
-              subtitle: const Text('使用手册、公告与诊断'),
+              subtitle: const Text('客户端使用手册与客服'),
               widget: const HelpView(),
             ),
             ListItem.open(

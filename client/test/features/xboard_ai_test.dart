@@ -398,31 +398,17 @@ void main() {
         await tester.tap(find.text('模型试用').first);
         await tester.pump();
         expect(find.text('GPT X'), findsWidgets);
-        await tester.ensureVisible(find.text('GPT X').last);
+        await tester.ensureVisible(find.text('去对话').last);
         await tester.pump();
-        await tester.tap(find.text('GPT X').last);
+        await tester.tap(find.text('去对话').last);
         await tester.pumpAndSettle();
         expect(find.textContaining('已选择并自动配置：GPT X'), findsOneWidget);
       },
     );
 
-    testWidgets('tapping a model opens its note and copies it', (tester) async {
-      final copied = <String>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied.add((call.arguments as Map)['text'] as String);
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
+    testWidgets('tapping a model sets it as default, no detail dialog', (
+      tester,
+    ) async {
       await pumpAi(
         tester,
         XboardState(
@@ -435,29 +421,18 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('设置'));
       await tester.pump();
-      await tester.tap(find.text('模型试用').first);
+      await tester.tap(find.text('接入').first);
       await tester.pump();
-      await tester.ensureVisible(find.text('参数').last);
+      await tester.ensureVisible(find.text('默认模型'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('参数').last);
-      // The note is selectable text, whose blinking caret keeps scheduling
-      // frames, so pump a bounded window instead of pumpAndSettle here.
+      await tester.tap(find.text('默认模型'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('GPT X').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.textContaining('目录排名: 1 / 1'), findsOneWidget);
-      expect(find.textContaining('输入 \$0.15 / 百万 tokens'), findsOneWidget);
-      expect(find.textContaining('输出 \$0.60 / 百万 tokens'), findsOneWidget);
-      expect(find.textContaining('OpenRouter 上游价'), findsOneWidget);
-      expect(find.text('复制备注'), findsOneWidget);
-      await tester.tap(find.text('复制备注'));
-      await tester.pump();
-      expect(copied, hasLength(1));
-      expect(copied.single, contains('GPT X (openai/gpt-x)'));
-      expect(copied.single, contains('目录排名: 1 / 1'));
-      await tester.tap(find.text('关闭'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.textContaining('目录排名: 1 / 1'), findsNothing);
+      expect(find.textContaining('已设为默认模型：GPT X'), findsOneWidget);
+      expect(find.text('复制备注'), findsNothing);
+      expect(find.textContaining('目录排名'), findsNothing);
     });
   });
 

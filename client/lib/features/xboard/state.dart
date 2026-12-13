@@ -74,8 +74,13 @@ class XboardState {
 
   XboardTrialInfo? get trial => bootstrap?.trial ?? userInfo?.trial;
 
-  /// Trial users get VPN only; AI stays locked until recharge.
-  bool get aiLocked => trial?.active == true && !trial!.expired;
+  /// Trial users get VPN only; AI stays locked until recharge. Any
+  /// positive balance voids the trial at once (plan3 item 4): VPN and
+  /// Token both bill against the balance, no re-login needed.
+  bool get aiLocked =>
+      trial?.active == true &&
+      !trial!.expired &&
+      (balanceCents == null || balanceCents! <= 0);
 
   int? get balanceCents =>
       balanceInfo?.balance ?? userInfo?.balance ?? bootstrap?.balanceCents;
@@ -594,6 +599,17 @@ class Xboard extends _$Xboard {
 
   Future<bool> testAiKey({required String baseUrl, required String secret}) {
     return _api().testAiKey(baseUrl: baseUrl, secret: secret);
+  }
+
+  Future<void> updateAiKey(
+    int id, {
+    required String name,
+    List<String> allowedModels = const [],
+  }) async {
+    await _guarded(
+      () => _api().aiUpdateKey(id, name: name, allowedModels: allowedModels),
+    );
+    await refreshAiOverview().catchError((Object _) {});
   }
 
   Future<void> setAiKeyEnabled(int id, bool enabled) async {

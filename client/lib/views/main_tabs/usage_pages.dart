@@ -136,11 +136,9 @@ List<T> _window<T>(
 }
 
 /// VPN traffic: today/month, per-node split, daily rows (five by default)
-/// and the connection records entry.
+/// only; requests live on the config tab (plan3 item 6).
 class VpnTrafficView extends ConsumerStatefulWidget {
-  const VpnTrafficView({super.key, this.onOpenRequests});
-
-  final VoidCallback? onOpenRequests;
+  const VpnTrafficView({super.key});
 
   @override
   ConsumerState<VpnTrafficView> createState() => _VpnTrafficViewState();
@@ -268,16 +266,6 @@ class _VpnTrafficViewState extends ConsumerState<VpnTrafficView> {
                     subtitle: Text(node.type),
                     trailing: Text(formatBytes(node.total)),
                   ),
-              ],
-            ),
-          if (widget.onOpenRequests != null)
-            generateSection(
-              items: [
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.requests),
-                  title: Text(l10n.requests),
-                  onPressed: widget.onOpenRequests,
-                ),
               ],
             ),
         ],

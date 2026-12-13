@@ -27,7 +27,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'diagnostics.dart';
-import 'help_view.dart';
+import 'announcements_view.dart';
 import 'logic.dart';
 
 /// One entry page for the capabilities that already exist elsewhere:
@@ -139,7 +139,7 @@ class FeatureHubView extends ConsumerWidget {
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
                 title: Text(l10n.announcements),
-                widget: const HelpView(),
+                widget: const AnnouncementsView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.send),

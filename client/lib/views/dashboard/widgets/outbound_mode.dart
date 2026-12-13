@@ -4,7 +4,7 @@ import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/quick_connect/diagnostics.dart';
 import 'package:shtong/features/quick_connect/feature_hub.dart';
-import 'package:shtong/features/quick_connect/help_view.dart';
+import 'package:shtong/features/quick_connect/announcements_view.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/xboard/nodes_view.dart';
 import 'package:shtong/features/xboard/state.dart';
@@ -395,7 +395,7 @@ class _OutboundModeCardState extends ConsumerState<OutboundModeCard> {
                   glyph: AppGlyphs.info,
                   label: l10n.announcements,
                   onPressed: () =>
-                      pushNestedPage<void>(context, const HelpView()),
+                      pushNestedPage<void>(context, const AnnouncementsView()),
                 ),
               ),
             ],
@@ -555,7 +555,7 @@ class _OutboundModeBarState extends ConsumerState<OutboundModeBar> {
                   glyph: AppGlyphs.info,
                   tooltip: l10n.announcements,
                   onPressed: () =>
-                      pushNestedPage<void>(context, const HelpView()),
+                      pushNestedPage<void>(context, const AnnouncementsView()),
                 ),
               ],
             ],

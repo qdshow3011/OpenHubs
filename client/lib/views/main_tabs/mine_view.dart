@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:shtong/common/common.dart';
+import 'package:shtong/features/quick_connect/announcements_view.dart';
 import 'package:shtong/features/quick_connect/help_view.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
 import 'package:shtong/features/xboard/invite_view.dart';
@@ -113,7 +114,7 @@ class _MineViewState extends ConsumerState<MineView> {
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
                 title: Text(l10n.announcements),
-                widget: const HelpView(),
+                widget: const AnnouncementsView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.addCircle),
@@ -123,7 +124,7 @@ class _MineViewState extends ConsumerState<MineView> {
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
                 title: const Text('帮助'),
-                subtitle: const Text('使用手册、公告与诊断'),
+                subtitle: const Text('客户端使用手册与客服'),
                 widget: const HelpView(),
               ),
               ListItem.open(

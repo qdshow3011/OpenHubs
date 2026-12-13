@@ -1582,6 +1582,7 @@ class XboardAiKey {
     required this.id,
     this.name = '',
     this.keyPrefix = '',
+    this.secret = '',
     this.monthlySubquotaCents,
     this.usedCents = 0,
     this.remainingCents,
@@ -1589,6 +1590,7 @@ class XboardAiKey {
     this.enabled = true,
     this.lastUsedAt = 0,
     this.expiresAt = 0,
+    this.createdAt = 0,
   });
 
   factory XboardAiKey.fromJson(Map<String, Object?> json) {
@@ -1596,6 +1598,7 @@ class XboardAiKey {
       id: xboardAsInt(json['id']),
       name: xboardAsString(json['name']),
       keyPrefix: xboardAsString(json['key_prefix']),
+      secret: xboardAsString(json['secret'] ?? json['api_key']),
       monthlySubquotaCents: xboardAsNullableInt(
         json['monthly_subquota_cny_cents'],
       ),
@@ -1605,12 +1608,19 @@ class XboardAiKey {
       enabled: xboardAsBool(json['enabled'], true),
       lastUsedAt: xboardAsEpochSeconds(json['last_used_at']),
       expiresAt: xboardAsEpochSeconds(json['expires_at']),
+      createdAt: xboardAsEpochSeconds(json['created_at']),
     );
   }
 
   final int id;
   final String name;
   final String keyPrefix;
+
+  /// Full key, permanently shown in the key list (plan3 item 9). The
+  /// panel must return it in the overview `keys[]` as `secret` (or
+  /// `api_key`); empty on panels that still only return it once at
+  /// creation, where the list falls back to [keyPrefix].
+  final String secret;
   final int? monthlySubquotaCents;
   final int usedCents;
   final int? remainingCents;
@@ -1618,6 +1628,9 @@ class XboardAiKey {
   final bool enabled;
   final int lastUsedAt;
   final int expiresAt;
+
+  /// Epoch seconds; 0 when the panel did not report a creation time.
+  final int createdAt;
 }
 
 /// A freshly created key: [secret] is shown once and never stored.
