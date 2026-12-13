@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\V2\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\InviteCommission;
 use App\Models\InviteReward;
 use App\Models\PriceChangeLog;
 use App\Models\TrafficBillingLog;
@@ -14,7 +15,7 @@ use App\Services\Billing\PricingService;
 use Illuminate\Http\Request;
 
 /**
- * 余额制管理后台（方案 6.5/7/8）：价格参数、榜单抓取、邀请奖励流水与冻结、
+ * 余额制管理后台（方案 6.5/7/8）：价格参数、榜单抓取、邀请返佣流水与冻结、
  * 流量扣费流水、存量迁移对账（只读报告；执行走命令行并先备份）。
  */
 class BillingController extends Controller
@@ -73,32 +74,42 @@ class BillingController extends Controller
         ]);
     }
 
-    /** 邀请奖励流水 */
+    /** 邀请返佣流水（方案3第12项：逐笔；旧固定奖励存量单列 legacy） */
     public function inviteRewards(Request $request)
     {
         $page = max(1, (int) $request->input('page', 1));
         $perPage = min(100, max(1, (int) $request->input('per_page', 50)));
-        $query = InviteReward::orderByDesc('id');
+        $query = InviteCommission::orderByDesc('id');
         if ($request->input('status')) {
             $query->where('status', $request->input('status'));
         }
         $total = (clone $query)->count();
-        $rows = $query->forPage($page, $perPage)->get()->map(fn (InviteReward $r) => [
+        $rows = $query->forPage($page, $perPage)->get()->map(fn (InviteCommission $r) => [
             'id' => $r->id,
             'inviter_id' => (int) $r->inviter_id,
             'inviter_email' => User::whereKey($r->inviter_id)->value('email'),
             'invitee_id' => (int) $r->invitee_id,
             'invitee_email' => User::whereKey($r->invitee_id)->value('email'),
+            'recharge_trade_no' => $r->recharge_trade_no,
+            'recharge_cents' => (int) $r->recharge_cents,
+            'rate_percent' => (float) $r->rate_percent,
+            'commission_cents' => (int) $r->commission_cents,
+            'reward_cents' => (int) $r->commission_cents,
+            'clawed_cents' => (int) $r->clawed_cents,
             'status' => $r->status,
-            'reward_cents' => (int) $r->reward_cents,
-            'first_recharge_cents' => $r->first_recharge_cents !== null ? (int) $r->first_recharge_cents : null,
             'paid_at' => $r->paid_at ? (int) $r->paid_at : null,
             'reason' => $r->reason,
         ]);
-        return $this->success(['rewards' => $rows, 'total' => $total]);
+        return $this->success([
+            'rewards' => $rows,
+            'commissions' => $rows,
+            'total' => $total,
+            'commission_rate_percent' => \App\Services\Billing\InviteRewardService::ratePercent(),
+            'legacy_total' => InviteReward::count(),
+        ]);
     }
 
-    /** 冻结/解冻单个用户奖励资格（方案 8.2） */
+    /** 冻结/解冻单个用户返佣资格（方案3第12项） */
     public function freezeInviteReward(Request $request)
     {
         $request->validate([
@@ -136,7 +147,7 @@ class BillingController extends Controller
         ]);
     }
 
-    /** 充值退款登记：扣回余额 + 邀请奖励扣回 */
+    /** 充值退款登记：扣回余额 + 邀请返佣扣回 */
     public function refundRecharge(Request $request)
     {
         $request->validate([

@@ -381,7 +381,7 @@
         + '<div id="pc-pay-result" style="margin-top:14px"></div></div>'
         + '<div class="card"><h3>最近余额流水</h3>' + balanceLogsTable(info.logs || [])
         + '<div style="margin-top:10px"><button class="btn" data-go="bills">查看统一账单</button> '
-        + '<a class="btn" href="/dashboard-legacy#/plan">购买订阅 / 套餐商店（旧版）</a></div></div>'));
+        + '<a class="btn" href="/dashboard-legacy#/plan">旧版订单页</a></div></div>'));
       bindPanelCommon();
       var amountInput = document.getElementById('pc-amount');
       document.querySelectorAll('[data-amount]').forEach(function (b) {
@@ -428,7 +428,7 @@
     if (!logs.length) return '<div class="muted">暂无流水</div>';
     return '<div class="tblwrap"><table><thead><tr><th>时间</th><th>类型</th><th>金额</th><th>余额</th><th>备注</th></tr></thead><tbody>'
       + logs.map(function (l) {
-        return '<tr><td>' + fmtTime(l.created_at) + '</td><td>' + esc(l.type || '-') + '</td><td>' + yuan(l.amount) + '</td><td>' + yuan(l.balance_after) + '</td><td>' + esc(l.remark || l.trade_no || '-') + '</td></tr>';
+        return '<tr><td>' + fmtTime(l.created_at) + '</td><td>' + esc(l.type_label || l.source_label || l.type || '-') + '</td><td>' + yuan(l.amount) + '</td><td>' + yuan(l.balance_after) + '</td><td>' + esc(l.remark || l.trade_no || '-') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function viewBills(tab) {
@@ -474,7 +474,7 @@
   function viewKeys() {
     var ov = state.overview || {}, keys = ov.keys || [];
     var base = ov.ai_base_url || (location.origin + '/v1');
-    setView(panelShell('虚拟密钥与模型配置', '密钥供其他 App 使用；明文只显示一次，请立即保存。',
+    setView(panelShell('虚拟密钥与模型配置', '密钥供其他 App 使用；完整密钥随时可查看复制。',
       (aiLocked() ? '<div class="lockbar"><span>' + esc(lockReason()) + '</span><button class="btn primary" data-go-balance="1">去充值开通</button></div>' : '')
       + '<div class="card"><h3>接入信息（AI模型配置）</h3>'
       + '<div class="field"><label>Base URL（OpenAI 兼容）</label><div class="row"><input class="grow" readonly value="' + esc(base) + '" id="pc-base"><button class="btn" id="pc-copy-base">复制</button></div></div>'
@@ -484,15 +484,20 @@
       + '<button class="btn primary" id="pc-key-create"' + (aiLocked() ? ' disabled' : '') + '>创建密钥</button></div>'
       + '<div id="pc-key-new" style="margin-top:12px"></div></div>'
       + '<div class="card"><h3>我的虚拟密钥</h3>'
-      + (keys.length ? '<div class="tblwrap"><table><thead><tr><th>名称</th><th>前缀</th><th>已用</th><th>状态</th><th>到期</th><th>操作</th></tr></thead><tbody>'
+      + (keys.length ? '<div class="tblwrap"><table><thead><tr><th>名称</th><th>密钥</th><th>可用模型</th><th>创建时间</th><th>操作</th></tr></thead><tbody>'
         + keys.map(function (k) {
-          return '<tr><td>' + esc(k.name) + '</td><td><code>' + esc(k.key_prefix || '') + '…</code></td><td>' + yuan(k.used_cents) + '</td>'
-            + '<td>' + (k.enabled ? '启用' : '停用') + '</td><td>' + (k.expires_at ? fmtTime(k.expires_at) : '长期') + '</td>'
+          var full = k.api_key || k.secret || '';
+          return '<tr><td>' + esc(k.name) + '</td><td>' + (full
+              ? '<code style="word-break:break-all">' + esc(full) + '</code> <button class="btn" data-copy="' + esc(full) + '">复制</button>'
+              : '<span class="muted">' + esc(k.key_prefix || '') + '…（旧密钥无法还原，请新建密钥）</span>') + '</td>'
+            + '<td>' + esc((k.allowed_models && k.allowed_models.length) ? k.allowed_models.join('、') : '全部模型') + '</td>'
+            + '<td>' + (k.created_at ? fmtTime(k.created_at) : '-') + '</td>'
             + '<td><button class="btn" data-key-toggle="' + esc(k.id) + '" data-enabled="' + (k.enabled ? '1' : '0') + '">' + (k.enabled ? '停用' : '启用') + '</button> '
             + '<button class="btn danger" data-key-del="' + esc(k.id) + '">删除</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="muted">暂无密钥</div>')
       + '</div>'));
     bindPanelCommon();
+    document.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () { copyText(b.getAttribute('data-copy'), '密钥已复制'); }; });
     var cb = document.getElementById('pc-copy-base');
     if (cb) cb.onclick = function () { copyText(base, 'Base URL 已复制'); };
     var create = document.getElementById('pc-key-create');
@@ -504,7 +509,7 @@
         var d = dataOf(j) || {};
         var plain = d.api_key || d.secret || '';
         document.getElementById('pc-key-new').innerHTML = plain
-          ? '<p><strong>密钥只显示一次，请立即复制保存：</strong></p><div class="row"><input class="grow" readonly value="' + esc(plain) + '" id="pc-key-plain"><button class="btn primary" id="pc-key-copy">复制密钥</button></div>'
+          ? '<p><strong>密钥已创建，清单中随时可查看复制：</strong></p><div class="row"><input class="grow" readonly value="' + esc(plain) + '" id="pc-key-plain"><button class="btn primary" id="pc-key-copy">复制密钥</button></div>'
           : '<p class="muted">密钥已创建。</p>';
         var cp = document.getElementById('pc-key-copy');
         if (cp) cp.onclick = function () { copyText(plain, '密钥已复制'); };
@@ -530,44 +535,53 @@
   }
   function viewInvite() {
     setView(loadingPanel('邀请好友', '分享邀请链接或邀请码，好友注册时填写。'));
-    Promise.all([
-      api('/api/v1/user/invite/fetch').then(dataOf),
-      api('/api/v1/user/invite/details?current=1&page_size=20').then(dataOf).catch(function () { return null; })
-    ]).then(function (res) {
-      var d = res[0] || {}, codes = d.codes || [], stat = d.stat || [];
-      var details = (res[1] && res[1].data) || [];
-      setView(panelShell('邀请好友', '好友通过邀请链接注册并完成充值后，奖励按系统规则发放；金额与规则以系统实际显示为准。',
-        '<div class="cards"><div class="card"><div class="muted">已邀请注册</div><div class="big">' + (stat[0] || 0) + ' 人</div></div>'
-        + '<div class="card"><div class="muted">累计奖励/佣金</div><div class="big">' + yuan(stat[1]) + '</div><div class="muted">可用 ' + yuan(stat[4]) + ' · 确认中 ' + yuan(stat[2]) + '</div></div></div>'
+    api('/api/v1/user/invite/fetch').then(dataOf).then(function (d) {
+      d = d || {};
+      var stat = d.stat || [], records = d.commission_records || d.reward_records || [];
+      var rate = d.commission_rate_percent != null ? d.commission_rate_percent : '-';
+      var total = d.total_commission_cents != null ? d.total_commission_cents : 0;
+      var code = d.invite_code || '';
+      var link = d.invite_link || (location.origin + '/register?invite_code=' + encodeURIComponent(code));
+      setView(panelShell('邀请好友', '好友通过邀请链接注册后，每笔充值到账按 ' + rate + '% 给你返佣入余额，不设上限；比例以当前显示为准。',
+        '<div class="cards"><div class="card"><div class="muted">当前返佣比例</div><div class="big">' + esc(rate) + '%</div><div class="muted">被邀请人每笔充值返佣</div></div>'
+        + '<div class="card"><div class="muted">累计返佣</div><div class="big">' + yuan(total) + '</div><div class="muted">已邀请注册 ' + (stat[0] || 0) + ' 人</div></div></div>'
         + '<div class="card"><h3>我的邀请码与链接</h3>'
-        + (codes.length ? codes.map(function (c) {
-          var code = c.code || c;
-          var link = location.origin + '/register?invite_code=' + encodeURIComponent(code);
-          return '<div class="row" style="margin-bottom:10px"><code class="grow">' + esc(code) + '</code>'
-            + '<button class="btn" data-copy="' + esc(code) + '">复制邀请码</button>'
-            + '<button class="btn primary" data-copy="' + esc(link) + '">复制邀请链接</button></div>';
-        }).join('') : '<div class="muted">暂无邀请码</div>')
-        + '<button class="btn" id="pc-invite-new">生成新邀请码</button></div>'
-        + '<div class="card"><h3>邀请记录</h3>'
-        + (details.length ? '<div class="tblwrap"><table><thead><tr><th>时间</th><th>奖励金额</th></tr></thead><tbody>'
-          + details.map(function (r) { return '<tr><td>' + fmtTime(r.created_at) + '</td><td>' + yuan(r.get_amount) + '</td></tr>'; }).join('')
-          + '</tbody></table></div>' : '<div class="muted">暂无奖励记录</div>') + '</div>'));
+        + '<div class="row" style="margin-bottom:10px"><code class="grow">' + esc(code) + '</code>'
+        + '<button class="btn" data-copy="' + esc(code) + '">复制邀请码</button>'
+        + '<button class="btn primary" data-copy="' + esc(link) + '">复制邀请链接</button></div></div>'
+        + '<div class="card"><h3>返佣记录</h3>'
+        + (records.length ? '<div class="tblwrap"><table><thead><tr><th>时间</th><th>被邀请人</th><th>充值金额</th><th>比例</th><th>返佣金额</th><th>状态</th></tr></thead><tbody>'
+          + records.map(function (r) {
+            var st = { paid: '已入账', clawed_back: '已扣回', rejected: '不返佣', frozen: '已冻结' }[r.status] || r.status || '-';
+            return '<tr><td>' + fmtTime(r.paid_at || r.created_at) + '</td><td>' + esc(r.invitee_email || '-') + '</td><td>' + yuan(r.recharge_cents) + '</td><td>' + esc(r.rate_percent) + '%</td><td>' + yuan(r.commission_cents != null ? r.commission_cents : r.reward_cents) + '</td><td>' + esc(st) + (r.reason ? '（' + esc(r.reason) + '）' : '') + '</td></tr>';
+          }).join('') + '</tbody></table></div>' : '<div class="muted">暂无返佣记录</div>') + '</div>'));
       bindPanelCommon();
       document.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () { copyText(b.getAttribute('data-copy')); }; });
-      document.getElementById('pc-invite-new').onclick = function () {
-        api('/api/v1/user/invite/save').then(viewInvite).catch(function (e) { toast(e.message || '生成失败'); });
-      };
     }).catch(function (e) { setView(panelShell('邀请好友', '', errCard(e))); });
   }
   function viewNotice() {
     setView(loadingPanel('公告', '新模型、价格与系统公告与客户端同源。'));
-    api('/api/v1/user/notice/fetch?current=1').then(dataOf).then(function (d) {
+    api('/api/v1/user/notice/fetch?current=1&page_size=50').then(dataOf).then(function (d) {
       var rows = (d && d.data) || d || [];
-      setView(panelShell('公告', '新模型、价格与系统公告与客户端同源。',
+      setView(panelShell('公告', '点击标题查看全文。',
         rows.length ? rows.map(function (n) {
-          return '<div class="notice-item"><h3 style="margin:0 0 6px">' + esc(n.title || '公告') + '</h3>'
-            + '<div class="muted">' + fmtTime(n.created_at) + '</div><div class="doc-body">' + sanitizeHtml(n.content || '') + '</div></div>';
+          return '<div class="notice-item"><div class="row"><button class="btn grow" style="text-align:left" data-notice-id="' + esc(n.id) + '">'
+            + (n.is_read ? '' : '<span style="color:#e33">● </span>') + esc(n.title || '公告') + '</button>'
+            + '<span class="muted">' + fmtTime(n.created_at) + '</span></div></div>';
         }).join('') : '<div class="card muted">暂无公告</div>'));
+      document.querySelectorAll('[data-notice-id]').forEach(function (b) {
+        b.onclick = function () { viewNoticeDetail(b.getAttribute('data-notice-id')); };
+      });
+    }).catch(function (e) { setView(panelShell('公告', '', errCard(e))); });
+  }
+  function viewNoticeDetail(id) {
+    setView(loadingPanel('公告', ''));
+    api('/api/v1/user/notice/detail?id=' + encodeURIComponent(id)).then(dataOf).then(function (n) {
+      n = n || {};
+      setView(panelShell(n.title || '公告', fmtTime(n.created_at),
+        '<div class="card"><div class="doc-body">' + sanitizeHtml(n.content || '') + '</div>'
+        + '<div class="row" style="margin-top:12px"><button class="btn" id="pc-notice-back">返回公告列表</button></div></div>'));
+      document.getElementById('pc-notice-back').onclick = viewNotice;
     }).catch(function (e) { setView(panelShell('公告', '', errCard(e))); });
   }
   function viewDocs() {
@@ -613,7 +627,7 @@
       });
       setView(panelShell('VPN 状态与流量', '网页端不建立隧道：选好场景后打开客户端一键连接，状态与客户端同账号同步。',
         '<div class="cards">'
-        + '<div class="card"><div class="muted">套餐 / 到期</div><div class="big" style="font-size:22px">' + esc((sub.plan && sub.plan.name) || usage.plan || '未开通') + '</div>'
+        + '<div class="card"><div class="muted">权限组 / 到期</div><div class="big" style="font-size:22px">' + esc(sub.group_name || usage.group_name || (sub.plan && sub.plan.name) || usage.plan || '未开通') + '</div>'
         + '<div class="muted">到期 ' + (sub.expired_at || usage.expired_at ? fmtTime(sub.expired_at || usage.expired_at) : '-') + ' · 设备上限 ' + esc(sub.device_limit || '-') + '</div></div>'
         + '<div class="card"><div class="muted">今日 / 本月流量</div><div class="big">' + fmtBytes(usage.today) + '</div><div class="muted">本月 ' + fmtBytes(usage.month) + ' · 本周期已用 ' + fmtBytes(usage.cycle_used) + (usage.remaining != null ? ' · 剩余 ' + fmtBytes(usage.remaining) : '') + '</div></div>'
         + '<div class="card"><div class="muted">可用节点</div><div class="big">' + online + ' / ' + nodes.length + '</div><div class="muted">在线 / 全部（当前场景合格 ' + eligible.length + ' 个）</div></div></div>'

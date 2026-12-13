@@ -3,6 +3,7 @@
 namespace App\Services\Billing;
 
 use App\Models\InviteCode;
+use App\Models\InviteCommission;
 use App\Models\InviteReward;
 use App\Models\RechargeOrder;
 use App\Models\User;
@@ -11,9 +12,12 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * 邀请奖励（方案第 8 节）：专属永久邀请码/链接，注册可选填；
- * 被邀请人首充 ≥¥100 到账后邀请人得 ¥100 入余额，每人一次、不设上限；
- * 自邀（同设备/同支付账户）不奖，退款扣回（可记负额），后台可冻结资格。
+ * 邀请返佣（方案3第12项，取代首充固定 ¥100）：专属永久邀请码/链接，
+ * 注册可选填；被邀请人每笔充值到账，按后台比例（默认 8%）给邀请人
+ * 返佣入余额，不设上限、逐笔记录比例快照，调比例只影响新充值；
+ * 自邀（本人/同设备）不返，退款按比例扣回（可记负额），后台可冻结资格。
+ * 旧固定奖励表 v2_invite_reward 保留，存量已发不追回；其首充单退款仍扣回。
+ * 注：系统未存付款账户标识，同支付账户自邀暂无法判定（见部署汇报缺口）。
  */
 class InviteRewardService
 {
@@ -69,126 +73,191 @@ class InviteRewardService
         return ['inviter_id' => null, 'valid' => false];
     }
 
-    /** 注册成功后登记待奖励记录（首充达标才发） */
+    /** 注册成功后登记：返佣关系以 invite_user_id 为准，不再建固定奖励待发记录 */
     public static function recordRegistration(User $invitee, ?string $codeUsed): void
     {
-        if (!Schema::hasTable('v2_invite_reward') || empty($invitee->invite_user_id)) {
-            return;
-        }
-        if ((int) $invitee->invite_user_id === (int) $invitee->id) {
-            return;
-        }
-        InviteReward::firstOrCreate(
-            ['invitee_id' => $invitee->id],
-            [
-                'inviter_id' => (int) $invitee->invite_user_id,
-                'invite_code' => $codeUsed,
-                'status' => InviteReward::STATUS_PENDING,
-                'reward_cents' => (int) PricingService::get('invite_reward_cents'),
-            ]
-        );
+        // 方案3起逐笔返佣在充值到账时按 invite_user_id 判定，无需预登记。
+        // 保留方法签名兼容注册流程调用。
+    }
+
+    /** 当前返佣比例（百分比，后台可调、调价公告即时生效） */
+    public static function ratePercent(): float
+    {
+        return max(0.0, min(100.0, (float) PricingService::get('invite_commission_rate_percent')));
     }
 
     /**
-     * 被邀请人充值到账时调用：仅首充判定，首充 < 门槛不发且不追溯。
-     * $isFirstRecharge 由调用方按 first_recharge_at 是否为空判定。
+     * 被邀请人每笔充值到账时调用：按当前比例返佣给邀请人，自动入余额。
+     * 同一充值单号唯一记录，重复回调不重复返佣。$isFirstRecharge 保留签名兼容。
      */
-    public static function onRechargePaid(User $invitee, RechargeOrder $order, bool $isFirstRecharge): void
+    public static function onRechargePaid(User $invitee, RechargeOrder $order, bool $isFirstRecharge = false): void
     {
-        if (!Schema::hasTable('v2_invite_reward')) {
+        if (!Schema::hasTable('v2_invite_commission')) {
             return;
         }
-        $reward = InviteReward::where('invitee_id', $invitee->id)->first();
-        if (!$reward || $reward->status !== InviteReward::STATUS_PENDING) {
+        $inviterId = (int) ($invitee->invite_user_id ?? 0);
+        if ($inviterId <= 0 && Schema::hasTable('v2_invite_reward')) {
+            // 存量关系兜底：旧奖励记录里登记的邀请人
+            $inviterId = (int) InviteReward::where('invitee_id', $invitee->id)->value('inviter_id');
+        }
+        if ($inviterId <= 0) {
             return;
         }
-        if (!$isFirstRecharge) {
-            return; // 首充已判定过（不足额），之后补充不追溯
+        if (InviteCommission::where('recharge_trade_no', $order->trade_no)->exists()) {
+            return; // 幂等
         }
-        $reward->first_recharge_cents = (int) $order->amount;
-        $reward->first_recharge_at = time();
-        $min = (int) PricingService::get('invite_first_recharge_min_cents');
-        if ((int) $order->amount < $min) {
-            $reward->status = InviteReward::STATUS_REJECTED;
-            $reward->reason = '首充不足 ¥' . ($min / 100) . '，不发邀请奖励';
-            $reward->save();
+        $rate = self::ratePercent();
+        $amount = (int) $order->amount;
+        $commission = (int) round($amount * $rate / 100);
+        $base = [
+            'inviter_id' => $inviterId,
+            'invitee_id' => (int) $invitee->id,
+            'recharge_trade_no' => (string) $order->trade_no,
+            'recharge_cents' => $amount,
+            'rate_percent' => $rate,
+            'commission_cents' => $commission,
+        ];
+        $reject = function (string $status, string $reason) use ($base) {
+            InviteCommission::create($base + ['status' => $status, 'reason' => $reason]);
+        };
+        if ($inviterId === (int) $invitee->id) {
+            $reject(InviteCommission::STATUS_REJECTED, '自邀（本人），不返佣');
             return;
         }
-        $inviter = User::find($reward->inviter_id);
+        $inviter = User::find($inviterId);
         if (!$inviter) {
-            $reward->status = InviteReward::STATUS_REJECTED;
-            $reward->reason = '邀请人不存在';
-            $reward->save();
+            $reject(InviteCommission::STATUS_REJECTED, '邀请人不存在');
             return;
         }
-        // 防刷：自邀同设备
         if (!empty($invitee->register_device_id) && !empty($inviter->register_device_id)
             && $invitee->register_device_id === $inviter->register_device_id) {
-            $reward->status = InviteReward::STATUS_REJECTED;
-            $reward->reason = '自邀（同设备），不发奖励';
-            $reward->save();
+            $reject(InviteCommission::STATUS_REJECTED, '自邀（同设备），不返佣');
             return;
         }
         if (!empty($inviter->invite_reward_frozen)) {
-            $reward->status = InviteReward::STATUS_FROZEN;
-            $reward->reason = '邀请人奖励资格已被冻结';
-            $reward->save();
+            $reject(InviteCommission::STATUS_FROZEN, '邀请人返佣资格已被冻结');
             return;
         }
-        DB::transaction(function () use ($reward, $inviter) {
-            $amount = (int) PricingService::get('invite_reward_cents');
-            $reward->reward_cents = $amount;
-            $reward->status = InviteReward::STATUS_PAID;
-            $reward->paid_at = time();
-            $reward->save();
-            WalletService::apply((int) $inviter->id, $amount, WalletService::TYPE_INVITE_REWARD,
-                'invite:' . $reward->invitee_id, '邀请奖励（被邀请人首充达标）',
-                ['invitee_id' => (int) $reward->invitee_id]);
+        if ($commission <= 0) {
+            $reject(InviteCommission::STATUS_REJECTED, '返佣比例为 0 或金额不足一分，不返佣');
+            return;
+        }
+        DB::transaction(function () use ($base, $inviter, $invitee, $order, $rate, $commission) {
+            $record = InviteCommission::create($base + [
+                'status' => InviteCommission::STATUS_PAID,
+                'paid_at' => time(),
+            ]);
+            WalletService::apply((int) $inviter->id, $commission, WalletService::TYPE_INVITE_REWARD,
+                'invite_commission:' . $order->trade_no,
+                '邀请返佣（被邀请人充值 ¥' . number_format(((int) $order->amount) / 100, 2) . ' × ' . rtrim(rtrim(number_format($rate, 2), '0'), '.') . '%）',
+                ['invitee_id' => (int) $invitee->id, 'recharge_trade_no' => (string) $order->trade_no,
+                 'recharge_cents' => (int) $order->amount, 'rate_percent' => $rate,
+                 'commission_id' => (int) $record->id, 'source' => '邀请返佣']);
         });
-        Log::info('invite reward paid', ['inviter_id' => $reward->inviter_id, 'invitee_id' => $reward->invitee_id]);
+        Log::info('invite commission paid', ['inviter_id' => $inviterId, 'invitee_id' => $invitee->id,
+            'recharge_cents' => $amount, 'commission_cents' => $commission]);
     }
 
-    /** 被邀请人首充退款/拒付：已发奖励从邀请人余额扣回（可记负额） */
-    public static function clawbackForRefund(User $invitee, string $reason = '被邀请人首充退款'): bool
+    /**
+     * 被邀请人充值退款/拒付：对应逐笔返佣按退款比例扣回（可记负额）。
+     * $tradeNo 指定充值单；为空时扣回该被邀请人全部已付返佣（兼容旧调用）。
+     * 无逐笔记录且命中旧固定奖励首充金额时，扣回旧奖励（存量已发本身不追回，
+     * 仅退款时扣回）。
+     */
+    public static function clawbackForRefund(User $invitee, ?string $tradeNo = null, ?int $refundCents = null, string $reason = '被邀请人充值退款'): bool
     {
-        if (!Schema::hasTable('v2_invite_reward')) {
-            return false;
+        $done = false;
+        if (Schema::hasTable('v2_invite_commission')) {
+            $query = InviteCommission::where('invitee_id', $invitee->id)
+                ->where('status', InviteCommission::STATUS_PAID);
+            if ($tradeNo !== null && $tradeNo !== '') {
+                $query->where('recharge_trade_no', $tradeNo);
+            }
+            foreach ($query->get() as $record) {
+                $claw = (int) $record->commission_cents - (int) $record->clawed_cents;
+                if ($refundCents !== null && (int) $record->recharge_cents > 0) {
+                    $claw = min($claw, (int) round((int) $record->commission_cents * min($refundCents, (int) $record->recharge_cents) / (int) $record->recharge_cents));
+                }
+                if ($claw <= 0) {
+                    continue;
+                }
+                DB::transaction(function () use ($record, $claw, $reason) {
+                    $record->clawed_cents = (int) $record->clawed_cents + $claw;
+                    if ($record->clawed_cents >= (int) $record->commission_cents) {
+                        $record->status = InviteCommission::STATUS_CLAWED_BACK;
+                    }
+                    $record->clawed_at = time();
+                    $record->reason = $reason;
+                    $record->save();
+                    WalletService::apply((int) $record->inviter_id, -$claw,
+                        WalletService::TYPE_INVITE_CLAWBACK, 'invite_commission:' . $record->recharge_trade_no,
+                        '邀请返佣扣回（' . $reason . '）',
+                        ['invitee_id' => (int) $record->invitee_id, 'recharge_trade_no' => $record->recharge_trade_no,
+                         'commission_id' => (int) $record->id, 'source' => '邀请返佣']);
+                });
+                $done = true;
+            }
         }
-        $reward = InviteReward::where('invitee_id', $invitee->id)
-            ->where('status', InviteReward::STATUS_PAID)->first();
-        if (!$reward) {
-            return false;
+        if (!$done && Schema::hasTable('v2_invite_reward')) {
+            $legacy = InviteReward::where('invitee_id', $invitee->id)
+                ->where('status', InviteReward::STATUS_PAID)->first();
+            $hitLegacy = $legacy && ($tradeNo === null || $tradeNo === ''
+                || ($refundCents !== null && (int) $legacy->first_recharge_cents === $refundCents)
+                || ($refundCents === null && (int) ($invitee->first_recharge_cents ?? 0) > 0
+                    && (int) $legacy->first_recharge_cents === (int) $invitee->first_recharge_cents));
+            if ($hitLegacy) {
+                DB::transaction(function () use ($legacy, $reason) {
+                    $legacy->status = InviteReward::STATUS_CLAWED_BACK;
+                    $legacy->reason = $reason;
+                    $legacy->save();
+                    WalletService::apply((int) $legacy->inviter_id, -(int) $legacy->reward_cents,
+                        WalletService::TYPE_INVITE_CLAWBACK, 'invite:' . $legacy->invitee_id,
+                        '邀请奖励扣回（' . $reason . '）', ['invitee_id' => (int) $legacy->invitee_id, 'source' => '邀请返佣']);
+                });
+                $done = true;
+            }
         }
-        DB::transaction(function () use ($reward, $reason) {
-            $reward->status = InviteReward::STATUS_CLAWED_BACK;
-            $reward->reason = $reason;
-            $reward->save();
-            WalletService::apply((int) $reward->inviter_id, -(int) $reward->reward_cents,
-                WalletService::TYPE_INVITE_CLAWBACK, 'invite:' . $reward->invitee_id,
-                '邀请奖励扣回（' . $reason . '）', ['invitee_id' => (int) $reward->invitee_id]);
-        });
-        return true;
+        return $done;
     }
 
-    /** 邀请人视角记录 */
+    /** 累计返佣（已付减已扣回，分） */
+    public static function totalCommissionFor(int $inviterId): int
+    {
+        if (!Schema::hasTable('v2_invite_commission')) {
+            return 0;
+        }
+        $paid = (int) InviteCommission::where('inviter_id', $inviterId)
+            ->whereIn('status', [InviteCommission::STATUS_PAID, InviteCommission::STATUS_CLAWED_BACK])
+            ->sum('commission_cents');
+        $clawed = (int) InviteCommission::where('inviter_id', $inviterId)->sum('clawed_cents');
+        return $paid - $clawed;
+    }
+
+    /** 邀请人视角逐笔返佣记录（被邀请人、充值金额、比例、返佣金额、时间） */
     public static function recordsFor(int $inviterId): array
     {
-        if (!Schema::hasTable('v2_invite_reward')) {
+        if (!Schema::hasTable('v2_invite_commission')) {
             return [];
         }
-        return InviteReward::where('inviter_id', $inviterId)->orderByDesc('id')->get()
-            ->map(function (InviteReward $r) {
+        return InviteCommission::where('inviter_id', $inviterId)->orderByDesc('id')->get()
+            ->map(function (InviteCommission $r) {
                 $invitee = User::find($r->invitee_id);
                 return [
                     'id' => $r->id,
                     'invitee_id' => (int) $r->invitee_id,
                     'invitee_email' => $invitee?->email,
                     'registered_at' => $invitee?->created_at ? (is_numeric($invitee->created_at) ? (int) $invitee->created_at : $invitee->created_at->timestamp) : null,
-                    'first_recharge_cents' => $r->first_recharge_cents !== null ? (int) $r->first_recharge_cents : null,
-                    'first_recharge_at' => $r->first_recharge_at ? (int) $r->first_recharge_at : null,
-                    'reward_cents' => (int) $r->reward_cents,
+                    'recharge_trade_no' => $r->recharge_trade_no,
+                    'recharge_cents' => (int) $r->recharge_cents,
+                    'rate_percent' => (float) $r->rate_percent,
+                    'commission_cents' => (int) $r->commission_cents,
+                    // 兼容旧客户端字段名
+                    'reward_cents' => (int) $r->commission_cents,
+                    'first_recharge_cents' => (int) $r->recharge_cents,
+                    'clawed_cents' => (int) $r->clawed_cents,
                     'status' => $r->status,
                     'paid_at' => $r->paid_at ? (int) $r->paid_at : null,
+                    'created_at' => $r->created_at ? (is_numeric($r->created_at) ? (int) $r->created_at : $r->created_at->timestamp) : null,
                     'reason' => $r->reason,
                 ];
             })->values()->all();

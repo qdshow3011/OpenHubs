@@ -36,10 +36,11 @@ class AiController extends Controller
         $user = User::find($request->user()->id);
         $models = AiModel::where('enabled', true)->orderBy('sort')->orderBy('model_id')->get()
             ->map(fn (AiModel $m) => $m->toPublicArray())->all();
+        // 方案3第9项：本人密钥清单返回完整密钥（加密存储解密，鉴权本人）
         $keys = AiKey::where('user_id', $user->id)->orderByDesc('id')->get()
             ->map(function (AiKey $k) {
                 $this->entitlements->rollKeyPeriod($k);
-                return $k->toPublicArray();
+                return $k->toOwnerArray();
             })->all();
         $monthStart = Carbon::now()->startOfMonth();
         $settled = AiUsage::where('v2_ai_usage.user_id', $user->id)
@@ -124,10 +125,10 @@ class AiController extends Controller
         }
         if ($overview['key_limit'] !== null
             && AiKey::where('user_id', $user->id)->count() >= $overview['key_limit']) {
-            return $this->fail([400, '应用密钥数量已达套餐上限']);
+            return $this->fail([400, '应用密钥数量已达上限']);
         }
         $plain = 'bh-sk-' . Str::random(48);
-        $key = AiKey::create([
+        $key = new AiKey([
             'user_id' => $user->id,
             'name' => $validated['name'],
             'key_hash' => AiKey::hashKey($plain),
@@ -138,8 +139,44 @@ class AiController extends Controller
             'expires_at' => $validated['expires_at'] ?? null,
             'used_period' => date('Y-m'),
         ]);
-        // 明文密钥只显示一次
-        return $this->success(array_merge($key->toPublicArray(), ['api_key' => $plain, 'secret' => $plain, 'key' => $key->toPublicArray()]));
+        $key->storePlainKey($plain);
+        $key->save();
+        // 方案3第9项：密钥永久呈现，清单随时可查完整密钥
+        return $this->success(array_merge($key->toOwnerArray(), ['api_key' => $plain, 'secret' => $plain, 'key' => $key->toOwnerArray()]));
+    }
+
+    /** 本人密钥清单（含完整密钥，方案3第9项） */
+    public function listKeys(Request $request)
+    {
+        $keys = AiKey::where('user_id', $request->user()->id)->orderByDesc('id')->get()
+            ->map(function (AiKey $k) {
+                $this->entitlements->rollKeyPeriod($k);
+                return $k->toOwnerArray();
+            })->all();
+        return $this->success(['keys' => $keys]);
+    }
+
+    /** 编辑本人密钥：应用名称 / 可用模型 / 启用停用 */
+    public function updateKey(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'name' => 'nullable|string|max:64',
+            'allowed_models' => 'nullable|array',
+            'allowed_models.*' => 'string|max:128',
+            'enabled' => 'nullable|boolean',
+            'expires_at' => 'nullable|integer',
+        ]);
+        $key = AiKey::where('user_id', $request->user()->id)->find($id);
+        if (!$key) {
+            return $this->fail([404, '密钥不存在']);
+        }
+        foreach (['name', 'allowed_models', 'enabled', 'expires_at'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $key->{$field} = $validated[$field];
+            }
+        }
+        $key->save();
+        return $this->success($key->toOwnerArray());
     }
 
     public function disableKey(Request $request, int $id)
@@ -170,7 +207,7 @@ class AiController extends Controller
         }
         $key->enabled = $enabled;
         $key->save();
-        return $this->success($key->toPublicArray());
+        return $this->success($key->toOwnerArray());
     }
 
     /**

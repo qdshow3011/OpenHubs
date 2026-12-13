@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Notice;
 use App\Models\Payment;
 use App\Models\Plan;
+use App\Models\ServerGroup;
 use App\Models\Server;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
@@ -22,7 +23,8 @@ class ClientBootstrapService
     public function build(User $user): array
     {
         $now = time();
-        $plan = $user->plan_id ? Plan::find($user->plan_id) : null;
+        // 方案3第5/15项：配置命名显示权限组名，不显示套餐名（如「测试2026」）
+        $groupName = $user->group_id ? ServerGroup::whereKey($user->group_id)->value('name') : null;
         $used = (int) ($user->u ?? 0) + (int) ($user->d ?? 0);
         $transferEnable = (int) ($user->transfer_enable ?? 0);
         [$status, $trafficExhausted] = self::deriveSubscriptionStatus(
@@ -37,7 +39,10 @@ class ClientBootstrapService
         return [
             'user' => [
                 'email' => $user->email,
-                'plan_name' => $plan?->name,
+                'group_id' => $user->group_id ? (int) $user->group_id : null,
+                'group_name' => $groupName,
+                // 兼容旧客户端字段名，内容已改权限组名
+                'plan_name' => $groupName,
                 'expired_at' => $user->expired_at !== null ? (int) $user->expired_at : null,
                 'transfer_enable' => $transferEnable,
                 'u' => (int) ($user->u ?? 0),
@@ -96,7 +101,7 @@ class ClientBootstrapService
             'active' => '订阅正常。',
             'expired' => '订阅已过期，续费后可继续使用。',
             'traffic_exhausted' => '本周期流量已用完，等待重置或购买流量后可继续使用。',
-            'no_plan' => '尚未开通套餐，开通后可使用节点。',
+            'no_plan' => '尚未开通，开通后可使用节点。',
             'banned' => '账号已被停用，请联系客服。',
             default => '订阅状态未知，请刷新后重试。',
         };

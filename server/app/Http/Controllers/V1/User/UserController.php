@@ -8,6 +8,7 @@ use App\Http\Requests\User\UserTransfer;
 use App\Http\Requests\User\UserUpdate;
 use App\Models\Order;
 use App\Models\Plan;
+use App\Models\ServerGroup;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Auth\LoginService;
@@ -100,6 +101,7 @@ class UserController extends Controller
                 'balance',
                 'commission_balance',
                 'plan_id',
+                'group_id',
                 'discount',
                 'commission_rate',
                 'telegram_id',
@@ -109,6 +111,9 @@ class UserController extends Controller
         if (!$user) {
             return $this->fail([400, __('The user does not exist')]);
         }
+        // 方案3第5/15项：显示权限组名，不显示套餐名
+        $user['group_name'] = $user->group_id ? ServerGroup::whereKey($user->group_id)->value('name') : null;
+        $user['plan_name'] = $user['group_name'];
         $user['avatar_url'] = 'https://cdn.v2ex.com/gravatar/' . md5($user->email) . '?s=64&d=identicon';
         return $this->success($user);
     }
@@ -133,6 +138,7 @@ class UserController extends Controller
         $user = User::where('id', $request->user()->id)
             ->select([
                 'plan_id',
+                'group_id',
                 'token',
                 'expired_at',
                 'u',
@@ -148,10 +154,16 @@ class UserController extends Controller
         if (!$user) {
             return $this->fail([400, __('The user does not exist')]);
         }
+        // 方案3第5/15项：配置命名用权限组名；余额制下 plan.name 同步改为组名，
+        // 客户端配置栏/日志不再出现套餐名（如「测试2026」）
+        $user['group_name'] = $user->group_id ? ServerGroup::whereKey($user->group_id)->value('name') : null;
         if ($user->plan_id) {
             $user['plan'] = Plan::find($user->plan_id);
             if (!$user['plan']) {
                 return $this->fail([400, __('Subscription plan does not exist')]);
+            }
+            if (\App\Services\Billing\PricingService::isBalanceMode() && $user['group_name']) {
+                $user['plan']->name = $user['group_name'];
             }
         }
         $user['subscribe_url'] = Helper::getSubscribeUrl($user['token']);
