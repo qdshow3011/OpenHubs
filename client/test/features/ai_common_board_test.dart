@@ -2,6 +2,7 @@ import 'package:shtong/common/app_localizations.dart';
 import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/state.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -218,5 +219,17 @@ void main() {
         isFalse,
       );
     });
+  });
+
+  test('pending model notifier hands a pick to the chat once', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    expect(container.read(aiPendingModelProvider), isNull);
+    container.read(aiPendingModelProvider.notifier).pick('kimi');
+    expect(container.read(aiPendingModelProvider)?.id, 'kimi');
+    expect(container.read(aiPendingModelProvider)?.nonce, 1);
+    container.read(aiPendingModelProvider.notifier).pick('glm');
+    expect(container.read(aiPendingModelProvider)?.id, 'glm');
+    expect(container.read(aiPendingModelProvider)?.nonce, 2);
   });
 }
