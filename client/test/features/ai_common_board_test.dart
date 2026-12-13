@@ -1,4 +1,7 @@
+import 'package:shtong/common/app_localizations.dart';
 import 'package:shtong/features/xboard/ai_common.dart';
+import 'package:shtong/state.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -156,5 +159,64 @@ void main() {
     final open = aiBoardSnapshot.where((e) => e.openSource).toList();
     expect(open.length, 6);
     expect(open.first.name, 'Kimi K3.1 Pro');
+  });
+
+  group('ai labels and subtitle', () {
+    final l10n = loadAppLocalizations(const Locale('zh'));
+
+    test(
+      'capability and price tier labels localize, unknown passes through',
+      () {
+        expect(aiCapabilityLabel(l10n, 'vision'), l10n.aiCapVision);
+        expect(aiCapabilityLabel(l10n, 'image'), l10n.aiCapVision);
+        expect(aiCapabilityLabel(l10n, 'tools'), l10n.aiCapTools);
+        expect(aiCapabilityLabel(l10n, 'reasoning'), l10n.aiCapReasoning);
+        expect(aiCapabilityLabel(l10n, 'streaming'), l10n.aiCapStreaming);
+        expect(aiCapabilityLabel(l10n, 'audio'), 'audio');
+        expect(aiPriceTierLabel(l10n, 'flagship'), l10n.aiPriceTierFlagship);
+        expect(aiPriceTierLabel(l10n, 'standard'), l10n.aiPriceTierStandard);
+        expect(aiPriceTierLabel(l10n, 'economy'), l10n.aiPriceTierEconomy);
+        expect(aiPriceTierLabel(l10n, 'free'), l10n.aiPriceTierFree);
+        expect(aiPriceTierLabel(l10n, 'custom'), 'custom');
+      },
+    );
+
+    test('subtitle joins tagline, tier, context and capabilities', () {
+      const model = XboardAiModel(
+        id: 'moonshotai/kimi-k3.1-pro',
+        name: 'Kimi K3.1 Pro',
+        tagline: '开源最强档',
+        priceTier: 'standard',
+        contextLength: 262144,
+        capabilities: ['tools', 'streaming'],
+      );
+      final subtitle = aiModelSubtitle(l10n, model);
+      expect(subtitle, contains('开源最强档'));
+      expect(subtitle, contains(l10n.aiPriceTierStandard));
+      expect(subtitle, contains('262K'));
+      expect(subtitle, contains(l10n.aiCapTools));
+      expect(aiModelSubtitle(l10n, const XboardAiModel(id: 'x')), '');
+    });
+  });
+
+  group('GlobalState.canCrashCoreFor', () {
+    test('only debug or dev env may crash the core', () {
+      expect(
+        GlobalState.canCrashCoreFor(isDebug: true, appEnv: 'stable'),
+        isTrue,
+      );
+      expect(
+        GlobalState.canCrashCoreFor(isDebug: false, appEnv: 'dev'),
+        isTrue,
+      );
+      expect(
+        GlobalState.canCrashCoreFor(isDebug: false, appEnv: 'stable'),
+        isFalse,
+      );
+      expect(
+        GlobalState.canCrashCoreFor(isDebug: false, appEnv: 'pre'),
+        isFalse,
+      );
+    });
   });
 }
