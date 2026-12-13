@@ -507,6 +507,9 @@ class Xboard extends _$Xboard {
         plan: planName.isNotEmpty
             ? XboardPlan(id: current?.plan?.id ?? 0, name: planName)
             : current?.plan,
+        groupName: bootstrap.groupName.isNotEmpty
+            ? bootstrap.groupName
+            : (current?.groupName ?? ''),
       ),
     );
   }
@@ -820,10 +823,21 @@ class Xboard extends _$Xboard {
           .read(profilesActionProvider.notifier)
           .upsertProfileFromLink(
             subscribe.subscribeUrl,
-            label: subscribe.plan?.name,
+            label: _configLabel(subscribe),
             previousLink: previousUrl,
           );
     }
+  }
+
+  /// The config is labelled with the permission group name, never the
+  /// plan name (plans are gone; a stale label like a plan name must not
+  /// survive a sync). Panels that send no group name yet get the
+  /// generic label instead of the plan name.
+  String _configLabel(XboardSubscribe subscribe) {
+    final groupName = subscribe.groupName.isNotEmpty
+        ? subscribe.groupName
+        : (state.bootstrap?.groupName ?? '');
+    return groupName.isNotEmpty ? groupName : 'BestHubs';
   }
 
   /// Imports or updates the URL profile for the panel subscription in
@@ -838,7 +852,7 @@ class Xboard extends _$Xboard {
           .read(profilesActionProvider.notifier)
           .upsertProfileFromLink(
             subscribe.subscribeUrl,
-            label: subscribe.plan?.name,
+            label: _configLabel(subscribe),
             makeCurrent: true,
           ),
     );

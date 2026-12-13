@@ -548,7 +548,10 @@ class ProfilesAction extends _$ProfilesAction {
     if (existing != null) {
       final target = existing.copyWith(
         url: link,
-        label: existing.label.isEmpty ? (label ?? '') : existing.label,
+        // An explicit label wins over the stored one: the panel sync
+        // passes the permission group name, and a stale plan-name label
+        // from before must not survive it.
+        label: (label != null && label.isNotEmpty) ? label : existing.label,
         autoUpdateDuration: xboardSubscriptionAutoUpdate,
       );
       await updateProfile(target);

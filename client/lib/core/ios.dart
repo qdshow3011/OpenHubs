@@ -467,21 +467,39 @@ class CoreIOS extends CoreHandlerInterface {
   }
 
   Object? _rewritePaths(Object? value) {
-    final sandboxHome = _sandboxHome;
-    final groupHome = _groupHome;
-    if (sandboxHome == null || groupHome == null || sandboxHome == groupHome) {
-      return value;
-    }
     return switch (value) {
-      final String text when text == sandboxHome => groupHome,
-      final String text when text.startsWith('$sandboxHome/') =>
-        '$groupHome${text.substring(sandboxHome.length)}',
+      final String text => _rewritePathText(text),
       final Map map => {
         for (final entry in map.entries) entry.key: _rewritePaths(entry.value),
       },
       final List list => [for (final item in list) _rewritePaths(item)],
       _ => value,
     };
+  }
+
+  /// The built config reaches the tunnel as YAML text (the setup overlay
+  /// or config.yaml), with provider paths embedded mid-document, so a
+  /// whole-string prefix match leaves sandbox paths behind and mihomo's
+  /// SAFE_PATHS check rejects them in the extension, where only the app
+  /// group home is allowed. Rewrite every occurrence, including the
+  /// /private-prefixed spelling of the sandbox home.
+  String _rewritePathText(String text) {
+    final sandboxHome = _sandboxHome;
+    final groupHome = _groupHome;
+    if (sandboxHome == null || groupHome == null || sandboxHome == groupHome) {
+      return text;
+    }
+    var result = text.replaceAll('$sandboxHome/', '$groupHome/');
+    if (result == sandboxHome) {
+      result = groupHome;
+    }
+    if (!sandboxHome.startsWith('/private/')) {
+      result = result.replaceAll('/private$sandboxHome/', '$groupHome/');
+      if (result == '/private$sandboxHome') {
+        result = groupHome;
+      }
+    }
+    return result;
   }
 
   Future<void> _persistParams({Object? init, Object? setup}) async {
@@ -510,22 +528,25 @@ class CoreIOS extends CoreHandlerInterface {
   /// Geo rules run as per-category .mrs rule sets from the BestHubs
   /// mirror (the core converts GEOSITE/GEOIP before parsing), so the
   /// extension never builds a GEOSITE matcher. Prefetch the CN sets
-  /// here, in the app process, so the provider loads from cache
-  /// instead of fetching during tunnel setup; _syncHomeFiles copies
-  /// them into the app group. Best effort: a failed fetch leaves the
-  /// .cn suffix fallback and the provider's own update loop.
+  /// here, in the app process, straight into the app group home the
+  /// extension reads, so the provider loads from cache instead of
+  /// fetching during tunnel setup. The download must go direct: the
+  /// system proxy settings can still point at a previous core's
+  /// localhost mixed port, which refuses connections once that core
+  /// is down. Best effort: a failed fetch leaves the .cn suffix
+  /// fallback and the provider's own update loop.
   Future<void> _ensureRuleSets() async {
     if (!system.isIOS) {
       return;
     }
-    final sandboxHome = _sandboxHome;
-    if (sandboxHome == null) {
+    final groupHome = _groupHome;
+    if (groupHome == null) {
       return;
     }
     const ruleSets = ['geosite-cn', 'geoip-cn'];
     for (final name in ruleSets) {
       final kind = name.split('-').first;
-      final file = File(join(sandboxHome, 'ruleset', '$name.mrs'));
+      final file = File(join(groupHome, 'ruleset', '$name.mrs'));
       try {
         final stat = await file.stat();
         final fresh =
@@ -536,7 +557,8 @@ class CoreIOS extends CoreHandlerInterface {
           continue;
         }
         final client = HttpClient()
-          ..connectionTimeout = const Duration(seconds: 8);
+          ..connectionTimeout = const Duration(seconds: 8)
+          ..findProxy = (_) => 'DIRECT';
         try {
           final request = await client.getUrl(
             Uri.parse('https://aaa.getbesthubs.com/ruleset/geo/$kind/cn.mrs'),
@@ -579,7 +601,8 @@ class CoreIOS extends CoreHandlerInterface {
     }
     final source = File(join(sandboxHome, 'config.yaml'));
     if (await source.exists()) {
-      await source.copy(join(groupHome, 'config.yaml'));
+      final content = _rewritePathText(await source.readAsString());
+      await File(join(groupHome, 'config.yaml')).safeWriteAsString(content);
     }
   }
 
@@ -597,9 +620,11 @@ class CoreIOS extends CoreHandlerInterface {
       await for (final entity in source.list()) {
         final name = basename(entity.path);
         if (entity is File && !_unsyncedFiles.contains(name)) {
-          await _copyIfChanged(entity, File(join(groupHome, name)));
+          await _syncFile(entity, File(join(groupHome, name)));
         } else if (entity is Directory &&
             (name == profilesDirectoryName ||
+                name == providersDirectoryName ||
+                name == mitmDirectoryName ||
                 name == 'scripts' ||
                 name == 'ruleset')) {
           await _syncDirectory(entity, Directory(join(groupHome, name)));
@@ -620,8 +645,31 @@ class CoreIOS extends CoreHandlerInterface {
         continue;
       }
       final relativePath = relative(entity.path, from: source.path);
-      await _copyIfChanged(entity, File(join(target.path, relativePath)));
+      await _syncFile(entity, File(join(target.path, relativePath)));
     }
+  }
+
+  /// Text configs can embed sandbox-absolute provider paths; the copies
+  /// in the app group must name group paths or the extension's
+  /// SAFE_PATHS check rejects them. Binary payloads copy verbatim.
+  Future<void> _syncFile(File source, File target) async {
+    const textExtensions = {'.yaml', '.yml', '.json', '.txt', '.js'};
+    if (!textExtensions.contains(extension(source.path).toLowerCase())) {
+      await _copyIfChanged(source, target);
+      return;
+    }
+    final String content;
+    try {
+      content = _rewritePathText(await source.readAsString());
+    } on FormatException {
+      await _copyIfChanged(source, target);
+      return;
+    }
+    if (await target.exists() && await target.readAsString() == content) {
+      return;
+    }
+    await target.parent.create(recursive: true);
+    await target.safeWriteAsString(content);
   }
 
   Future<void> _copyIfChanged(File source, File target) async {
