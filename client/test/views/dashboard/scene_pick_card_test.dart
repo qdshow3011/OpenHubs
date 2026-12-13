@@ -34,7 +34,11 @@ class _FakeScenePick extends ScenePickNotifier {
   ScenePickState build() => const ScenePickState();
 
   @override
-  Future<ScenePickState> apply(OverseasScenario scenario, {AiApp? app}) async {
+  Future<ScenePickState> apply(
+    OverseasScenario scenario, {
+    AiApp? app,
+    bool forceAuto = false,
+  }) async {
     calls.add((scenario, app));
     return state;
   }
@@ -85,10 +89,11 @@ void main() {
     expect(find.text('场景一键优选'), findsOneWidget);
     expect(find.text('登录后使用场景优选'), findsOneWidget);
     expect(find.text('注册 / 登录'), findsOneWidget);
-    expect(find.text('通用出境'), findsOneWidget);
+    expect(find.text('普通跨境'), findsOneWidget);
+    expect(find.text('办公社交'), findsOneWidget);
     expect(find.text('AI 应用'), findsOneWidget);
 
-    await tester.tap(find.text('流媒体'));
+    await tester.tap(find.text('办公社交'));
     await tester.pump();
     expect(scenePick.calls, isEmpty);
   });
@@ -132,8 +137,10 @@ void main() {
     await tester.pump();
     expect(scenePick.calls, [(OverseasScenario.ai, AiApp.chatgpt)]);
 
-    await tester.tap(find.text('流媒体'));
+    await tester.tap(find.text('办公社交'));
     await tester.pump();
-    expect(scenePick.calls.last, (OverseasScenario.streaming, null));
+    expect(scenePick.calls.last, (OverseasScenario.work, null));
+    expect(find.text('流媒体'), findsNothing);
+    expect(find.text('社交通讯'), findsNothing);
   });
 }

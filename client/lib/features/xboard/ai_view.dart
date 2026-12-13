@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'ai_chat_view.dart';
 import 'models.dart';
+import 'balance_view.dart';
 import 'plans_view.dart';
 import 'state.dart';
 
@@ -115,6 +116,7 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
 
   Widget _content(BuildContext context, XboardState state) {
     final l10n = context.appLocalizations;
+    if (state.aiLocked) return _trialLocked(context, state);
     final overview = state.aiOverview;
     if (overview == null) {
       return ListView(
@@ -156,6 +158,45 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
         _quotaStrip(context, state, overview),
         Expanded(
           child: AiChatTab(overview: overview, onRefresh: _refresh),
+        ),
+      ],
+    );
+  }
+
+  /// Trial period: VPN only, AI locked with a recharge entry and no
+  /// model prices shown (scheme section 9.3).
+  Widget _trialLocked(BuildContext context, XboardState state) {
+    final trial = state.trial;
+    final days = trial?.daysLeft();
+    return ListView(
+      padding: context.listInsets.page().copyWith(
+        top: context.sectionsTopPadding,
+        bottom: 20 + context.bottomInset,
+      ),
+      children: [
+        generateSection(
+          title: '免费试用',
+          items: [
+            DecorationListItem(
+              leading: const GlyphIcon(AppGlyphs.lock),
+              title: const Text('试用期仅 VPN，充值后开通 AI'),
+              subtitle: Text(
+                [
+                  if (trial != null && trial.trafficTotalBytes > 0)
+                    '试用流量剩余 ${formatBytes(trial.remainingBytes)}'
+                        ' / ${formatBytes(trial.trafficTotalBytes)}',
+                  if (days != null) '剩余 $days 天',
+                  'AI 对话、模型试用与虚拟密钥在充值后开通',
+                ].join(' · '),
+              ),
+            ),
+            ListItem.open(
+              leading: const GlyphIcon(AppGlyphs.addCircle),
+              title: const Text('充值开通 AI'),
+              subtitle: const Text('最低充值 ¥100，到账后 VPN 与 AI 全部开通'),
+              widget: const XboardBalanceView(),
+            ),
+          ],
         ),
       ],
     );

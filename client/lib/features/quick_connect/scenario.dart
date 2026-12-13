@@ -3,14 +3,19 @@ import 'package:shtong/models/models.dart';
 
 import 'logic.dart';
 
-/// Overseas app / scene selection, simplified taxonomy (2026-12-12):
-/// 5 level-1 classes only. AI 应用 is the only one with a level-2 split
-/// ([AiApp], by which AI), and an optional [AiTask] preference inside it.
-/// Tasks are never scenes of their own. The panel subscription still
-/// generates one hidden proxy group per AI app plus one per level-1 class;
-/// old flat scene names survive only as those group names and as legacy
-/// mapping keys on the panel.
+/// Scene selection, three scenes (next-version scheme section 2):
+/// 普通跨境 / 办公社交 / AI应用. [streaming] and [social] survive only as
+/// legacy storage keys and panel group names; they migrate onto
+/// [general] and [work] and are never offered in the UI. AI 应用 keeps
+/// its level-2 split ([AiApp]) and optional [AiTask] preference.
 enum OverseasScenario { general, streaming, social, work, ai }
+
+/// The three scenes the UI offers, in display order.
+const sceneChoices = [
+  OverseasScenario.general,
+  OverseasScenario.work,
+  OverseasScenario.ai,
+];
 
 /// Level-2 under AI 应用: which AI to use.
 enum AiApp { general, chatgpt, claude, muse, gemini }
@@ -64,6 +69,13 @@ extension OverseasScenarioInfo on OverseasScenario {
 
   bool get isAi => this == OverseasScenario.ai;
 
+  /// Legacy scenes collapse onto their successor scene.
+  OverseasScenario get canonical => switch (this) {
+    OverseasScenario.streaming => OverseasScenario.general,
+    OverseasScenario.social => OverseasScenario.work,
+    _ => this,
+  };
+
   /// Panel-generated proxy group for this scene; null for the general scene,
   /// which uses the main selector group. The AI group depends on [app].
   String? groupNameFor(AiApp app) => switch (this) {
@@ -84,7 +96,7 @@ extension OverseasScenarioInfo on OverseasScenario {
       return OverseasScenario.ai;
     }
     for (final scenario in OverseasScenario.values) {
-      if (scenario.name == key) return scenario;
+      if (scenario.name == key) return scenario.canonical;
     }
     return OverseasScenario.general;
   }
@@ -110,9 +122,21 @@ const _regionCodeKeywords = <String, List<String>>{
   'HK': ['hk', 'hong kong', 'hongkong', '香港'],
   'MO': ['mo', 'macao', 'macau', '澳门', '澳門'],
   'CN': ['cn', 'china', '中国', '中國', '大陆', '大陸', '内地', '內地'],
-  'TW': ['tw', 'taiwan', 'taipei', '台湾', '台灣', '台北'],
-  'JP': ['jp', 'japan', 'tokyo', 'osaka', '日本', '东京', '東京', '大阪'],
-  'KR': ['kr', 'korea', 'seoul', '韩国', '韓國', '首尔', '首爾'],
+  'TW': ['tw', 'taiwan', 'taipei', '台湾', '台灣', '台北', '高雄', '台中'],
+  'JP': [
+    'jp',
+    'japan',
+    'tokyo',
+    'osaka',
+    '日本',
+    '东京',
+    '東京',
+    '大阪',
+    '名古屋',
+    '福冈',
+    '横滨',
+  ],
+  'KR': ['kr', 'korea', 'seoul', '韩国', '韓國', '首尔', '首爾', '釜山'],
   'SG': ['sg', 'singapore', '新加坡', '狮城', '獅城'],
   'US': [
     'us',
@@ -137,16 +161,52 @@ const _regionCodeKeywords = <String, List<String>>{
     'new york',
     '纽约',
     '紐約',
+    'chicago',
+    '芝加哥',
+    'phoenix',
+    '凤凰城',
+    'denver',
+    '丹佛',
+    'miami',
+    '迈阿密',
+    'boston',
+    '波士顿',
+    'houston',
+    '休斯顿',
+    'atlanta',
+    '亚特兰大',
+    'ashburn',
+    '阿什本',
     '美国',
     '美國',
   ],
-  'CA': ['ca', 'canada', 'toronto', '加拿大', '多伦多', '多倫多'],
-  'GB': ['gb', 'uk', 'united kingdom', 'london', '英国', '英國', '伦敦', '倫敦'],
+  'CA': ['ca', 'canada', 'toronto', '加拿大', '多伦多', '多倫多', '温哥华', '蒙特利尔'],
+  'GB': [
+    'gb',
+    'uk',
+    'united kingdom',
+    'london',
+    '英国',
+    '英國',
+    '伦敦',
+    '倫敦',
+    '曼彻斯特',
+  ],
   'DE': ['de', 'germany', 'frankfurt', '德国', '德國', '法兰克福', '法蘭克福'],
   'FR': ['fr', 'france', 'paris', '法国', '法國', '巴黎'],
   'NL': ['nl', 'netherlands', 'amsterdam', '荷兰', '荷蘭', '阿姆斯特丹'],
-  'AU': ['au', 'australia', 'sydney', '澳大利亚', '澳大利亞', '悉尼'],
-  'IN': ['in', 'india', 'mumbai', '印度', '孟买', '孟買'],
+  'AU': [
+    'au',
+    'australia',
+    'sydney',
+    '澳大利亚',
+    '澳大利亞',
+    '悉尼',
+    '墨尔本',
+    '布里斯班',
+    '珀斯',
+  ],
+  'IN': ['in', 'india', 'mumbai', '印度', '孟买', '孟買', '德里', '班加罗尔'],
   'TH': ['th', 'thailand', 'bangkok', '泰国', '泰國', '曼谷'],
   'VN': ['vn', 'vietnam', '越南'],
   'PH': ['ph', 'philippines', 'manila', '菲律宾', '菲律賓', '马尼拉', '馬尼拉'],
@@ -156,6 +216,41 @@ const _regionCodeKeywords = <String, List<String>>{
   'TR': ['tr', 'turkey', 'istanbul', '土耳其', '伊斯坦布尔', '伊斯坦布爾'],
   'BR': ['br', 'brazil', '巴西'],
   'AE': ['ae', 'uae', 'dubai', '阿联酋', '阿聯酋', '迪拜'],
+  'CH': ['ch', 'switzerland', 'zurich', '瑞士', '苏黎世'],
+  'SE': ['se', 'sweden', 'stockholm', '瑞典', '斯德哥尔摩'],
+  'NO': ['no', 'norway', 'oslo', '挪威', '奥斯陆'],
+  'DK': ['dk', 'denmark', 'copenhagen', '丹麦', '哥本哈根'],
+  'FI': ['fi', 'finland', 'helsinki', '芬兰', '赫尔辛基'],
+  'ES': ['es', 'spain', 'madrid', '西班牙', '马德里'],
+  'IT': ['it', 'italy', 'milan', '意大利', '米兰', '罗马'],
+  'PT': ['pt', 'portugal', 'lisbon', '葡萄牙', '里斯本'],
+  'PL': ['pl', 'poland', 'warsaw', '波兰', '华沙'],
+  'CZ': ['cz', 'czech', 'prague', '捷克', '布拉格'],
+  'AT': ['at', 'austria', 'vienna', '奥地利', '维也纳'],
+  'BE': ['be', 'belgium', 'brussels', '比利时', '布鲁塞尔'],
+  'IE': ['ie', 'ireland', 'dublin', '爱尔兰', '都柏林'],
+  'NZ': ['nz', 'new zealand', 'auckland', '新西兰', '奥克兰'],
+  'ZA': ['za', 'south africa', 'johannesburg', '南非', '约翰内斯堡'],
+  'MX': ['mx', 'mexico', '墨西哥'],
+  'AR': ['ar', 'argentina', '阿根廷'],
+  'CL': ['cl', 'chile', 'santiago', '智利', '圣地亚哥'],
+  'IL': ['il', 'israel', 'tel aviv', '以色列', '特拉维夫'],
+  'SA': ['sa', 'saudi', 'riyadh', '沙特', '利雅得'],
+  'QA': ['qa', 'qatar', 'doha', '卡塔尔', '多哈'],
+  'PK': ['pk', 'pakistan', 'karachi', '巴基斯坦', '卡拉奇'],
+  'BD': ['bd', 'bangladesh', 'dhaka', '孟加拉', '达卡'],
+  'KH': ['kh', 'cambodia', 'phnom penh', '柬埔寨', '金边'],
+  'MM': ['mm', 'myanmar', 'yangon', '缅甸', '仰光'],
+  'LA': ['la', 'laos', 'vientiane', '老挝', '万象'],
+  'MN': ['mn', 'mongolia', 'ulaanbaatar', '蒙古', '乌兰巴托'],
+  'KZ': ['kz', 'kazakhstan', 'almaty', '哈萨克斯坦', '阿拉木图'],
+  'UA': ['ua', 'ukraine', 'kyiv', '乌克兰', '基辅'],
+  'RO': ['ro', 'romania', 'bucharest', '罗马尼亚', '布加勒斯特'],
+  'HU': ['hu', 'hungary', 'budapest', '匈牙利', '布达佩斯'],
+  'GR': ['gr', 'greece', 'athens', '希腊', '雅典'],
+  'EG': ['eg', 'egypt', 'cairo', '埃及', '开罗'],
+  'NG': ['ng', 'nigeria', 'lagos', '尼日利亚', '拉各斯'],
+  'KE': ['ke', 'kenya', 'nairobi', '肯尼亚', '内罗毕'],
 };
 
 String? _flagRegionCode(String value) {
@@ -168,7 +263,7 @@ String? _flagRegionCode(String value) {
     0x41 + letters[0] - 0x1F1E6,
     0x41 + letters[1] - 0x1F1E6,
   ]);
-  return _regionCodeKeywords.containsKey(code) ? code : null;
+  return code;
 }
 
 bool _matchesRegionCode(String code, String haystack) {
@@ -195,6 +290,8 @@ String? regionCodeOf({
     final flag = _flagRegionCode(haystack);
     if (flag != null) return flag;
   }
+  final bare = region.trim().toUpperCase();
+  if (RegExp(r'^[A-Z]{2}$').hasMatch(bare)) return bare;
   if (region.trim().isNotEmpty) {
     for (final code in _regionCodeKeywords.keys) {
       if (_matchesRegionCode(code, region)) return code;
@@ -218,6 +315,62 @@ bool scenarioEligible(CatalogNode node, OverseasScenario scenario) {
     return code != null && !aiExcludedRegionCodes.contains(code);
   }
   return code != 'CN';
+}
+
+/// Why nodes were left out of a scene pick, for an honest failure line
+/// instead of a bare "no eligible node".
+class SceneEligibilityBreakdown {
+  const SceneEligibilityBreakdown({
+    required this.total,
+    required this.eligible,
+    required this.excludedRegion,
+    required this.unknownRegion,
+    required this.unusable,
+  });
+
+  final int total;
+  final int eligible;
+  final int excludedRegion;
+  final int unknownRegion;
+  final int unusable;
+
+  String describe() =>
+      '共 $total 个节点：合格 $eligible 个、港澳/大陆排除 $excludedRegion 个、'
+      '地区未知 $unknownRegion 个、不可用 $unusable 个';
+}
+
+SceneEligibilityBreakdown sceneEligibilityBreakdown(
+  List<CatalogNode> nodes,
+  OverseasScenario scenario,
+) {
+  var eligible = 0;
+  var excluded = 0;
+  var unknown = 0;
+  var unusable = 0;
+  for (final node in nodes) {
+    if (!node.usable) {
+      unusable++;
+      continue;
+    }
+    final code = regionCodeOfNode(node);
+    if (code == null) {
+      unknown++;
+      if (!scenario.isAi) eligible++;
+    } else if (scenario.isAi
+        ? aiExcludedRegionCodes.contains(code)
+        : code == 'CN') {
+      excluded++;
+    } else {
+      eligible++;
+    }
+  }
+  return SceneEligibilityBreakdown(
+    total: nodes.length,
+    eligible: eligible,
+    excludedRegion: excluded,
+    unknownRegion: unknown,
+    unusable: unusable,
+  );
 }
 
 int _regionPreference(String? code) {
@@ -244,10 +397,20 @@ List<CatalogNode> rankScenarioNodes(
   OverseasScenario scenario, {
   Set<String> demoted = const {},
 }) {
-  final eligible = [
+  var eligible = [
     for (final node in nodes)
       if (scenarioEligible(node, scenario)) node,
   ];
+  if (eligible.isEmpty && scenario.isAi) {
+    // Region recognition already ran (flag, panel field, name); when it
+    // still cannot place any node, unknown-region nodes become last
+    // resort candidates and the live probe decides, instead of the
+    // whole list being written off as ineligible.
+    eligible = [
+      for (final node in nodes)
+        if (node.usable && regionCodeOfNode(node) == null) node,
+    ];
+  }
   if (eligible.isEmpty) return const [];
   final indexed = eligible.indexed.toList();
   int delayRank(CatalogNode node) {

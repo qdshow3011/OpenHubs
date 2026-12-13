@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'logic.dart';
 import 'scenario.dart';
+import 'scene_memory.dart';
 import 'scene_model.dart';
 import 'scene_verify.dart';
 
@@ -252,4 +253,50 @@ class OverseasScenarioNotifier extends Notifier<OverseasScenario> {
 final overseasScenarioProvider =
     NotifierProvider<OverseasScenarioNotifier, OverseasScenario>(
       OverseasScenarioNotifier.new,
+    );
+
+/// Per-scene remembered nodes, persisted across restarts. A manual
+/// memory is never overwritten by the auto pick; clearing it （恢复自动）
+/// hands the scene back to the auto pick.
+class SceneNodeMemoryNotifier extends Notifier<SceneNodeMemories> {
+  var _loaded = false;
+  var _touched = false;
+  Future<void>? _loading;
+
+  @override
+  SceneNodeMemories build() {
+    _loading = _load();
+    unawaited(_loading);
+    return const SceneNodeMemories();
+  }
+
+  Future<SceneNodeMemories> ensureLoaded() async {
+    await _loading;
+    return state;
+  }
+
+  Future<void> _load() async {
+    if (_loaded) return;
+    _loaded = true;
+    final stored = await Preferences().getSceneNodeMemory();
+    if (!ref.mounted || _touched) return;
+    state = SceneNodeMemories.decode(stored);
+  }
+
+  void remember(OverseasScenario scenario, SceneNodeMemory memory) {
+    _touched = true;
+    state = state.withMemory(scenario, memory);
+    unawaited(Preferences().saveSceneNodeMemory(state.encode()));
+  }
+
+  void clear(OverseasScenario scenario) {
+    _touched = true;
+    state = state.withMemory(scenario, null);
+    unawaited(Preferences().saveSceneNodeMemory(state.encode()));
+  }
+}
+
+final sceneNodeMemoryProvider =
+    NotifierProvider<SceneNodeMemoryNotifier, SceneNodeMemories>(
+      SceneNodeMemoryNotifier.new,
     );

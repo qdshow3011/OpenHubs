@@ -303,10 +303,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sendFromPhonePermissionDenied =>
-      'スマートフォンからリンクを受け取るには、四海通 がローカルネットワークにアクセスするための「付近のデバイス」権限が必要です。アプリの設定でオンにしてください。';
+      'スマートフォンからリンクを受け取るには、BestHubs がローカルネットワークにアクセスするための「付近のデバイス」権限が必要です。アプリの設定でオンにしてください。';
 
   @override
-  String get sendFromPhonePageTitle => '四海通 にリンクを送信';
+  String get sendFromPhonePageTitle => 'BestHubs にリンクを送信';
 
   @override
   String get sendFromPhonePageHint => 'サブスクリプションリンクまたはプロキシ共有リンク';
@@ -321,7 +321,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sendFromPhoneConfirmTitle => 'スマートフォンから届いたリンクをインポートしますか？';
 
   @override
-  String get shareQrcodeTip => '別のデバイスの 四海通 でスキャンすると、このプロファイルをインポートできます。';
+  String get shareQrcodeTip => '別のデバイスの BestHubs でスキャンすると、このプロファイルをインポートできます。';
 
   @override
   String get qrcodeTooLongTip => 'このリンクは長すぎて QR コードにできません。「リンクをコピー」を使ってください。';
@@ -1148,7 +1148,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get disclaimerDesc =>
-      '四海通（以下「本ソフトウェア」）を使用する前に、本声明をよくお読みのうえ十分に理解してください。「同意する」をタップすると、以下の内容を読み理解したことになります。続行しない場合は「終了」をタップしてください。';
+      'BestHubs（以下「本ソフトウェア」）を使用する前に、本声明をよくお読みのうえ十分に理解してください。「同意する」をタップすると、以下の内容を読み理解したことになります。続行しない場合は「終了」をタップしてください。';
 
   @override
   String get disclaimerSoftwareTitle => 'ソフトウェアの性質';
@@ -2070,7 +2070,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get helperCorruptTip =>
-      'Helper サービスが利用できないため、TUN モードを有効にできません。四海通 を再インストールしてください。';
+      'Helper サービスが利用できないため、TUN モードを有効にできません。BestHubs を再インストールしてください。';
 
   @override
   String get tunAuthorizationFailed => 'TUN の権限を取得できなかったため、オフにしました。';
@@ -2080,12 +2080,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows が 四海通Core.exe の実行を拒否しました（エラー $code）。スマート アプリ コントロールや AppLocker などのアプリ制御ポリシーは未署名のプログラムをブロックします。ポリシーで 四海通 を許可するか、ポリシーを無効にしてから再試行してください。';
+    return 'Windows が BestHubsCore.exe の実行を拒否しました（エラー $code）。スマート アプリ コントロールや AppLocker などのアプリ制御ポリシーは未署名のプログラムをブロックします。ポリシーで BestHubs を許可するか、ポリシーを無効にしてから再試行してください。';
   }
 
   @override
   String get coreBlockedBySmartAppControlTip =>
-      'Windows のスマート アプリ コントロールが、署名されていない 四海通Core.exe をブロックしました。Windows セキュリティ → アプリとブラウザーの制御 → スマート アプリ コントロールの設定で「オフ」を選び、四海通 を再起動してください。一度オフにすると、Windows を再インストールしない限り再度オンにはできません。';
+      'Windows のスマート アプリ コントロールが、署名されていない BestHubsCore.exe をブロックしました。Windows セキュリティ → アプリとブラウザーの制御 → スマート アプリ コントロールの設定で「オフ」を選び、BestHubs を再起動してください。一度オフにすると、Windows を再インストールしない限り再度オンにはできません。';
 
   @override
   String get hideFromList => 'リストから隠す';
@@ -2894,7 +2894,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get initFailedTip =>
-      '四海通 の起動中にエラーが発生したため、続行できません。詳細をコピーして問題を報告できます。繰り返し発生する場合は、データを消去すると起動できるようになることがあります。';
+      'BestHubs の起動中にエラーが発生したため、続行できません。詳細をコピーして問題を報告できます。繰り返し発生する場合は、データを消去すると起動できるようになることがあります。';
 
   @override
   String get errorDetails => 'エラーの詳細';
@@ -3468,7 +3468,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mitmEnableTip =>
-      'オンにすると、四海通 は復号するホストに送られるすべての内容（Cookie やパスワードを含む）を読み取れます。書き換えが必要なホストに限ってオンにしてください。';
+      'オンにすると、BestHubs は復号するホストに送られるすべての内容（Cookie やパスワードを含む）を読み取れます。書き換えが必要なホストに限ってオンにしてください。';
 
   @override
   String get generateCertificate => '証明書を生成';
@@ -3478,7 +3478,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get regenerateCertificateTip =>
-      '新しい証明書が現在の証明書を置き換えます。四海通 は可能な場合、現在の証明書をこのデバイスの信頼されたルートから削除します。現在の証明書を信頼している他のデバイスには、新しい証明書をインストールする必要があります。';
+      '新しい証明書が現在の証明書を置き換えます。BestHubs は可能な場合、現在の証明書をこのデバイスの信頼されたルートから削除します。現在の証明書を信頼している他のデバイスには、新しい証明書をインストールする必要があります。';
 
   @override
   String get exportCertificate => '証明書をエクスポート';
@@ -3561,7 +3561,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mitmInstallSystemCaTip =>
-      'root が見つかったため、証明書は Magisk、KernelSU または APatch のモジュール「四海通 MITM CA」としてシステムの信頼できる証明書に追加されます。以後この端末のすべてのアプリが信頼し、秘密鍵を持つ人はこの端末の HTTPS 通信を復号できます。元に戻すには証明書を再生成するか、root マネージャーでモジュールを削除して再起動してください。root が拒否された場合はユーザー証明書としてインストールします。';
+      'root が見つかったため、証明書は Magisk、KernelSU または APatch のモジュール「BestHubs MITM CA」としてシステムの信頼できる証明書に追加されます。以後この端末のすべてのアプリが信頼し、秘密鍵を持つ人はこの端末の HTTPS 通信を復号できます。元に戻すには証明書を再生成するか、root マネージャーでモジュールを削除して再起動してください。root が拒否された場合はユーザー証明書としてインストールします。';
 
   @override
   String get mitmInstallUserCaTip =>
@@ -3587,7 +3587,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String mitmOldSystemCertificateLeftTip(Object name) {
-    return '古い証明書 $name はシステムの信頼された証明書に残っています。root マネージャーで 四海通 に root を許可してから再生成するか、そこで「四海通 MITM CA」モジュールを削除して再起動してください。';
+    return '古い証明書 $name はシステムの信頼された証明書に残っています。root マネージャーで BestHubs に root を許可してから再生成するか、そこで「BestHubs MITM CA」モジュールを削除して再起動してください。';
   }
 
   @override
@@ -3612,14 +3612,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      'この証明書は root モジュール「四海通 MITM CA」によってシステムに追加されています。root マネージャーで 四海通 に root を許可してからもう一度試すか、そこでモジュールを削除して再起動してください。';
+      'この証明書は root モジュール「BestHubs MITM CA」によってシステムに追加されています。root マネージャーで BestHubs に root を許可してからもう一度試すか、そこでモジュールを削除して再起動してください。';
 
   @override
   String get mitmDecryptHost => 'このホストを復号';
 
   @override
   String mitmDecryptHostTip(Object host) {
-    return '$host をホスト名リストに追加しますか？四海通 は Cookie やパスワードを含め、このホストに送られる内容を読み取れるようになります。';
+    return '$host をホスト名リストに追加しますか？BestHubs は Cookie やパスワードを含め、このホストに送られる内容を読み取れるようになります。';
   }
 
   @override
@@ -3764,22 +3764,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mitmSkipFinalRule => 'モジュールのルールは先頭に入るため、最終ルールは以降のすべてのルールを隠してしまいます';
 
   @override
-  String get mitmSkipDeviceRule => 'このルールには 四海通 が読み取れないデバイスやネットワークの情報が必要です';
+  String get mitmSkipDeviceRule =>
+      'このルールには BestHubs が読み取れないデバイスやネットワークの情報が必要です';
 
   @override
   String get mitmSkipRequirement => 'この行の使用条件をこのデバイスは満たしていません';
 
   @override
-  String get mitmSkipManagedCa => 'CA 証明書は 四海通 が管理しており、モジュールからは変更できません';
+  String get mitmSkipManagedCa => 'CA 証明書は BestHubs が管理しており、モジュールからは変更できません';
 
   @override
   String get mitmSkipProxies => 'モジュールはプロキシやプロキシグループを変更できません';
 
   @override
-  String get mitmSkipAppOnly => '元のアプリ固有の機能で、四海通 には対応するものがありません';
+  String get mitmSkipAppOnly => '元のアプリ固有の機能で、BestHubs には対応するものがありません';
 
   @override
-  String get mitmSkipReflect => '四海通 はパケットを送信元へ折り返せません';
+  String get mitmSkipReflect => 'BestHubs はパケットを送信元へ折り返せません';
 
   @override
   String get mitmSkipConditional => '条件付きの書き換えには対応していません';
@@ -3931,7 +3932,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateNotVerified => 'ダウンロードした更新を検証できませんでした。';
 
   @override
-  String get updateRestartTip => '更新をインストールするため 四海通 を終了し、完了後に再び起動します。';
+  String get updateRestartTip => '更新をインストールするため BestHubs を終了し、完了後に再び起動します。';
 
   @override
   String get updateDownloadFailed => '更新をダウンロードできませんでした。';
@@ -5805,8 +5806,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ruleTestHint => 'ドメインを入力（例：example.com）';
 
   @override
-  String get ruleTestNoMatch =>
-      '追加ルールに一致しません。プロファイルのルールで判定されます。';
+  String get ruleTestNoMatch => '追加ルールに一致しません。プロファイルのルールで判定されます。';
 
   @override
   String get startupNoPlan => '有効なプランがまだありません。プランを選んで続行してください。';
@@ -5815,8 +5815,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get startupExpired => 'プランの期限が切れました。更新して続行してください。';
 
   @override
-  String get startupExhausted =>
-      'トラフィックを使い切りました。更新して続行してください。';
+  String get startupExhausted => 'トラフィックを使い切りました。更新して続行してください。';
 
   @override
   String get overallUsageDesc => 'VPNとAIを合わせて表示：推移と割合。';
@@ -5862,8 +5861,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiChatTemporary => '一時チャット';
 
   @override
-  String get aiChatTemporaryDesc =>
-      'このチャットは履歴に保存されず、メモリも使用しません。';
+  String get aiChatTemporaryDesc => 'このチャットは履歴に保存されず、メモリも使用しません。';
 
   @override
   String get aiToolWebSearch => 'ウェブ検索';
@@ -5930,30 +5928,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiAssistantDeleteConfirm => 'このアシスタントを削除しますか？';
 
   @override
-  String get aiToolWebSearchDesc =>
-      '回答前にウェブを検索し、出典を引用します。AI枠から1回ごとに課金されます。';
+  String get aiToolWebSearchDesc => '回答前にウェブを検索し、出典を引用します。AI枠から1回ごとに課金されます。';
 
   @override
   String get aiToolImageUnderstanding => '画像理解';
 
   @override
-  String get aiToolImageUnderstandingDesc =>
-      '入力欄に画像を添付すると、視覚モデルが画像について回答します。';
+  String get aiToolImageUnderstandingDesc => '入力欄に画像を添付すると、視覚モデルが画像について回答します。';
 
   @override
   String get aiToolFileParse => 'ファイル解析';
 
   @override
-  String get aiToolFileParseDesc =>
-      '入力欄にテキストファイルを添付すると、内容がメッセージと一緒に送信されます。';
+  String get aiToolFileParseDesc => '入力欄にテキストファイルを添付すると、内容がメッセージと一緒に送信されます。';
 
   @override
-  String get aiToolImageGenDesc =>
-      '説明を入力すると画像を生成します。AI枠から1枚ごとに課金されます。';
+  String get aiToolImageGenDesc => '説明を入力すると画像を生成します。AI枠から1枚ごとに課金されます。';
 
   @override
-  String get aiToolVoiceDesc =>
-      '音声入力と読み上げ（デバイスの音声機能）。';
+  String get aiToolVoiceDesc => '音声入力と読み上げ（デバイスの音声機能）。';
 
   @override
   String get aiToolPerUse => '1回あたり約';
@@ -5965,15 +5958,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiMemoryEnabled => 'チャット間メモリ';
 
   @override
-  String get aiMemoryDesc =>
-      'オンにするとメモリ項目が毎回のチャットでモデルに提供されます。一時チャットでは使用しません。';
+  String get aiMemoryDesc => 'オンにするとメモリ項目が毎回のチャットでモデルに提供されます。一時チャットでは使用しません。';
 
   @override
   String get aiMemoryAdd => 'メモリを追加';
 
   @override
-  String get aiMemoryHint =>
-      '例：青島在住、簡潔な回答を好む';
+  String get aiMemoryHint => '例：青島在住、簡潔な回答を好む';
 
   @override
   String get aiMemoryEmpty => 'メモリ項目はまだありません';
@@ -5988,15 +5979,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiDataExport => '履歴をエクスポート';
 
   @override
-  String get aiDataExportDesc =>
-      'すべてのチャットをJSONとしてクリップボードにコピーし、バックアップできます。';
+  String get aiDataExportDesc => 'すべてのチャットをJSONとしてクリップボードにコピーし、バックアップできます。';
 
   @override
   String get aiDataImport => '履歴をインポート';
 
   @override
-  String get aiDataImportDesc =>
-      '以前エクスポートしたJSONを貼り付けて、ローカル履歴に統合します。';
+  String get aiDataImportDesc => '以前エクスポートしたJSONを貼り付けて、ローカル履歴に統合します。';
 
   @override
   String get aiDataImportHint => 'エクスポートしたJSONを貼り付け';
@@ -6011,8 +6000,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiDataClear => '履歴をすべて消去';
 
   @override
-  String get aiDataClearConfirm =>
-      'チャット履歴をすべて消去しますか？元に戻せません。';
+  String get aiDataClearConfirm => 'チャット履歴をすべて消去しますか？元に戻せません。';
 
   @override
   String get aiDataTokenStats => 'トークン使用量';
@@ -6045,8 +6033,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiAppearanceCodeLight => 'ライトコード';
 
   @override
-  String get aiAppearanceLanguageDesc =>
-      '言語はシステム設定で切り替え、アプリ全体に適用されます。';
+  String get aiAppearanceLanguageDesc => '言語はシステム設定で切り替え、アプリ全体に適用されます。';
 
   @override
   String get aiChatImageGenerating => '画像を生成中…';

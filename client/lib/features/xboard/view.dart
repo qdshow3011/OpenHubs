@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:shtong/common/common.dart';
+import 'package:shtong/enum/enum.dart';
+import 'package:shtong/providers/providers.dart';
 import 'package:shtong/features/form/form.dart';
 import 'package:shtong/l10n/l10n.dart';
 import 'package:shtong/state.dart';
@@ -10,7 +12,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:shtong/features/quick_connect/help_view.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
+import 'package:shtong/views/about.dart';
 
 import 'ai_view.dart';
 import 'balance_view.dart';
@@ -342,6 +346,32 @@ class _XboardAccountView extends ConsumerWidget {
               title: Text(appLocalizations.xboardInvite),
               widget: const XboardInviteView(),
             ),
+            ListItem.open(
+              leading: const GlyphIcon(AppGlyphs.addCircle),
+              title: const Text('余额充值'),
+              subtitle: Text(
+                state.balanceCents == null
+                    ? '充值到账后 VPN 与 AI 全部开通'
+                    : '当前余额 ${formatCents(state.balanceCents!)}',
+              ),
+              widget: const XboardBalanceView(),
+            ),
+            ListItem.open(
+              leading: const GlyphIcon(AppGlyphs.info),
+              title: Text(appLocalizations.announcements),
+              widget: const HelpView(),
+            ),
+            ListItem.open(
+              leading: const GlyphIcon(AppGlyphs.info),
+              title: const Text('帮助'),
+              subtitle: const Text('使用手册、公告与诊断'),
+              widget: const HelpView(),
+            ),
+            ListItem.open(
+              leading: const GlyphIcon(AppGlyphs.info),
+              title: Text(appLocalizations.about),
+              widget: const AboutView(),
+            ),
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.cloudDownload),
               title: Text(appLocalizations.xboardImportSubscription),
@@ -523,6 +553,7 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
       switch (_mode) {
         case _XboardAuthMode.login:
           await notifier.login(email, password);
+          _goHome();
         case _XboardAuthMode.register:
           if (password.length < 8) {
             throw XboardException(appLocalizations.xboardPasswordTooShort);
@@ -530,11 +561,15 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
           if (_confirmPasswordController.text != password) {
             throw XboardException(appLocalizations.xboardPasswordMismatch);
           }
-          await notifier.register(
+          final inviteDropped = await notifier.register(
             email,
             password,
             inviteCode: _inviteController.text.trim(),
           );
+          if (inviteDropped && mounted) {
+            dialogs.showBanner('邀请码无效，已按无邀请完成注册');
+          }
+          _goHome();
         case _XboardAuthMode.forget:
           await notifier.forgetPassword(
             email,
@@ -558,6 +593,15 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// Login/register success lands on the home tab (section 16), even
+  /// with zero balance or an expired trial; home shows the status.
+  void _goHome() {
+    if (!mounted) return;
+    ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) navigator.popUntil((route) => route.isFirst);
   }
 
   void _sendCode() {

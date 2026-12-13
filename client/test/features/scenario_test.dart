@@ -73,12 +73,22 @@ void main() {
       );
     });
 
-    test('no eligible node returns null instead of a blocked exit', () {
+    test('blocked exits never win; unknown region is last resort', () {
+      // Hong Kong / Macao stay excluded for AI; when nothing known is
+      // eligible the unknown-region node becomes a probe candidate
+      // instead of the whole list being written off.
       expect(
         selectScenarioNode([
           _node('香港 01'),
           _node('澳门 01'),
           _node('Mystery 01'),
+        ], OverseasScenario.ai)?.name,
+        'Mystery 01',
+      );
+      expect(
+        selectScenarioNode([
+          _node('香港 01'),
+          _node('澳门 01'),
         ], OverseasScenario.ai),
         isNull,
       );

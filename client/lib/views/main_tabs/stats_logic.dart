@@ -71,10 +71,9 @@ StartupGateKind startupGateOf({
 }) {
   if (!initialized) return StartupGateKind.none;
   if (!authed) return StartupGateKind.login;
-  if (syncFailed || !hasSubscriptionData) return StartupGateKind.none;
-  if (!hasPlan) return StartupGateKind.shopNoPlan;
-  if (expired) return StartupGateKind.shopExpired;
-  if (trafficExhausted) return StartupGateKind.shopExhausted;
+  // Logged in always lands on home (section 16): no plan, zero balance
+  // or an expired trial is shown on home with a recharge entry, never
+  // an intercepting shop window.
   return StartupGateKind.none;
 }
 

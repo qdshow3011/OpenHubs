@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'ai_chat_store.dart';
 import 'ai_common.dart';
+import 'balance_view.dart';
 import 'models.dart';
 import 'state.dart';
 
@@ -107,7 +108,6 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
     final query = _searchController.text.trim();
-    final groups = aiFeaturedGroupsOf(_overview);
     return ListView(
       padding: context.listInsets.page().copyWith(
         top: context.sectionsTopPadding,
@@ -163,17 +163,20 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
               ),
             ],
           ),
-          if (query.isEmpty)
-            for (final group in groups)
+          if (query.isEmpty) ...[
+            for (final (title, rows) in [
+              ('闭源精选', aiTrialBoardOf(_overview).closed),
+              ('开源精选', aiTrialBoardOf(_overview).open),
+            ])
               generateSection(
-                title: group.company.isEmpty ? group.provider : group.company,
+                title: title,
                 items: [
-                  if (group.models.isEmpty)
+                  if (rows.isEmpty)
                     DecorationListItem(title: Text(l10n.aiModelFeaturedEmpty)),
-                  for (final model in group.models) _modelCard(context, model),
+                  for (final row in rows) _trialCard(context, row),
                 ],
-              )
-          else
+              ),
+          ] else
             generateSection(
               title: l10n.aiAllModels,
               items: [
@@ -217,6 +220,54 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
           ? () => widget.onGoChat(model.id)
           : () => unawaited(_showModelDetail(model)),
     );
+  }
+
+  Widget _trialCard(BuildContext context, AiTrialRow row) {
+    final model = row.model;
+    final price = [
+      if (model.promptPriceCnyPer1m != null)
+        '输入 ¥${model.promptPriceCnyPer1m!.toStringAsFixed(2)}/百万',
+      if (model.completionPriceCnyPer1m != null)
+        '输出 ¥${model.completionPriceCnyPer1m!.toStringAsFixed(2)}/百万',
+    ].join(' · ');
+    return DecorationListItem(
+      leading: GlyphIcon(
+        _defaultModelId == model.id ? AppGlyphs.checkCircle : AppGlyphs.sparkle,
+      ),
+      title: Text(model.name),
+      subtitle: Text(
+        [
+          if (row.vendor.isNotEmpty) row.vendor,
+          if (row.index != null)
+            '智能指数 ${row.index! == row.index!.roundToDouble() ? row.index!.toInt() : row.index}',
+          if (model.tagline.isNotEmpty) model.tagline,
+          if (price.isNotEmpty) price,
+        ].join(' · '),
+      ),
+      trailing: widget.section == AiModelsSection.trial
+          ? TonalButton(
+              size: TonalButtonSize.bar,
+              glyph: AppGlyphs.info,
+              label: context.appLocalizations.aiParamTable,
+              onPressed: () => unawaited(_showModelDetail(model)),
+            )
+          : Text(context.appLocalizations.aiGoChat),
+      onPressed: () => _pickTrialModel(context, model),
+    );
+  }
+
+  void _pickTrialModel(BuildContext context, XboardAiModel model) {
+    final balance = ref.read(xboardProvider).balanceCents;
+    if (balance != null && balance <= 0) {
+      dialogs.showBanner('余额为零，充值后可试用模型');
+      unawaited(BaseNavigator.push(context, const XboardBalanceView()));
+      return;
+    }
+    if (widget.section == AiModelsSection.trial) {
+      widget.onGoChat(model.id);
+    } else {
+      unawaited(_showModelDetail(model));
+    }
   }
 
   Widget _defaultParamsSection(BuildContext context) {

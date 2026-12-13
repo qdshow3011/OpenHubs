@@ -79,12 +79,10 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
   }
 
   String _scenarioLabel(OverseasScenario scenario) {
-    return switch (scenario) {
+    return switch (scenario.canonical) {
       OverseasScenario.general => context.appLocalizations.sceneGeneral,
-      OverseasScenario.streaming => context.appLocalizations.sceneStreaming,
-      OverseasScenario.social => context.appLocalizations.sceneSocial,
       OverseasScenario.work => context.appLocalizations.sceneWork,
-      OverseasScenario.ai => context.appLocalizations.overseasScenarioAi,
+      _ => context.appLocalizations.overseasScenarioAi,
     };
   }
 
@@ -190,11 +188,11 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final item in OverseasScenario.values)
+              for (final item in sceneChoices)
                 _SceneChip(
                   label: _scenarioLabel(item),
-                  selected: item == scenario,
-                  enabled: !guided && !verifying,
+                  selected: item == scenario.canonical,
+                  enabled: !guided,
                   onTap: () => _pick(item),
                 ),
             ],
@@ -207,18 +205,67 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
                 _SceneChip(
                   label: _aiAppLabel(item),
                   selected: item == app,
-                  enabled: !guided && !verifying,
+                  enabled: !guided,
                   onTap: () => _pick(OverseasScenario.ai, app: item),
                 ),
             ],
           );
-          final result = _resultRow(
-            context,
-            reason: reason,
-            pick: pick,
-            nodeName: nodeName,
-            modelName: scenario.isAi ? modelName : null,
-            verifiedAt: verifiedAt,
+          final memory = ref.watch(sceneNodeMemoryProvider).of(scenario);
+          final result = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 4,
+            children: [
+              _resultRow(
+                context,
+                reason: reason,
+                pick: pick,
+                nodeName: nodeName,
+                modelName: scenario.isAi ? modelName : null,
+                verifiedAt: verifiedAt,
+              ),
+              if (memory?.manual == true)
+                Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '已手动指定：${memory!.nodeName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: DashboardText.label(context),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: guided
+                          ? null
+                          : () => unawaited(
+                              ref
+                                  .read(scenePickProvider.notifier)
+                                  .restoreAuto(scenario),
+                            ),
+                      child: const Text('恢复自动'),
+                    ),
+                  ],
+                ),
+              if (pick.pendingManualNode != null)
+                Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '仍要使用 ${pick.pendingManualNode} 吗？',
+                        style: DashboardText.label(context),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => unawaited(
+                        ref.read(scenePickProvider.notifier).confirmManual(),
+                      ),
+                      child: const Text('仍要使用'),
+                    ),
+                  ],
+                ),
+            ],
           );
           final isAi = scenario == OverseasScenario.ai;
           return Column(
@@ -322,7 +369,12 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
             _scenarioLabel(pick.scenario ?? OverseasScenario.general),
             pick.triedNodes.join('、'),
           ),
-          _ => l10n.overseasScenarioNoEligible,
+          ScenePickFailure.manualFailed =>
+            pick.detail ?? l10n.overseasScenarioNoEligible,
+          _ =>
+            pick.detail == null
+                ? l10n.overseasScenarioNoEligible
+                : '${l10n.overseasScenarioNoEligible}\n${pick.detail}',
         },
         colorScheme.error,
       ),
@@ -355,7 +407,7 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
             Expanded(
               child: Text(
                 text,
-                maxLines: 2,
+                maxLines: 4,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyle.footnote.of(context).copyWith(color: color),
               ),
@@ -399,10 +451,11 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
           ),
         ),
       ),
-      NodeEmptyReason.none => (
-        l10n.scenePickAction,
-        verifying ? null : () => _pick(scenario),
+      NodeEmptyReason.none when verifying => (
+        '取消优选',
+        () => ref.read(scenePickProvider.notifier).cancel(),
       ),
+      NodeEmptyReason.none => (l10n.scenePickAction, () => _pick(scenario)),
     };
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
