@@ -5727,333 +5727,333 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scenePickNoNode => 'No node available';
 
   @override
-  String get navHome => 'Home';
+  String get navHome => 'ホーム';
 
   @override
-  String get navConfig => 'Config';
+  String get navConfig => '設定';
 
   @override
-  String get navMine => 'Me';
+  String get navMine => 'マイ';
 
   @override
-  String get homeRouteScene => 'Scene';
+  String get homeRouteScene => 'シーン';
 
   @override
-  String get homeRouteConfig => 'Rules';
+  String get homeRouteConfig => 'ルール';
 
   @override
-  String get homeRouteProxy => 'Proxy';
+  String get homeRouteProxy => 'プロキシ';
 
   @override
-  String get homeConnectivityTest => 'Connectivity test';
+  String get homeConnectivityTest => '接続テスト';
 
   @override
-  String get homeNotConnected => 'Not connected';
+  String get homeNotConnected => '未接続';
 
   @override
-  String get homeConnected => 'Connected';
+  String get homeConnected => '接続済み';
 
   @override
-  String get homeNoNodes => 'No nodes yet. Sync your subscription first.';
+  String get homeNoNodes => 'ノードがまだありません。まずサブスクリプションを同期してください。';
 
   @override
-  String get configSubscription => 'Subscription & config';
+  String get configSubscription => 'サブスクリプションと設定';
 
   @override
-  String get configRulesRouting => 'Rules & routing';
+  String get configRulesRouting => 'ルールとルーティング';
 
   @override
-  String get configVpnTraffic => 'VPN traffic';
+  String get configVpnTraffic => 'VPNトラフィック';
 
   @override
-  String get configTokenTraffic => 'Token usage';
+  String get configTokenTraffic => 'トークン使用量';
 
   @override
-  String get configAiModel => 'AI model setup';
+  String get configAiModel => 'AIモデル設定';
 
   @override
-  String get mineOverallUsage => 'Overall usage';
+  String get mineOverallUsage => '全体の使用量';
 
   @override
-  String get usageMoreQuery => 'More queries';
+  String get usageMoreQuery => 'さらに照会';
 
   @override
-  String get usageLast5Days => 'Last 5 days';
+  String get usageLast5Days => '最近5日間';
 
   @override
-  String get usageRange30 => 'Last 30 days';
+  String get usageRange30 => '最近30日間';
 
   @override
-  String get usageRangeCustom => 'Custom range';
+  String get usageRangeCustom => 'カスタム範囲';
 
   @override
-  String get usageExportCsv => 'Export CSV (copy)';
+  String get usageExportCsv => 'CSVをエクスポート（コピー）';
 
   @override
-  String get subscriptionRenew => 'Renew / buy';
+  String get subscriptionRenew => '更新 / 購入';
 
   @override
-  String get subscriptionExhausted => 'VPN traffic exhausted';
+  String get subscriptionExhausted => 'VPNトラフィックを使い切りました';
 
   @override
-  String get tokenExhausted => 'Token quota exhausted';
+  String get tokenExhausted => 'トークン枠を使い切りました';
 
   @override
-  String get ruleTest => 'Test a rule';
+  String get ruleTest => 'ルールをテスト';
 
   @override
-  String get ruleTestHint => 'Enter a domain, e.g. example.com';
+  String get ruleTestHint => 'ドメインを入力（例：example.com）';
 
   @override
   String get ruleTestNoMatch =>
-      'No added rule matches; the profile rules decide.';
+      '追加ルールに一致しません。プロファイルのルールで判定されます。';
 
   @override
-  String get startupNoPlan => 'No active plan yet. Pick a plan to continue.';
+  String get startupNoPlan => '有効なプランがまだありません。プランを選んで続行してください。';
 
   @override
-  String get startupExpired => 'Your plan has expired. Renew to continue.';
+  String get startupExpired => 'プランの期限が切れました。更新して続行してください。';
 
   @override
   String get startupExhausted =>
-      'Your traffic is exhausted. Renew to continue.';
+      'トラフィックを使い切りました。更新して続行してください。';
 
   @override
-  String get overallUsageDesc => 'VPN and AI usage together: trend and share.';
+  String get overallUsageDesc => 'VPNとAIを合わせて表示：推移と割合。';
 
   @override
-  String get configCurrentSubscription => 'Current subscription';
+  String get configCurrentSubscription => '現在のサブスクリプション';
 
   @override
-  String get configUpdateSubscription => 'Update subscription';
+  String get configUpdateSubscription => 'サブスクリプションを更新';
 
   @override
-  String get aiModelSetupMethods => 'Setup for other apps (tap to copy)';
+  String get aiModelSetupMethods => '他のアプリ向け設定（タップでコピー）';
 
   @override
-  String get aiDrawerHistory => 'Chat history';
+  String get aiDrawerHistory => 'チャット履歴';
 
   @override
-  String get aiChatSearchSessions => 'Search chats';
+  String get aiChatSearchSessions => 'チャットを検索';
 
   @override
-  String get aiChatStop => 'Stop';
+  String get aiChatStop => '停止';
 
   @override
-  String get aiChatEditResend => 'Edit & resend';
+  String get aiChatEditResend => '編集して再送信';
 
   @override
-  String get aiChatAttach => 'Attach';
+  String get aiChatAttach => '添付';
 
   @override
-  String get aiChatFileAttached => 'File attached';
+  String get aiChatFileAttached => 'ファイルを添付しました';
 
   @override
-  String get aiChatVoice => 'Voice input';
+  String get aiChatVoice => '音声入力';
 
   @override
   String get aiChatVoiceUnsupported =>
-      'Voice input is not available on this device; use keyboard dictation or type.';
+      'このデバイスでは音声入力を利用できません。キーボードの音声入力か手入力をご利用ください。';
 
   @override
-  String get aiChatReadAloud => 'Read aloud';
+  String get aiChatReadAloud => '読み上げ';
 
   @override
-  String get aiChatTemporary => 'Temporary chat';
+  String get aiChatTemporary => '一時チャット';
 
   @override
   String get aiChatTemporaryDesc =>
-      'This chat is not saved to history and does not use memory.';
+      'このチャットは履歴に保存されず、メモリも使用しません。';
 
   @override
-  String get aiToolWebSearch => 'Web search';
+  String get aiToolWebSearch => 'ウェブ検索';
 
   @override
-  String get aiToolImageGen => 'Image generation';
+  String get aiToolImageGen => '画像生成';
 
   @override
-  String get aiToolProcess => 'Tool activity';
+  String get aiToolProcess => 'ツール実行';
 
   @override
-  String get aiSetModelTrial => 'Model trial';
+  String get aiSetModelTrial => 'モデル試用';
 
   @override
   String get aiSetModelTrialDesc =>
-      'Tap a model to auto-configure the chat with its parameters; context is kept.';
+      'モデルをタップするとパラメータを引き継いでチャットを自動設定します。文脈は保持されます。';
 
   @override
-  String get aiSetAssistants => 'Assistants';
+  String get aiSetAssistants => 'アシスタント';
 
   @override
-  String get aiSetTools => 'Tools';
+  String get aiSetTools => 'ツール';
 
   @override
-  String get aiSetMemory => 'Memory';
+  String get aiSetMemory => 'メモリ';
 
   @override
-  String get aiSetData => 'Data';
+  String get aiSetData => 'データ';
 
   @override
-  String get aiSetAccess => 'Access';
+  String get aiSetAccess => 'アクセス';
 
   @override
-  String get aiSetAppearance => 'Appearance';
+  String get aiSetAppearance => '外観';
 
   @override
-  String get aiCustomInstruction => 'Custom instructions';
+  String get aiCustomInstruction => 'カスタム指示';
 
   @override
-  String get aiCustomInstructionHint => 'e.g. Be concise, conclusion first';
+  String get aiCustomInstructionHint => '例：簡潔に、結論を先に';
 
   @override
-  String get aiAssistantNew => 'New assistant';
+  String get aiAssistantNew => '新規アシスタント';
 
   @override
-  String get aiAssistantName => 'Assistant name';
+  String get aiAssistantName => 'アシスタント名';
 
   @override
-  String get aiAssistantDesc => 'One-line description';
+  String get aiAssistantDesc => '一言説明';
 
   @override
-  String get aiAssistantPrompt => 'System prompt';
+  String get aiAssistantPrompt => 'システムプロンプト';
 
   @override
-  String get aiAssistantUse => 'Use this assistant';
+  String get aiAssistantUse => 'このアシスタントを使う';
 
   @override
-  String get aiAssistantCurrent => 'Current assistant';
+  String get aiAssistantCurrent => '現在のアシスタント';
 
   @override
-  String get aiAssistantNone => 'No assistant';
+  String get aiAssistantNone => 'アシスタントなし';
 
   @override
-  String get aiAssistantDeleteConfirm => 'Delete this assistant?';
+  String get aiAssistantDeleteConfirm => 'このアシスタントを削除しますか？';
 
   @override
   String get aiToolWebSearchDesc =>
-      'Searches the web before answering, billed per use from AI quota.';
+      '回答前にウェブを検索し、出典を引用します。AI枠から1回ごとに課金されます。';
 
   @override
-  String get aiToolImageUnderstanding => 'Image understanding';
+  String get aiToolImageUnderstanding => '画像理解';
 
   @override
   String get aiToolImageUnderstandingDesc =>
-      'Attach an image in the composer; vision models answer about it.';
+      '入力欄に画像を添付すると、視覚モデルが画像について回答します。';
 
   @override
-  String get aiToolFileParse => 'File parsing';
+  String get aiToolFileParse => 'ファイル解析';
 
   @override
   String get aiToolFileParseDesc =>
-      'Attach a text file in the composer; its content is sent with the message.';
+      '入力欄にテキストファイルを添付すると、内容がメッセージと一緒に送信されます。';
 
   @override
   String get aiToolImageGenDesc =>
-      'Describe an image to generate it, billed per image from AI quota.';
+      '説明を入力すると画像を生成します。AI枠から1枚ごとに課金されます。';
 
   @override
   String get aiToolVoiceDesc =>
-      'Voice input and read-aloud via device speech services.';
+      '音声入力と読み上げ（デバイスの音声機能）。';
 
   @override
-  String get aiToolPerUse => 'About per use';
+  String get aiToolPerUse => '1回あたり約';
 
   @override
-  String get aiToolPerImage => 'About per image';
+  String get aiToolPerImage => '1枚あたり約';
 
   @override
-  String get aiMemoryEnabled => 'Cross-chat memory';
+  String get aiMemoryEnabled => 'チャット間メモリ';
 
   @override
   String get aiMemoryDesc =>
-      'When on, memory entries are provided to the model each chat; temporary chats skip them.';
+      'オンにするとメモリ項目が毎回のチャットでモデルに提供されます。一時チャットでは使用しません。';
 
   @override
-  String get aiMemoryAdd => 'Add memory';
+  String get aiMemoryAdd => 'メモリを追加';
 
   @override
   String get aiMemoryHint =>
-      'e.g. I live in Qingdao and prefer concise answers';
+      '例：青島在住、簡潔な回答を好む';
 
   @override
-  String get aiMemoryEmpty => 'No memory entries yet';
+  String get aiMemoryEmpty => 'メモリ項目はまだありません';
 
   @override
-  String get aiMemoryClear => 'Clear all memory';
+  String get aiMemoryClear => 'メモリをすべて消去';
 
   @override
-  String get aiMemoryClearConfirm => 'Clear all memory entries?';
+  String get aiMemoryClearConfirm => 'メモリ項目をすべて消去しますか？';
 
   @override
-  String get aiDataExport => 'Export history';
+  String get aiDataExport => '履歴をエクスポート';
 
   @override
   String get aiDataExportDesc =>
-      'Copy all chats as JSON to the clipboard for backup.';
+      'すべてのチャットをJSONとしてクリップボードにコピーし、バックアップできます。';
 
   @override
-  String get aiDataImport => 'Import history';
+  String get aiDataImport => '履歴をインポート';
 
   @override
   String get aiDataImportDesc =>
-      'Paste a previously exported JSON to merge into local history.';
+      '以前エクスポートしたJSONを貼り付けて、ローカル履歴に統合します。';
 
   @override
-  String get aiDataImportHint => 'Paste exported JSON';
+  String get aiDataImportHint => 'エクスポートしたJSONを貼り付け';
 
   @override
-  String get aiDataImported => 'Chats imported';
+  String get aiDataImported => 'チャットをインポートしました';
 
   @override
-  String get aiDataImportFailed => 'Import failed: not a valid history JSON.';
+  String get aiDataImportFailed => 'インポート失敗：有効な履歴JSONではありません。';
 
   @override
-  String get aiDataClear => 'Clear all history';
+  String get aiDataClear => '履歴をすべて消去';
 
   @override
   String get aiDataClearConfirm =>
-      'Clear all chat history? This cannot be undone.';
+      'チャット履歴をすべて消去しますか？元に戻せません。';
 
   @override
-  String get aiDataTokenStats => 'Token usage';
+  String get aiDataTokenStats => 'トークン使用量';
 
   @override
-  String get aiAppearanceTheme => 'Theme';
+  String get aiAppearanceTheme => 'テーマ';
 
   @override
-  String get aiAppearanceFontSize => 'Font size';
+  String get aiAppearanceFontSize => '文字サイズ';
 
   @override
-  String get aiAppearanceDensity => 'Message density';
+  String get aiAppearanceDensity => 'メッセージ密度';
 
   @override
-  String get aiAppearanceDensityCompact => 'Compact';
+  String get aiAppearanceDensityCompact => 'コンパクト';
 
   @override
-  String get aiAppearanceDensityComfortable => 'Comfortable';
+  String get aiAppearanceDensityComfortable => 'ゆったり';
 
   @override
-  String get aiAppearanceCodeTheme => 'Code theme';
+  String get aiAppearanceCodeTheme => 'コードテーマ';
 
   @override
-  String get aiAppearanceCodeAuto => 'Follow theme';
+  String get aiAppearanceCodeAuto => 'テーマに従う';
 
   @override
-  String get aiAppearanceCodeDark => 'Dark code';
+  String get aiAppearanceCodeDark => 'ダークコード';
 
   @override
-  String get aiAppearanceCodeLight => 'Light code';
+  String get aiAppearanceCodeLight => 'ライトコード';
 
   @override
   String get aiAppearanceLanguageDesc =>
-      'Language is switched in system settings and applies app-wide.';
+      '言語はシステム設定で切り替え、アプリ全体に適用されます。';
 
   @override
-  String get aiChatImageGenerating => 'Generating image…';
+  String get aiChatImageGenerating => '画像を生成中…';
 
   @override
-  String get aiChatWebSearching => 'Searching the web…';
+  String get aiChatWebSearching => 'ウェブを検索中…';
 
   @override
-  String get aiSaved => 'Saved';
+  String get aiSaved => '保存しました';
 }

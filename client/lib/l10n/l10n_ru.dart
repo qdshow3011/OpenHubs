@@ -5947,333 +5947,336 @@ class AppLocalizationsRu extends AppLocalizations {
   String get scenePickNoNode => 'No node available';
 
   @override
-  String get navHome => 'Home';
+  String get navHome => 'Главная';
 
   @override
-  String get navConfig => 'Config';
+  String get navConfig => 'Конфигурация';
 
   @override
-  String get navMine => 'Me';
+  String get navMine => 'Я';
 
   @override
-  String get homeRouteScene => 'Scene';
+  String get homeRouteScene => 'Сценарий';
 
   @override
-  String get homeRouteConfig => 'Rules';
+  String get homeRouteConfig => 'Правила';
 
   @override
-  String get homeRouteProxy => 'Proxy';
+  String get homeRouteProxy => 'Прокси';
 
   @override
-  String get homeConnectivityTest => 'Connectivity test';
+  String get homeConnectivityTest => 'Проверка подключения';
 
   @override
-  String get homeNotConnected => 'Not connected';
+  String get homeNotConnected => 'Не подключено';
 
   @override
-  String get homeConnected => 'Connected';
+  String get homeConnected => 'Подключено';
 
   @override
-  String get homeNoNodes => 'No nodes yet. Sync your subscription first.';
+  String get homeNoNodes => 'Узлов пока нет. Сначала синхронизируйте подписку.';
 
   @override
-  String get configSubscription => 'Subscription & config';
+  String get configSubscription => 'Подписка и конфигурация';
 
   @override
-  String get configRulesRouting => 'Rules & routing';
+  String get configRulesRouting => 'Правила и маршрутизация';
 
   @override
-  String get configVpnTraffic => 'VPN traffic';
+  String get configVpnTraffic => 'Трафик VPN';
 
   @override
-  String get configTokenTraffic => 'Token usage';
+  String get configTokenTraffic => 'Использование токенов';
 
   @override
-  String get configAiModel => 'AI model setup';
+  String get configAiModel => 'Настройка модели ИИ';
 
   @override
-  String get mineOverallUsage => 'Overall usage';
+  String get mineOverallUsage => 'Общее использование';
 
   @override
-  String get usageMoreQuery => 'More queries';
+  String get usageMoreQuery => 'Ещё запросы';
 
   @override
-  String get usageLast5Days => 'Last 5 days';
+  String get usageLast5Days => 'Последние 5 дней';
 
   @override
-  String get usageRange30 => 'Last 30 days';
+  String get usageRange30 => 'Последние 30 дней';
 
   @override
-  String get usageRangeCustom => 'Custom range';
+  String get usageRangeCustom => 'Свой диапазон';
 
   @override
-  String get usageExportCsv => 'Export CSV (copy)';
+  String get usageExportCsv => 'Экспорт CSV (копия)';
 
   @override
-  String get subscriptionRenew => 'Renew / buy';
+  String get subscriptionRenew => 'Продлить / купить';
 
   @override
-  String get subscriptionExhausted => 'VPN traffic exhausted';
+  String get subscriptionExhausted => 'Трафик VPN исчерпан';
 
   @override
-  String get tokenExhausted => 'Token quota exhausted';
+  String get tokenExhausted => 'Квота токенов исчерпана';
 
   @override
-  String get ruleTest => 'Test a rule';
+  String get ruleTest => 'Проверить правило';
 
   @override
-  String get ruleTestHint => 'Enter a domain, e.g. example.com';
+  String get ruleTestHint => 'Введите домен, напр. example.com';
 
   @override
   String get ruleTestNoMatch =>
-      'No added rule matches; the profile rules decide.';
+      'Добавленные правила не совпали; решают правила профиля.';
 
   @override
-  String get startupNoPlan => 'No active plan yet. Pick a plan to continue.';
+  String get startupNoPlan =>
+      'Активного тарифа пока нет. Выберите тариф, чтобы продолжить.';
 
   @override
-  String get startupExpired => 'Your plan has expired. Renew to continue.';
+  String get startupExpired => 'Срок тарифа истёк. Продлите, чтобы продолжить.';
 
   @override
   String get startupExhausted =>
-      'Your traffic is exhausted. Renew to continue.';
+      'Трафик исчерпан. Продлите, чтобы продолжить.';
 
   @override
-  String get overallUsageDesc => 'VPN and AI usage together: trend and share.';
+  String get overallUsageDesc => 'VPN и ИИ вместе: динамика и доля.';
 
   @override
-  String get configCurrentSubscription => 'Current subscription';
+  String get configCurrentSubscription => 'Текущая подписка';
 
   @override
-  String get configUpdateSubscription => 'Update subscription';
+  String get configUpdateSubscription => 'Обновить подписку';
 
   @override
-  String get aiModelSetupMethods => 'Setup for other apps (tap to copy)';
+  String get aiModelSetupMethods =>
+      'Настройка для других приложений (нажмите, чтобы скопировать)';
 
   @override
-  String get aiDrawerHistory => 'Chat history';
+  String get aiDrawerHistory => 'История чатов';
 
   @override
-  String get aiChatSearchSessions => 'Search chats';
+  String get aiChatSearchSessions => 'Поиск чатов';
 
   @override
-  String get aiChatStop => 'Stop';
+  String get aiChatStop => 'Стоп';
 
   @override
-  String get aiChatEditResend => 'Edit & resend';
+  String get aiChatEditResend => 'Изменить и отправить снова';
 
   @override
-  String get aiChatAttach => 'Attach';
+  String get aiChatAttach => 'Вложить';
 
   @override
-  String get aiChatFileAttached => 'File attached';
+  String get aiChatFileAttached => 'Файл вложен';
 
   @override
-  String get aiChatVoice => 'Voice input';
+  String get aiChatVoice => 'Голосовой ввод';
 
   @override
   String get aiChatVoiceUnsupported =>
-      'Voice input is not available on this device; use keyboard dictation or type.';
+      'Голосовой ввод недоступен на этом устройстве; используйте диктовку клавиатуры или печатайте.';
 
   @override
-  String get aiChatReadAloud => 'Read aloud';
+  String get aiChatReadAloud => 'Читать вслух';
 
   @override
-  String get aiChatTemporary => 'Temporary chat';
+  String get aiChatTemporary => 'Временный чат';
 
   @override
   String get aiChatTemporaryDesc =>
-      'This chat is not saved to history and does not use memory.';
+      'Этот чат не сохраняется в истории и не использует память.';
 
   @override
-  String get aiToolWebSearch => 'Web search';
+  String get aiToolWebSearch => 'Веб-поиск';
 
   @override
-  String get aiToolImageGen => 'Image generation';
+  String get aiToolImageGen => 'Генерация изображений';
 
   @override
-  String get aiToolProcess => 'Tool activity';
+  String get aiToolProcess => 'Работа инструментов';
 
   @override
-  String get aiSetModelTrial => 'Model trial';
+  String get aiSetModelTrial => 'Проба моделей';
 
   @override
   String get aiSetModelTrialDesc =>
-      'Tap a model to auto-configure the chat with its parameters; context is kept.';
+      'Нажмите модель, чтобы автоматически настроить чат с её параметрами; контекст сохраняется.';
 
   @override
-  String get aiSetAssistants => 'Assistants';
+  String get aiSetAssistants => 'Ассистенты';
 
   @override
-  String get aiSetTools => 'Tools';
+  String get aiSetTools => 'Инструменты';
 
   @override
-  String get aiSetMemory => 'Memory';
+  String get aiSetMemory => 'Память';
 
   @override
-  String get aiSetData => 'Data';
+  String get aiSetData => 'Данные';
 
   @override
-  String get aiSetAccess => 'Access';
+  String get aiSetAccess => 'Доступ';
 
   @override
-  String get aiSetAppearance => 'Appearance';
+  String get aiSetAppearance => 'Внешний вид';
 
   @override
-  String get aiCustomInstruction => 'Custom instructions';
+  String get aiCustomInstruction => 'Пользовательские инструкции';
 
   @override
-  String get aiCustomInstructionHint => 'e.g. Be concise, conclusion first';
+  String get aiCustomInstructionHint => 'напр. Кратко, сначала вывод';
 
   @override
-  String get aiAssistantNew => 'New assistant';
+  String get aiAssistantNew => 'Новый ассистент';
 
   @override
-  String get aiAssistantName => 'Assistant name';
+  String get aiAssistantName => 'Имя ассистента';
 
   @override
-  String get aiAssistantDesc => 'One-line description';
+  String get aiAssistantDesc => 'Описание в одну строку';
 
   @override
-  String get aiAssistantPrompt => 'System prompt';
+  String get aiAssistantPrompt => 'Системный промпт';
 
   @override
-  String get aiAssistantUse => 'Use this assistant';
+  String get aiAssistantUse => 'Использовать этого ассистента';
 
   @override
-  String get aiAssistantCurrent => 'Current assistant';
+  String get aiAssistantCurrent => 'Текущий ассистент';
 
   @override
-  String get aiAssistantNone => 'No assistant';
+  String get aiAssistantNone => 'Без ассистента';
 
   @override
-  String get aiAssistantDeleteConfirm => 'Delete this assistant?';
+  String get aiAssistantDeleteConfirm => 'Удалить этого ассистента?';
 
   @override
   String get aiToolWebSearchDesc =>
-      'Searches the web before answering, billed per use from AI quota.';
+      'Ищет в вебе перед ответом, оплата за использование из квоты ИИ.';
 
   @override
-  String get aiToolImageUnderstanding => 'Image understanding';
+  String get aiToolImageUnderstanding => 'Понимание изображений';
 
   @override
   String get aiToolImageUnderstandingDesc =>
-      'Attach an image in the composer; vision models answer about it.';
+      'Вложите изображение в поле ввода; визуальные модели ответят о нём.';
 
   @override
-  String get aiToolFileParse => 'File parsing';
+  String get aiToolFileParse => 'Разбор файлов';
 
   @override
   String get aiToolFileParseDesc =>
-      'Attach a text file in the composer; its content is sent with the message.';
+      'Вложите текстовый файл в поле ввода; его содержимое отправится с сообщением.';
 
   @override
   String get aiToolImageGenDesc =>
-      'Describe an image to generate it, billed per image from AI quota.';
+      'Опишите изображение, чтобы сгенерировать его, оплата за изображение из квоты ИИ.';
 
   @override
   String get aiToolVoiceDesc =>
-      'Voice input and read-aloud via device speech services.';
+      'Голосовой ввод и чтение вслух через речевые службы устройства.';
 
   @override
-  String get aiToolPerUse => 'About per use';
+  String get aiToolPerUse => 'Около за использование';
 
   @override
-  String get aiToolPerImage => 'About per image';
+  String get aiToolPerImage => 'Около за изображение';
 
   @override
-  String get aiMemoryEnabled => 'Cross-chat memory';
+  String get aiMemoryEnabled => 'Память между чатами';
 
   @override
   String get aiMemoryDesc =>
-      'When on, memory entries are provided to the model each chat; temporary chats skip them.';
+      'Если включено, записи памяти передаются модели в каждом чате; временные чаты их пропускают.';
 
   @override
-  String get aiMemoryAdd => 'Add memory';
+  String get aiMemoryAdd => 'Добавить запись памяти';
 
   @override
   String get aiMemoryHint =>
-      'e.g. I live in Qingdao and prefer concise answers';
+      'напр. Я живу в Циндао и предпочитаю краткие ответы';
 
   @override
-  String get aiMemoryEmpty => 'No memory entries yet';
+  String get aiMemoryEmpty => 'Записей памяти пока нет';
 
   @override
-  String get aiMemoryClear => 'Clear all memory';
+  String get aiMemoryClear => 'Очистить всю память';
 
   @override
-  String get aiMemoryClearConfirm => 'Clear all memory entries?';
+  String get aiMemoryClearConfirm => 'Очистить все записи памяти?';
 
   @override
-  String get aiDataExport => 'Export history';
+  String get aiDataExport => 'Экспорт истории';
 
   @override
   String get aiDataExportDesc =>
-      'Copy all chats as JSON to the clipboard for backup.';
+      'Скопируйте все чаты как JSON в буфер обмена для резервной копии.';
 
   @override
-  String get aiDataImport => 'Import history';
+  String get aiDataImport => 'Импорт истории';
 
   @override
   String get aiDataImportDesc =>
-      'Paste a previously exported JSON to merge into local history.';
+      'Вставьте ранее экспортированный JSON, чтобы объединить с локальной историей.';
 
   @override
-  String get aiDataImportHint => 'Paste exported JSON';
+  String get aiDataImportHint => 'Вставьте экспортированный JSON';
 
   @override
-  String get aiDataImported => 'Chats imported';
+  String get aiDataImported => 'Чаты импортированы';
 
   @override
-  String get aiDataImportFailed => 'Import failed: not a valid history JSON.';
+  String get aiDataImportFailed =>
+      'Ошибка импорта: недействительный JSON истории.';
 
   @override
-  String get aiDataClear => 'Clear all history';
+  String get aiDataClear => 'Очистить всю историю';
 
   @override
   String get aiDataClearConfirm =>
-      'Clear all chat history? This cannot be undone.';
+      'Очистить всю историю чатов? Это нельзя отменить.';
 
   @override
-  String get aiDataTokenStats => 'Token usage';
+  String get aiDataTokenStats => 'Использование токенов';
 
   @override
-  String get aiAppearanceTheme => 'Theme';
+  String get aiAppearanceTheme => 'Тема';
 
   @override
-  String get aiAppearanceFontSize => 'Font size';
+  String get aiAppearanceFontSize => 'Размер шрифта';
 
   @override
-  String get aiAppearanceDensity => 'Message density';
+  String get aiAppearanceDensity => 'Плотность сообщений';
 
   @override
-  String get aiAppearanceDensityCompact => 'Compact';
+  String get aiAppearanceDensityCompact => 'Компактная';
 
   @override
-  String get aiAppearanceDensityComfortable => 'Comfortable';
+  String get aiAppearanceDensityComfortable => 'Удобная';
 
   @override
-  String get aiAppearanceCodeTheme => 'Code theme';
+  String get aiAppearanceCodeTheme => 'Тема кода';
 
   @override
-  String get aiAppearanceCodeAuto => 'Follow theme';
+  String get aiAppearanceCodeAuto => 'Следовать теме';
 
   @override
-  String get aiAppearanceCodeDark => 'Dark code';
+  String get aiAppearanceCodeDark => 'Тёмный код';
 
   @override
-  String get aiAppearanceCodeLight => 'Light code';
+  String get aiAppearanceCodeLight => 'Светлый код';
 
   @override
   String get aiAppearanceLanguageDesc =>
-      'Language is switched in system settings and applies app-wide.';
+      'Язык переключается в системных настройках и применяется ко всему приложению.';
 
   @override
-  String get aiChatImageGenerating => 'Generating image…';
+  String get aiChatImageGenerating => 'Генерация изображения…';
 
   @override
-  String get aiChatWebSearching => 'Searching the web…';
+  String get aiChatWebSearching => 'Поиск в вебе…';
 
   @override
-  String get aiSaved => 'Saved';
+  String get aiSaved => 'Сохранено';
 }

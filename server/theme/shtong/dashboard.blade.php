@@ -1272,11 +1272,30 @@
       +'<span class="bh-label" data-ai-chat-status>已自动配置：默认模型</span>'
       +'<span class="bh-label" data-ai-chat-quota></span>'
       +'<label class="bh-label"><input type="checkbox" data-ai-chat-web> 联网搜索</label>'
-      +'<label class="bh-label"><input type="checkbox" data-ai-chat-image> 图片生成</label></div>'
+      +'<label class="bh-label"><input type="checkbox" data-ai-chat-image> 图片生成</label>'
+      +'<select class="bh-select" data-ai-chat-assistant style="min-width:180px"><option value="">不使用助手</option></select>'
+      +'<label class="bh-label"><input type="checkbox" data-ai-chat-temporary> 临时对话（不保存、不使用记忆）</label></div>'
       +'<div data-ai-chat-messages style="margin:16px 0;display:flex;flex-direction:column;gap:12px;min-height:200px"></div>'
       +'<div style="display:flex;gap:12px;align-items:flex-end"><textarea class="bh-code" data-ai-chat-input style="min-height:64px;flex:1" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>'
       +'<button class="bh-btn" data-ai-chat-send style="min-width:96px">发送</button></div>'
-      +'<div data-ai-noent></div></div>');
+      +'<div data-ai-noent></div></div>'
+      +'<div class="bh-card" style="margin-top:16px"><h3 class="bh-card-title">应用助手与记忆（与客户端同步）</h3>'
+      +'<p class="bh-label">助手：预设与自建助手与客户端共用同一账号数据；对话时在上方选择助手即可应用其系统提示与默认参数。</p>'
+      +'<div data-ai-assistants style="display:flex;flex-direction:column;gap:8px;margin:12px 0"></div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="bh-input" data-ai-asst-name placeholder="新助手名称" style="width:auto;min-width:160px">'
+      +'<input class="bh-input" data-ai-asst-desc placeholder="一句话说明" style="width:auto;min-width:200px;flex:1"></div>'
+      +'<textarea class="bh-code" data-ai-asst-prompt style="min-height:56px;width:100%;margin-top:8px" placeholder="系统提示词"></textarea>'
+      +'<button class="bh-btn" data-ai-asst-create style="margin-top:8px">新建助手</button>'
+      +'<h4 style="margin:20px 0 8px">跨会话记忆</h4>'
+      +'<label class="bh-label"><input type="checkbox" data-ai-memory-enabled> 开启跨会话记忆（临时对话不使用）</label>'
+      +'<div data-ai-memories style="display:flex;flex-direction:column;gap:8px;margin:12px 0"></div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="bh-input" data-ai-memory-input placeholder="例如：我住在青岛，偏好简洁回答" style="width:auto;flex:1;min-width:240px">'
+      +'<button class="bh-btn" data-ai-memory-add>添加记忆</button>'
+      +'<button class="bh-btn" data-ai-memory-clear>清除全部记忆</button></div>'
+      +'<h4 style="margin:20px 0 8px">自定义指令</h4>'
+      +'<textarea class="bh-code" data-ai-custom-instruction style="min-height:56px;width:100%" placeholder="例如：回答简洁，先给结论"></textarea>'
+      +'<button class="bh-btn" data-ai-setting-save style="margin-top:8px">保存设置</button>'
+      +'<span class="bh-label" data-ai-setting-status style="margin-left:8px"></span></div>');
     if(!token()){el.querySelector('[data-ai-chat-messages]').innerHTML='<div class="bh-empty">请先登录</div>';return el;}
     var history=[];
     var select=el.querySelector('[data-ai-chat-model]');
@@ -1297,10 +1316,88 @@
         select.appendChild(og);
       });
       if(settings.default_model)status.textContent='已自动配置：'+settings.default_model;
+      renderAssistants(d.assistants||[]);
+      renderMemories(d.memories||[]);
+      var cs=d.chat_setting||{};
+      el.querySelector('[data-ai-memory-enabled]').checked=cs.memory_enabled!==false;
+      el.querySelector('[data-ai-custom-instruction]').value=cs.custom_instruction||'';
       select.onchange=function(){
         status.textContent=select.value?('已选择并自动配置：'+select.value):('已自动配置：'+(settings.default_model||'默认模型'));
       };
     }).catch(function(){});
+    var asstSelect=el.querySelector('[data-ai-chat-assistant]');
+    function renderAssistants(list){
+      var cur=asstSelect.value;
+      asstSelect.innerHTML='<option value="">不使用助手</option>';
+      list.forEach(function(a){
+        var opt=document.createElement('option');opt.value=a.id;
+        opt.textContent=a.name+(a.is_preset?'（预设）':'');
+        asstSelect.appendChild(opt);
+      });
+      asstSelect.value=cur;
+      var box=el.querySelector('[data-ai-assistants]');
+      box.innerHTML=list.length?list.map(function(a){
+        return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>'+esc(a.name)+'</b>'
+          +'<span class="bh-label">'+esc(a.description||'')+(a.is_preset?' · 预设':' · 自建')+'</span>'
+          +(a.is_preset?'':'<button class="bh-btn" data-ai-asst-delete="'+esc(String(a.id).replace('user:',''))+'">删除</button>')
+          +'</div>';
+      }).join(''):'<div class="bh-empty">暂无助手</div>';
+      box.querySelectorAll('[data-ai-asst-delete]').forEach(function(b){
+        b.onclick=function(){
+          if(!confirm('确定删除这个助手吗？'))return;
+          api('/api/v1/user/ai/assistants/'+encodeURIComponent(b.getAttribute('data-ai-asst-delete'))+'/delete',{method:'POST'})
+            .then(function(){return loadAiOverview(true);})
+            .then(function(d){renderAssistants(d.assistants||[]);})
+            .catch(function(e){alert(e.message||'删除失败');});
+        };
+      });
+    }
+    function renderMemories(list){
+      var box=el.querySelector('[data-ai-memories]');
+      box.innerHTML=list.length?list.map(function(m){
+        return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">'+esc(m.content)+'</span>'
+          +'<button class="bh-btn" data-ai-memory-delete="'+esc(m.id)+'">删除</button></div>';
+      }).join(''):'<div class="bh-empty">还没有记忆条目</div>';
+      box.querySelectorAll('[data-ai-memory-delete]').forEach(function(b){
+        b.onclick=function(){
+          api('/api/v1/user/ai/memories/'+encodeURIComponent(b.getAttribute('data-ai-memory-delete'))+'/delete',{method:'POST'})
+            .then(function(){return loadAiOverview(true);})
+            .then(function(d){renderMemories(d.memories||[]);})
+            .catch(function(e){alert(e.message||'删除失败');});
+        };
+      });
+    }
+    el.querySelector('[data-ai-asst-create]').onclick=function(){
+      var name=el.querySelector('[data-ai-asst-name]').value.trim();
+      var prompt=el.querySelector('[data-ai-asst-prompt]').value.trim();
+      if(!name||!prompt){alert('请填写助手名称与系统提示词');return;}
+      api('/api/v1/user/ai/assistants',{method:'POST',body:JSON.stringify({name:name,description:el.querySelector('[data-ai-asst-desc]').value.trim()||null,system_prompt:prompt})})
+        .then(function(){return loadAiOverview(true);})
+        .then(function(d){renderAssistants(d.assistants||[]);el.querySelector('[data-ai-asst-name]').value='';el.querySelector('[data-ai-asst-desc]').value='';el.querySelector('[data-ai-asst-prompt]').value='';})
+        .catch(function(e){alert(e.message||'创建失败');});
+    };
+    el.querySelector('[data-ai-memory-add]').onclick=function(){
+      var input=el.querySelector('[data-ai-memory-input]');
+      var content=input.value.trim();
+      if(!content)return;
+      api('/api/v1/user/ai/memories',{method:'POST',body:JSON.stringify({content:content})})
+        .then(function(){input.value='';return loadAiOverview(true);})
+        .then(function(d){renderMemories(d.memories||[]);})
+        .catch(function(e){alert(e.message||'添加失败');});
+    };
+    el.querySelector('[data-ai-memory-clear]').onclick=function(){
+      if(!confirm('确定清除全部记忆吗？'))return;
+      api('/api/v1/user/ai/memories/clear',{method:'POST'})
+        .then(function(){return loadAiOverview(true);})
+        .then(function(d){renderMemories(d.memories||[]);})
+        .catch(function(e){alert(e.message||'清除失败');});
+    };
+    el.querySelector('[data-ai-setting-save]').onclick=function(){
+      var st=el.querySelector('[data-ai-setting-status]');
+      api('/api/v1/user/ai/chat-settings',{method:'POST',body:JSON.stringify({memory_enabled:el.querySelector('[data-ai-memory-enabled]').checked,custom_instruction:el.querySelector('[data-ai-custom-instruction]').value.trim()||null})})
+        .then(function(){st.textContent='已保存';return loadAiOverview(true);})
+        .catch(function(e){st.textContent='保存失败：'+(e.message||'请重试');});
+    };
     function bubble(role,text){
       var div=document.createElement('div');
       div.style.cssText='max-width:85%;padding:10px 14px;border-radius:10px;white-space:pre-wrap;word-break:break-word;'
@@ -1336,6 +1433,8 @@
       var body={messages:history,stream:true};
       if(select.value)body.model=select.value;
       if(el.querySelector('[data-ai-chat-web]').checked)body.web_search=true;
+      if(asstSelect.value)body.assistant_id=asstSelect.value;
+      if(el.querySelector('[data-ai-chat-temporary]').checked)body.temporary=true;
       fetch('/api/v1/user/ai/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':token()||''},body:JSON.stringify(body)})
         .then(function(r){
           if(!r.ok)return r.text().then(function(t){throw new Error(t||('请求失败（'+r.status+'）'));});

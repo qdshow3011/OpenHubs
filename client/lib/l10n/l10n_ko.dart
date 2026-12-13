@@ -5804,333 +5804,333 @@ class AppLocalizationsKo extends AppLocalizations {
   String get scenePickNoNode => 'No node available';
 
   @override
-  String get navHome => 'Home';
+  String get navHome => '홈';
 
   @override
-  String get navConfig => 'Config';
+  String get navConfig => '설정';
 
   @override
-  String get navMine => 'Me';
+  String get navMine => '내 정보';
 
   @override
-  String get homeRouteScene => 'Scene';
+  String get homeRouteScene => '장면';
 
   @override
-  String get homeRouteConfig => 'Rules';
+  String get homeRouteConfig => '규칙';
 
   @override
-  String get homeRouteProxy => 'Proxy';
+  String get homeRouteProxy => '프록시';
 
   @override
-  String get homeConnectivityTest => 'Connectivity test';
+  String get homeConnectivityTest => '연결 테스트';
 
   @override
-  String get homeNotConnected => 'Not connected';
+  String get homeNotConnected => '연결 안 됨';
 
   @override
-  String get homeConnected => 'Connected';
+  String get homeConnected => '연결됨';
 
   @override
-  String get homeNoNodes => 'No nodes yet. Sync your subscription first.';
+  String get homeNoNodes => '아직 노드가 없습니다. 먼저 구독을 동기화하세요.';
 
   @override
-  String get configSubscription => 'Subscription & config';
+  String get configSubscription => '구독 및 설정';
 
   @override
-  String get configRulesRouting => 'Rules & routing';
+  String get configRulesRouting => '규칙 및 라우팅';
 
   @override
-  String get configVpnTraffic => 'VPN traffic';
+  String get configVpnTraffic => 'VPN 트래픽';
 
   @override
-  String get configTokenTraffic => 'Token usage';
+  String get configTokenTraffic => '토큰 사용량';
 
   @override
-  String get configAiModel => 'AI model setup';
+  String get configAiModel => 'AI 모델 설정';
 
   @override
-  String get mineOverallUsage => 'Overall usage';
+  String get mineOverallUsage => '전체 사용량';
 
   @override
-  String get usageMoreQuery => 'More queries';
+  String get usageMoreQuery => '더 조회';
 
   @override
-  String get usageLast5Days => 'Last 5 days';
+  String get usageLast5Days => '최근 5일';
 
   @override
-  String get usageRange30 => 'Last 30 days';
+  String get usageRange30 => '최근 30일';
 
   @override
-  String get usageRangeCustom => 'Custom range';
+  String get usageRangeCustom => '사용자 지정 범위';
 
   @override
-  String get usageExportCsv => 'Export CSV (copy)';
+  String get usageExportCsv => 'CSV 내보내기(복사)';
 
   @override
-  String get subscriptionRenew => 'Renew / buy';
+  String get subscriptionRenew => '갱신 / 구매';
 
   @override
-  String get subscriptionExhausted => 'VPN traffic exhausted';
+  String get subscriptionExhausted => 'VPN 트래픽 소진';
 
   @override
-  String get tokenExhausted => 'Token quota exhausted';
+  String get tokenExhausted => '토큰 한도 소진';
 
   @override
-  String get ruleTest => 'Test a rule';
+  String get ruleTest => '규칙 테스트';
 
   @override
-  String get ruleTestHint => 'Enter a domain, e.g. example.com';
+  String get ruleTestHint => '도메인을 입력하세요. 예: example.com';
 
   @override
   String get ruleTestNoMatch =>
-      'No added rule matches; the profile rules decide.';
+      '추가된 규칙과 일치하지 않습니다. 프로필 규칙으로 결정됩니다.';
 
   @override
-  String get startupNoPlan => 'No active plan yet. Pick a plan to continue.';
+  String get startupNoPlan => '아직 활성 요금제가 없습니다. 요금제를 선택해 계속하세요.';
 
   @override
-  String get startupExpired => 'Your plan has expired. Renew to continue.';
+  String get startupExpired => '요금제가 만료되었습니다. 갱신해 계속하세요.';
 
   @override
   String get startupExhausted =>
-      'Your traffic is exhausted. Renew to continue.';
+      '트래픽이 소진되었습니다. 갱신해 계속하세요.';
 
   @override
-  String get overallUsageDesc => 'VPN and AI usage together: trend and share.';
+  String get overallUsageDesc => 'VPN과 AI를 합친 개요: 추세와 비중.';
 
   @override
-  String get configCurrentSubscription => 'Current subscription';
+  String get configCurrentSubscription => '현재 구독';
 
   @override
-  String get configUpdateSubscription => 'Update subscription';
+  String get configUpdateSubscription => '구독 업데이트';
 
   @override
-  String get aiModelSetupMethods => 'Setup for other apps (tap to copy)';
+  String get aiModelSetupMethods => '다른 앱 설정 방법(탭하여 복사)';
 
   @override
-  String get aiDrawerHistory => 'Chat history';
+  String get aiDrawerHistory => '채팅 기록';
 
   @override
-  String get aiChatSearchSessions => 'Search chats';
+  String get aiChatSearchSessions => '채팅 검색';
 
   @override
-  String get aiChatStop => 'Stop';
+  String get aiChatStop => '중지';
 
   @override
-  String get aiChatEditResend => 'Edit & resend';
+  String get aiChatEditResend => '편집 후 다시 보내기';
 
   @override
-  String get aiChatAttach => 'Attach';
+  String get aiChatAttach => '첨부';
 
   @override
-  String get aiChatFileAttached => 'File attached';
+  String get aiChatFileAttached => '파일 첨부됨';
 
   @override
-  String get aiChatVoice => 'Voice input';
+  String get aiChatVoice => '음성 입력';
 
   @override
   String get aiChatVoiceUnsupported =>
-      'Voice input is not available on this device; use keyboard dictation or type.';
+      '이 기기에서는 음성 입력을 사용할 수 없습니다. 키보드 받아쓰기나 직접 입력을 사용하세요.';
 
   @override
-  String get aiChatReadAloud => 'Read aloud';
+  String get aiChatReadAloud => '소리 내어 읽기';
 
   @override
-  String get aiChatTemporary => 'Temporary chat';
+  String get aiChatTemporary => '임시 채팅';
 
   @override
   String get aiChatTemporaryDesc =>
-      'This chat is not saved to history and does not use memory.';
+      '이 채팅은 기록에 저장되지 않으며 메모리를 사용하지 않습니다.';
 
   @override
-  String get aiToolWebSearch => 'Web search';
+  String get aiToolWebSearch => '웹 검색';
 
   @override
-  String get aiToolImageGen => 'Image generation';
+  String get aiToolImageGen => '이미지 생성';
 
   @override
-  String get aiToolProcess => 'Tool activity';
+  String get aiToolProcess => '도구 활동';
 
   @override
-  String get aiSetModelTrial => 'Model trial';
+  String get aiSetModelTrial => '모델 체험';
 
   @override
   String get aiSetModelTrialDesc =>
-      'Tap a model to auto-configure the chat with its parameters; context is kept.';
+      '모델을 탭하면 매개변수를 가져와 채팅을 자동 설정합니다. 맥락은 유지됩니다.';
 
   @override
-  String get aiSetAssistants => 'Assistants';
+  String get aiSetAssistants => '어시스턴트';
 
   @override
-  String get aiSetTools => 'Tools';
+  String get aiSetTools => '도구';
 
   @override
-  String get aiSetMemory => 'Memory';
+  String get aiSetMemory => '메모리';
 
   @override
-  String get aiSetData => 'Data';
+  String get aiSetData => '데이터';
 
   @override
-  String get aiSetAccess => 'Access';
+  String get aiSetAccess => '접근';
 
   @override
-  String get aiSetAppearance => 'Appearance';
+  String get aiSetAppearance => '모양';
 
   @override
-  String get aiCustomInstruction => 'Custom instructions';
+  String get aiCustomInstruction => '사용자 지정 지침';
 
   @override
-  String get aiCustomInstructionHint => 'e.g. Be concise, conclusion first';
+  String get aiCustomInstructionHint => '예: 간결하게, 결론 먼저';
 
   @override
-  String get aiAssistantNew => 'New assistant';
+  String get aiAssistantNew => '새 어시스턴트';
 
   @override
-  String get aiAssistantName => 'Assistant name';
+  String get aiAssistantName => '어시스턴트 이름';
 
   @override
-  String get aiAssistantDesc => 'One-line description';
+  String get aiAssistantDesc => '한 줄 설명';
 
   @override
-  String get aiAssistantPrompt => 'System prompt';
+  String get aiAssistantPrompt => '시스템 프롬프트';
 
   @override
-  String get aiAssistantUse => 'Use this assistant';
+  String get aiAssistantUse => '이 어시스턴트 사용';
 
   @override
-  String get aiAssistantCurrent => 'Current assistant';
+  String get aiAssistantCurrent => '현재 어시스턴트';
 
   @override
-  String get aiAssistantNone => 'No assistant';
+  String get aiAssistantNone => '어시스턴트 없음';
 
   @override
-  String get aiAssistantDeleteConfirm => 'Delete this assistant?';
+  String get aiAssistantDeleteConfirm => '이 어시스턴트를 삭제하시겠습니까?';
 
   @override
   String get aiToolWebSearchDesc =>
-      'Searches the web before answering, billed per use from AI quota.';
+      '답변 전에 웹을 검색해 출처를 인용합니다. AI 한도에서 사용 건별로 과금됩니다.';
 
   @override
-  String get aiToolImageUnderstanding => 'Image understanding';
+  String get aiToolImageUnderstanding => '이미지 이해';
 
   @override
   String get aiToolImageUnderstandingDesc =>
-      'Attach an image in the composer; vision models answer about it.';
+      '입력창에 이미지를 첨부하면 비전 모델이 이미지에 대해 답합니다.';
 
   @override
-  String get aiToolFileParse => 'File parsing';
+  String get aiToolFileParse => '파일 파싱';
 
   @override
   String get aiToolFileParseDesc =>
-      'Attach a text file in the composer; its content is sent with the message.';
+      '입력창에 텍스트 파일을 첨부하면 내용이 메시지와 함께 전송됩니다.';
 
   @override
   String get aiToolImageGenDesc =>
-      'Describe an image to generate it, billed per image from AI quota.';
+      '설명을 입력하면 이미지를 생성합니다. AI 한도에서 장별로 과금됩니다.';
 
   @override
   String get aiToolVoiceDesc =>
-      'Voice input and read-aloud via device speech services.';
+      '음성 입력 및 소리 내어 읽기(기기 음성 서비스).';
 
   @override
-  String get aiToolPerUse => 'About per use';
+  String get aiToolPerUse => '건당 약';
 
   @override
-  String get aiToolPerImage => 'About per image';
+  String get aiToolPerImage => '장당 약';
 
   @override
-  String get aiMemoryEnabled => 'Cross-chat memory';
+  String get aiMemoryEnabled => '채팅 간 메모리';
 
   @override
   String get aiMemoryDesc =>
-      'When on, memory entries are provided to the model each chat; temporary chats skip them.';
+      '켜면 메모리 항목이 매 채팅마다 모델에 제공됩니다. 임시 채팅에서는 사용하지 않습니다.';
 
   @override
-  String get aiMemoryAdd => 'Add memory';
+  String get aiMemoryAdd => '메모리 추가';
 
   @override
   String get aiMemoryHint =>
-      'e.g. I live in Qingdao and prefer concise answers';
+      '예: 칭다오 거주, 간결한 답변 선호';
 
   @override
-  String get aiMemoryEmpty => 'No memory entries yet';
+  String get aiMemoryEmpty => '아직 메모리 항목이 없습니다';
 
   @override
-  String get aiMemoryClear => 'Clear all memory';
+  String get aiMemoryClear => '메모리 전체 삭제';
 
   @override
-  String get aiMemoryClearConfirm => 'Clear all memory entries?';
+  String get aiMemoryClearConfirm => '메모리 항목을 모두 삭제하시겠습니까?';
 
   @override
-  String get aiDataExport => 'Export history';
+  String get aiDataExport => '기록 내보내기';
 
   @override
   String get aiDataExportDesc =>
-      'Copy all chats as JSON to the clipboard for backup.';
+      '모든 채팅을 JSON으로 클립보드에 복사해 백업할 수 있습니다.';
 
   @override
-  String get aiDataImport => 'Import history';
+  String get aiDataImport => '기록 가져오기';
 
   @override
   String get aiDataImportDesc =>
-      'Paste a previously exported JSON to merge into local history.';
+      '이전에 내보낸 JSON을 붙여넣어 로컬 기록에 병합합니다.';
 
   @override
-  String get aiDataImportHint => 'Paste exported JSON';
+  String get aiDataImportHint => '내보낸 JSON 붙여넣기';
 
   @override
-  String get aiDataImported => 'Chats imported';
+  String get aiDataImported => '채팅을 가져왔습니다';
 
   @override
-  String get aiDataImportFailed => 'Import failed: not a valid history JSON.';
+  String get aiDataImportFailed => '가져오기 실패: 유효한 기록 JSON이 아닙니다.';
 
   @override
-  String get aiDataClear => 'Clear all history';
+  String get aiDataClear => '기록 전체 삭제';
 
   @override
   String get aiDataClearConfirm =>
-      'Clear all chat history? This cannot be undone.';
+      '채팅 기록을 모두 삭제하시겠습니까? 되돌릴 수 없습니다.';
 
   @override
-  String get aiDataTokenStats => 'Token usage';
+  String get aiDataTokenStats => '토큰 사용량';
 
   @override
-  String get aiAppearanceTheme => 'Theme';
+  String get aiAppearanceTheme => '테마';
 
   @override
-  String get aiAppearanceFontSize => 'Font size';
+  String get aiAppearanceFontSize => '글꼴 크기';
 
   @override
-  String get aiAppearanceDensity => 'Message density';
+  String get aiAppearanceDensity => '메시지 밀도';
 
   @override
-  String get aiAppearanceDensityCompact => 'Compact';
+  String get aiAppearanceDensityCompact => '촘촘하게';
 
   @override
-  String get aiAppearanceDensityComfortable => 'Comfortable';
+  String get aiAppearanceDensityComfortable => '여유롭게';
 
   @override
-  String get aiAppearanceCodeTheme => 'Code theme';
+  String get aiAppearanceCodeTheme => '코드 테마';
 
   @override
-  String get aiAppearanceCodeAuto => 'Follow theme';
+  String get aiAppearanceCodeAuto => '테마 따르기';
 
   @override
-  String get aiAppearanceCodeDark => 'Dark code';
+  String get aiAppearanceCodeDark => '어두운 코드';
 
   @override
-  String get aiAppearanceCodeLight => 'Light code';
+  String get aiAppearanceCodeLight => '밝은 코드';
 
   @override
   String get aiAppearanceLanguageDesc =>
-      'Language is switched in system settings and applies app-wide.';
+      '언어는 시스템 설정에서 전환되며 앱 전체에 적용됩니다.';
 
   @override
-  String get aiChatImageGenerating => 'Generating image…';
+  String get aiChatImageGenerating => '이미지 생성 중…';
 
   @override
-  String get aiChatWebSearching => 'Searching the web…';
+  String get aiChatWebSearching => '웹 검색 중…';
 
   @override
-  String get aiSaved => 'Saved';
+  String get aiSaved => '저장됨';
 }

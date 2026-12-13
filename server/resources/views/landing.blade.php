@@ -42,7 +42,7 @@ footer{padding:42px 0;background:#07142e;color:#a9bedd}.foot{display:flex;justif
 
 <main>
 <div class="hero"><div class="wrap">
-<span class="eyebrow">BestHubs v0.1.20 现已发布</span>
+<span class="eyebrow">BestHubs v0.2.0 现已发布</span>
 <h1>AI 应用加速器<br><em>一键连接，畅行全球</em></h1>
 <p class="lead">BestHubs 是 AI 应用加速器。精选全球最佳线路，让 ChatGPT、Claude、Gemini 等 AI 应用更快打开、更稳连接；精选全球最佳大模型，一个账号直达约 20 个主流模型。只选场景，节点与大模型自动配好并验证连通；适用于电脑桌面、手机、PAD 等各类系统。</p>
 <div class="hero-actions">
@@ -52,50 +52,50 @@ footer{padding:42px 0;background:#07142e;color:#a9bedd}.foot{display:flex;justif
 </div>
 <div class="hero-note">注册登录、套餐订购、流量查询与订阅管理，均可在个人中心完成。</div>
 <div class="stats">
-<div class="stat"><b>场景一键优选</b><span>选场景，节点与模型自动配好</span></div>
-<div class="stat"><b>AI 大模型</b><span>内置对话、虚拟密钥、额度提醒</span></div>
+<div class="stat"><b>四标签新界面</b><span>首页 / AI应用 / 配置 / 我的</span></div>
+<div class="stat"><b>AI 单对话</b><span>历史抽屉、助手、记忆、联网与生图</span></div>
 <div class="stat"><b>配置同步</b><span>账号、套餐、节点与用量自动同步</span></div>
-<div class="stat"><b>v0.1.20</b><span>最新发行版本</span></div>
+<div class="stat"><b>v0.2.0</b><span>最新发行版本</span></div>
 </div>
 </div></div>
 
 <section id="features"><div class="wrap">
-<div class="section-head"><div class="kicker">FEATURES</div><h2>简单操作，完整能力</h2><p>把线路、节点与大模型收进一个清晰的客户端里，日常使用只需登录、选场景、点连接。</p></div>
+<div class="section-head"><div class="kicker">FEATURES</div><h2>简单操作，完整能力</h2><p>v0.2.0 全新四标签界面：首页、AI应用、配置、我的。把线路、节点与大模型收进一个清晰的客户端里，日常使用只需登录、选场景、点连接。</p></div>
 <div class="grid">
 <div class="card"><div class="icon">🎯</div><h3>场景一键优选</h3><p>通用出境、流媒体、社交通讯、开发办公、AI 应用五大场景，AI 应用再分 ChatGPT、Claude、Muse、Gemini、通用 AI。选定节点前先用该场景的真实域名验证连通，通了才切换。</p></div>
-<div class="card"><div class="icon">🤖</div><h3>AI 大模型</h3><p>客户端内置对话，流式输出、多轮上下文；模型别名与场景推荐、虚拟密钥、额度看板与 80% / 95% 提醒一应俱全。</p></div>
+<div class="card"><div class="icon">🤖</div><h3>AI应用：单对话</h3><p>ChatGPT 式单对话界面：左侧历史会话抽屉，底部设置分模型试用、应用助手、工具调用、记忆、数据、接入、外观七组；联网搜索、图片生成、跨会话记忆与临时对话都在对话里完成。</p></div>
 <div class="card"><div class="icon">🧭</div><h3>智能分流</h3><p>国内直连、境外走代理，智能分流、全局代理、手动选择自由切换，出境网站自动走对线路。</p></div>
-<div class="card"><div class="icon">🔄</div><h3>配置同步与用量统计</h3><p>配置与套餐、权限组自动同步；节点与用户用量、每日明细在客户端、管理后台与个人中心同一口径查看。</p></div>
-<div class="card"><div class="icon">👤</div><h3>账号与套餐</h3><p>注册登录后同步套餐、流量与 AI 额度，余额充值、订单、设备与兑换码统一管理。</p></div>
+<div class="card"><div class="icon">🔄</div><h3>配置同步与用量统计</h3><p>配置与套餐、权限组自动同步；VPN 流量与 Token 流量分别统计，按天默认看最近五天，更多查询可看 30 天或自定义范围并导出。</p></div>
+<div class="card"><div class="icon">👤</div><h3>账号与套餐</h3><p>启动即检测：未登录跳注册/登录，无订阅或到期、耗尽直接跳订阅窗口；注册登录后同步套餐、流量与 AI 额度，余额充值、订单、设备与兑换码统一管理。</p></div>
 <div class="card"><div class="icon">🩺</div><h3>节点与诊断</h3><p>按地区查看节点、倍率、延迟与在线状态；一键诊断登录、订阅、DNS 与本地端口，高级功能含 TUN、自定义规则与实时日志。</p></div>
 </div></div></section>
 
 <section class="download" id="download"><div class="wrap">
-<div class="section-head"><div class="kicker">DOWNLOAD</div><h2>下载 BestHubs v0.1.20</h2><p>选择你的系统和架构直接下载。全部发行文件与校验和见 <a href="https://github.com/qdshow3011/shtong/releases/tag/v0.1.20" style="color:#2563eb;font-weight:750">GitHub Release</a>。</p></div>
+<div class="section-head"><div class="kicker">DOWNLOAD</div><h2>下载 BestHubs v0.2.0</h2><p>选择你的系统和架构直接下载。全部发行文件与校验和见 <a href="https://github.com/qdshow3011/shtong/releases/tag/v0.2.0" style="color:#2563eb;font-weight:750">GitHub Release</a>。</p></div>
 <div class="platforms">
 <div class="platform"><h3>Windows</h3><p>安装版或免安装便携版</p>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-windows-amd64-setup.exe">64 位安装版<small>x64 · setup.exe</small></a>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-windows-amd64-portable.zip">64 位便携版<small>x64 · portable.zip</small></a>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-windows-arm64-setup.exe">ARM64 安装版<small>setup.exe</small></a>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-windows-arm64-portable.zip">ARM64 便携版<small>portable.zip</small></a></div>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-windows-amd64-setup.exe">64 位安装版<small>x64 · setup.exe</small></a>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-windows-amd64-portable.zip">64 位便携版<small>x64 · portable.zip</small></a>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-windows-arm64-setup.exe">ARM64 安装版<small>setup.exe</small></a>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-windows-arm64-portable.zip">ARM64 便携版<small>portable.zip</small></a></div>
 <div class="platform"><h3>macOS</h3><p>Apple 芯片与 Intel</p>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-macos-arm64.dmg">Apple 芯片版<small>arm64 · DMG</small></a>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-macos-amd64.dmg">Intel 版<small>amd64 · DMG</small></a></div>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-macos-arm64.dmg">Apple 芯片版<small>arm64 · DMG</small></a>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-macos-amd64.dmg">Intel 版<small>amd64 · DMG</small></a></div>
 <div class="platform"><h3>Android</h3><p>APK 侧载安装</p>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-android-arm64.apk">主流手机版<small>arm64 · APK（推荐）</small></a>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-android-armv7.apk">32 位版<small>armv7 · APK</small></a>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-android-amd64.apk">x86_64 版<small>amd64 · APK</small></a></div>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-android-arm64.apk">主流手机版<small>arm64 · APK（推荐）</small></a>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-android-armv7.apk">32 位版<small>armv7 · APK</small></a>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-android-amd64.apk">x86_64 版<small>amd64 · APK</small></a></div>
 <div class="platform"><h3>Linux</h3><p>AppImage / deb / rpm</p>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-linux-amd64.AppImage">x64 AppImage<small>amd64</small></a>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-linux-amd64.deb">x64 deb<small>Debian / Ubuntu</small></a>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-linux-amd64.rpm">x64 rpm<small>Fedora / RHEL</small></a>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-linux-arm64.AppImage">ARM64 AppImage<small>arm64</small></a>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-linux-arm64.deb">ARM64 deb<small>Debian / Ubuntu</small></a>
-<a class="dl" href="/downloads/v0.1.20/shtong-0.1.20-linux-arm64.rpm">ARM64 rpm<small>Fedora / RHEL</small></a></div>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-linux-amd64.AppImage">x64 AppImage<small>amd64</small></a>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-linux-amd64.deb">x64 deb<small>Debian / Ubuntu</small></a>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-linux-amd64.rpm">x64 rpm<small>Fedora / RHEL</small></a>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-linux-arm64.AppImage">ARM64 AppImage<small>arm64</small></a>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-linux-arm64.deb">ARM64 deb<small>Debian / Ubuntu</small></a>
+<a class="dl" href="/downloads/v0.2.0/shtong-0.2.0-linux-arm64.rpm">ARM64 rpm<small>Fedora / RHEL</small></a></div>
 <div class="platform"><h3>iOS</h3><p>TestFlight 测试中，邀请安装</p>
 <p style="margin-top:12px">iOS 版已上传 TestFlight，内部测试进行中；外部测试已提交苹果 Beta 审核，通过后可通过邀请安装。App Store 正式版上架时间待定。</p></div>
 </div>
-<p style="color:#64748b">文件校验：<a href="/downloads/v0.1.20/shtong-0.1.20-SHA256SUMS" style="color:#2563eb;font-weight:700">SHA256SUMS</a>。Android 为未签名 APK，需侧载安装；iOS 版通过 TestFlight 邀请安装，暂不在官网提供直接下载。</p>
+<p style="color:#64748b">文件校验：<a href="/downloads/v0.2.0/shtong-0.2.0-SHA256SUMS" style="color:#2563eb;font-weight:700">SHA256SUMS</a>。Android 为未签名 APK，需侧载安装；iOS 版通过 TestFlight 邀请安装，暂不在官网提供直接下载。</p>
 </div></section>
 
 <section id="guide"><div class="wrap">

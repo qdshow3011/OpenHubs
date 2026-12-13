@@ -6001,333 +6001,340 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scenePickNoNode => 'No node available';
 
   @override
-  String get navHome => 'Home';
+  String get navHome => 'Accueil';
 
   @override
-  String get navConfig => 'Config';
+  String get navConfig => 'Configuration';
 
   @override
-  String get navMine => 'Me';
+  String get navMine => 'Moi';
 
   @override
-  String get homeRouteScene => 'Scene';
+  String get homeRouteScene => 'Scène';
 
   @override
-  String get homeRouteConfig => 'Rules';
+  String get homeRouteConfig => 'Règles';
 
   @override
   String get homeRouteProxy => 'Proxy';
 
   @override
-  String get homeConnectivityTest => 'Connectivity test';
+  String get homeConnectivityTest => 'Test de connectivité';
 
   @override
-  String get homeNotConnected => 'Not connected';
+  String get homeNotConnected => 'Non connecté';
 
   @override
-  String get homeConnected => 'Connected';
+  String get homeConnected => 'Connecté';
 
   @override
-  String get homeNoNodes => 'No nodes yet. Sync your subscription first.';
+  String get homeNoNodes =>
+      'Aucun nœud pour le moment. Synchronisez d\'abord votre abonnement.';
 
   @override
-  String get configSubscription => 'Subscription & config';
+  String get configSubscription => 'Abonnement et configuration';
 
   @override
-  String get configRulesRouting => 'Rules & routing';
+  String get configRulesRouting => 'Règles et routage';
 
   @override
-  String get configVpnTraffic => 'VPN traffic';
+  String get configVpnTraffic => 'Trafic VPN';
 
   @override
-  String get configTokenTraffic => 'Token usage';
+  String get configTokenTraffic => 'Utilisation des tokens';
 
   @override
-  String get configAiModel => 'AI model setup';
+  String get configAiModel => 'Configuration du modèle IA';
 
   @override
-  String get mineOverallUsage => 'Overall usage';
+  String get mineOverallUsage => 'Utilisation globale';
 
   @override
-  String get usageMoreQuery => 'More queries';
+  String get usageMoreQuery => 'Plus de requêtes';
 
   @override
-  String get usageLast5Days => 'Last 5 days';
+  String get usageLast5Days => '5 derniers jours';
 
   @override
-  String get usageRange30 => 'Last 30 days';
+  String get usageRange30 => '30 derniers jours';
 
   @override
-  String get usageRangeCustom => 'Custom range';
+  String get usageRangeCustom => 'Plage personnalisée';
 
   @override
-  String get usageExportCsv => 'Export CSV (copy)';
+  String get usageExportCsv => 'Exporter en CSV (copier)';
 
   @override
-  String get subscriptionRenew => 'Renew / buy';
+  String get subscriptionRenew => 'Renouveler / acheter';
 
   @override
-  String get subscriptionExhausted => 'VPN traffic exhausted';
+  String get subscriptionExhausted => 'Trafic VPN épuisé';
 
   @override
-  String get tokenExhausted => 'Token quota exhausted';
+  String get tokenExhausted => 'Quota de tokens épuisé';
 
   @override
-  String get ruleTest => 'Test a rule';
+  String get ruleTest => 'Tester une règle';
 
   @override
-  String get ruleTestHint => 'Enter a domain, e.g. example.com';
+  String get ruleTestHint => 'Saisissez un domaine, ex. example.com';
 
   @override
   String get ruleTestNoMatch =>
-      'No added rule matches; the profile rules decide.';
+      'Aucune règle ajoutée ne correspond ; les règles du profil décident.';
 
   @override
-  String get startupNoPlan => 'No active plan yet. Pick a plan to continue.';
+  String get startupNoPlan =>
+      'Aucun forfait actif pour le moment. Choisissez un forfait pour continuer.';
 
   @override
-  String get startupExpired => 'Your plan has expired. Renew to continue.';
+  String get startupExpired =>
+      'Votre forfait a expiré. Renouvelez-le pour continuer.';
 
   @override
   String get startupExhausted =>
-      'Your traffic is exhausted. Renew to continue.';
+      'Votre trafic est épuisé. Renouvelez pour continuer.';
 
   @override
-  String get overallUsageDesc => 'VPN and AI usage together: trend and share.';
+  String get overallUsageDesc =>
+      'VPN et IA ensemble : tendance et répartition.';
 
   @override
-  String get configCurrentSubscription => 'Current subscription';
+  String get configCurrentSubscription => 'Abonnement actuel';
 
   @override
-  String get configUpdateSubscription => 'Update subscription';
+  String get configUpdateSubscription => 'Mettre à jour l\'abonnement';
 
   @override
-  String get aiModelSetupMethods => 'Setup for other apps (tap to copy)';
+  String get aiModelSetupMethods =>
+      'Configuration pour d\'autres applications (touchez pour copier)';
 
   @override
-  String get aiDrawerHistory => 'Chat history';
+  String get aiDrawerHistory => 'Historique des discussions';
 
   @override
-  String get aiChatSearchSessions => 'Search chats';
+  String get aiChatSearchSessions => 'Rechercher des discussions';
 
   @override
-  String get aiChatStop => 'Stop';
+  String get aiChatStop => 'Arrêter';
 
   @override
-  String get aiChatEditResend => 'Edit & resend';
+  String get aiChatEditResend => 'Modifier et renvoyer';
 
   @override
-  String get aiChatAttach => 'Attach';
+  String get aiChatAttach => 'Joindre';
 
   @override
-  String get aiChatFileAttached => 'File attached';
+  String get aiChatFileAttached => 'Fichier joint';
 
   @override
-  String get aiChatVoice => 'Voice input';
+  String get aiChatVoice => 'Saisie vocale';
 
   @override
   String get aiChatVoiceUnsupported =>
-      'Voice input is not available on this device; use keyboard dictation or type.';
+      'La saisie vocale n\'est pas disponible sur cet appareil ; utilisez la dictée du clavier ou tapez.';
 
   @override
-  String get aiChatReadAloud => 'Read aloud';
+  String get aiChatReadAloud => 'Lire à voix haute';
 
   @override
-  String get aiChatTemporary => 'Temporary chat';
+  String get aiChatTemporary => 'Discussion temporaire';
 
   @override
   String get aiChatTemporaryDesc =>
-      'This chat is not saved to history and does not use memory.';
+      'Cette discussion n\'est pas enregistrée dans l\'historique et n\'utilise pas la mémoire.';
 
   @override
-  String get aiToolWebSearch => 'Web search';
+  String get aiToolWebSearch => 'Recherche web';
 
   @override
-  String get aiToolImageGen => 'Image generation';
+  String get aiToolImageGen => 'Génération d\'images';
 
   @override
-  String get aiToolProcess => 'Tool activity';
+  String get aiToolProcess => 'Activité des outils';
 
   @override
-  String get aiSetModelTrial => 'Model trial';
+  String get aiSetModelTrial => 'Essai de modèles';
 
   @override
   String get aiSetModelTrialDesc =>
-      'Tap a model to auto-configure the chat with its parameters; context is kept.';
+      'Touchez un modèle pour configurer automatiquement la discussion avec ses paramètres ; le contexte est conservé.';
 
   @override
   String get aiSetAssistants => 'Assistants';
 
   @override
-  String get aiSetTools => 'Tools';
+  String get aiSetTools => 'Outils';
 
   @override
-  String get aiSetMemory => 'Memory';
+  String get aiSetMemory => 'Mémoire';
 
   @override
-  String get aiSetData => 'Data';
+  String get aiSetData => 'Données';
 
   @override
-  String get aiSetAccess => 'Access';
+  String get aiSetAccess => 'Accès';
 
   @override
-  String get aiSetAppearance => 'Appearance';
+  String get aiSetAppearance => 'Apparence';
 
   @override
-  String get aiCustomInstruction => 'Custom instructions';
+  String get aiCustomInstruction => 'Instructions personnalisées';
 
   @override
-  String get aiCustomInstructionHint => 'e.g. Be concise, conclusion first';
+  String get aiCustomInstructionHint =>
+      'ex. Sois concis, la conclusion d\'abord';
 
   @override
-  String get aiAssistantNew => 'New assistant';
+  String get aiAssistantNew => 'Nouvel assistant';
 
   @override
-  String get aiAssistantName => 'Assistant name';
+  String get aiAssistantName => 'Nom de l\'assistant';
 
   @override
-  String get aiAssistantDesc => 'One-line description';
+  String get aiAssistantDesc => 'Description en une ligne';
 
   @override
-  String get aiAssistantPrompt => 'System prompt';
+  String get aiAssistantPrompt => 'Prompt système';
 
   @override
-  String get aiAssistantUse => 'Use this assistant';
+  String get aiAssistantUse => 'Utiliser cet assistant';
 
   @override
-  String get aiAssistantCurrent => 'Current assistant';
+  String get aiAssistantCurrent => 'Assistant actuel';
 
   @override
-  String get aiAssistantNone => 'No assistant';
+  String get aiAssistantNone => 'Aucun assistant';
 
   @override
-  String get aiAssistantDeleteConfirm => 'Delete this assistant?';
+  String get aiAssistantDeleteConfirm => 'Supprimer cet assistant ?';
 
   @override
   String get aiToolWebSearchDesc =>
-      'Searches the web before answering, billed per use from AI quota.';
+      'Recherche sur le web avant de répondre, facturé par utilisation sur le quota IA.';
 
   @override
-  String get aiToolImageUnderstanding => 'Image understanding';
+  String get aiToolImageUnderstanding => 'Compréhension d\'images';
 
   @override
   String get aiToolImageUnderstandingDesc =>
-      'Attach an image in the composer; vision models answer about it.';
+      'Joignez une image dans l\'éditeur ; les modèles de vision répondent à son sujet.';
 
   @override
-  String get aiToolFileParse => 'File parsing';
+  String get aiToolFileParse => 'Analyse de fichiers';
 
   @override
   String get aiToolFileParseDesc =>
-      'Attach a text file in the composer; its content is sent with the message.';
+      'Joignez un fichier texte dans l\'éditeur ; son contenu est envoyé avec le message.';
 
   @override
   String get aiToolImageGenDesc =>
-      'Describe an image to generate it, billed per image from AI quota.';
+      'Décrivez une image pour la générer, facturé par image sur le quota IA.';
 
   @override
   String get aiToolVoiceDesc =>
-      'Voice input and read-aloud via device speech services.';
+      'Saisie vocale et lecture à voix haute via les services vocaux de l\'appareil.';
 
   @override
-  String get aiToolPerUse => 'About per use';
+  String get aiToolPerUse => 'Environ par utilisation';
 
   @override
-  String get aiToolPerImage => 'About per image';
+  String get aiToolPerImage => 'Environ par image';
 
   @override
-  String get aiMemoryEnabled => 'Cross-chat memory';
+  String get aiMemoryEnabled => 'Mémoire entre discussions';
 
   @override
   String get aiMemoryDesc =>
-      'When on, memory entries are provided to the model each chat; temporary chats skip them.';
+      'Si activée, les entrées de mémoire sont fournies au modèle à chaque discussion ; les discussions temporaires les ignorent.';
 
   @override
-  String get aiMemoryAdd => 'Add memory';
+  String get aiMemoryAdd => 'Ajouter un souvenir';
 
   @override
   String get aiMemoryHint =>
-      'e.g. I live in Qingdao and prefer concise answers';
+      'ex. J\'habite à Qingdao et je préfère des réponses concises';
 
   @override
-  String get aiMemoryEmpty => 'No memory entries yet';
+  String get aiMemoryEmpty => 'Aucune entrée de mémoire pour le moment';
 
   @override
-  String get aiMemoryClear => 'Clear all memory';
+  String get aiMemoryClear => 'Effacer toute la mémoire';
 
   @override
-  String get aiMemoryClearConfirm => 'Clear all memory entries?';
+  String get aiMemoryClearConfirm => 'Effacer toutes les entrées de mémoire ?';
 
   @override
-  String get aiDataExport => 'Export history';
+  String get aiDataExport => 'Exporter l\'historique';
 
   @override
   String get aiDataExportDesc =>
-      'Copy all chats as JSON to the clipboard for backup.';
+      'Copiez toutes les discussions en JSON dans le presse-papiers pour sauvegarde.';
 
   @override
-  String get aiDataImport => 'Import history';
+  String get aiDataImport => 'Importer l\'historique';
 
   @override
   String get aiDataImportDesc =>
-      'Paste a previously exported JSON to merge into local history.';
+      'Collez un JSON précédemment exporté pour le fusionner avec l\'historique local.';
 
   @override
-  String get aiDataImportHint => 'Paste exported JSON';
+  String get aiDataImportHint => 'Collez le JSON exporté';
 
   @override
-  String get aiDataImported => 'Chats imported';
+  String get aiDataImported => 'Discussions importées';
 
   @override
-  String get aiDataImportFailed => 'Import failed: not a valid history JSON.';
+  String get aiDataImportFailed =>
+      'Échec de l\'import : JSON d\'historique non valide.';
 
   @override
-  String get aiDataClear => 'Clear all history';
+  String get aiDataClear => 'Effacer tout l\'historique';
 
   @override
   String get aiDataClearConfirm =>
-      'Clear all chat history? This cannot be undone.';
+      'Effacer tout l\'historique des discussions ? Action irréversible.';
 
   @override
-  String get aiDataTokenStats => 'Token usage';
+  String get aiDataTokenStats => 'Utilisation des tokens';
 
   @override
-  String get aiAppearanceTheme => 'Theme';
+  String get aiAppearanceTheme => 'Thème';
 
   @override
-  String get aiAppearanceFontSize => 'Font size';
+  String get aiAppearanceFontSize => 'Taille de police';
 
   @override
-  String get aiAppearanceDensity => 'Message density';
+  String get aiAppearanceDensity => 'Densité des messages';
 
   @override
-  String get aiAppearanceDensityCompact => 'Compact';
+  String get aiAppearanceDensityCompact => 'Compacte';
 
   @override
-  String get aiAppearanceDensityComfortable => 'Comfortable';
+  String get aiAppearanceDensityComfortable => 'Confortable';
 
   @override
-  String get aiAppearanceCodeTheme => 'Code theme';
+  String get aiAppearanceCodeTheme => 'Thème du code';
 
   @override
-  String get aiAppearanceCodeAuto => 'Follow theme';
+  String get aiAppearanceCodeAuto => 'Suivre le thème';
 
   @override
-  String get aiAppearanceCodeDark => 'Dark code';
+  String get aiAppearanceCodeDark => 'Code sombre';
 
   @override
-  String get aiAppearanceCodeLight => 'Light code';
+  String get aiAppearanceCodeLight => 'Code clair';
 
   @override
   String get aiAppearanceLanguageDesc =>
-      'Language is switched in system settings and applies app-wide.';
+      'La langue se change dans les réglages du système et s\'applique à toute l\'application.';
 
   @override
-  String get aiChatImageGenerating => 'Generating image…';
+  String get aiChatImageGenerating => 'Génération de l\'image…';
 
   @override
-  String get aiChatWebSearching => 'Searching the web…';
+  String get aiChatWebSearching => 'Recherche sur le web…';
 
   @override
-  String get aiSaved => 'Saved';
+  String get aiSaved => 'Enregistré';
 }
