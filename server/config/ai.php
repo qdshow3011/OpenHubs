@@ -31,6 +31,8 @@ return [
     // OpenRouter 真实密钥仅从环境变量读取，绝不下发客户端、绝不进后台配置
     'openrouter_api_key' => env('OPENROUTER_API_KEY'),
     'openrouter_base_url' => $aiSetting('ai_openrouter_base_url', env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1')),
+    // 模型榜单每日抓取源（Artificial Analysis 智能指数），后台 pricing_ranking_source_url 可覆盖
+    'ranking_source_url' => env('AI_RANKING_SOURCE_URL', 'https://openrouter.ai/api/v1/rankings/benchmarks'),
     // 人民币内部结算汇率：1 credit 折合人民币元，含充值费用与安全余量，月初确定
     'cny_per_credit' => (float) $aiSetting('ai_cny_per_credit', env('AI_CNY_PER_CREDIT', 7.60)),
     // 全站月度 AI 成本熔断上限（人民币分），0 表示不限制
@@ -39,6 +41,20 @@ return [
     'base_url' => $aiSetting('ai_base_url', env('AI_BASE_URL', 'https://aaa.getbesthubs.com/v1')),
     // 预留估算：请求未指定 max_tokens 时的保守输出上限
     'default_max_output_tokens' => (int) $aiSetting('ai_default_max_output_tokens', env('AI_DEFAULT_MAX_OUTPUT_TOKENS', 2048)),
+    // 对话开关（v0.1.20 设计 8.2，后台 AI系统配置可改）：图片输入开/关、默认对话模型
+    'chat_image_input_enabled' => filter_var($aiSetting('ai_chat_image_input_enabled', env('AI_CHAT_IMAGE_INPUT_ENABLED', true)), FILTER_VALIDATE_BOOLEAN),
+    // 工具调用（v0.2.0 阶段2）：联网搜索走 OpenRouter web 插件、图片生成走
+    // chat/completions + modalities=[image,text]。定价口径：上游 usage.cost
+    // 实报优先（含插件费），无实报时按下面固定价兜底结算，均走 AI 额度账本。
+    // 联网搜索上游约 $0.02/次（Exa 5 条），折人民币约 16 分；图片生成上游
+    // 约 $0.04/张，折人民币约 35 分（汇率 cny_per_credit，含安全余量）。
+    'web_search_enabled' => filter_var($aiSetting('ai_web_search_enabled', env('AI_WEB_SEARCH_ENABLED', true)), FILTER_VALIDATE_BOOLEAN),
+    'web_search_price_cents' => (int) $aiSetting('ai_web_search_price_cents', env('AI_WEB_SEARCH_PRICE_CENTS', 16)),
+    'image_generation_enabled' => filter_var($aiSetting('ai_image_generation_enabled', env('AI_IMAGE_GENERATION_ENABLED', true)), FILTER_VALIDATE_BOOLEAN),
+    'image_model' => $aiSetting('ai_image_model', env('AI_IMAGE_MODEL', 'google/gemini-2.5-flash-image')),
+    'image_price_cents' => (int) $aiSetting('ai_image_price_cents', env('AI_IMAGE_PRICE_CENTS', 35)),
+    'image_reserve_cents' => (int) $aiSetting('ai_image_reserve_cents', env('AI_IMAGE_RESERVE_CENTS', 80)),
+    'chat_default_model' => $aiSetting('ai_chat_default_model', env('AI_CHAT_DEFAULT_MODEL', 'besthubs/balanced')),
     // 模型价格未知时的默认预留（人民币分）
     'default_reserve_cents' => (int) $aiSetting('ai_default_reserve_cents', env('AI_DEFAULT_RESERVE_CENTS', 50)),
     // 稳定别名 -> 目录模型 ID（同步后按目录校验，目录缺失时别名不可用）

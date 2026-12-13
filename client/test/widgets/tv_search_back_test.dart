@@ -5,6 +5,7 @@ import 'package:shtong/pages/home.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
+import 'package:shtong/views/main_tabs/startup_gate.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -16,6 +17,7 @@ import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
 
 void main() {
+  StartupGate.enabled = false;
   testWidgets('desktop escape runs the back flow and exits search', (
     tester,
   ) async {

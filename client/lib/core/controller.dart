@@ -153,17 +153,18 @@ extension type CoreController._(CoreHandlerInterface _interface)
       return '订阅配置格式不正确，请检查订阅链接后重试';
     }
     final config = decoded;
-    final hasContent = [
-      'proxies',
-      'proxy-groups',
-      'proxy-providers',
-      'rules',
-      'rule-providers',
-    ].any((key) {
-      final value = config[key];
-      return value is List && value.isNotEmpty ||
-          value is Map && value.isNotEmpty;
-    });
+    final hasContent =
+        [
+          'proxies',
+          'proxy-groups',
+          'proxy-providers',
+          'rules',
+          'rule-providers',
+        ].any((key) {
+          final value = config[key];
+          return value is List && value.isNotEmpty ||
+              value is Map && value.isNotEmpty;
+        });
     return hasContent ? null : '订阅配置为空，没有可用的节点或规则';
   }
 
@@ -411,9 +412,7 @@ extension type CoreController._(CoreHandlerInterface _interface)
     );
     final content = await File(path).readAsString();
     final decoded = loadPlainYaml(content);
-    final config = decoded is Map
-        ? _dynamicMap(decoded)
-        : <String, dynamic>{};
+    final config = decoded is Map ? _dynamicMap(decoded) : <String, dynamic>{};
     final rules = config['rules'];
     final counts = configCountsOf(config);
     return ProfileBase(

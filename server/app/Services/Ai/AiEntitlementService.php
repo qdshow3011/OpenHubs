@@ -206,6 +206,11 @@ class AiEntitlementService
         if ($endpoint === 'embeddings') {
             $maxOut = 0;
         }
+        if (\App\Services\Billing\PricingService::isBalanceMode()) {
+            // 余额制：基础价 × 倍率(默认1.8) × 汇率（方案第3节）
+            return max(1, \App\Services\Billing\PricingService::tokenCostCents(
+                $inputTokens, $maxOut, $model->prompt_price, $model->completion_price));
+        }
         // 计费倍率：输入/输出单价各乘本模型倍率（默认 1.0）
         $credits = $inputTokens * $promptPrice * (float) ($model->prompt_multiplier ?? 1)
             + $maxOut * $completionPrice * (float) ($model->completion_multiplier ?? 1);
@@ -218,6 +223,9 @@ class AiEntitlementService
      */
     public function reserve(User $user, ?AiKey $key, string $modelId, string $endpoint, int $reserveCents): AiUsage
     {
+        if (\App\Services\Billing\PricingService::isBalanceMode()) {
+            return $this->reserveFromBalance($user, $key, $modelId, $endpoint, $reserveCents);
+        }
         return DB::transaction(function () use ($user, $key, $modelId, $endpoint, $reserveCents) {
             $ent = AiEntitlement::where('user_id', $user->id)->lockForUpdate()->first();
             if (!$ent) {
@@ -294,7 +302,21 @@ class AiEntitlementService
                 return $usage;
             }
             $ent = AiEntitlement::where('user_id', $usage->user_id)->lockForUpdate()->first();
-            if ($ent) {
+            if (\App\Services\Billing\PricingService::isBalanceMode()) {
+                if ($ent) {
+                    $ent->reserved_cents = max(0, $ent->reserved_cents - $usage->reserved_cents);
+                    $ent->save();
+                }
+                if ($actualCents > 0) {
+                    \App\Services\Billing\WalletService::apply((int) $usage->user_id, -$actualCents,
+                        \App\Services\Billing\WalletService::TYPE_TOKEN,
+                        'ai_usage:' . $usage->id,
+                        'Token 消耗（' . $usage->model_id . '）',
+                        ['model_id' => $usage->model_id, 'endpoint' => $usage->endpoint,
+                         'prompt_tokens' => (int) ($tokens['prompt_tokens'] ?? 0),
+                         'completion_tokens' => (int) ($tokens['completion_tokens'] ?? 0)]);
+                }
+            } elseif ($ent) {
                 $ent->reserved_cents = max(0, $ent->reserved_cents - $usage->reserved_cents);
                 $remain = $actualCents;
                 if ($ent->isCycleActive()) {
@@ -367,6 +389,38 @@ class AiEntitlementService
 
     public function overview(User $user): array
     {
+        if (\App\Services\Billing\PricingService::isBalanceMode()) {
+            $user->refresh();
+            $ent = AiEntitlement::where('user_id', $user->id)->first();
+            $reserved = $ent ? (int) $ent->reserved_cents : 0;
+            $available = max(0, (int) $user->balance - $reserved);
+            $trialOnly = \App\Services\Billing\TrialService::isTrialOnly($user);
+            return [
+                'active' => (int) $user->balance > 0 && !$trialOnly,
+                'billing_mode' => 'balance',
+                'status' => $trialOnly ? 'trial_only' : ((int) $user->balance > 0 ? 'active' : 'insufficient_balance'),
+                'plan_id' => null,
+                'balance_cents' => (int) $user->balance,
+                'quota_cents' => (int) $user->balance,
+                'used_cents' => 0,
+                'addon_cents' => 0,
+                'addon_used_cents' => 0,
+                'available_cents' => $available,
+                'plan_name' => '充值余额制',
+                'quota_cny_cents' => (int) $user->balance,
+                'used_cny_cents' => 0,
+                'reserved_cny_cents' => $reserved,
+                'extra_quota_cny_cents' => 0,
+                'remaining_cny_cents' => $available,
+                'expires_at' => null,
+                'period_end' => null,
+                'addon_expires_at' => null,
+                'key_limit' => $ent?->key_limit,
+                'concurrency' => $ent?->concurrency,
+                'rpm' => $ent?->rpm,
+                'trial' => \App\Services\Billing\TrialService::statusArray($user),
+            ];
+        }
         $ent = AiEntitlement::where('user_id', $user->id)->first();
         if (!$ent) {
             return [
@@ -415,5 +469,74 @@ class AiEntitlementService
             'concurrency' => $ent->concurrency,
             'rpm' => $ent->rpm,
         ];
+    }
+
+    /**
+     * 余额制预留（方案 3.2/6.4/9.1）：试用期 Token 锁定；
+     * 余额（减已预留）不足拒绝；预留记在 entitlement 行上防并发透支，
+     * 结算时从统一余额扣费。密钥子额度逻辑与套餐制共用。
+     */
+    private function reserveFromBalance(User $user, ?AiKey $key, string $modelId, string $endpoint, int $reserveCents): AiUsage
+    {
+        return DB::transaction(function () use ($user, $key, $modelId, $endpoint, $reserveCents) {
+            $lockedUser = User::lockForUpdate()->findOrFail($user->id);
+            if (\App\Services\Billing\TrialService::isTrialOnly($lockedUser)) {
+                throw new AiQuotaException('试用期仅 VPN，充值后开通 AI', 402, 'trial_vpn_only');
+            }
+            $ent = AiEntitlement::where('user_id', $user->id)->lockForUpdate()->first()
+                ?? AiEntitlement::create(['user_id' => $user->id]);
+            if ($ent->status === 'disabled') {
+                throw new AiQuotaException('AI 权益已停用，请联系管理员', 402, 'entitlement_disabled');
+            }
+            $cap = (int) config('ai.monthly_cap_cents', 0);
+            if ($cap > 0) {
+                $monthUsed = (int) AiUsage::where('status', 'settled')
+                    ->where('created_at', '>=', Carbon::now()->startOfMonth())
+                    ->sum('cost_cents');
+                if ($monthUsed + $reserveCents > $cap) {
+                    throw new AiQuotaException('AI 服务本月总成本已达上限', 429, 'monthly_cap_reached');
+                }
+            }
+            if ($ent->concurrency) {
+                $inFlight = AiUsage::where('user_id', $user->id)->where('status', 'reserved')->count();
+                if ($inFlight >= $ent->concurrency) {
+                    throw new AiQuotaException('AI 并发请求数已达上限', 429, 'concurrency_limit');
+                }
+            }
+            if ($ent->rpm) {
+                $recent = AiUsage::where('user_id', $user->id)
+                    ->where('created_at', '>=', Carbon::now()->subMinute())->count();
+                if ($recent >= $ent->rpm) {
+                    throw new AiQuotaException('AI 请求频率已达上限', 429, 'rate_limit');
+                }
+            }
+            if ((int) $lockedUser->balance - (int) $ent->reserved_cents < $reserveCents) {
+                throw new AiQuotaException('余额不足，请充值', 402, 'insufficient_balance');
+            }
+            $lockedKey = null;
+            if ($key) {
+                $lockedKey = AiKey::whereKey($key->id)->lockForUpdate()->first();
+                $this->rollKeyPeriod($lockedKey);
+                if ($lockedKey->sub_quota_cents !== null) {
+                    $keyAvail = $lockedKey->sub_quota_cents - $lockedKey->used_cents - $lockedKey->reserved_cents;
+                    if ($keyAvail < $reserveCents) {
+                        throw new AiQuotaException('该应用密钥子额度不足', 402, 'key_quota_insufficient');
+                    }
+                }
+                $lockedKey->reserved_cents += $reserveCents;
+                $lockedKey->last_used_at = time();
+                $lockedKey->save();
+            }
+            $ent->reserved_cents += $reserveCents;
+            $ent->save();
+            return AiUsage::create([
+                'user_id' => $user->id,
+                'ai_key_id' => $lockedKey?->id,
+                'model_id' => $modelId,
+                'endpoint' => $endpoint,
+                'reserved_cents' => $reserveCents,
+                'status' => 'reserved',
+            ]);
+        });
     }
 }

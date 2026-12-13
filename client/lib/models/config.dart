@@ -141,6 +141,7 @@ const List<DashboardWidget> defaultDashboardWidgets = [
   DashboardWidget.outboundMode,
   DashboardWidget.networkSpeed,
   DashboardWidget.vpnButton,
+  DashboardWidget.scenePick,
   DashboardWidget.networkTakeover,
   DashboardWidget.intranetIp,
   DashboardWidget.serviceStatus,
@@ -156,6 +157,7 @@ final List<DashboardWidget> platformDefaultDashboardWidgets =
     ? const [
         DashboardWidget.currentOutbound,
         DashboardWidget.outboundMode,
+        DashboardWidget.scenePick,
         DashboardWidget.networkSpeed,
       ]
     : defaultDashboardWidgets;
@@ -190,36 +192,60 @@ const _retiredDashboardWidgets = {
 };
 
 /// The current outbound card cannot be removed: a list without it predates it.
-List<DashboardWidget> dashboardWidgetsFromJson(
-  List<dynamic>? dashboardWidgets,
-) {
+///
+/// A layout saved before the scene pick card existed gains it once, right
+/// after the one-tap connect cards, without disturbing the rest. The editor
+/// sets [AppSettingProps.dashboardScenePickMigrated] when it saves, so a
+/// card the user removed stays removed across restarts.
+List<DashboardWidget> dashboardWidgetsFromJson(Object? raw) {
+  final (dashboardWidgets, migrated) = switch (raw) {
+    (final List<dynamic>? widgets, final bool migrated) => (widgets, migrated),
+    final List<dynamic>? widgets => (widgets, false),
+    _ => (null, false),
+  };
   if (dashboardWidgets == null) {
     return platformDefaultDashboardWidgets;
   }
   final byName = DashboardWidget.values.asNameMap();
+  final List<DashboardWidget> widgets;
   if (dashboardWidgets.contains(DashboardWidget.currentOutbound.name)) {
-    return dashboardWidgets
+    widgets = dashboardWidgets
         .map((e) => _legacyDashboardWidgets[e] ?? byName[e])
         .nonNulls
         .toSet()
         .toList();
+  } else {
+    final names = {
+      for (final name in dashboardWidgets)
+        name == 'outboundModeV2' ? DashboardWidget.outboundMode.name : name,
+    };
+    if (names.length == _legacyDefaultDashboardWidgets.length &&
+        names.containsAll(_legacyDefaultDashboardWidgets)) {
+      return platformDefaultDashboardWidgets;
+    }
+    final kept = dashboardWidgets
+        .map((e) => _legacyDashboardWidgets[e] ?? byName[e])
+        .nonNulls;
+    if (kept.isEmpty &&
+        !dashboardWidgets.every(_retiredDashboardWidgets.contains)) {
+      return platformDefaultDashboardWidgets;
+    }
+    widgets = {DashboardWidget.currentOutbound, ...kept}.toList();
   }
-  final names = {
-    for (final name in dashboardWidgets)
-      name == 'outboundModeV2' ? DashboardWidget.outboundMode.name : name,
-  };
-  if (names.length == _legacyDefaultDashboardWidgets.length &&
-      names.containsAll(_legacyDefaultDashboardWidgets)) {
-    return platformDefaultDashboardWidgets;
+  if (migrated || widgets.contains(DashboardWidget.scenePick)) {
+    return widgets;
   }
-  final kept = dashboardWidgets
-      .map((e) => _legacyDashboardWidgets[e] ?? byName[e])
-      .nonNulls;
-  if (kept.isEmpty &&
-      !dashboardWidgets.every(_retiredDashboardWidgets.contains)) {
-    return platformDefaultDashboardWidgets;
-  }
-  return {DashboardWidget.currentOutbound, ...kept}.toList();
+  final anchor = [
+    DashboardWidget.vpnButton,
+    DashboardWidget.outboundMode,
+    DashboardWidget.currentOutbound,
+  ].where(widgets.contains).firstOrNull;
+  final at = anchor == null ? widgets.length : widgets.indexOf(anchor) + 1;
+  return [...widgets]..insert(at, DashboardWidget.scenePick);
+}
+
+Object? _readDashboardWidgets(Map<dynamic, dynamic> json, String key) {
+  return (json[key], json['dashboardScenePickMigrated'] == true);
 }
 
 Object? _readSidebarExpanded(Map<dynamic, dynamic> json, String key) {
@@ -265,8 +291,12 @@ abstract class AppSettingProps with _$AppSettingProps {
   const factory AppSettingProps({
     String? locale,
     @Default(defaultDashboardWidgets)
-    @JsonKey(fromJson: dashboardWidgetsFromJson)
+    @JsonKey(
+      fromJson: dashboardWidgetsFromJson,
+      readValue: _readDashboardWidgets,
+    )
     List<DashboardWidget> dashboardWidgets,
+    @Default(false) bool dashboardScenePickMigrated,
     @Default(false) bool onlyStatisticsProxy,
     @Default(true) bool showNotificationStopAction,
     @Default(false) bool autoLaunch,

@@ -19,6 +19,18 @@ class BalanceService {
             if (!$order->save()) return false;
             $ok = app(UserService::class)->addBalance($order->user_id, (int)$order->amount, 'recharge', $order->trade_no, '余额充值');
             if (!$ok) throw new \RuntimeException('余额入账失败');
+            // 余额制钩子：首充记录、试用结束转余额制、邀请奖励判定（方案 6/8/9 节）
+            $user = \App\Models\User::lockForUpdate()->find($order->user_id);
+            if ($user) {
+                $isFirst = empty($user->first_recharge_at);
+                if ($isFirst && \Illuminate\Support\Facades\Schema::hasColumn('v2_user', 'first_recharge_at')) {
+                    $user->first_recharge_at = time();
+                    $user->first_recharge_cents = (int)$order->amount;
+                    $user->save();
+                }
+                \App\Services\Billing\TrialService::endOnRecharge($user);
+                \App\Services\Billing\InviteRewardService::onRechargePaid($user, $order, $isFirst);
+            }
             Log::info('recharge credited', ['trade_no' => $tradeNo, 'amount' => (int)$order->amount]);
             return true;
         });
@@ -57,5 +69,27 @@ class BalanceService {
         RechargeOrder::where('user_id', $userId)->where('status', RechargeOrder::STATUS_PENDING)
             ->orderByDesc('id')->limit($limit)->get()
             ->each(fn($o) => self::syncFromGateway($o));
+    }
+
+    /**
+     * 充值退款登记（后台人工确认退款后调用）：扣回余额（可记负额），
+     * 若为被邀请人首充单则同步扣回邀请奖励（方案 8.2）。
+     */
+    public static function markRefunded(string $tradeNo, ?int $refundCents = null): bool {
+        return DB::transaction(function () use ($tradeNo, $refundCents) {
+            $order = RechargeOrder::where('trade_no', $tradeNo)->lockForUpdate()->first();
+            if (!$order || (int)$order->status !== RechargeOrder::STATUS_PAID || !empty($order->refunded_at)) return false;
+            $amount = $refundCents !== null ? min($refundCents, (int)$order->amount) : (int)$order->amount;
+            $order->refunded_at = time();
+            $order->refund_amount = $amount;
+            $order->save();
+            \App\Services\Billing\WalletService::apply((int)$order->user_id, -$amount,
+                \App\Services\Billing\WalletService::TYPE_REFUND, $order->trade_no, '充值退款扣回');
+            $user = \App\Models\User::find($order->user_id);
+            if ($user && (int)($user->first_recharge_cents ?? 0) === (int)$order->amount) {
+                \App\Services\Billing\InviteRewardService::clawbackForRefund($user);
+            }
+            return true;
+        });
     }
 }

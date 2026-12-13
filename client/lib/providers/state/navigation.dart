@@ -50,12 +50,15 @@ PageLabel shownPageLabelOf(
     return pageLabel;
   }
   final parent = switch (pageLabel) {
+    PageLabel.proxies ||
     PageLabel.profiles ||
     PageLabel.requests ||
     PageLabel.resources ||
     PageLabel.logs ||
-    PageLabel.dns => PageLabel.proxies,
-    PageLabel.account => PageLabel.userCenter,
+    PageLabel.dns => PageLabel.config,
+    PageLabel.userCenter ||
+    PageLabel.account ||
+    PageLabel.tools => PageLabel.mine,
     _ => null,
   };
   if (parent != null && navigationItems.any((item) => item.label == parent)) {

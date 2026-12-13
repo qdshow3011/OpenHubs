@@ -5,6 +5,8 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   dynamic_color
   file_selector_windows
+  flutter_tts
+  speech_to_text_windows
   url_launcher_windows
 )
 

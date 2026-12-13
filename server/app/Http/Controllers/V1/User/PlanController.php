@@ -20,6 +20,10 @@ class PlanController extends Controller
     }
     public function fetch(Request $request)
     {
+        if (\App\Services\Billing\PricingService::isBalanceMode()) {
+            return response(['data' => [], 'billing_mode' => 'balance',
+                'pricing' => \App\Services\Billing\PricingService::all()]);
+        }
         $user = User::find($request->user()->id);
         if ($request->input('id')) {
             $plan = Plan::where('id', $request->input('id'))->first();

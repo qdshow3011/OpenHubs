@@ -72,7 +72,13 @@ class InviteController extends Controller
         ];
         $data = [
             'codes' => InviteCodeResource::collection($user->codes),
-            'stat' => $stat
+            'stat' => $stat,
+            // 专属永久邀请码/链接与邀请奖励（方案第 8 节）
+            'invite_code' => \App\Services\Billing\InviteRewardService::ensureCode($user),
+            'invite_link' => \App\Services\Billing\InviteRewardService::inviteLink($user),
+            'reward_cents' => (int) \App\Services\Billing\PricingService::get('invite_reward_cents'),
+            'first_recharge_min_cents' => (int) \App\Services\Billing\PricingService::get('invite_first_recharge_min_cents'),
+            'reward_records' => \App\Services\Billing\InviteRewardService::recordsFor($user->id),
         ];
         return $this->success($data);
     }

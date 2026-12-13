@@ -46,6 +46,19 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         )
     }
 
+    /// A failed setup/start leaves the Go core half-initialized;
+    /// exiting after reporting keeps the next start clean instead of
+    /// reusing a zombie extension process.
+    private func failAndExit(
+        _ message: String,
+        finish: @escaping (Error?) -> Void
+    ) {
+        finish(failure(message))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            exit(EXIT_FAILURE)
+        }
+    }
+
     /// startVPNTunnel only reports a status change to the app, so the
     /// provider leaves its start failure in the app group for
     /// CoreChannel to read and show in the UI banner.
@@ -64,7 +77,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             at: home,
             withIntermediateDirectories: true
         )
-        try? Data(message.utf8).write(
+        let stamped = message + " | "
+            + ISO8601DateFormatter().string(from: Date())
+        try? Data(stamped.utf8).write(
             to: home.appendingPathComponent("tunnel-error.txt")
         )
     }
@@ -128,12 +143,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             let paramsSize = (try? FileManager.default.attributesOfItem(
                 atPath: home.appendingPathComponent("setup-params.json").path
             )[.size] as? NSNumber)?.intValue ?? -1
-            let geoNames = [
-                "GEOSITE.dat", "GEOIP.metadb", "GEOIP.dat", "ASN.mmdb",
-            ]
-            let geoState = geoNames.map { name in
+            let ruleSetNames = ["geosite-cn.mrs", "geoip-cn.mrs"]
+            let geoState = ruleSetNames.map { name in
+                let path = home.appendingPathComponent("ruleset")
+                    .appendingPathComponent(name).path
                 let size = (try? FileManager.default.attributesOfItem(
-                    atPath: home.appendingPathComponent(name).path
+                    atPath: path
                 )[.size] as? NSNumber)?.intValue ?? -1
                 return "\(name)=\(size)"
             }.joined(separator: " ")
@@ -168,42 +183,55 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     )
                 )
             }
-            CoreBridge.quickSetup(
-                initParams: params.initParams,
-                setupParams: params.setupParams
-            ) { message in
+            self.setupCore(params: params) { message in
                 DispatchQueue.main.async {
                     if !message.isEmpty {
-                        finish(self.failure(message))
+                        self.failAndExit(message, finish: finish)
                         return
                     }
                     self.recordError(self.stageNote("core setup done"))
-                    guard let fd = self.tunFileDescriptor() else {
-                        finish(
-                            self.failure(
-                                "utun file descriptor is unavailable"
-                            )
-                        )
-                        return
-                    }
-                    let started = CoreBridge.startTun(
-                        fd: fd,
-                        stack: "gvisor",
-                        address: PacketTunnelProvider.ipv4Address + "/30,"
-                            + PacketTunnelProvider.ipv6Address + "/126",
-                        dns: PacketTunnelProvider.ipv4Dns + ","
-                            + PacketTunnelProvider.ipv6Dns,
-                        options: "{\"mtu\":\(PacketTunnelProvider.mtu),"
-                            + "\"congestion-controller\":\"\"}"
-                    )
-                    if started {
-                        self.clearRecordedError()
-                        finish(nil)
-                    } else {
-                        finish(self.failure("core TUN did not start"))
-                    }
+                    self.startCoreTun(finish: finish)
                 }
             }
+        }
+    }
+
+    /// Phase 1: initialize the core and apply the config. No TUN yet.
+    private func setupCore(
+        params: (initParams: String, setupParams: String),
+        completion: @escaping (String) -> Void
+    ) {
+        CoreBridge.quickSetup(
+            initParams: params.initParams,
+            setupParams: params.setupParams,
+            completion: completion
+        )
+    }
+
+    /// Phase 2: hand the utun descriptor to the core (gvisor stack).
+    private func startCoreTun(finish: @escaping (Error?) -> Void) {
+        guard let fd = tunFileDescriptor() else {
+            failAndExit(
+                "utun file descriptor is unavailable",
+                finish: finish
+            )
+            return
+        }
+        let started = CoreBridge.startTun(
+            fd: fd,
+            stack: "gvisor",
+            address: PacketTunnelProvider.ipv4Address + "/30,"
+                + PacketTunnelProvider.ipv6Address + "/126",
+            dns: PacketTunnelProvider.ipv4Dns + ","
+                + PacketTunnelProvider.ipv6Dns,
+            options: "{\"mtu\":\(PacketTunnelProvider.mtu),"
+                + "\"congestion-controller\":\"\"}"
+        )
+        if started {
+            clearRecordedError()
+            finish(nil)
+        } else {
+            failAndExit("core TUN did not start", finish: finish)
         }
     }
 
@@ -237,6 +265,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             CoreBridge.invokeMethod(payload) { response in
                 completionHandler?(response ?? self.unavailableResponse())
             }
+        case "getConnections":
+            invokeCoreMethod("connection.list", completionHandler)
+        case "getTraffic":
+            invokeCoreMethod("traffic.current", completionHandler)
+        case "getTotalTraffic":
+            invokeCoreMethod("traffic.total", completionHandler)
         case "pollEvents":
             let events = drainEvents()
             completionHandler?(
@@ -257,6 +291,16 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             }
         default:
             completionHandler?(nil)
+        }
+    }
+
+    private func invokeCoreMethod(
+        _ method: String,
+        _ completionHandler: ((Data?) -> Void)?
+    ) {
+        let payload = "{\"method\":\"\(method)\"}"
+        CoreBridge.invokeMethod(payload) { response in
+            completionHandler?(response ?? self.unavailableResponse())
         }
     }
 

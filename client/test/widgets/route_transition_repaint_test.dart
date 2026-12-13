@@ -9,6 +9,7 @@ import 'package:shtong/providers/providers.dart';
 import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/ui/ui.dart';
+import 'package:shtong/views/main_tabs/startup_gate.dart';
 import 'package:shtong/views/navigation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -35,6 +36,7 @@ Widget _rows() => ListView(
 );
 
 void main() {
+  StartupGate.enabled = false;
   setUp(() {
     navigationPort = navigation;
     addTearDown(() => navigationPort = null);

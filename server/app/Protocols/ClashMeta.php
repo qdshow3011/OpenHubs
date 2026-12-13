@@ -3,6 +3,7 @@
 namespace App\Protocols;
 
 use App\Models\Server;
+use App\Services\GeoRuleSetConverter;
 use App\Services\ScenarioRoutingService;
 use App\Utils\Helper;
 use Illuminate\Support\Facades\File;
@@ -224,6 +225,9 @@ class ClashMeta extends AbstractProtocol
         });
         $config['proxy-groups'] = array_values($config['proxy-groups']);
         $config = ScenarioRoutingService::applyToClashConfig($config, $servers);
+        if (GeoRuleSetConverter::supportsClient($this->userAgent, $this->clientVersion)) {
+            $config = GeoRuleSetConverter::convert($config);
+        }
         $config = $this->buildRules($config);
 
         $yaml = Yaml::dump($config, 2, 4, Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE);

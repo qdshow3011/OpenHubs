@@ -138,7 +138,7 @@ class CoreIOS extends CoreHandlerInterface {
       return _superseded(revision);
     }
     await _prepareGroupHome();
-    await _ensureGeoFiles();
+    await _ensureRuleSets();
     await _syncHomeFiles();
     final bool started;
     try {
@@ -507,30 +507,61 @@ class CoreIOS extends CoreHandlerInterface {
     await file.safeWriteAsString(json.encode(params));
   }
 
-  /// The geo data files ship as Flutter assets and CoreController
-  /// extracts them in init(), but on iOS init() only runs after the
-  /// tunnel is up. Without the files in the app group the extension
-  /// core downloads them synchronously while parsing GEOSITE/GEOIP
-  /// rules and setup hangs in connecting, so extract them here,
-  /// before the tunnel starts; _syncHomeFiles copies them over.
-  Future<void> _ensureGeoFiles() async {
+  /// Geo rules run as per-category .mrs rule sets from the BestHubs
+  /// mirror (the core converts GEOSITE/GEOIP before parsing), so the
+  /// extension never builds a GEOSITE matcher. Prefetch the CN sets
+  /// here, in the app process, so the provider loads from cache
+  /// instead of fetching during tunnel setup; _syncHomeFiles copies
+  /// them into the app group. Best effort: a failed fetch leaves the
+  /// .cn suffix fallback and the provider's own update loop.
+  Future<void> _ensureRuleSets() async {
+    if (!system.isIOS) {
+      return;
+    }
     final sandboxHome = _sandboxHome;
     if (sandboxHome == null) {
       return;
     }
-    const geoFileNames = [MMDB, GEOIP, GEOSITE, ASN];
-    for (final name in geoFileNames) {
-      final file = File(join(sandboxHome, name));
+    const ruleSets = ['geosite-cn', 'geoip-cn'];
+    for (final name in ruleSets) {
+      final kind = name.split('-').first;
+      final file = File(join(sandboxHome, 'ruleset', '$name.mrs'));
       try {
-        if (await file.exists() && await file.length() > 0) {
+        final stat = await file.stat();
+        final fresh =
+            stat.type != FileSystemEntityType.notFound &&
+            stat.size > 0 &&
+            DateTime.now().difference(stat.modified) < const Duration(days: 2);
+        if (fresh) {
           continue;
         }
-        final data = await rootBundle.load('assets/data/$name');
-        await file.parent.create(recursive: true);
-        await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
+        final client = HttpClient()
+          ..connectionTimeout = const Duration(seconds: 8);
+        try {
+          final request = await client.getUrl(
+            Uri.parse('https://aaa.getbesthubs.com/ruleset/geo/$kind/cn.mrs'),
+          );
+          final response = await request.close().timeout(
+            const Duration(seconds: 15),
+          );
+          if (response.statusCode != HttpStatus.ok) {
+            continue;
+          }
+          final bytes = await response.fold<List<int>>(
+            [],
+            (all, chunk) => all..addAll(chunk),
+          );
+          if (bytes.length < 4) {
+            continue;
+          }
+          await file.parent.create(recursive: true);
+          await file.writeAsBytes(bytes, flush: true);
+        } finally {
+          client.close(force: true);
+        }
       } catch (error) {
         commonPrint.log(
-          'Unable to extract geo data $name: $error',
+          'Unable to prefetch rule set $name: $error',
           logLevel: LogLevel.warning,
         );
       }
@@ -568,7 +599,9 @@ class CoreIOS extends CoreHandlerInterface {
         if (entity is File && !_unsyncedFiles.contains(name)) {
           await _copyIfChanged(entity, File(join(groupHome, name)));
         } else if (entity is Directory &&
-            (name == profilesDirectoryName || name == 'scripts')) {
+            (name == profilesDirectoryName ||
+                name == 'scripts' ||
+                name == 'ruleset')) {
           await _syncDirectory(entity, Directory(join(groupHome, name)));
         }
       }

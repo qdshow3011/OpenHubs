@@ -1,7 +1,6 @@
 import 'package:shtong/common/app_ports.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/xboard/ai_view.dart';
-import 'package:shtong/features/xboard/view.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/ui/icons/app_glyphs.dart';
 import 'package:shtong/views/views.dart';
@@ -19,12 +18,7 @@ class Navigation implements NavigationPort {
       NavigationItem(
         glyph: AppGlyphs.dashboard,
         label: PageLabel.dashboard,
-        builder: (_) => const DashboardView(),
-      ),
-      NavigationItem(
-        glyph: AppGlyphs.proxies,
-        label: PageLabel.proxies,
-        builder: (_) => const NodeConfigView(),
+        builder: (_) => const HomeView(),
       ),
       NavigationItem(
         glyph: AppGlyphs.sparkle,
@@ -32,26 +26,14 @@ class Navigation implements NavigationPort {
         builder: (_) => const XboardAiView(),
       ),
       NavigationItem(
+        glyph: AppGlyphs.profiles,
+        label: PageLabel.config,
+        builder: (_) => const ConfigView(),
+      ),
+      NavigationItem(
         glyph: AppGlyphs.account,
-        label: PageLabel.userCenter,
-        builder: (_) => const XboardView(),
-      ),
-      NavigationItem(
-        glyph: AppGlyphs.tools,
-        label: PageLabel.tools,
-        builder: (_) => const ToolsView(),
-      ),
-      NavigationItem(
-        glyph: AppGlyphs.requests,
-        label: PageLabel.requests,
-        builder: (_) => const RequestsView(),
-        modes: [NavigationItemMode.moreFull],
-      ),
-      NavigationItem(
-        glyph: AppGlyphs.resources,
-        label: PageLabel.resources,
-        builder: (_) => const ResourcesView(),
-        modes: [NavigationItemMode.more],
+        label: PageLabel.mine,
+        builder: (_) => const MineView(),
       ),
       NavigationItem(
         glyph: AppGlyphs.logs,

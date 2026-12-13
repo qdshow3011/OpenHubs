@@ -216,17 +216,28 @@ final proxyMarksProvider = NotifierProvider<ProxyMarksNotifier, ProxyMarks>(
 class OverseasScenarioNotifier extends Notifier<OverseasScenario> {
   var _loaded = false;
   var _touched = false;
+  var _hadStored = false;
+  Future<void>? _loading;
 
   @override
   OverseasScenario build() {
-    unawaited(_load());
+    _loading = _load();
+    unawaited(_loading);
     return OverseasScenario.general;
+  }
+
+  /// Resolves once the stored selection has loaded, reporting whether one
+  /// was ever stored; a first open has none and defaults to the AI scene.
+  Future<bool> ensureLoaded() async {
+    await _loading;
+    return _hadStored;
   }
 
   Future<void> _load() async {
     if (_loaded) return;
     _loaded = true;
     final stored = await Preferences().getOverseasScenario();
+    _hadStored = stored != null;
     if (!ref.mounted || _touched) return;
     state = OverseasScenarioInfo.fromStorageKey(stored);
   }
