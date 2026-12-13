@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -422,6 +423,21 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get changeProxyFailedTip => '프록시를 전환하지 못해 이전 선택을 복원했습니다';
+
+  @override
+  String changeProxyFailedNotMember(Object proxy, Object group) {
+    return '노드 \"$proxy\"가 \"$group\" 그룹에 없어 전환하지 않고 이전 선택을 복원했습니다. 구독을 동기화하거나 다른 노드를 선택하세요.';
+  }
+
+  @override
+  String changeProxyFailedGroupMissing(Object group) {
+    return '\"$group\" 그룹이 없어 전환하지 않고 이전 선택을 복원했습니다. 구독을 동기화한 뒤 다시 시도하세요.';
+  }
+
+  @override
+  String changeProxyFailedWithReason(Object reason) {
+    return '프록시 전환에 실패했습니다($reason). 이전 선택을 복원했습니다';
+  }
 
   @override
   String get databaseWriteFailedTip => '변경 사항을 저장하지 못해 되돌렸습니다';

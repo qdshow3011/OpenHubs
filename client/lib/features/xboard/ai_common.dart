@@ -281,6 +281,26 @@ XboardAiModel? aiCheapestBoardModel(XboardAiOverview overview) {
   return usd.first;
 }
 
+/// The model the chat starts on (plan6 item 6): manual selection only,
+/// never a scene/task pick. A default the user picked by hand wins
+/// while it stays in the catalog; otherwise the cheapest featured
+/// model is the default until the user picks by hand, then the panel
+/// default, then the balanced featured model. Null only when the
+/// catalog has no chat model at all.
+XboardAiModel? aiManualOrCheapestModel(
+  XboardAiOverview overview, {
+  String? storedDefaultId,
+  bool storedManual = false,
+}) {
+  if (storedManual) {
+    final manual = overview.modelById(storedDefaultId);
+    if (manual != null) return manual;
+  }
+  return aiCheapestBoardModel(overview) ??
+      overview.modelById(overview.chatSettings.defaultModel) ??
+      aiBalancedModel(overview.chatModels);
+}
+
 /// Next auto key name (plan3 item 9): BH-001, BH-002, ... continuing
 /// after the highest existing BH number so names never collide.
 String nextBhKeyName(Iterable<String> existingNames) {

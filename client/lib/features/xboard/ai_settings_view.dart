@@ -443,7 +443,7 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
                         title: l10n.aiModel,
                         trailing: FormRowTextField(
                           controller: model,
-                          hintText: l10n.aiChatAutoOption,
+                          hintText: l10n.aiChatDefaultModelHint,
                         ),
                       ),
                       FormRow(

@@ -92,8 +92,11 @@ class AiChatParams {
   };
 }
 
-/// One persisted chat session. [modelId] null means auto-configure from
-/// the scene; a set value is the user's manual pick for this session.
+/// One persisted chat session. [modelId] is the concrete model the
+/// session runs on: the user's manual pick, or the default it was
+/// migrated/created with (plan6 item 6 — no scene auto-selection).
+/// Null only on a legacy session not yet migrated, or one created
+/// while the catalog was empty; both migrate on load.
 class AiChatSession {
   const AiChatSession({
     required this.id,
@@ -159,7 +162,6 @@ class AiChatSession {
     int? updatedAt,
     String? title,
     String? modelId,
-    bool clearModel = false,
     String? assistantId,
     bool clearAssistant = false,
     AiChatParams? params,
@@ -169,7 +171,7 @@ class AiChatSession {
       id: id,
       updatedAt: updatedAt ?? this.updatedAt,
       title: title ?? this.title,
-      modelId: clearModel ? null : (modelId ?? this.modelId),
+      modelId: modelId ?? this.modelId,
       assistantId: clearAssistant ? null : (assistantId ?? this.assistantId),
       params: params ?? this.params,
       messages: messages ?? this.messages,
@@ -241,6 +243,26 @@ XboardAiModel? aiChatDowngradeModel(
     return priceA.compareTo(priceB);
   });
   return same.first;
+}
+
+/// Plan6 item 6 migration: sessions stored with the old automatic
+/// selection ([AiChatSession.modelId] null) are pinned to the current
+/// default concrete model, so no session is left model-less or stuck
+/// on auto. Sessions with a model keep it untouched. Without a
+/// fallback (empty catalog) the list is returned unchanged and the
+/// migration retries on a later load.
+List<AiChatSession> aiChatMigrateAutoSessions(
+  List<AiChatSession> sessions,
+  String? fallbackModelId,
+) {
+  if (fallbackModelId == null || fallbackModelId.isEmpty) return sessions;
+  return [
+    for (final session in sessions)
+      if (session.modelId == null || session.modelId!.isEmpty)
+        session.copyWith(modelId: fallbackModelId)
+      else
+        session,
+  ];
 }
 
 /// Local persistence for chat sessions, the user's default model and

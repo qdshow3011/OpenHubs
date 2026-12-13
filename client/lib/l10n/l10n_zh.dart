@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -419,6 +420,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get changeProxyFailedTip => '切换代理失败，已恢复上一次的选择';
+
+  @override
+  String changeProxyFailedNotMember(Object proxy, Object group) {
+    return '节点「$proxy」不在「$group」组内，未切换，已恢复上一次的选择。请同步订阅或换一个节点。';
+  }
+
+  @override
+  String changeProxyFailedGroupMissing(Object group) {
+    return '「$group」组已不存在，未切换，已恢复上一次的选择。请同步订阅后重试。';
+  }
+
+  @override
+  String changeProxyFailedWithReason(Object reason) {
+    return '切换代理失败（$reason），已恢复上一次的选择';
+  }
 
   @override
   String get databaseWriteFailedTip => '保存更改失败，已回滚';

@@ -21,7 +21,7 @@ void main() {
       selected: selected,
     );
 
-    test('flat order: favorites and recent first, then delay ascending', () {
+    test('flat order: pure delay ascending, timeout and unmeasured sink', () {
       final sorted = sortHomeNodes([
         node('slow', delay: 300),
         node('fast', delay: 50),
@@ -31,10 +31,10 @@ void main() {
         node('failed', delay: -1),
       ]);
       expect(sorted.map((n) => n.name), [
-        'favorite',
-        'recent',
         'fast',
         'slow',
+        'favorite',
+        'recent',
         'failed',
         'unknown',
       ]);

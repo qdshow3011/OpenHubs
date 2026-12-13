@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -423,6 +424,21 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get changeProxyFailedTip => 'プロキシの切り替えに失敗したため、前回の選択に戻しました';
+
+  @override
+  String changeProxyFailedNotMember(Object proxy, Object group) {
+    return 'ノード「$proxy」は「$group」グループにないため切り替えず、前回の選択に戻しました。購読を同期するか別のノードを選んでください。';
+  }
+
+  @override
+  String changeProxyFailedGroupMissing(Object group) {
+    return '「$group」グループが存在しないため切り替えず、前回の選択に戻しました。購読を同期して再試行してください。';
+  }
+
+  @override
+  String changeProxyFailedWithReason(Object reason) {
+    return 'プロキシの切り替えに失敗しました（$reason）。前回の選択に戻しました';
+  }
 
   @override
   String get databaseWriteFailedTip => '変更の保存に失敗したため、元に戻しました';

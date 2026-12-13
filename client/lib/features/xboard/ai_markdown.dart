@@ -1,10 +1,11 @@
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
-/// Chat message text as in the reference screenshot (方案四第7项):
-/// 19pt regular on a 27pt line, for user and AI messages alike.
+/// AI reply text (方案六第1项): 17.5pt on a 24.9pt line, 1.5pt
+/// smaller than the former 19/27 with the leading tightened in
+/// proportion. User bubbles keep their own 17/24.
 TextStyle aiChatTextStyle(BuildContext context) =>
-    AppTextStyle.custom(context, size: 19, leading: 27);
+    AppTextStyle.custom(context, size: 17.5, leading: 24.9);
 
 /// Minimal Markdown for chat replies: headings, lists, tables, fenced
 /// code, quotes and inline bold/italic/code/links. Deliberately a subset
@@ -25,7 +26,7 @@ class AiMarkdown extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final (index, block) in blocks.indexed) ...[
-          if (index > 0) const SizedBox(height: 16),
+          if (index > 0) const SizedBox(height: 15),
           _blockWidget(context, block),
         ],
       ],
@@ -40,15 +41,15 @@ class AiMarkdown extends StatelessWidget {
         style: AppTextStyle.custom(
           context,
           size: block.level <= 1
-              ? 22
+              ? 20.5
               : block.level == 2
-              ? 20
-              : 19,
+              ? 18.5
+              : 17.5,
           leading: block.level <= 1
-              ? 28
+              ? 25.9
               : block.level == 2
-              ? 26
-              : 27,
+              ? 23.9
+              : 24.9,
           weight: FontWeight.w600,
         ),
       ),

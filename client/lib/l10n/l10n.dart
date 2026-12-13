@@ -918,6 +918,24 @@ abstract class AppLocalizations {
   /// **'Failed to switch proxy; the previous selection has been restored'**
   String get changeProxyFailedTip;
 
+  /// No description provided for @changeProxyFailedNotMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Node \"{proxy}\" is not in the \"{group}\" group, so the switch was not applied and the previous selection has been restored. Sync the subscription or pick another node.'**
+  String changeProxyFailedNotMember(Object proxy, Object group);
+
+  /// No description provided for @changeProxyFailedGroupMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Group \"{group}\" no longer exists, so the switch was not applied and the previous selection has been restored. Sync the subscription and try again.'**
+  String changeProxyFailedGroupMissing(Object group);
+
+  /// No description provided for @changeProxyFailedWithReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to switch proxy ({reason}); the previous selection has been restored'**
+  String changeProxyFailedWithReason(Object reason);
+
   /// No description provided for @databaseWriteFailedTip.
   ///
   /// In en, this message translates to:

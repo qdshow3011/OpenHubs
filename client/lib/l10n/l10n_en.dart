@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -438,6 +439,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get changeProxyFailedTip =>
       'Failed to switch proxy; the previous selection has been restored';
+
+  @override
+  String changeProxyFailedNotMember(Object proxy, Object group) {
+    return 'Node \"$proxy\" is not in the \"$group\" group, so the switch was not applied and the previous selection has been restored. Sync the subscription or pick another node.';
+  }
+
+  @override
+  String changeProxyFailedGroupMissing(Object group) {
+    return 'Group \"$group\" no longer exists, so the switch was not applied and the previous selection has been restored. Sync the subscription and try again.';
+  }
+
+  @override
+  String changeProxyFailedWithReason(Object reason) {
+    return 'Failed to switch proxy ($reason); the previous selection has been restored';
+  }
 
   @override
   String get databaseWriteFailedTip =>
@@ -3448,8 +3464,7 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           '$label SUB-RULE rules were dropped, since custom profiles do not support sub-rules',
-      one:
-          '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
+      one: '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
     );
     return '$_temp0';
   }

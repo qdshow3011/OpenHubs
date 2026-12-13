@@ -3,9 +3,6 @@ import 'dart:convert';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/features/form/form.dart';
-import 'package:shtong/features/quick_connect/scenario.dart';
-import 'package:shtong/features/quick_connect/scene_model.dart';
-import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import 'ai_chat_store.dart';
@@ -24,8 +22,40 @@ import 'models.dart';
 import 'balance_view.dart';
 import 'state.dart';
 
+/// Speaker for the read-aloud action; the glyph set has no audio icon.
+const _speakerGlyph = Glyph([
+  GlyphPolyline([
+    GlyphVertex(4, 9.5, 0.8),
+    GlyphVertex(7.6, 9.5),
+    GlyphVertex(13, 5, 0.8),
+    GlyphVertex(13, 19, 0.8),
+    GlyphVertex(7.6, 14.5),
+    GlyphVertex(4, 14.5, 0.8),
+  ], closed: true),
+  GlyphPath('M16.2 9.2a4 4 0 0 1 0 5.6', role: GlyphRole.detail),
+  GlyphPath('M18.7 6.7a7.5 7.5 0 0 1 0 10.6', role: GlyphRole.detail),
+]);
+
+/// Markdown stripped for speech: links keep their label, markers and
+/// table pipes drop out so TTS does not read the syntax aloud.
+String _plainTextForSpeech(String text) {
+  return text
+      .replaceAllMapped(
+        RegExp(r'\[([^\]]+)\]\([^)]+\)'),
+        (match) => match.group(1)!,
+      )
+      .replaceAll(RegExp(r'```[a-zA-Z]*'), '')
+      .replaceAll(RegExp(r'^\s{0,3}#{1,6}\s+', multiLine: true), '')
+      .replaceAll(RegExp(r'^\s*>\s?', multiLine: true), '')
+      .replaceAll(RegExp(r'^\s*[-*+]\s+', multiLine: true), '')
+      .replaceAll(RegExp(r'[*_`|]'), '')
+      .trim();
+}
+
 /// ChatGPT-style chat (v0.2.0 阶段2): top bar is drawer button, model
-/// name (tap to pick, auto-configured on select) and new chat; history
+/// name (tap to pick by hand; plan6 item 6 removed the automatic
+/// scene selection, so the pick is kept until changed by hand) and
+/// new chat; history
 /// lives in the left drawer, everything else in the seven-group
 /// settings at the drawer's bottom. Sessions persist locally.
 class AiChatTab extends ConsumerStatefulWidget {
@@ -57,6 +87,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   var _sessions = <AiChatSession>[];
   AiChatSession? _session;
   String? _defaultModelId;
+  var _defaultModelManual = false;
   AiChatParams? _defaultParams;
   var _loaded = false;
   var _sending = false;
@@ -85,10 +116,15 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   final _drawerSearchController = TextEditingController();
   final _speech = SpeechToText();
   final _tts = FlutterTts();
-  String? _lastSceneKey;
   var _appliedNonce = 0;
   String? _queuedPickModel;
   var _hasQueuedPick = false;
+
+  /// 方案六第1项：点选聚焦的 AI 回答（会话 id + 消息下标，会话
+  /// 切换后自动失效）与正在朗读的下标。
+  ({String sessionId, int index})? _focusedMessage;
+  int? _speakingIndex;
+  final _messageKeys = <int, GlobalKey>{};
 
   @override
   void initState() {
@@ -96,6 +132,8 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     _scrollController = sheetScrollController(context);
     _inputController.addListener(_onInputChanged);
     _drawerNotifier = ref.read(aiDrawerOpenProvider.notifier);
+    _tts.setCompletionHandler(_onSpeechDone);
+    _tts.setCancelHandler(_onSpeechDone);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
   }
@@ -103,11 +141,40 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   @override
   void didUpdateWidget(AiChatTab oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // The catalog may only arrive after load; retry the legacy-auto
+    // migration then (idempotent once every session has a model).
+    if (_loaded) _migrateAutoSessions();
     if (widget.pendingNonce != _appliedNonce && widget.pendingModelId != null) {
       _appliedNonce = widget.pendingNonce;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _pickModel(widget.pendingModelId);
+        if (mounted) _pickModel(widget.pendingModelId!);
       });
+    }
+  }
+
+  /// Pins legacy automatic sessions (no stored model) to the current
+  /// default concrete model and persists the result. Direct field
+  /// assignment: callers run before a build, never inside one.
+  void _migrateAutoSessions() {
+    final fallback = _defaultModel()?.id;
+    if (fallback == null) return;
+    final migrated = aiChatMigrateAutoSessions(_sessions, fallback);
+    var changed = false;
+    for (var i = 0; i < migrated.length; i++) {
+      if (migrated[i].modelId != _sessions[i].modelId) changed = true;
+    }
+    if (changed) {
+      _sessions = migrated;
+      unawaited(_store.saveSessions(_sessions));
+    }
+    final session = _session;
+    if (session != null &&
+        (session.modelId == null || session.modelId!.isEmpty)) {
+      _session = session.copyWith(modelId: fallback);
+    } else if (changed && session != null) {
+      for (final item in migrated) {
+        if (item.id == session.id) _session = item;
+      }
     }
   }
 
@@ -149,12 +216,14 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   Future<void> _load() async {
     final sessions = await _store.loadSessions();
     final defaultModel = await _store.loadDefaultModel();
+    final defaultModelManual = await _store.loadDefaultModelManual();
     final defaultParams = await _store.loadDefaultParams();
     final prefs = await _store.loadPrefs();
     if (!mounted) return;
+    _defaultModelId = defaultModel;
+    _defaultModelManual = defaultModelManual;
     setState(() {
       _sessions = sessions;
-      _defaultModelId = defaultModel;
       _defaultParams = defaultParams;
       _webSearch = prefs['webSearch'] == true;
       _imageGen = prefs['imageGen'] == true;
@@ -167,12 +236,13 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       _session = sessions.isEmpty ? _newSession() : sessions.first;
       _loaded = true;
     });
+    _migrateAutoSessions();
     if (_hasQueuedPick) {
       _hasQueuedPick = false;
-      _pickModel(_queuedPickModel);
+      _pickModel(_queuedPickModel!);
     } else if (widget.pendingModelId != null) {
       _appliedNonce = widget.pendingNonce;
-      _pickModel(widget.pendingModelId);
+      _pickModel(widget.pendingModelId!);
     }
   }
 
@@ -184,6 +254,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     return AiChatSession(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       updatedAt: DateTime.now().millisecondsSinceEpoch,
+      // A new chat keeps the model in use; before any pick that is
+      // the cheapest featured default (plan6 item 6).
+      modelId: _session?.modelId ?? _defaultModel()?.id,
       params: _defaultParams ?? const AiChatParams(),
     );
   }
@@ -201,26 +274,15 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
 
   XboardAiOverview get _overview => widget.overview;
 
-  /// Auto model: scene recommendation first, then the user's default,
-  /// then the panel default, then the balanced featured model.
-  XboardAiModel? _autoModel() {
-    final models = _overview.chatModels;
-    if (models.isEmpty) return null;
-    final scenario = ref.read(overseasScenarioProvider);
-    if (scenario != OverseasScenario.general) {
-      final pick = pickSceneModel(
-        models: models,
-        scenario: scenario,
-        app: ref.read(aiAppProvider),
-        task: ref.read(aiTaskProvider),
-        sceneModels: _overview.sceneModels,
-      );
-      final picked = _overview.modelById(pick?.modelId);
-      if (picked != null) return picked;
-    }
-    return _overview.modelById(_defaultModelId) ??
-        _overview.modelById(_overview.chatSettings.defaultModel) ??
-        aiBalancedModel(models);
+  /// Default model (plan6 item 6): the user's hand-picked default,
+  /// else the cheapest featured model until picked by hand. Scenes
+  /// and tasks never change the model.
+  XboardAiModel? _defaultModel() {
+    return aiManualOrCheapestModel(
+      _overview,
+      storedDefaultId: _defaultModelId,
+      storedManual: _defaultModelManual,
+    );
   }
 
   /// Effective model for the current session; a manual pick that left
@@ -239,12 +301,12 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         XboardAiModel(id: manualId, provider: provider),
       );
       return (
-        model: fallback ?? _autoModel(),
+        model: fallback ?? _defaultModel(),
         manual: true,
         downgradedFrom: manualId,
       );
     }
-    return (model: _autoModel(), manual: false, downgradedFrom: null);
+    return (model: _defaultModel(), manual: false, downgradedFrom: null);
   }
 
   void _persist() {
@@ -263,9 +325,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     _persist();
   }
 
-  /// Manual pick (or back to auto with null): parameters follow the new
-  /// model, context is kept, the choice is remembered per session.
-  void _pickModel(String? modelId) {
+  /// Manual pick: parameters follow the new model, context is kept,
+  /// the choice is remembered per session and kept until the user
+  /// picks another model by hand (plan6 item 6).
+  void _pickModel(String modelId) {
     final session = _session;
     if (session == null) {
       // 会话尚未加载完时先排队，加载完成立即应用，避免点选丢失。
@@ -273,7 +336,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       _hasQueuedPick = true;
       return;
     }
-    final model = modelId == null ? _autoModel() : _overview.modelById(modelId);
+    final model = _overview.modelById(modelId);
     final params =
         _defaultParams ??
         (model == null
@@ -282,13 +345,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                 AiChatPreset.balanced,
                 model.defaultParams,
               ));
-    _updateSession(
-      session.copyWith(
-        modelId: modelId,
-        clearModel: modelId == null,
-        params: params,
-      ),
-    );
+    _updateSession(session.copyWith(modelId: modelId, params: params));
     setState(() => _notice = null);
   }
 
@@ -581,13 +638,69 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     );
   }
 
-  /// 朗读助手回复（设备 TTS）。
+  /// 朗读助手回复（设备 TTS），Markdown 标记先剥掉再读。
   Future<void> _readAloud(String text) async {
+    final language = Localizations.localeOf(context).languageCode == 'zh'
+        ? 'zh-CN'
+        : 'en-US';
     await _tts.stop();
-    await _tts.setLanguage(
-      Localizations.localeOf(context).languageCode == 'zh' ? 'zh-CN' : 'en-US',
-    );
-    await _tts.speak(text);
+    await _tts.setLanguage(language);
+    await _tts.speak(_plainTextForSpeech(text));
+  }
+
+  void _onSpeechDone() {
+    if (mounted && _speakingIndex != null) {
+      setState(() => _speakingIndex = null);
+    }
+  }
+
+  /// 点按朗读图标：读该段，再点同一段停止。
+  Future<void> _toggleReadAloud(XboardAiChatMessage message, int index) async {
+    if (_speakingIndex == index) {
+      await _tts.stop();
+      _onSpeechDone();
+      return;
+    }
+    setState(() => _speakingIndex = index);
+    await _readAloud(message.content);
+  }
+
+  /// 系统分享该段全文；平台无分享面板时退回复制，不假装已分享。
+  Future<void> _shareMessage(
+    BuildContext originContext,
+    XboardAiChatMessage message,
+  ) async {
+    final box = originContext.findRenderObject() as RenderBox?;
+    final origin = box != null && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    try {
+      await SharePlus.instance.share(
+        ShareParams(text: message.content, sharePositionOrigin: origin),
+      );
+    } catch (_) {
+      await dialogs.copy(message.content);
+    }
+  }
+
+  /// 点击 AI 回答（方案六第1项）：该段成为当前焦点并滚动定位
+  /// 到它，高亮与定位同步。
+  void _focusMessage(int index) {
+    final session = _session;
+    if (session == null) return;
+    setState(() => _focusedMessage = (sessionId: session.id, index: index));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _messageKeys[index]?.currentContext;
+      if (target == null || !mounted) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          target,
+          alignment: 0.08,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOut,
+        ),
+      );
+    });
   }
 
   void _finishReply(
@@ -660,25 +773,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   @override
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
-    // Scene changes re-run auto-configuration (manual picks stay) and
-    // surface a banner instead of silently swapping the model.
-    final scenario = ref.watch(overseasScenarioProvider);
-    final app = ref.watch(aiAppProvider);
-    final task = ref.watch(aiTaskProvider);
-    final sceneKey = '${scenario.name}/${app.name}/${task.name}';
-    if (_loaded && _lastSceneKey != null && _lastSceneKey != sceneKey) {
-      final session = _session;
-      if (session != null && session.modelId == null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          final model = _autoModel();
-          if (model != null) {
-            dialogs.showBanner(l10n.aiChatSceneChanged(model.name));
-          }
-        });
-      }
-    }
-    _lastSceneKey = sceneKey;
     final pending = ref.watch(aiPendingModelProvider);
     if (_loaded && pending != null && pending.nonce != _appliedNonce) {
       _appliedNonce = pending.nonce;
@@ -1467,7 +1561,14 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     final screenWidth = MediaQuery.sizeOf(context).width;
     final bubbleMaxWidth = screenWidth * (isUser ? 0.80 : 0.88);
     final colorScheme = context.colorScheme;
-    final bubble = Container(
+    // 方案六第1项：被点选的 AI 回答高亮为当前焦点。
+    final focused =
+        !isUser &&
+        _focusedMessage?.sessionId == _session?.id &&
+        _focusedMessage?.index == index;
+    final bubble = AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
       padding: EdgeInsets.symmetric(
         horizontal: isUser ? 18 : 20,
         vertical: isUser ? 12 : 14,
@@ -1478,13 +1579,28 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
             : colorScheme.brightness == Brightness.dark
             ? colorScheme.surfaceContainerHigh
             : colorScheme.surfaceContainerHighest,
-        shape: AppShape.all(isUser ? 26 : 28),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(isUser ? 26 : 28),
+          side: focused
+              ? BorderSide(
+                  color: colorScheme.primary.withValues(alpha: 0.55),
+                  width: 1.5,
+                )
+              : BorderSide.none,
+        ),
       ),
       child: content,
     );
+    // 流式生成中的最后一条不展示操作图标，生成完成后出现。
+    final streamingLast =
+        _sending && index == (_session?.messages.length ?? 0) - 1;
+    final showActions =
+        !isUser && message.content.trim().isNotEmpty && !streamingLast;
     return Padding(
+      key: isUser ? null : _messageKeys.putIfAbsent(index, GlobalKey.new),
       padding: EdgeInsets.only(bottom: _density == 'compact' ? 14 : 28),
       child: GestureDetector(
+        onTap: isUser ? null : () => _focusMessage(index),
         onLongPress: () => unawaited(_messageLongPress(message, index)),
         child: Align(
           alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
@@ -1493,9 +1609,85 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
               maxWidth: bubbleMaxWidth > 640 ? 640 : bubbleMaxWidth,
             ),
             // IntrinsicWidth 让短句气泡随文字收缩，不撑满整行。
-            child: isUser ? IntrinsicWidth(child: bubble) : bubble,
+            child: isUser
+                ? IntrinsicWidth(child: bubble)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      bubble,
+                      if (showActions) _messageActions(context, message, index),
+                    ],
+                  ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// AI 回答区块下侧的复制/朗读/分享小图标（方案六第1项）：
+  /// 小而克制，仅 AI 回答，用户消息不加。
+  Widget _messageActions(
+    BuildContext context,
+    XboardAiChatMessage message,
+    int index,
+  ) {
+    final l10n = context.appLocalizations;
+    final chinese = Localizations.localeOf(context).languageCode == 'zh';
+    final speaking = _speakingIndex == index;
+    Widget action(
+      Glyph glyph,
+      String label,
+      void Function(BuildContext) onTap, {
+      bool active = false,
+    }) {
+      return Semantics(
+        button: true,
+        label: label,
+        child: Builder(
+          builder: (actionContext) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onTap(actionContext),
+            child: SizedBox(
+              width: 34,
+              height: 30,
+              child: Center(
+                child: GlyphIcon(
+                  glyph,
+                  size: 16,
+                  color: active
+                      ? context.colorScheme.primary
+                      : context.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, left: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          action(
+            AppGlyphs.copy,
+            l10n.aiChatCopy,
+            (_) => unawaited(dialogs.copy(message.content)),
+          ),
+          action(
+            _speakerGlyph,
+            l10n.aiChatReadAloud,
+            (_) => unawaited(_toggleReadAloud(message, index)),
+            active: speaking,
+          ),
+          action(
+            AppGlyphs.export,
+            chinese ? '分享' : 'Share',
+            (actionContext) => unawaited(_shareMessage(actionContext, message)),
+          ),
+        ],
       ),
     );
   }
@@ -1560,7 +1752,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       case 'copy':
         await dialogs.copy(message.content);
       case 'read':
-        await _readAloud(message.content);
+        await _toggleReadAloud(message, index);
       case 'regenerate':
         await _send(regenerate: true);
     }
@@ -1982,9 +2174,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     );
   }
 
-  /// 顶部模型下拉（方案五第6、7项）：点模型名在顶栏下方展开，
-  /// 文字缩小一号、每项只留模型名字（无备注/单价），点选即
-  /// 切换并自动配置、顶部名称同步更新；点面板外关闭。
+  /// 顶部模型下拉（方案五第6、7项；方案六第6项取消自动选择）：
+  /// 点模型名在顶栏下方展开，文字缩小一号、每项只留模型名字
+  /// （无备注/单价），手工点选哪个用哪个、顶部名称同步更新，
+  /// 之后保持不被场景/任务覆盖；点面板外关闭。
   Widget _modelPickerPanel(BuildContext context) {
     final l10n = context.appLocalizations;
     final query = _modelSearchController.text.trim();
@@ -1995,8 +2188,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         if (model.matches(query)) model,
     ];
 
+    final effectiveId = _effectiveModel().model?.id;
     Widget modelRow(XboardAiModel model) {
-      final selected = _session?.modelId == model.id;
+      final selected = effectiveId == model.id;
       return Semantics(
         button: true,
         label: model.name,
@@ -2128,51 +2322,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                         shrinkWrap: true,
                         padding: const EdgeInsets.only(bottom: 12),
                         children: [
-                          Semantics(
-                            button: true,
-                            label: l10n.aiChatAutoOption,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () {
-                                setState(() => _modelPickerOpen = false);
-                                _pickModel(null);
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 9,
-                                ),
-                                child: Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 24,
-                                      child: _session?.modelId == null
-                                          ? const GlyphIcon(
-                                              AppGlyphs.checkCircle,
-                                              size: 18,
-                                            )
-                                          : null,
-                                    ),
-                                    Expanded(
-                                      child: Text(
-                                        l10n.aiChatAutoOption,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTextStyle.custom(
-                                          context,
-                                          size: 15,
-                                          leading: 20,
-                                          weight: _session?.modelId == null
-                                              ? FontWeight.w600
-                                              : FontWeight.w400,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
                           if (searching) ...[
                             if (matches.isEmpty)
                               Padding(

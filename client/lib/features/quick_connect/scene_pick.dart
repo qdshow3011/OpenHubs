@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'logic.dart';
 import 'scenario.dart';
 import 'scene_memory.dart';
-import 'scene_model.dart';
 import 'scene_verify.dart';
 import 'state.dart';
 
@@ -26,7 +25,6 @@ class ScenePickState {
     this.scenario,
     this.app,
     this.nodeName,
-    this.modelName,
     this.verifiedAt,
     this.failure,
     this.triedNodes = const [],
@@ -39,7 +37,6 @@ class ScenePickState {
   final OverseasScenario? scenario;
   final AiApp? app;
   final String? nodeName;
-  final String? modelName;
   final DateTime? verifiedAt;
   final ScenePickFailure? failure;
   final List<String> triedNodes;
@@ -60,14 +57,14 @@ class ScenePickState {
 
 /// Applies a scene end to end: the scene's remembered node (manual
 /// first, then the last auto pick while its verification is fresh) or
-/// the best ranked node is verified live before anything switches, then
-/// the best model for the scene. Verification never touches the current
-/// connection; a failed candidate falls through to the next ranked node,
-/// and when all fail nothing switches and the previous scene stays
-/// selected. Starting a pick while one is verifying supersedes it (the
-/// stale run's result is discarded), and [cancel] abandons the run, so
-/// scene buttons are never locked. A missing AI overview or entitlement
-/// only drops the model half.
+/// the best ranked node is verified live before anything switches.
+/// Scenes never change the AI model (plan6 item 6: manual selection
+/// only). Verification never touches the current connection; a failed
+/// candidate falls through to the next ranked node, and when all fail
+/// nothing switches and the previous scene stays selected. Starting a
+/// pick while one is verifying supersedes it (the stale run's result
+/// is discarded), and [cancel] abandons the run, so scene buttons are
+/// never locked.
 class ScenePickNotifier extends Notifier<ScenePickState> {
   var _generation = 0;
 
@@ -114,7 +111,6 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       ref.read(aiAppProvider.notifier).select(app);
     }
     final effectiveApp = ref.read(aiAppProvider);
-    final task = ref.read(aiTaskProvider);
     final target = scenario.canonical;
     state = ScenePickState(
       phase: ScenePickPhase.verifying,
@@ -150,25 +146,38 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         .read(sceneNodeMemoryProvider.notifier)
         .ensureLoaded();
     if (stale()) return state;
+    // The switch writes into the scene group, and the Core refuses a
+    // node that is not a member of it ("proxy not exist"). Candidates
+    // therefore come from the group's own members only: the catalog's
+    // region rules are wider than the panel's group membership, so an
+    // eligible-looking node can still be absent from the group.
+    final memberNames = group == null
+        ? const <String>{}
+        : {for (final proxy in group.all) proxy.name};
     var memory = forceAuto ? null : memories.of(target);
     CatalogNode? remembered;
     if (memory != null) {
       for (final node in catalog) {
         if (node.name == memory.nodeName) remembered = node;
       }
-      if (remembered == null || !remembered.usable) {
-        // The remembered node was removed or went into maintenance:
-        // drop the memory and fall back to the auto pick.
+      if (remembered == null ||
+          !remembered.usable ||
+          !memberNames.contains(remembered.name)) {
+        // The remembered node was removed, went into maintenance, or is
+        // not in the scene group: drop the memory, fall back to auto.
         ref.read(sceneNodeMemoryProvider.notifier).clear(target);
         memory = null;
         remembered = null;
       }
     }
-    final ranked = rankScenarioNodes(
-      catalog,
-      target,
-      demoted: ref.read(sceneVerifyProvider).demotedNames(),
-    );
+    final ranked = [
+      for (final node in rankScenarioNodes(
+        catalog,
+        target,
+        demoted: ref.read(sceneVerifyProvider).demotedNames(),
+      ))
+        if (memberNames.contains(node.name)) node,
+    ];
     if (group == null || (ranked.isEmpty && remembered == null)) {
       return fail(
         ScenePickFailure.noEligible,
@@ -184,18 +193,12 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         !sceneVerificationExpired(verifiedAt)) {
       ref.read(overseasScenarioProvider.notifier).select(target);
       _selectInGroup(group.name, group.type, remembered.name);
-      final modelName = await _applySceneModel(
-        target,
-        app: effectiveApp,
-        task: task,
-      );
       if (stale()) return state;
       return state = ScenePickState(
         phase: ScenePickPhase.done,
         scenario: target,
         app: effectiveApp,
         nodeName: remembered.name,
-        modelName: modelName,
         verifiedAt: verifiedAt,
         manual: memory?.manual ?? false,
       );
@@ -247,18 +250,12 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
             verifiedAt: result.verifiedAt,
           ),
         );
-    final modelName = await _applySceneModel(
-      target,
-      app: effectiveApp,
-      task: task,
-    );
     if (stale()) return state;
     return state = ScenePickState(
       phase: ScenePickPhase.done,
       scenario: target,
       app: effectiveApp,
       nodeName: node.name,
-      modelName: modelName,
       verifiedAt: result.verifiedAt,
       manual: memory?.manual == true && node.name == memory?.nodeName,
     );
@@ -298,6 +295,20 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         app: effectiveApp,
         failure: ScenePickFailure.noEligible,
         detail: '该节点已不在订阅中，请同步订阅后重试。',
+      );
+    }
+    if (!group.all.any((proxy) => proxy.name == nodeName)) {
+      // The Core would refuse this switch ("proxy not exist"): say why
+      // up front instead of probing first and failing at the switch.
+      return state = ScenePickState(
+        phase: ScenePickPhase.failed,
+        scenario: target,
+        app: effectiveApp,
+        failure: ScenePickFailure.noEligible,
+        detail:
+            '节点「$nodeName」不在「${group.name}」组内，当前场景下不能切换到它。'
+            '请换一个节点，或切换场景后再选。',
+        manual: true,
       );
     }
     if (!await _ensureRunning()) {
@@ -373,25 +384,18 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
             verifiedAt: verifiedAt,
           ),
         );
-    final modelName = await _applySceneModel(
-      target,
-      app: ref.read(aiAppProvider),
-      task: ref.read(aiTaskProvider),
-    );
-    if (!ref.mounted) return state;
     return state = ScenePickState(
       phase: ScenePickPhase.done,
       scenario: target,
       app: ref.read(aiAppProvider),
       nodeName: nodeName,
-      modelName: modelName,
       verifiedAt: verifiedAt,
       manual: true,
     );
   }
 
-  /// 恢复自动： clears the scene's manual memory and re-runs the auto
-  /// pick for it.
+  /// 恢复自动： clears the scene's manual node memory and re-runs the
+  /// auto node pick for it. (Node only; the AI model is manual-only.)
   Future<ScenePickState> restoreAuto(OverseasScenario scenario) async {
     ref.read(sceneNodeMemoryProvider.notifier).clear(scenario.canonical);
     return apply(scenario, forceAuto: true);
@@ -413,38 +417,6 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     if (!ref.read(isStartProvider)) {
       unawaited(ref.read(setupActionProvider.notifier).setRunning(true));
     }
-  }
-
-  Future<String?> _applySceneModel(
-    OverseasScenario scenario, {
-    required AiApp app,
-    required AiTask task,
-  }) async {
-    var overview = ref.read(xboardProvider).aiOverview;
-    if (overview == null) {
-      if (!ref.read(xboardProvider).authed) return null;
-      try {
-        await ref.read(xboardProvider.notifier).refreshAiOverview();
-      } catch (_) {
-        return null;
-      }
-      if (!ref.mounted) return null;
-      overview = ref.read(xboardProvider).aiOverview;
-    }
-    if (overview == null) return null;
-    final pick = pickSceneModel(
-      models: overview.chatModels,
-      scenario: scenario,
-      app: app,
-      task: task,
-      sceneModels: overview.sceneModels,
-    );
-    if (pick == null) return null;
-    ref.read(sceneModelPickProvider.notifier).apply(pick);
-    for (final model in overview.chatModels) {
-      if (model.id == pick.modelId) return model.name;
-    }
-    return pick.modelId;
   }
 }
 

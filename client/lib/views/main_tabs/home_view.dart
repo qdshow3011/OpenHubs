@@ -88,6 +88,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
       _testResults = [];
       _testStep = '1/2 ${l10n.homeConnectivityStepNode}';
     });
+    // The manual test also measures every node so the list reorders by
+    // fresh delay (plan6 item 5); with the connection off that would
+    // only stamp timeouts, so it runs only while connected.
+    if (ref.read(isStartProvider) &&
+        ref.read(coreStatusProvider) == CoreStatus.connected) {
+      unawaited(ref.read(proxiesActionProvider.notifier).testAllNodes());
+    }
     final probe = ref.read(proxiesActionProvider.notifier).probeProxy;
     final nodeDelay = await probe(
       proxyName: nodeName,
@@ -434,11 +441,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
     );
   }
 
-  /// All nodes (login grants every node) in one flat list: scene
-  /// candidates first, favorites and recent nodes ahead, then delay
-  /// ascending, region inside the row, searchable. Exactly one node
-  /// carries the check, matching the effective selection; tapping
-  /// selects it for the current scene, the info button opens details.
+  /// All nodes (login grants every node) in one flat list, pure delay
+  /// ascending (plan6 item 5), region inside the row, searchable.
+  /// Exactly one node carries the check, matching the effective
+  /// selection; tapping selects it for the current scene, the info
+  /// button opens details.
   Widget _nodeSection(BuildContext context, String? current) {
     final l10n = context.appLocalizations;
     final scenario = ref.watch(overseasScenarioProvider).canonical;
@@ -451,20 +458,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
       delays: {for (final byName in delayMap.values) ...byName},
       marks: ref.watch(proxyMarksProvider),
     );
-    var nodes = [
+    // Pure delay order (plan6 item 5): no scene or region banding, so a
+    // connectivity test reorders the whole list by measured delay.
+    var nodes = sortHomeNodes([
       for (final node in catalog)
         if (node.inSubscription) node,
-    ];
-    final rankedNames = {
-      for (final node in rankScenarioNodes(catalog, scenario)) node.name,
-    };
-    nodes = [
-      for (final node in nodes)
-        if (rankedNames.contains(node.name)) node,
-      for (final node in nodes)
-        if (!rankedNames.contains(node.name)) node,
-    ];
-    nodes = sortHomeNodes(nodes);
+    ]);
     final query = _nodeQuery.trim();
     if (query.isNotEmpty) nodes = filterCatalog(nodes, query);
     final memory = ref.watch(sceneNodeMemoryProvider).of(scenario);

@@ -332,8 +332,18 @@ extension type CoreController._(CoreHandlerInterface _interface)
   };
 
   /// Picking a node before the tunnel starts only persists the choice;
-  /// the Core applies it from the selected map when it starts.
+  /// the Core applies it from the selected map when it starts. A Core
+  /// that never answers (extension still starting) gets one retry first,
+  /// so a switch issued during start-up lands instead of only persisting.
   Future<ChangeProxyResult> changeProxy(ChangeProxyParams params) async {
+    try {
+      return await _interface.changeProxy(params);
+    } catch (error) {
+      if (!isUnansweredCoreError(error)) {
+        rethrow;
+      }
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 800));
     try {
       return await _interface.changeProxy(params);
     } catch (error) {

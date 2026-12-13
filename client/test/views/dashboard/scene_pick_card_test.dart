@@ -135,7 +135,8 @@ void main() {
 
     expect(find.text('通用 AI'), findsOneWidget);
     expect(find.text('ChatGPT'), findsOneWidget);
-    expect(find.text('一键优选'), findsOneWidget);
+    // Plan6 item 4: no idle 一键优选 button; the scene chips are the pick.
+    expect(find.text('一键优选'), findsNothing);
 
     await tester.tap(find.text('ChatGPT'));
     await tester.pump();

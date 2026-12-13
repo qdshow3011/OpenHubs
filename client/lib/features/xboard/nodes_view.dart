@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:shtong/common/common.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
-import 'package:shtong/features/quick_connect/scene_model.dart';
 import 'package:shtong/features/quick_connect/scene_verify.dart';
 import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/providers/providers.dart';
@@ -113,12 +112,11 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
   }
 
   /// Applies a scene end to end: the best node for the scene group is
-  /// verified live before anything switches, then the best model for the
-  /// scene. Verification runs in the background and never touches the
-  /// current connection; a failed candidate falls through to the next
-  /// ranked node, and when all fail nothing switches and the tried nodes
-  /// are reported. A missing AI overview or entitlement only drops the
-  /// model half; the node half still applies and reports alone.
+  /// verified live before anything switches. Scenes never change the
+  /// AI model (plan6 item 6: manual selection only). Verification runs
+  /// in the background and never touches the current connection; a
+  /// failed candidate falls through to the next ranked node, and when
+  /// all fail nothing switches and the tried nodes are reported.
   Future<void> _applyScenario(OverseasScenario scenario) {
     return _enqueueScene(() => _applyScenarioNow(scenario));
   }
@@ -202,24 +200,9 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
     _manualNodeName = null;
     _selectInGroup(group, node, silent: true);
     final verifiedAt = showHourMinute(result.verifiedAt!);
-    final modelPick = await _applySceneModel(scenario, app: app, task: task);
-    if (!mounted) return;
-    if (modelPick == null) {
-      dialogs.showBanner(
-        '${l10n.nodeSelected}: ${node.name} '
-        '(${l10n.sceneVerifiedAt(verifiedAt)})',
-      );
-      return;
-    }
-    final overview = ref.read(xboardProvider).aiOverview;
-    var modelName = modelPick.modelId;
-    for (final model in overview?.chatModels ?? const []) {
-      if (model.id == modelPick.modelId) modelName = model.name;
-    }
     dialogs.showBanner(
-      '${l10n.scenePickDone(node.name, modelName, _sceneDisplayName(scenario, app, task))}'
-      '（${_sceneModelReasonText(modelPick.reason)}，'
-      '${l10n.sceneVerifiedAt(verifiedAt)}）',
+      '${l10n.nodeSelected}: ${node.name} '
+      '(${l10n.sceneVerifiedAt(verifiedAt)})',
     );
   }
 
@@ -230,70 +213,10 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
     });
   }
 
-  /// A task preference only re-picks the model; the node is already
-  /// verified for the app, so no probe runs here. Serialized with any
-  /// running scene pick so the two never interleave.
-  Future<void> _applyTask(AiTask task) {
-    return _enqueueScene(() async {
-      ref.read(aiTaskProvider.notifier).select(task);
-      if (ref.read(overseasScenarioProvider) != OverseasScenario.ai) return;
-      final modelPick = await _applySceneModel(
-        OverseasScenario.ai,
-        app: ref.read(aiAppProvider),
-        task: task,
-      );
-      if (!mounted || modelPick == null) return;
-      final overview = ref.read(xboardProvider).aiOverview;
-      var modelName = modelPick.modelId;
-      for (final model in overview?.chatModels ?? const []) {
-        if (model.id == modelPick.modelId) modelName = model.name;
-      }
-      dialogs.showBanner(
-        '${currentAppLocalizations.sceneModelPicked(modelName)}'
-        '（${_sceneModelReasonText(modelPick.reason)}）',
-      );
-    });
-  }
-
-  Future<SceneModelPick?> _applySceneModel(
-    OverseasScenario scenario, {
-    AiApp app = AiApp.general,
-    AiTask task = AiTask.none,
-  }) async {
-    final notifier = ref.read(xboardProvider.notifier);
-    var overview = ref.read(xboardProvider).aiOverview;
-    if (overview == null) {
-      if (!ref.read(xboardProvider).authed) return null;
-      try {
-        await notifier.refreshAiOverview();
-      } catch (_) {
-        return null;
-      }
-      if (!mounted) return null;
-      overview = ref.read(xboardProvider).aiOverview;
-    }
-    if (overview == null) return null;
-    final pick = pickSceneModel(
-      models: overview.chatModels,
-      scenario: scenario,
-      app: app,
-      task: task,
-      sceneModels: overview.sceneModels,
-    );
-    if (pick == null) return null;
-    ref.read(sceneModelPickProvider.notifier).apply(pick);
-    return pick;
-  }
-
-  String _sceneModelReasonText(SceneModelReason reason) {
-    final l10n = currentAppLocalizations;
-    return switch (reason) {
-      SceneModelReason.mapping => l10n.sceneReasonMapping,
-      SceneModelReason.task => l10n.sceneReasonTask,
-      SceneModelReason.provider => l10n.sceneReasonProvider,
-      SceneModelReason.cheapest => l10n.sceneReasonCheapest,
-      SceneModelReason.first => l10n.sceneReasonDefault,
-    };
+  /// A task preference is only remembered; it never re-picks the AI
+  /// model (plan6 item 6: manual selection only).
+  Future<void> _applyTask(AiTask task) async {
+    ref.read(aiTaskProvider.notifier).select(task);
   }
 
   void _validateScenario() {
@@ -472,14 +395,6 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
       scenario,
       demoted: verifyState.demotedNames(),
     );
-    final sceneModelPick = ref.watch(sceneModelPickProvider);
-    String? sceneModelName;
-    if (sceneModelPick != null) {
-      sceneModelName = sceneModelPick.modelId;
-      for (final model in state.aiOverview?.chatModels ?? const []) {
-        if (model.id == sceneModelPick.modelId) sceneModelName = model.name;
-      }
-    }
     final currentNodeName = scenarioNode == null || scenarioNode.isEmpty
         ? scenarioPick?.name
         : scenarioNode;
@@ -534,7 +449,6 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
                           : [
                               _sceneDisplayName(scenario, app, task),
                               currentNodeName,
-                              sceneModelName,
                               if (_manualNodeName != null &&
                                   _manualNodeName == currentNodeName)
                                 l10n.sceneManualNode,

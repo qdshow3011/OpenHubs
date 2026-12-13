@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -436,6 +437,21 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get changeProxyFailedTip =>
       'Не удалось переключить прокси; восстановлен предыдущий выбор';
+
+  @override
+  String changeProxyFailedNotMember(Object proxy, Object group) {
+    return 'Узел «$proxy» не входит в группу «$group», переключение не выполнено, восстановлен предыдущий выбор. Синхронизируйте подписку или выберите другой узел.';
+  }
+
+  @override
+  String changeProxyFailedGroupMissing(Object group) {
+    return 'Группы «$group» больше нет, переключение не выполнено, восстановлен предыдущий выбор. Синхронизируйте подписку и повторите.';
+  }
+
+  @override
+  String changeProxyFailedWithReason(Object reason) {
+    return 'Не удалось переключить прокси ($reason); восстановлен предыдущий выбор';
+  }
 
   @override
   String get databaseWriteFailedTip =>

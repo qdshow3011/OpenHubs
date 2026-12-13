@@ -718,16 +718,13 @@ int _recommendedCompare(CatalogNode a, CatalogNode b) {
   return (a.rate ?? double.infinity).compareTo(b.rate ?? double.infinity);
 }
 
-/// Home node order (plan3 item 2): one flat list, favorites and recent
-/// nodes first, then delay ascending; unmeasured nodes go last and the
-/// input order breaks ties so the list never jumps between rebuilds.
+/// Home node order (plan6 item 5): one flat list, pure delay ascending
+/// with no region, favorite or scene banding; timed-out nodes sink below
+/// measured ones, unmeasured nodes last, and the input order breaks ties
+/// so the list never jumps between rebuilds.
 List<CatalogNode> sortHomeNodes(List<CatalogNode> nodes) {
   final indexed = nodes.indexed.toList();
   indexed.sort((a, b) {
-    final favorite = (b.$2.favorite ? 1 : 0).compareTo(a.$2.favorite ? 1 : 0);
-    if (favorite != 0) return favorite;
-    final recent = (b.$2.recent ? 1 : 0).compareTo(a.$2.recent ? 1 : 0);
-    if (recent != 0) return recent;
     final delay = _delayRank(a.$2).compareTo(_delayRank(b.$2));
     if (delay != 0) return delay;
     return a.$1.compareTo(b.$1);

@@ -22,8 +22,9 @@ import 'card.dart';
 
 /// Home scene quick pick: one tap selects a scene and runs the shared
 /// verified pick, so the first screen carries the core selling point.
-/// Selection, verification and the model pick all live in
-/// `features/quick_connect`, shared with the node and AI pages.
+/// Selection and verification live in `features/quick_connect`,
+/// shared with the node page. Scenes never change the AI model
+/// (plan6 item 6).
 class ScenePickCard extends ConsumerStatefulWidget {
   const ScenePickCard({super.key});
 
@@ -152,14 +153,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
     final verifiedAt = nodeName == null
         ? null
         : ref.watch(sceneVerifyProvider).verifiedAtFor(nodeName);
-    final modelPick = ref.watch(sceneModelPickProvider);
-    String? modelName = pick.modelName;
-    if (modelName == null && modelPick != null) {
-      modelName = modelPick.modelId;
-      for (final model in xboard.aiOverview?.chatModels ?? const []) {
-        if (model.id == modelPick.modelId) modelName = model.name;
-      }
-    }
     final status = verifying
         ? l10n.sceneVerifying
         : verifiedAt != null
@@ -172,13 +165,17 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
         builder: (context, constraints) {
           final wide = constraints.maxWidth > 640;
           final extraWide = constraints.maxWidth > 900;
-          final button = _pickButton(
-            context,
-            guided: guided,
-            reason: reason,
-            verifying: verifying,
-            scenario: scenario,
-          );
+          // No idle pick button: tapping a scene chip is the pick. The
+          // button slot only carries the login/sync guide and, while a
+          // pick verifies, its cancel.
+          final button = guided || verifying
+              ? _pickButton(
+                  context,
+                  guided: guided,
+                  reason: reason,
+                  verifying: verifying,
+                )
+              : null;
           final scenarioChips = Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -215,7 +212,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
                 reason: reason,
                 pick: pick,
                 nodeName: nodeName,
-                modelName: scenario.isAi ? modelName : null,
                 verifiedAt: verifiedAt,
               ),
               if (memory?.manual == true)
@@ -284,14 +280,14 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
                   spacing: 16,
                   children: [
                     Expanded(child: isAi ? aiChips : result),
-                    SizedBox(width: 200, child: button),
+                    if (button != null) SizedBox(width: 200, child: button),
                   ],
                 ),
                 if (isAi) result,
               ] else ...[
                 if (isAi) aiChips,
                 result,
-                button,
+                ?button,
               ],
             ],
           );
@@ -330,7 +326,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
     required NodeEmptyReason reason,
     required ScenePickState pick,
     required String? nodeName,
-    required String? modelName,
     required DateTime? verifiedAt,
   }) {
     final l10n = context.appLocalizations;
@@ -372,7 +367,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
         verifiedAt != null ? AppGlyphs.checkCircle : AppGlyphs.status,
         [
           nodeName ?? l10n.scenePickNoNode,
-          if (modelName != null) '${l10n.sceneSummaryModel}：$modelName',
           if (verifiedAt != null && !sceneVerificationExpired(verifiedAt))
             l10n.sceneVerifiedAt(showHourMinute(verifiedAt)),
         ].join(' · '),
@@ -419,7 +413,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
     required bool guided,
     required NodeEmptyReason reason,
     required bool verifying,
-    required OverseasScenario scenario,
   }) {
     final l10n = context.appLocalizations;
     final (label, onPressed) = switch (reason) {
@@ -437,11 +430,10 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
           ),
         ),
       ),
-      NodeEmptyReason.none when verifying => (
+      NodeEmptyReason.none => (
         '取消优选',
         () => ref.read(scenePickProvider.notifier).cancel(),
       ),
-      NodeEmptyReason.none => (l10n.scenePickAction, () => _pick(scenario)),
     };
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),

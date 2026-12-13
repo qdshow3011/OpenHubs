@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -447,6 +448,21 @@ class AppLocalizationsFr extends AppLocalizations {
       'Échec du changement de proxy ; la sélection précédente a été rétablie';
 
   @override
+  String changeProxyFailedNotMember(Object proxy, Object group) {
+    return 'Le nœud « $proxy » n’appartient pas au groupe « $group » : bascule non appliquée, sélection précédente rétablie. Synchronisez l’abonnement ou choisissez un autre nœud.';
+  }
+
+  @override
+  String changeProxyFailedGroupMissing(Object group) {
+    return 'Le groupe « $group » n’existe plus : bascule non appliquée, sélection précédente rétablie. Synchronisez l’abonnement puis réessayez.';
+  }
+
+  @override
+  String changeProxyFailedWithReason(Object reason) {
+    return 'Échec du changement de proxy ($reason) ; la sélection précédente a été rétablie';
+  }
+
+  @override
   String get databaseWriteFailedTip =>
       'Échec de l’enregistrement de la modification ; elle a été annulée';
 
@@ -588,8 +604,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Fermer les $count connexions actives ? Les applications qui les utilisent se reconnectent d\'elles-mêmes, mais les téléchargements et appels en cours peuvent être coupés.',
-      one:
-          'Fermer la connexion active ? L\'application qui l\'utilise se reconnecte d\'elle-même, mais un téléchargement ou un appel en cours peut être coupé.',
+      one: 'Fermer la connexion active ? L\'application qui l\'utilise se reconnecte d\'elle-même, mais un téléchargement ou un appel en cours peut être coupé.',
     );
     return '$_temp0';
   }
@@ -3484,8 +3499,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           '$label règles SUB-RULE ont été abandonnées, car les profils personnalisés ne prennent pas en charge les sous-règles',
-      one:
-          '1 règle SUB-RULE a été abandonnée, car les profils personnalisés ne prennent pas en charge les sous-règles',
+      one: '1 règle SUB-RULE a été abandonnée, car les profils personnalisés ne prennent pas en charge les sous-règles',
     );
     return '$_temp0';
   }
