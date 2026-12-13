@@ -13,10 +13,11 @@ import NetworkExtension
 /// capture with a `setCapture` provider message. Without the `Mobile`
 /// framework the provider fails closed with an explicit error.
 ///
-/// UNVERIFIED: never compiled or run (no Mac/Xcode on the build VM). The
-/// utun file descriptor is taken from `packetFlow` through the
-/// `socket.fileDescriptor` key path, the common workaround, and dup'd
-/// because the system owns the original.
+/// The utun file descriptor is found by scanning the extension's
+/// descriptors for the `com.apple.net.utun_control` socket (the
+/// WireGuard production approach): the older `packetFlow`
+/// `socket.fileDescriptor` key path returns nil on iOS 16+. The
+/// descriptor is dup'd because the system owns the original.
 final class PacketTunnelProvider: NEPacketTunnelProvider {
     private static let appGroupIdentifier = "group.io.shtong.app"
     private static let ipv4Address = "198.18.0.1"
@@ -209,15 +210,26 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     /// Phase 2: hand the utun descriptor to the core (gvisor stack).
-    private func startCoreTun(finish: @escaping (Error?) -> Void) {
+    private func startCoreTun(
+        finish: @escaping (Error?) -> Void,
+        attempt: Int = 0
+    ) {
         guard let fd = tunFileDescriptor() else {
+            if attempt < 10 {
+                DispatchQueue.main.asyncAfter(
+                    deadline: .now() + 0.3
+                ) { [weak self] in
+                    self?.startCoreTun(finish: finish, attempt: attempt + 1)
+                }
+                return
+            }
             failAndExit(
                 "utun file descriptor is unavailable",
                 finish: finish
             )
             return
         }
-        recordError(stageNote("starting core TUN"))
+        recordError(stageNote("starting core TUN fd \(fd)"))
         let started = CoreBridge.startTun(
             fd: fd,
             stack: "gvisor",
@@ -348,6 +360,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     private func tunFileDescriptor() -> Int32? {
+        if let fd = scannedTunFileDescriptor() {
+            return fd
+        }
         guard
             let number = packetFlow.value(
                 forKeyPath: "socket.fileDescriptor"
@@ -357,6 +372,42 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
         let fd = dup(number.int32Value)
         return fd >= 0 ? fd : nil
+    }
+
+    private func scannedTunFileDescriptor() -> Int32? {
+        var ctlInfo = ctl_info()
+        withUnsafeMutablePointer(to: &ctlInfo.ctl_name) {
+            $0.withMemoryRebound(
+                to: CChar.self,
+                capacity: MemoryLayout.size(ofValue: $0.pointee)
+            ) {
+                _ = strcpy($0, "com.apple.net.utun_control")
+            }
+        }
+        for candidate: Int32 in 0...1024 {
+            var addr = sockaddr_ctl()
+            var ret: Int32 = -1
+            var len = socklen_t(MemoryLayout.size(ofValue: addr))
+            withUnsafeMutablePointer(to: &addr) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    ret = getpeername(candidate, $0, &len)
+                }
+            }
+            if ret != 0 || addr.sc_family != AF_SYSTEM {
+                continue
+            }
+            if ctlInfo.ctl_id == 0 {
+                ret = ioctl(candidate, CTLIOCGINFO, &ctlInfo)
+                if ret != 0 {
+                    continue
+                }
+            }
+            if addr.sc_id == ctlInfo.ctl_id {
+                let fd = dup(candidate)
+                return fd >= 0 ? fd : nil
+            }
+        }
+        return nil
     }
 
     private func setupParams(
