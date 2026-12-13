@@ -1640,7 +1640,7 @@
   "aiQuotaWarning95": "额度已用 95%，即将停用",
   "aiQuotaExhausted": "AI 额度已用完，请购买超额包后继续使用",
   "aiBuyOverage": "购买 AI 超额包",
-  "aiModelAliases": "模型简称",
+  "aiModelAliases": "别名：{aliases}",
   "@aiModelAliases": {
     "placeholders": {
       "aliases": {

@@ -5,7 +5,6 @@ import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/xboard/plans_view.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/view.dart';
-import 'package:shtong/state.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,7 +63,7 @@ class _StartupGateState extends ConsumerState<StartupGate> {
       syncFailed: state.syncError != null,
       hasSubscriptionData: state.subscribe != null || state.bootstrap != null,
     );
-    if (gate == StartupGate.none) {
+    if (gate == StartupGateKind.none) {
       _handled = true;
       return;
     }
@@ -72,14 +71,14 @@ class _StartupGateState extends ConsumerState<StartupGate> {
     await _openGate(gate);
   }
 
-  Future<void> _openGate(StartupGate gate) async {
+  Future<void> _openGate(StartupGateKind gate) async {
     if (_open || !mounted) return;
     _open = true;
     final l10n = context.appLocalizations;
     final reason = switch (gate) {
-      StartupGate.shopNoPlan => l10n.startupNoPlan,
-      StartupGate.shopExpired => l10n.startupExpired,
-      StartupGate.shopExhausted => l10n.startupExhausted,
+      StartupGateKind.shopNoPlan => l10n.startupNoPlan,
+      StartupGateKind.shopExpired => l10n.startupExpired,
+      StartupGateKind.shopExhausted => l10n.startupExhausted,
       _ => null,
     };
     if (reason != null) {
@@ -87,14 +86,16 @@ class _StartupGateState extends ConsumerState<StartupGate> {
     }
     await pushNestedPage<void>(
       context,
-      gate == StartupGate.login ? const XboardView() : const XboardPlansView(),
+      gate == StartupGateKind.login
+          ? const XboardView()
+          : const XboardPlansView(),
     );
     _open = false;
     if (!mounted) return;
     // After login, continue to the plan check; after a purchase the shop
     // closes onto the original page, which is already underneath.
     final state = ref.read(xboardProvider);
-    if (gate == StartupGate.login && state.authed) {
+    if (gate == StartupGateKind.login && state.authed) {
       _handled = false;
       await _check();
     }

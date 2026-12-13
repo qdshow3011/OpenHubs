@@ -5303,8 +5303,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get configUpdateSubscription => 'Update subscription';
 
-  @override
-  String get aiModelAliases => 'Model aliases';
 
   @override
   String get aiModelSetupMethods => 'Setup for other apps (tap to copy)';

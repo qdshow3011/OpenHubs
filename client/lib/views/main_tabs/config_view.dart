@@ -196,7 +196,11 @@ class _ConfigViewState extends ConsumerState<ConfigView> {
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.key),
                 title: Text(l10n.configAiModel),
-                subtitle: Text(l10n.aiModelAliases),
+                subtitle: Text(
+                  l10n.aiModelAliases(
+                    'besthubs/fast · balanced · coding · flagship',
+                  ),
+                ),
                 widget: const AiModelConfigView(),
               ),
             ],

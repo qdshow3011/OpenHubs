@@ -3,9 +3,6 @@ import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/xboard/ai_view.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/ui/icons/app_glyphs.dart';
-import 'package:shtong/views/main_tabs/config_view.dart';
-import 'package:shtong/views/main_tabs/home_view.dart';
-import 'package:shtong/views/main_tabs/mine_view.dart';
 import 'package:shtong/views/views.dart';
 
 class Navigation implements NavigationPort {

@@ -1896,7 +1896,7 @@
   "aiQuotaWarning95": "95% of quota used; about to stop",
   "aiQuotaExhausted": "AI quota exhausted; buy an add-on pack to continue",
   "aiBuyOverage": "Buy AI add-on pack",
-  "aiModelAliases": "Model aliases",
+  "aiModelAliases": "Aliases: {aliases}",
   "@aiModelAliases": {
     "placeholders": {
       "aliases": {

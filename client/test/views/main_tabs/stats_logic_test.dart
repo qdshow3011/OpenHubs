@@ -47,7 +47,7 @@ void main() {
   });
 
   group('startup gate', () {
-    StartupGate gate({
+    StartupGateKind gate({
       bool initialized = true,
       bool authed = true,
       bool hasPlan = true,
@@ -66,23 +66,23 @@ void main() {
     );
 
     test('no local login goes to register/login', () {
-      expect(gate(authed: false, hasPlan: false), StartupGate.login);
+      expect(gate(authed: false, hasPlan: false), StartupGateKind.login);
     });
 
     test('logged in without a plan goes to the shop', () {
-      expect(gate(hasPlan: false), StartupGate.shopNoPlan);
-      expect(gate(expired: true), StartupGate.shopExpired);
-      expect(gate(exhausted: true), StartupGate.shopExhausted);
+      expect(gate(hasPlan: false), StartupGateKind.shopNoPlan);
+      expect(gate(expired: true), StartupGateKind.shopExpired);
+      expect(gate(exhausted: true), StartupGateKind.shopExhausted);
     });
 
     test('network failure never bounces the user', () {
-      expect(gate(hasPlan: false, syncFailed: true), StartupGate.none);
-      expect(gate(hasPlan: false, hasData: false), StartupGate.none);
-      expect(gate(initialized: false, authed: false), StartupGate.none);
+      expect(gate(hasPlan: false, syncFailed: true), StartupGateKind.none);
+      expect(gate(hasPlan: false, hasData: false), StartupGateKind.none);
+      expect(gate(initialized: false, authed: false), StartupGateKind.none);
     });
 
     test('a usable plan lands on the original page', () {
-      expect(gate(), StartupGate.none);
+      expect(gate(), StartupGateKind.none);
     });
   });
 

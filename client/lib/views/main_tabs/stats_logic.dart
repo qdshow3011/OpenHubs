@@ -60,7 +60,7 @@ enum StartupGate { none, login, shopNoPlan, shopExpired, shopExhausted }
 /// Where a cold start lands. Local login state is read first; a network
 /// failure during the account sync ([syncFailed], or no subscription data
 /// at all while [hasLocalSession]) never bounces the user to login/shop.
-StartupGate startupGateOf({
+StartupGateKind startupGateOf({
   required bool initialized,
   required bool authed,
   required bool hasPlan,
@@ -69,13 +69,13 @@ StartupGate startupGateOf({
   required bool syncFailed,
   required bool hasSubscriptionData,
 }) {
-  if (!initialized) return StartupGate.none;
-  if (!authed) return StartupGate.login;
-  if (syncFailed || !hasSubscriptionData) return StartupGate.none;
-  if (!hasPlan) return StartupGate.shopNoPlan;
-  if (expired) return StartupGate.shopExpired;
-  if (trafficExhausted) return StartupGate.shopExhausted;
-  return StartupGate.none;
+  if (!initialized) return StartupGateKind.none;
+  if (!authed) return StartupGateKind.login;
+  if (syncFailed || !hasSubscriptionData) return StartupGateKind.none;
+  if (!hasPlan) return StartupGateKind.shopNoPlan;
+  if (expired) return StartupGateKind.shopExpired;
+  if (trafficExhausted) return StartupGateKind.shopExhausted;
+  return StartupGateKind.none;
 }
 
 /// First added rule matching [domain], for the config page's rule test.

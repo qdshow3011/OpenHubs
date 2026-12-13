@@ -5020,8 +5020,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get configUpdateSubscription => '更新订阅';
 
-  @override
-  String get aiModelAliases => '模型简称';
 
   @override
   String get aiModelSetupMethods => '其他软件配置方法（点按复制）';

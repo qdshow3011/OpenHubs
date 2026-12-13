@@ -6,7 +6,6 @@ import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/pages/scan.dart';
 import 'package:shtong/providers/providers.dart';
-import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/views/dashboard/widgets/scene_pick.dart';
 import 'package:shtong/views/proxies/card.dart';

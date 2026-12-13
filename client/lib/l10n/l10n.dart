@@ -9456,11 +9456,6 @@ abstract class AppLocalizations {
   /// **'Update subscription'**
   String get configUpdateSubscription;
 
-  /// No description provided for @aiModelAliases.
-  ///
-  /// In en, this message translates to:
-  /// **'Model aliases'**
-  String get aiModelAliases;
 
   /// No description provided for @aiModelSetupMethods.
   ///
