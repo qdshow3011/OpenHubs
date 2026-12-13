@@ -515,6 +515,9 @@ class CoreIOS extends CoreHandlerInterface {
   /// them into the app group. Best effort: a failed fetch leaves the
   /// .cn suffix fallback and the provider's own update loop.
   Future<void> _ensureRuleSets() async {
+    if (!system.isIOS) {
+      return;
+    }
     final sandboxHome = _sandboxHome;
     if (sandboxHome == null) {
       return;

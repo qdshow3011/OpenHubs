@@ -88,7 +88,13 @@ void main() {
     await settle(tester);
   }
 
-  Finder front(String text) => find.text(text).hitTestable();
+  Finder front(String text) => find
+      .byWidgetPredicate(
+        (widget) =>
+            (widget is Text && widget.data == text) ||
+            (widget is SelectableText && widget.data == text),
+      )
+      .hitTestable();
 
   Finder badge(String label) => find.byWidgetPredicate(
     (widget) => widget is Semantics && widget.properties.label == label,

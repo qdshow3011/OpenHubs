@@ -34,10 +34,7 @@ void main() {
                 padding: const EdgeInsets.all(24),
                 child: Text(
                   'BestHubs failed to render:\n${details.exception}',
-                  style: const TextStyle(
-                    color: Color(0xFFB00020),
-                    fontSize: 14,
-                  ),
+                  style: const TextStyle(color: Color(0xFFB00020)),
                 ),
               ),
             ),
@@ -105,10 +102,7 @@ class _SplashApp extends StatelessWidget {
       child: ColoredBox(
         color: Color(0xFFFFFFFF),
         child: Center(
-          child: Text(
-            'BestHubs',
-            style: TextStyle(color: Color(0xFF111111), fontSize: 28),
-          ),
+          child: Text('BestHubs', style: TextStyle(color: Color(0xFF111111))),
         ),
       ),
     );

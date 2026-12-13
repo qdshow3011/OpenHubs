@@ -123,7 +123,7 @@ void main() {
         isA<StateError>().having(
           (error) => error.message,
           'message',
-          'Mobile framework is not linked',
+          'VPN隧道启动失败 Mobile framework is not linked',
         ),
       ),
     );
