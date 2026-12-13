@@ -481,7 +481,7 @@ void main() {
   );
 
   testWidgets(
-    'desktop navigation keeps the tools route when logs are enabled',
+    'desktop navigation keeps the settings route when logs are enabled',
     (tester) async {
       tester.view.physicalSize = const Size(1400, 1000);
       tester.view.devicePixelRatio = 1;
@@ -492,7 +492,7 @@ void main() {
       addTearDown(container.dispose);
       globalState.container = container;
       container.read(viewSizeProvider.notifier).value = const Size(1400, 1000);
-      container.read(currentPageLabelProvider.notifier).toPage(PageLabel.tools);
+      container.read(currentPageLabelProvider.notifier).toPage(PageLabel.mine);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -502,6 +502,8 @@ void main() {
       );
       await tester.pump();
 
+      await tester.tap(find.text('System settings'));
+      await tester.pumpAndSettle();
       final generalItem = find.text('General');
       await tester.scrollUntilVisible(
         generalItem,
@@ -1236,16 +1238,18 @@ void main() {
           profilesProvider.overrideWith(TestProfiles.new),
           navigationItemsStateProvider.overrideWithValue(
             NavigationItemsState(
-              value: navigation
-                  .getItems(openLogs: true, hasProxies: true)
-                  .map(
-                    (item) => item.label == PageLabel.tools
-                        ? item
-                        : item.copyWith(
-                            builder: (_) => const SizedBox.shrink(),
-                          ),
-                  )
-                  .toList(),
+              value: [
+                NavigationItem(
+                  glyph: AppGlyphs.dashboard,
+                  label: PageLabel.dashboard,
+                  builder: (_) => const SizedBox.shrink(),
+                ),
+                NavigationItem(
+                  glyph: AppGlyphs.tools,
+                  label: PageLabel.tools,
+                  builder: (_) => const ToolsView(),
+                ),
+              ],
             ),
           ),
         ],
