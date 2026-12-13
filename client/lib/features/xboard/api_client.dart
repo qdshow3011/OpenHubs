@@ -647,11 +647,9 @@ class XboardApiClient {
 
   /// 图片生成（工具）：prompt -> 图片 data URI，计费走 AI 额度账本。
   Future<AiGeneratedImages> aiGenerateImage({required String prompt}) async {
-    final data = await _post(
-      '/api/v1/user/ai/images',
-      {'prompt': prompt},
-      receiveTimeout: aiGenerationReceiveTimeout,
-    );
+    final data = await _post('/api/v1/user/ai/images', {
+      'prompt': prompt,
+    }, receiveTimeout: aiGenerationReceiveTimeout);
     final result = aiGeneratedImagesFromJson(data);
     if (result.images.isEmpty) {
       throw const XboardException('AI returned no image');
