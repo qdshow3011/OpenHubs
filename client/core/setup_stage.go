@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/metacubex/mihomo/constant"
 )
@@ -14,6 +15,12 @@ import (
 // is the only evidence. The provider writes the same file, so the Go
 // stages continue its sequence. Memory figures come first in the text
 // because the app banner truncates long messages.
+var setupStageStart = time.Now()
+
+func recordSetupStagef(format string, args ...any) {
+	recordSetupStage(fmt.Sprintf(format, args...))
+}
+
 func recordSetupStage(stage string) {
 	if runtime.GOOS != "ios" {
 		return
@@ -21,10 +28,11 @@ func recordSetupStage(stage string) {
 	var stats runtime.MemStats
 	runtime.ReadMemStats(&stats)
 	note := fmt.Sprintf(
-		"stage: %s | heap %dMB sys %dMB",
+		"stage: %s | heap %dMB sys %dMB | +%ds",
 		stage,
 		stats.HeapInuse>>20,
 		stats.Sys>>20,
+		int(time.Since(setupStageStart).Seconds()),
 	)
 	home := constant.Path.HomeDir()
 	if home == "" {
