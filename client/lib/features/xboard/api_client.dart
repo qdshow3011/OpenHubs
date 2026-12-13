@@ -20,7 +20,7 @@ final latencyReportClientFactoryProvider = Provider<LatencyReportClientFactory>(
 /// The User-Agent the panel sees on subscription fetches. `flclash` is the
 /// keyword the panel's ClashMeta generator matches, so the panel answers
 /// with Mihomo YAML; `shtong` identifies this client.
-const xboardSubscriptionUserAgent = 'shtong/0.2.0 flclash';
+const xboardSubscriptionUserAgent = 'shtong/0.2.1 flclash';
 
 /// The panel this build ships pointed at. Advanced settings can replace it;
 /// a saved address always wins over this preset.
