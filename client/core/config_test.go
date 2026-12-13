@@ -1080,22 +1080,36 @@ func TestGuardGeoRulesDropsRulesWithoutGeoFiles(t *testing.T) {
 	}
 	raw.DNS.FallbackFilter.GeoIP = true
 	guardGeoRulesMode(raw, true)
-	if len(raw.Rule) != 2 || raw.Rule[0] != "DOMAIN-SUFFIX,example.com,DIRECT" {
-		t.Fatalf("rules after guard = %v, want geo rules dropped", raw.Rule)
+	if len(raw.Rule) != 3 || raw.Rule[0] != "DOMAIN-SUFFIX,example.com,DIRECT" ||
+		raw.Rule[1] != "DOMAIN-SUFFIX,cn,DIRECT" {
+		t.Fatalf("rules after guard = %v, want geo rules dropped, cn direct inserted", raw.Rule)
 	}
 	if raw.DNS.FallbackFilter.GeoIP {
 		t.Fatal("fallback-filter geoip stayed on without MMDB")
 	}
 
-	// With the geo files present the rules survive untouched.
+	// Even with geo files present the rules are dropped on iOS:
+	// building the GEOSITE matcher in the tunnel extension never
+	// finishes under its memory limit.
 	for _, name := range []string{"GEOSITE.dat", "GEOIP.metadb"} {
 		if err := os.WriteFile(filepath.Join(home, name), []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	raw.Rule = []string{"GEOSITE,CN,DIRECT", "GEOIP,CN,DIRECT,no-resolve", "MATCH,DIRECT"}
+	raw.RuleProvider = map[string]map[string]any{
+		"remote": {"type": "http", "url": "https://example.com/rules.yaml"},
+		"local":  {"type": "file", "path": "./rules.yaml"},
+	}
+	raw.Rule = append([]string{"RULE-SET,remote,DIRECT"}, raw.Rule...)
 	guardGeoRulesMode(raw, true)
-	if len(raw.Rule) != 3 {
-		t.Fatalf("rules with geo files = %v, want all kept", raw.Rule)
+	if len(raw.Rule) != 2 || raw.Rule[0] != "DOMAIN-SUFFIX,cn,DIRECT" {
+		t.Fatalf("rules with geo files = %v, want geo+remote dropped, cn direct", raw.Rule)
+	}
+	if _, ok := raw.RuleProvider["remote"]; ok {
+		t.Fatal("remote rule provider kept on iOS")
+	}
+	if _, ok := raw.RuleProvider["local"]; !ok {
+		t.Fatal("local rule provider dropped on iOS")
 	}
 }

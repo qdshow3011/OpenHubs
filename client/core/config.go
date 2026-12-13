@@ -114,6 +114,10 @@ func loadConfig(path string) (*config.Config, error) {
 		return nil, err
 	}
 	guardGeoRules(raw)
+	recordSetupStagef(
+		"parsing raw config proxies=%d groups=%d rules=%d",
+		len(raw.Proxy), len(raw.ProxyGroup), len(raw.Rule),
+	)
 	cfg, err := config.ParseRawConfig(raw)
 	if err != nil {
 		return nil, err
@@ -121,13 +125,11 @@ func loadConfig(path string) (*config.Config, error) {
 	return withPlatformLimits(cfg), nil
 }
 
-// On iOS the core runs in the packet tunnel extension, where a missing
-// geo data file makes mihomo download it synchronously during rule
-// parsing (90s timeout, GitHub release URL): setup hangs in connecting
-// and the extension is killed before any error surfaces. The app
-// extracts the geo files from its assets before starting the tunnel;
-// if one is still missing, drop the rules that need it instead of
-// letting the parse reach the network. The MATCH tail rule keeps
+// On iOS the core runs in the packet tunnel extension. Anything that
+// makes config parsing touch the network or build large matchers
+// (geo data download, GEOSITE matcher construction, remote provider
+// fetch) hangs setup in connecting until the extension is killed, so
+// those are stripped before parsing. The MATCH tail rule keeps
 // routing working without the geo shortcuts.
 func guardGeoRules(raw *config.RawConfig) {
 	guardGeoRulesMode(raw, runtime.GOOS == "ios")
@@ -137,47 +139,99 @@ func guardGeoRulesMode(raw *config.RawConfig, enabled bool) {
 	if !enabled {
 		return
 	}
-	drop := map[string]bool{}
-	if !geoFilePresent("geosite") {
-		drop["GEOSITE"] = true
+	// Geo rules are dropped on iOS even when the data files are present:
+	// building the GEOSITE,CN succinct matcher parses the whole
+	// GEOSITE.dat inside the packet tunnel extension, and with the
+	// extension's memory limit the parse never finishes (stage stuck
+	// at "parsing config", heap 2MB, tunnel killed in connecting).
+	// A .cn suffix rule keeps most domestic traffic direct; the MATCH
+	// tail keeps everything else routing through the proxy.
+	drop := map[string]bool{
+		"GEOSITE": true, "GEOIP": true, "SRC-GEOIP": true,
+		"IP-ASN": true, "SRC-IP-ASN": true,
 	}
-	geoIPPresent := geoFilePresent("mmdb")
-	if raw.GeodataMode {
-		geoIPPresent = geoFilePresent("geoip")
-	}
-	if !geoIPPresent {
-		drop["GEOIP"] = true
-		drop["SRC-GEOIP"] = true
-		raw.DNS.FallbackFilter.GeoIP = false
-	}
-	if !geoFilePresent("asn") {
-		drop["IP-ASN"] = true
-		drop["SRC-IP-ASN"] = true
-	}
-	if len(drop) == 0 {
-		return
-	}
-	kept := raw.Rule[:0]
-	for _, rule := range raw.Rule {
-		kind, _, _ := strings.Cut(rule, ",")
-		if drop[strings.ToUpper(strings.TrimSpace(kind))] {
-			log.Warnln("ios: dropping %s rule, geo data file missing in app group", kind)
-			continue
+	raw.DNS.FallbackFilter.GeoIP = false
+	raw.GeodataMode = false
+	raw.GeoAutoUpdate = false
+	if raw.DNS.NameServerPolicy != nil {
+		for pair := raw.DNS.NameServerPolicy.Oldest(); pair != nil; {
+			next := pair.Next()
+			if strings.HasPrefix(strings.ToLower(pair.Key), "geosite:") {
+				raw.DNS.NameServerPolicy.Delete(pair.Key)
+			}
+			pair = next
 		}
-		kept = append(kept, rule)
 	}
-	raw.Rule = kept
-	for name, rules := range raw.SubRules {
-		keptSub := rules[:0]
-		for _, rule := range rules {
-			kind, _, _ := strings.Cut(rule, ",")
-			if drop[strings.ToUpper(strings.TrimSpace(kind))] {
+	// Remote providers fetch synchronously while parsing; in the
+	// extension that blocks setup on the network. Drop http providers
+	// and the rules/groups that reference them.
+	removedRuleProviders := map[string]bool{}
+	for name, mapping := range raw.RuleProvider {
+		if providerType(mapping) == "http" {
+			removedRuleProviders[name] = true
+			delete(raw.RuleProvider, name)
+		}
+	}
+	removedProxyProviders := map[string]bool{}
+	for name, mapping := range raw.ProxyProvider {
+		if providerType(mapping) == "http" {
+			removedProxyProviders[name] = true
+			delete(raw.ProxyProvider, name)
+		}
+	}
+	if len(removedProxyProviders) > 0 {
+		for _, group := range raw.ProxyGroup {
+			use, ok := group["use"].([]any)
+			if !ok {
 				continue
 			}
-			keptSub = append(keptSub, rule)
+			kept := use[:0]
+			for _, item := range use {
+				if name, ok := item.(string); ok && removedProxyProviders[name] {
+					continue
+				}
+				kept = append(kept, item)
+			}
+			group["use"] = kept
 		}
-		raw.SubRules[name] = keptSub
 	}
+	filter := func(rules []string) []string {
+		kept := make([]string, 0, len(rules))
+		for _, rule := range rules {
+			parts := strings.Split(rule, ",")
+			kind := strings.ToUpper(strings.TrimSpace(parts[0]))
+			if drop[kind] {
+				continue
+			}
+			if kind == "RULE-SET" && len(parts) > 1 &&
+				removedRuleProviders[strings.TrimSpace(parts[1])] {
+				continue
+			}
+			kept = append(kept, rule)
+		}
+		return kept
+	}
+	raw.Rule = filter(raw.Rule)
+	for name, rules := range raw.SubRules {
+		raw.SubRules[name] = filter(rules)
+	}
+	// Domestic direct without geo: insert .cn suffix before MATCH.
+	for i, rule := range raw.Rule {
+		if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(rule)), "MATCH") {
+			raw.Rule = append(raw.Rule, "")
+			copy(raw.Rule[i+1:], raw.Rule[i:])
+			raw.Rule[i] = "DOMAIN-SUFFIX,cn,DIRECT"
+			break
+		}
+	}
+	log.Warnln("ios: geo rules and remote providers stripped for tunnel parse")
+}
+
+func providerType(mapping map[string]any) string {
+	if value, ok := mapping["type"].(string); ok {
+		return strings.ToLower(strings.TrimSpace(value))
+	}
+	return ""
 }
 
 func withPlatformLimits(cfg *config.Config) *config.Config {

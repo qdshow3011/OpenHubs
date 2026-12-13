@@ -112,6 +112,10 @@ func loadConfigWithBase(base *SetupBase, configPath string) (*config.Config, err
 		return nil, err
 	}
 	guardGeoRules(raw)
+	recordSetupStagef(
+		"parsing raw config proxies=%d groups=%d rules=%d",
+		len(raw.Proxy), len(raw.ProxyGroup), len(raw.Rule),
+	)
 	cfg, err := config.ParseRawConfig(raw)
 	if err != nil {
 		return nil, err
