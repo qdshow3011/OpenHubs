@@ -18,6 +18,7 @@ use App\Services\Ai\AiEntitlementService;
 use App\Services\Ai\AiGatewayService;
 use App\Services\Ai\AiQuotaException;
 use App\Services\Ai\AiSceneModelService;
+use App\Services\Ai\SuggestedQuestionsService;
 use App\Services\Ai\AiUsageSummaryService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -296,6 +297,23 @@ class AiController extends Controller
     public function appRecommendations()
     {
         return $this->success(['apps' => AiAppRecommendation::enabledList()]);
+    }
+
+    /**
+     * 方案五第14项：新建会话「为你推荐」问题。约 4 条轮换下发；
+     * seed 由客户端每次新建时传随机数，不传则按当天轮换；
+     * count 可选 1-8。鉴权同其他 user 接口（路由组 user 中间件）。
+     */
+    public function suggestedQuestions(Request $request, SuggestedQuestionsService $service)
+    {
+        $validated = $request->validate([
+            'seed' => 'sometimes|nullable|integer',
+            'count' => 'sometimes|nullable|integer|min:1|max:' . SuggestedQuestionsService::MAX_COUNT,
+        ]);
+        return $this->success($service->pick(
+            isset($validated['seed']) ? (int) $validated['seed'] : null,
+            isset($validated['count']) ? (int) $validated['count'] : SuggestedQuestionsService::DEFAULT_COUNT,
+        ));
     }
 
     /**

@@ -1,4 +1,5 @@
 import 'package:shtong/models/models.dart';
+
 import 'dart:async';
 
 import 'package:shtong/common/common.dart';
@@ -362,8 +363,8 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
     return switch (scenario) {
       OverseasScenario.general => l10n.overseasScenarioGeneral,
       OverseasScenario.streaming => l10n.overseasScenarioStreaming,
-      OverseasScenario.social => l10n.sceneSmart,
-      OverseasScenario.work => l10n.sceneSmart,
+      OverseasScenario.social => l10n.sceneOfficeSocial,
+      OverseasScenario.work => l10n.sceneOfficeSocial,
       OverseasScenario.smart => l10n.sceneSmart,
       OverseasScenario.global => l10n.sceneGlobal,
       OverseasScenario.ai => l10n.overseasScenarioAi,
@@ -545,7 +546,7 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
                                       ),
                             ].whereType<String>().join(' · '),
                     ),
-                    options: OverseasScenario.values,
+                    options: sceneChoices,
                     value: scenario,
                     textBuilder: _scenarioLabel,
                     onChanged: (value) => unawaited(_applyScenario(value)),

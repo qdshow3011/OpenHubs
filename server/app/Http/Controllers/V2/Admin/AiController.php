@@ -35,6 +35,7 @@ class AiController extends Controller
         'ai_scene_models' => 'scene_models',
         'ai_chat_image_input_enabled' => 'chat_image_input_enabled',
         'ai_chat_default_model' => 'chat_default_model',
+        'ai_suggested_questions' => 'suggested_questions',
     ];
 
     private const ALIAS_KEYS = ['besthubs/fast', 'besthubs/balanced', 'besthubs/coding', 'besthubs/flagship'];
@@ -68,6 +69,8 @@ class AiController extends Controller
             'scene_models.*.*' => 'string|max:128',
             'chat_image_input_enabled' => 'sometimes|boolean',
             'chat_default_model' => 'sometimes|nullable|string|max:128',
+            'suggested_questions' => 'sometimes|nullable|array|max:64',
+            'suggested_questions.*' => 'sometimes',
         ]);
         $settings = [];
         foreach (self::SETTING_KEYS as $settingKey => $configKey) {
@@ -79,6 +82,23 @@ class AiController extends Controller
                 $value = array_intersect_key($value, array_flip(self::ALIAS_KEYS));
                 $settings[$settingKey] = json_encode($value);
                 config()->set('ai.aliases', array_merge((array) config('ai.aliases', []), $value));
+                continue;
+            }
+            if ($configKey === 'suggested_questions') {
+                $pool = [];
+                foreach ((array) $value as $item) {
+                    if (is_string($item) && trim($item) !== '') {
+                        $pool[] = ['text' => mb_substr(trim($item), 0, 200), 'category' => '推荐'];
+                    } elseif (is_array($item) && !empty($item['text']) && is_string($item['text'])) {
+                        $pool[] = [
+                            'text' => mb_substr(trim($item['text']), 0, 200),
+                            'category' => is_string($item['category'] ?? null) && $item['category'] !== ''
+                                ? mb_substr($item['category'], 0, 32) : '推荐',
+                        ];
+                    }
+                }
+                $settings[$settingKey] = json_encode($pool);
+                config()->set('ai.suggested_questions', $pool !== [] ? $pool : null);
                 continue;
             }
             if ($configKey === 'scene_models') {
@@ -122,6 +142,10 @@ class AiController extends Controller
         if (is_string($config['scene_models'] ?? null)) {
             $decoded = json_decode($config['scene_models'], true);
             $config['scene_models'] = is_array($decoded) ? $decoded : (array) config('ai.scene_models', []);
+        }
+        if (is_string($config['suggested_questions'] ?? null)) {
+            $decoded = json_decode($config['suggested_questions'], true);
+            $config['suggested_questions'] = is_array($decoded) ? $decoded : config('ai.suggested_questions');
         }
         $config['cny_per_credit'] = (float) $config['cny_per_credit'];
         $config['monthly_cap_cents'] = (int) $config['monthly_cap_cents'];

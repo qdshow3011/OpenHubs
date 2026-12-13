@@ -29,9 +29,9 @@ class SceneNodeMemory {
   }
 }
 
-/// Every scene's memory, keyed by canonical scene. A removed legacy
-/// scene's memory is dropped on decode instead of migrating, so it
-/// cannot resurface under its successor.
+/// Every scene's memory, keyed by canonical scene, so 办公社交 keeps a
+/// node of its own. A legacy 社交通讯 memory migrates onto 办公社交
+/// unless that scene already has one of its own.
 class SceneNodeMemories {
   const SceneNodeMemories([this.byScene = const {}]);
 
@@ -80,8 +80,8 @@ class SceneNodeMemories {
       if (node is! String || node.isEmpty) continue;
       final verified = value['verifiedAt'];
       final key = entry.key.toString();
-      if (key == 'work' || key == 'social') continue;
       final scenario = OverseasScenarioInfo.fromStorageKey(key);
+      if (key == 'social' && byScene.containsKey(scenario)) continue;
       byScene[scenario] = SceneNodeMemory(
         nodeName: node,
         manual: value['manual'] == true,

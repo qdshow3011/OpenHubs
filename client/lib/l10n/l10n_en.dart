@@ -5928,6 +5928,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sceneGeneral => 'Cross-border';
 
   @override
+  String get sceneOfficeSocial => 'Office & social';
+
+  @override
   String get sceneSmart => 'Smart routing';
 
   @override
@@ -6359,6 +6362,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeScenePick => 'Scene pick';
+
+  @override
+  String get homeRoutingRule => 'Routing rule';
+
+  @override
+  String get homeScenePickFailedKeepNode => 'Pick failed, previous node kept';
 
   @override
   String get homeAllNodes => 'All nodes';

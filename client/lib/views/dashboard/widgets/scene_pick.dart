@@ -80,8 +80,7 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
   String _scenarioLabel(OverseasScenario scenario) {
     return switch (scenario.canonical) {
       OverseasScenario.general => context.appLocalizations.sceneGeneral,
-      OverseasScenario.smart => context.appLocalizations.sceneSmart,
-      OverseasScenario.global => context.appLocalizations.sceneGlobal,
+      OverseasScenario.work => context.appLocalizations.sceneOfficeSocial,
       _ => context.appLocalizations.overseasScenarioAi,
     };
   }
@@ -219,13 +218,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
                 modelName: scenario.isAi ? modelName : null,
                 verifiedAt: verifiedAt,
               ),
-              if (scenario.isGlobal)
-                Text(
-                  l10n.sceneGlobalActive,
-                  style: AppTextStyle.footnote
-                      .of(context, emphasized: true)
-                      .copyWith(color: context.colorScheme.primary),
-                ),
               if (memory?.manual == true)
                 Row(
                   spacing: 8,

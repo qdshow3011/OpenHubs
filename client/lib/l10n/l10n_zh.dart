@@ -5616,6 +5616,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sceneGeneral => '普通跨境';
 
   @override
+  String get sceneOfficeSocial => '办公社交';
+
+  @override
   String get sceneSmart => '智能分流';
 
   @override
@@ -6024,6 +6027,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeScenePick => '场景优选';
+
+  @override
+  String get homeRoutingRule => '路由规则';
+
+  @override
+  String get homeScenePickFailedKeepNode => '优选失败，已保留原节点';
 
   @override
   String get homeAllNodes => '全部节点';

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:shtong/features/xboard/api_client.dart';
 import 'package:shtong/features/xboard/latency_report.dart';
+import 'package:shtong/features/xboard/models.dart';
+import 'package:shtong/features/xboard/traffic_report.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 typedef _Reply = ({
@@ -65,6 +67,58 @@ class _Adapter implements HttpClientAdapter {
       authData: authData,
     ),
   );
+}
+
+class _StreamAdapter implements HttpClientAdapter {
+  _StreamAdapter(
+    this.chunks, {
+    this.status = 200,
+    this.contentType = 'text/event-stream',
+  });
+
+  final List<List<int>> chunks;
+  final int status;
+  final String contentType;
+  final requests = <RequestOptions>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    return ResponseBody(
+      Stream.fromIterable([
+        for (final chunk in chunks) Uint8List.fromList(chunk),
+      ]),
+      status,
+      headers: {
+        'content-type': [contentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _FailingAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    throw DioException(
+      requestOptions: options,
+      type: DioExceptionType.connectionError,
+      message: 'socket exploded raw',
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 void main() {
@@ -615,6 +669,214 @@ void main() {
           ((request.data as Map)['results'] as List).length,
       ];
       expect(sizes, [500, 500, 100]);
+    });
+  });
+  group('plan5 envelope shapes and ai stream', () {
+    const entry = TrafficReportEntry(
+      serverId: 1,
+      date: '2026-12-14',
+      uCum: 10,
+      dCum: 20,
+    );
+
+    test(
+      'traffic report accepts a success envelope sent as a string',
+      () async {
+        final (:client, adapter: _) = _client({
+          '/api/v1/user/servers/report-traffic': _raw(
+            200,
+            '{"status":"success","message":"操作成功",'
+            '"data":{"accepted":1,"skipped":0,"servers":[1]}}',
+          ),
+        });
+        final result = await client.reportTraffic(
+          deviceKey: 'dev-1',
+          entries: const [entry],
+        );
+        expect(result['accepted'], 1);
+      },
+    );
+
+    test('traffic report recovers junk-prefixed JSON on HTTP 200', () async {
+      final (:client, adapter: _) = _client({
+        '/api/v1/user/servers/report-traffic': _raw(
+          200,
+          'Deprecated: something on line 1\n'
+          '{"status":"success","message":"操作成功","data":{"accepted":2}}',
+          {
+            'content-type': ['application/json; charset=utf-8'],
+          },
+        ),
+      });
+      final result = await client.reportTraffic(
+        deviceKey: 'dev-1',
+        entries: const [entry],
+      );
+      expect(result['accepted'], 2);
+    });
+
+    test('status-missing data envelope and bare list are accepted', () async {
+      final (:client, adapter: _) = _client({
+        '/api/v1/user/servers/report-traffic': _raw(200, {
+          'data': {'accepted': 3},
+        }),
+        '/api/v1/user/notice/fetch': _raw(200, '[{"id":1,"title":"hi"}]'),
+      });
+      final result = await client.reportTraffic(
+        deviceKey: 'dev-1',
+        entries: const [entry],
+      );
+      expect(result['accepted'], 3);
+      expect((await client.announcements()).single.title, 'hi');
+    });
+
+    test('true failure carries the real reason', () async {
+      final (:client, adapter: _) = _client({
+        '/api/v1/user/servers/report-traffic': _raw(200, {
+          'status': 'fail',
+          'message': 'device_key 不合法',
+        }),
+      });
+      await expectLater(
+        client.reportTraffic(deviceKey: 'dev-1', entries: const [entry]),
+        throwsA(
+          isA<XboardException>().having(
+            (error) => error.message,
+            'message',
+            'device_key 不合法',
+          ),
+        ),
+      );
+      expect(
+        xboardExceptionFromBody(<dynamic, dynamic>{
+          'errors': {
+            'reports': ['reports 不能为空'],
+          },
+        }, statusCode: 422).message,
+        'reports 不能为空',
+      );
+      expect(
+        xboardExceptionFromBody({
+          'error': {'message': 'quota gone'},
+        }, statusCode: 403).message,
+        'quota gone',
+      );
+      expect(
+        xboardExceptionFromBody({'status': 'fail'}, statusCode: 200).message,
+        contains('status: fail'),
+      );
+      expect(
+        xboardExceptionFromBody('Unauthenticated.', statusCode: 401).message,
+        contains('重新登录'),
+      );
+      expect(
+        xboardExceptionFromBody(
+          '<html><body>Bad Gateway</body></html>',
+          statusCode: 502,
+        ).message,
+        contains('Bad Gateway'),
+      );
+    });
+
+    test(
+      'auth header gains the Bearer prefix and empty base url defaults',
+      () async {
+        final (:adapter, :client) = _client({
+          '/api/v1/user/info': _ok({'email': 'a@example.com'}),
+        }, authData: 'raw-token');
+        await client.userInfo();
+        expect(
+          adapter.requests.single.headers['Authorization'],
+          'Bearer raw-token',
+        );
+        expect(XboardApiClient(baseUrl: '  ').baseUrl, defaultPanelBaseUrl);
+        expect(client.hasAuth, isTrue);
+      },
+    );
+
+    test('ai stream decodes Uint8List chunks split mid-character', () async {
+      final bytes = utf8.encode(
+        'data: {"choices":[{"delta":{"content":"你"}}]}\n'
+        'data: {"choices":[{"delta":{"content":"好"}}]}\n'
+        'data: [DONE]\n',
+      );
+      final adapter = _StreamAdapter([bytes.sublist(0, 40), bytes.sublist(40)]);
+      final client = XboardApiClient(
+        baseUrl: 'panel.example.com',
+        dio: Dio()..httpClientAdapter = adapter,
+        authData: 'Bearer t',
+      );
+      final deltas = await client
+          .aiChatStream(
+            model: 'm',
+            messages: const [XboardAiChatMessage(role: 'user', content: 'hi')],
+          )
+          .toList();
+      expect(deltas.join(), '你好');
+      expect(adapter.requests.single.headers['Authorization'], 'Bearer t');
+    });
+
+    test('ai stream yields content from a relabeled JSON 200', () async {
+      final adapter = _StreamAdapter([
+        utf8.encode(
+          '{"status":"success","message":"操作成功","data":'
+          '{"choices":[{"message":{"content":"pong"}}]}}',
+        ),
+      ], contentType: 'application/json; charset=utf-8');
+      final client = XboardApiClient(
+        baseUrl: 'panel.example.com',
+        dio: Dio()..httpClientAdapter = adapter,
+      );
+      expect(
+        await client
+            .aiChatStream(
+              messages: const [
+                XboardAiChatMessage(role: 'user', content: 'ping'),
+              ],
+            )
+            .join(),
+        'pong',
+      );
+    });
+
+    test('ai stream errors are readable, never raw exceptions', () async {
+      final denied = XboardApiClient(
+        baseUrl: 'panel.example.com',
+        dio: Dio()
+          ..httpClientAdapter = _StreamAdapter(
+            [utf8.encode('{"status":"fail","message":"余额不足"}')],
+            status: 403,
+            contentType: 'application/json; charset=utf-8',
+          ),
+      );
+      await expectLater(
+        denied.aiChatStream(messages: const []).toList(),
+        throwsA(
+          isA<XboardException>().having(
+            (error) => error.message,
+            'message',
+            '余额不足',
+          ),
+        ),
+      );
+      final offline = XboardApiClient(
+        baseUrl: 'panel.example.com',
+        dio: Dio()..httpClientAdapter = _FailingAdapter(),
+      );
+      await expectLater(
+        offline.aiChatStream(messages: const []).toList(),
+        throwsA(
+          isA<XboardException>().having(
+            (error) => error.message,
+            'message',
+            contains('检查网络'),
+          ),
+        ),
+      );
+      await expectLater(
+        offline.aiChat(messages: const []),
+        throwsA(isA<XboardException>()),
+      );
     });
   });
 }

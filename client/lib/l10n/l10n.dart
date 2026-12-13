@@ -10559,6 +10559,12 @@ abstract class AppLocalizations {
   /// **'Cross-border'**
   String get sceneGeneral;
 
+  /// No description provided for @sceneOfficeSocial.
+  ///
+  /// In en, this message translates to:
+  /// **'Office & social'**
+  String get sceneOfficeSocial;
+
   /// No description provided for @sceneSmart.
   ///
   /// In en, this message translates to:
@@ -11362,6 +11368,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scene pick'**
   String get homeScenePick;
+
+  /// No description provided for @homeRoutingRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing rule'**
+  String get homeRoutingRule;
+
+  /// No description provided for @homeScenePickFailedKeepNode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick failed, previous node kept'**
+  String get homeScenePickFailedKeepNode;
 
   /// No description provided for @homeAllNodes.
   ///

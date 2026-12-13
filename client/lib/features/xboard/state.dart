@@ -176,10 +176,19 @@ class Xboard extends _$Xboard {
     return const XboardState(baseUrl: defaultPanelBaseUrl);
   }
 
+  /// The cached client is rebuilt whenever the session it was built
+  /// from no longer matches: a client created before init() loaded the
+  /// saved base URL / authData (or before login) must not keep sending
+  /// chat and sync requests with no Authorization header.
   XboardApiClient _api() {
+    final baseUrl = state.baseUrl.isEmpty ? defaultPanelBaseUrl : state.baseUrl;
     final client = _client;
-    if (client != null) return client;
-    final api = XboardApiClient(baseUrl: state.baseUrl, authData: _authData);
+    if (client != null &&
+        client.baseUrl == normalizePanelBaseUrl(baseUrl) &&
+        client.authData == _authData) {
+      return client;
+    }
+    final api = XboardApiClient(baseUrl: baseUrl, authData: _authData);
     _client = api;
     return api;
   }
@@ -201,9 +210,15 @@ class Xboard extends _$Xboard {
     if (state.initialized) return;
     final preferences = Preferences();
     final savedBaseUrl = await preferences.getXboardBaseUrl() ?? '';
-    final baseUrl = savedBaseUrl.isEmpty ? defaultPanelBaseUrl : savedBaseUrl;
+    final baseUrl = isValidPanelBaseUrl(savedBaseUrl)
+        ? normalizePanelBaseUrl(savedBaseUrl)
+        : defaultPanelBaseUrl;
+    if (baseUrl != savedBaseUrl) {
+      await preferences.saveXboardBaseUrl(baseUrl);
+    }
     final email = await preferences.getXboardEmail() ?? '';
-    _authData = await preferences.getXboardAuthData();
+    _authData = (await preferences.getXboardAuthData())?.trim();
+    _dropClient();
     XboardAiOverview? cachedOverview;
     try {
       final cached = await preferences.getAiOverviewCache();
@@ -243,6 +258,9 @@ class Xboard extends _$Xboard {
 
   Future<void> _saveSession(String email, String token, String authData) async {
     final preferences = Preferences();
+    await preferences.saveXboardBaseUrl(
+      state.baseUrl.isEmpty ? defaultPanelBaseUrl : state.baseUrl,
+    );
     await preferences.saveXboardEmail(email);
     await preferences.saveXboardAuthData(authData);
     await preferences.saveXboardSubscribeToken(token);
@@ -633,6 +651,30 @@ class Xboard extends _$Xboard {
     await refreshAiOverview().catchError((Object _) {});
   }
 
+  /// Built-in chat rides the panel session (base URL + authData), not a
+  /// virtual key: both are filled in at login, so a missing piece here
+  /// is reloaded from storage instead of asking the user to type a URL
+  /// or key. Only a genuinely signed-out state fails, plainly.
+  Future<void> _ensureAiSession() async {
+    if ((_authData ?? '').isEmpty || !isValidPanelBaseUrl(state.baseUrl)) {
+      final preferences = Preferences();
+      final savedAuth = (await preferences.getXboardAuthData())?.trim() ?? '';
+      final savedBaseUrl = await preferences.getXboardBaseUrl() ?? '';
+      if (savedAuth.isNotEmpty) _authData = savedAuth;
+      final baseUrl = isValidPanelBaseUrl(savedBaseUrl)
+          ? normalizePanelBaseUrl(savedBaseUrl)
+          : defaultPanelBaseUrl;
+      _dropClient();
+      state = state.copyWith(
+        baseUrl: baseUrl,
+        authed: (_authData ?? '').isNotEmpty,
+      );
+    }
+    if ((_authData ?? '').isEmpty) {
+      throw const XboardException('请先登录后再使用 AI 对话');
+    }
+  }
+
   Future<String> aiChat({
     String? model,
     required List<XboardAiChatMessage> messages,
@@ -642,7 +684,8 @@ class Xboard extends _$Xboard {
     bool webSearch = false,
     bool temporary = false,
     String? assistantId,
-  }) {
+  }) async {
+    await _ensureAiSession();
     return _guarded(
       () => _api().aiChat(
         model: model,
@@ -666,8 +709,9 @@ class Xboard extends _$Xboard {
     bool webSearch = false,
     bool temporary = false,
     String? assistantId,
-  }) {
-    return _api().aiChatStream(
+  }) async* {
+    await _ensureAiSession();
+    await for (final delta in _api().aiChatStream(
       model: model,
       messages: messages,
       temperature: temperature,
@@ -676,7 +720,20 @@ class Xboard extends _$Xboard {
       webSearch: webSearch,
       temporary: temporary,
       assistantId: assistantId,
-    );
+    )) {
+      yield delta;
+    }
+  }
+
+  /// Server recommended questions; failures return empty so the chat
+  /// falls back to its built-in rotation instead of erroring.
+  Future<List<String>> aiSuggestedQuestions(int seed) async {
+    try {
+      await _ensureAiSession();
+      return await _api().aiSuggestedQuestions(seed: seed);
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<AiGeneratedImages> aiGenerateImage(String prompt) {

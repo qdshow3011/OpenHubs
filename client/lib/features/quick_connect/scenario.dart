@@ -3,18 +3,19 @@ import 'package:shtong/models/models.dart';
 
 import 'logic.dart';
 
-/// Scene selection (scheme 4 section 2): 普通跨境 / 智能分流 / 全局代理 /
-/// AI应用. [streaming], [social] and [work] survive only as legacy
-/// storage keys and panel group names and are never offered in the UI;
-/// their remembered nodes are dropped, not migrated. AI 应用 keeps its
-/// level-2 split ([AiApp]) and optional [AiTask] preference.
+/// Scene selection (scheme 5 section 9): 普通跨境 / 办公社交 / AI应用.
+/// 智能分流 and 全局代理 left the scene list for the home 路由规则 row,
+/// which drives the core [Mode] directly; routing no longer follows the
+/// scene. [work] is the 办公社交 scene (its panel group stays 开发办公）,
+/// [social] collapses onto it, and [streaming], [smart] and [global]
+/// survive only as legacy storage keys. AI 应用 keeps its level-2 split
+/// ([AiApp]) and optional [AiTask] preference.
 enum OverseasScenario { general, streaming, social, work, smart, global, ai }
 
 /// The scenes the UI offers, in display order.
 const sceneChoices = [
   OverseasScenario.general,
-  OverseasScenario.smart,
-  OverseasScenario.global,
+  OverseasScenario.work,
   OverseasScenario.ai,
 ];
 
@@ -70,18 +71,14 @@ extension OverseasScenarioInfo on OverseasScenario {
 
   bool get isAi => canonical == OverseasScenario.ai;
 
-  bool get isGlobal => canonical == OverseasScenario.global;
-
-  /// Routing mode this scene runs in: 全局代理 sends everything through
-  /// the selected node (Mode.global); every other scene keeps the smart
-  /// rule split, domestic direct and overseas proxied (Mode.rule).
-  Mode get mode => isGlobal ? Mode.global : Mode.rule;
-
-  /// Legacy scenes collapse onto their successor scene.
+  /// Legacy scenes collapse onto their successor scene. A stored 智能分流
+  /// or 全局代理 scene lands on 普通跨境； the routing it implied already
+  /// persists as the core mode, so nothing about routing changes.
   OverseasScenario get canonical => switch (this) {
     OverseasScenario.streaming => OverseasScenario.general,
-    OverseasScenario.social => OverseasScenario.smart,
-    OverseasScenario.work => OverseasScenario.smart,
+    OverseasScenario.social => OverseasScenario.work,
+    OverseasScenario.smart => OverseasScenario.general,
+    OverseasScenario.global => OverseasScenario.general,
     _ => this,
   };
 
@@ -447,9 +444,8 @@ List<CatalogNode> rankScenarioNodes(
       if (recent != 0) return recent;
       final delay = delayRank(a.$2).compareTo(delayRank(b.$2));
       if (delay != 0) return delay;
-      final region = _regionPreference(
-        regionCodeOfNode(a.$2),
-      ).compareTo(_regionPreference(regionCodeOfNode(b.$2)));
+      final region = _regionPreference(regionCodeOfNode(a.$2))
+          .compareTo(_regionPreference(regionCodeOfNode(b.$2)));
       if (region != 0) return region;
       final rate = (a.$2.rate ?? double.infinity).compareTo(
         b.$2.rate ?? double.infinity,

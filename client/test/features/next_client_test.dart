@@ -29,27 +29,30 @@ void main() {
         OverseasScenarioInfo.fromStorageKey('streaming'),
         OverseasScenario.general,
       );
+      // Scheme 5 section 9: 办公社交 is back (work, with social folded
+      // in); 智能分流 / 全局代理 moved to the routing rule, so a stored
+      // smart/global scene lands on 普通跨境.
       expect(
         OverseasScenarioInfo.fromStorageKey('social'),
-        OverseasScenario.smart,
+        OverseasScenario.work,
       );
       expect(
         OverseasScenarioInfo.fromStorageKey('work'),
-        OverseasScenario.smart,
+        OverseasScenario.work,
+      );
+      expect(
+        OverseasScenarioInfo.fromStorageKey('smart'),
+        OverseasScenario.general,
+      );
+      expect(
+        OverseasScenarioInfo.fromStorageKey('global'),
+        OverseasScenario.general,
       );
       expect(sceneChoices, [
         OverseasScenario.general,
-        OverseasScenario.smart,
-        OverseasScenario.global,
+        OverseasScenario.work,
         OverseasScenario.ai,
       ]);
-    });
-
-    test('only the global scene runs in global mode', () {
-      expect(OverseasScenario.global.mode, Mode.global);
-      expect(OverseasScenario.smart.mode, Mode.rule);
-      expect(OverseasScenario.general.mode, Mode.rule);
-      expect(OverseasScenario.ai.mode, Mode.rule);
     });
   });
 
@@ -113,24 +116,28 @@ void main() {
             SceneNodeMemory(nodeName: 'US 01', manual: true, verifiedAt: at),
           )
           .withMemory(
-            OverseasScenario.global,
+            OverseasScenario.work,
             const SceneNodeMemory(nodeName: 'JP 01'),
           );
       final decoded = SceneNodeMemories.decode(memories.encode());
       expect(decoded.of(OverseasScenario.ai)?.nodeName, 'US 01');
       expect(decoded.of(OverseasScenario.ai)?.manual, isTrue);
       expect(decoded.of(OverseasScenario.ai)?.verifiedAt, at);
-      expect(decoded.of(OverseasScenario.global)?.manual, isFalse);
+      expect(decoded.of(OverseasScenario.work)?.nodeName, 'JP 01');
+      expect(decoded.of(OverseasScenario.work)?.manual, isFalse);
       expect(decoded.of(OverseasScenario.general), isNull);
     });
 
-    test('removed legacy scene memory is dropped, not migrated', () {
+    test('办公社交 keeps its own memory, social folds into it', () {
       final decoded = SceneNodeMemories.decode(
         '{"social":{"node":"SG 01","manual":true},'
         '"work":{"node":"JP 01","manual":true}}',
       );
-      expect(decoded.byScene, isEmpty);
-      expect(decoded.of(OverseasScenario.smart), isNull);
+      expect(decoded.of(OverseasScenario.work)?.nodeName, 'JP 01');
+      final socialOnly = SceneNodeMemories.decode(
+        '{"social":{"node":"SG 01","manual":true}}',
+      );
+      expect(socialOnly.of(OverseasScenario.work)?.nodeName, 'SG 01');
     });
 
     test('garbage decodes to empty', () {

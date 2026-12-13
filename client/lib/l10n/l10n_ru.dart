@@ -5926,6 +5926,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sceneGeneral => 'General';
 
   @override
+  String get sceneOfficeSocial => 'Работа и соцсети';
+
+  @override
   String get sceneSmart => 'Smart routing';
 
   @override
@@ -6357,6 +6360,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeScenePick => 'Выбор по сценарию';
+
+  @override
+  String get homeRoutingRule => 'Правило маршрутизации';
+
+  @override
+  String get homeScenePickFailedKeepNode =>
+      'Не удалось выбрать, прежний узел сохранён';
 
   @override
   String get homeAllNodes => 'Все узлы';

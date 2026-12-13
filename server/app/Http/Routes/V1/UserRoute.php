@@ -138,6 +138,9 @@ class UserRoute
             $router->get('/ai/usage-summary', [AiController::class, 'usageSummary']);
             // 应用推荐清单（只读下发）
             $router->get('/ai/app-recommendations', [AiController::class, 'appRecommendations']);
+            // 方案五第14项：新建会话「为你推荐」问题（轮换约4条，后台可配置）
+            $router->get('/ai/suggested-questions', [AiController::class, 'suggestedQuestions'])
+                ->middleware('throttle:60,1');
             $router->post('/ai/chat', [AiController::class, 'chat']);
             // v0.2.0 阶段2：图片生成、应用助手、跨会话记忆、对话设置
             $router->post('/ai/images', [AiController::class, 'generateImage']);

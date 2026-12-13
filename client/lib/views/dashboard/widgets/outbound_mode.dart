@@ -6,8 +6,6 @@ import 'package:shtong/features/quick_connect/diagnostics.dart';
 import 'package:shtong/features/quick_connect/feature_hub.dart';
 import 'package:shtong/features/quick_connect/announcements_view.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
-import 'package:shtong/features/quick_connect/scenario.dart';
-import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/features/xboard/nodes_view.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
@@ -22,11 +20,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
 
 import 'card.dart';
-
-void _changeMode(WidgetRef ref, Mode mode) {
-  if (ref.read(patchClashConfigProvider).mode == mode) return;
-  ref.read(setupActionProvider.notifier).changeMode(mode);
-}
 
 AccountSummary _summaryOf(WidgetRef ref) {
   final xboard = ref.watch(xboardProvider);
@@ -93,23 +86,11 @@ class _ModeSegmented extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Routing follows the scene (scheme 4 section 2): 全局代理 runs
-    // Mode.global, every other scene the smart rule split. A mode left
-    // over from outside the scene system is reconciled back.
+    // Scheme 5 section 9: routing is the home 路由规则 row's own state,
+    // independent of the scene; this bar only reports it.
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
-    final sceneMode = ref.watch(
-      overseasScenarioProvider.select((state) => state.mode),
-    );
-    if (mode != sceneMode) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final target = ref.read(overseasScenarioProvider).mode;
-        if (ref.read(patchClashConfigProvider).mode != target) {
-          _changeMode(ref, target);
-        }
-      });
-    }
     return SizedBox(
       height: height,
       child: Row(

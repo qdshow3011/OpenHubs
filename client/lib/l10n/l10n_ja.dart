@@ -5707,6 +5707,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sceneGeneral => 'General';
 
   @override
+  String get sceneOfficeSocial => '仕事・SNS';
+
+  @override
   String get sceneSmart => 'Smart routing';
 
   @override
@@ -6120,6 +6123,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get homeScenePick => 'シーン最適化';
+
+  @override
+  String get homeRoutingRule => 'ルーティングルール';
+
+  @override
+  String get homeScenePickFailedKeepNode => '最適化に失敗、元のノードを保持';
 
   @override
   String get homeAllNodes => 'すべてのノード';

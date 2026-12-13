@@ -5980,6 +5980,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sceneGeneral => 'General';
 
   @override
+  String get sceneOfficeSocial => 'Bureau et social';
+
+  @override
   String get sceneSmart => 'Smart routing';
 
   @override
@@ -6418,6 +6421,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get homeScenePick => 'Sélection par scénario';
+
+  @override
+  String get homeRoutingRule => 'Règle de routage';
+
+  @override
+  String get homeScenePickFailedKeepNode =>
+      'Sélection échouée, nœud précédent conservé';
 
   @override
   String get homeAllNodes => 'Tous les nœuds';

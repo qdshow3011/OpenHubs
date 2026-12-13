@@ -227,22 +227,14 @@ class _CompactNavigationBar extends StatelessWidget {
       child: Container(
         height: height,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        // Scheme 5 section 5: no menu frame; the ground matches the page
+        // background and only the icons and selected pill show. The chat
+        // input capsule above keeps its raised look.
         decoration: ShapeDecoration(
-          color: context.colorScheme.surfaceContainer,
+          color: SurfaceLevel.page.colorOf(context.colorScheme),
           shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(26),
-            side: BorderSide(
-              color: context.colorScheme.outlineVariant,
-              width: 1,
-            ),
           ),
-          shadows: [
-            BoxShadow(
-              color: const Color(0xff000000).withValues(alpha: 0.18),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
         child: Row(
           children: [

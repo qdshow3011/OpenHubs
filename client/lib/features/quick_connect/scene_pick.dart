@@ -183,7 +183,6 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         verifiedAt != null &&
         !sceneVerificationExpired(verifiedAt)) {
       ref.read(overseasScenarioProvider.notifier).select(target);
-      _applyMode(target);
       _selectInGroup(group.name, group.type, remembered.name);
       final modelName = await _applySceneModel(
         target,
@@ -237,7 +236,6 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       );
     }
     verify.recordSuccess(node.name, at: result.verifiedAt);
-    _applyMode(target);
     _selectInGroup(group.name, group.type, node.name);
     ref
         .read(sceneNodeMemoryProvider.notifier)
@@ -359,7 +357,6 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     DateTime? verifiedAt,
   ) async {
     ref.read(overseasScenarioProvider.notifier).select(target);
-    _applyMode(target);
     _selectInGroup(group.name, group.type, nodeName);
     if (verifiedAt != null) {
       ref
@@ -398,15 +395,6 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
   Future<ScenePickState> restoreAuto(OverseasScenario scenario) async {
     ref.read(sceneNodeMemoryProvider.notifier).clear(scenario.canonical);
     return apply(scenario, forceAuto: true);
-  }
-
-  /// Mode follows the committed scene only: a failed pick keeps the
-  /// previous scene and its mode. changeMode pushes the new mode to
-  /// the running core (updateParams), so it applies without a restart.
-  void _applyMode(OverseasScenario scenario) {
-    if (ref.read(patchClashConfigProvider).mode != scenario.mode) {
-      ref.read(setupActionProvider.notifier).changeMode(scenario.mode);
-    }
   }
 
   void _selectInGroup(String groupName, GroupType groupType, String proxyName) {

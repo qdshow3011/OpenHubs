@@ -5784,6 +5784,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sceneGeneral => 'General';
 
   @override
+  String get sceneOfficeSocial => '업무·소셜';
+
+  @override
   String get sceneSmart => 'Smart routing';
 
   @override
@@ -6199,6 +6202,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get homeScenePick => '장면 최적 선택';
+
+  @override
+  String get homeRoutingRule => '라우팅 규칙';
+
+  @override
+  String get homeScenePickFailedKeepNode => '선택 실패, 기존 노드 유지';
 
   @override
   String get homeAllNodes => '모든 노드';

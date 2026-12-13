@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:shtong/common/common.dart';
+import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/form/form.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
@@ -19,11 +20,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Home (Shadowrocket-style): one top card with node connect, scene
-/// pick and connectivity test, then every node in one flat list (no
-/// region grouping or folding), exactly one checked. Routing follows
-/// the scene: 全局代理 runs Mode.global, every other scene the smart
-/// rule split; blocks are focusable in visual order.
+/// Home (Shadowrocket-style): one top card with node connect, routing
+/// rule, scene pick and connectivity test, then every node in one flat
+/// list (no region grouping or folding), exactly one checked. The
+/// routing rule （智能分流 / 全局代理 / 直连） is the core mode itself,
+/// independent of the scene; blocks are focusable in visual order.
 class HomeView extends ConsumerStatefulWidget {
   const HomeView({super.key});
 
@@ -37,25 +38,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
   var _testGeneration = 0;
   String? _testStep;
   var _testResults = <({String text, bool ok})>[];
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_syncModeWithScene());
-    });
-  }
-
-  /// A stored 全局代理 scene must survive a restart, so the mode is
-  /// reconciled with the loaded scene instead of forced back to rule.
-  Future<void> _syncModeWithScene() async {
-    await ref.read(overseasScenarioProvider.notifier).ensureLoaded();
-    if (!mounted) return;
-    final mode = ref.read(overseasScenarioProvider).mode;
-    if (ref.read(patchClashConfigProvider).mode != mode) {
-      ref.read(setupActionProvider.notifier).changeMode(mode);
-    }
-  }
 
   void _setRunning(bool value) {
     if (system.isAndroid) {
@@ -158,6 +140,48 @@ class _HomeViewState extends ConsumerState<HomeView> {
     });
   }
 
+  /// 路由规则： 智能分流 (rule, domestic direct and overseas proxied),
+  /// 全局代理 (global, everything through the selected node) or 直连
+  /// (direct, nothing proxied). changeMode writes the persisted patch
+  /// config and pushes it to the running core, so a switch applies at
+  /// once and survives a restart.
+  void _openRoutingRule(Mode current) {
+    unawaited(
+      showNestedSheet<void>(
+        context,
+        builder: (sheetContext) => ListView(
+          shrinkWrap: true,
+          padding: context.listInsets.page().copyWith(top: 12, bottom: 20),
+          children: [
+            generateSection(
+              title: context.appLocalizations.homeRoutingRule,
+              items: [
+                for (final mode in Mode.values)
+                  DecorationListItem(
+                    leading: GlyphIcon(
+                      mode == current ? AppGlyphs.checkCircle : AppGlyphs.rules,
+                      color: mode == current
+                          ? context.colorScheme.primary
+                          : null,
+                    ),
+                    title: Text(mode.label),
+                    subtitle: Text(mode.description),
+                    isSelected: mode == current,
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      if (mode != current) {
+                        ref.read(setupActionProvider.notifier).changeMode(mode);
+                      }
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _openScenePick() {
     unawaited(
       showNestedSheet<void>(
@@ -175,8 +199,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final l10n = context.appLocalizations;
     return switch (scenario.canonical) {
       OverseasScenario.general => l10n.sceneGeneral,
-      OverseasScenario.smart => l10n.sceneSmart,
-      OverseasScenario.global => l10n.sceneGlobal,
+      OverseasScenario.work => l10n.sceneOfficeSocial,
       _ => l10n.overseasScenarioAi,
     };
   }
@@ -186,19 +209,43 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final l10n = context.appLocalizations;
     final running = ref.watch(isStartProvider);
     final runTime = ref.watch(runTimeProvider);
+    final mode = ref.watch(
+      patchClashConfigProvider.select((state) => state.mode),
+    );
+    final groups = ref.watch(groupsProvider);
+    final selectedMap = ref.watch(selectedMapProvider);
     final selection = currentSelectionOf(
-      mode: ref.watch(patchClashConfigProvider.select((state) => state.mode)),
-      groups: ref.watch(groupsProvider),
-      selectedMap: ref.watch(selectedMapProvider),
+      mode: mode,
+      groups: groups,
+      selectedMap: selectedMap,
     );
     final traffic = ref.watch(
       trafficsProvider.select((state) => state.list.safeLast(const Traffic())),
     );
     final scenario = ref.watch(overseasScenarioProvider).canonical;
-    final nodeName = selection?.node;
+    // Scheme 5 section 15: the connect row names the current scene's
+    // node, so a scene pick that lands a new node shows here at once
+    // (the group selection updates before the core switch debounces).
+    // Global routing names the GLOBAL selection instead, which is what
+    // actually carries the traffic then.
+    final sceneGroup = scenarioGroupFor(
+      groups,
+      scenario,
+      app: ref.watch(aiAppProvider),
+    );
+    final sceneNode = sceneGroup?.getCurrentSelectedName(
+      selectedMap[sceneGroup.name] ?? '',
+    );
+    final nodeName = mode == Mode.global
+        ? selection?.node
+        : (sceneNode == null || sceneNode.isEmpty
+              ? selection?.node
+              : sceneNode);
+    final scenePick = ref.watch(scenePickProvider);
     final status = running
         ? [
             l10n.homeConnected,
+            if (mode == Mode.direct) l10n.modeDirectConnection,
             if (runTime != null) getTimeText(runTime),
             '↑ ${traffic.up.traffic.show}/s ↓ ${traffic.down.traffic.show}/s',
           ].join(' · ')
@@ -240,73 +287,97 @@ class _HomeViewState extends ConsumerState<HomeView> {
               HomeFocusBlock(
                 order: 1,
                 onActivate: () => _setRunning(!running),
-                child: generateSection(
-                  items: [
-                    ListItem.toggle(
-                      leading: const GlyphIcon(AppGlyphs.vpn),
-                      title: EmojiText(
-                        nodeName ?? l10n.homeNotConnected,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                // Scheme 5 section 9: the top block's text runs one
+                // size smaller than the node list below it.
+                child: ListTextScope(
+                  scale: ListTextScale.compact,
+                  child: generateSection(
+                    items: [
+                      ListItem.toggle(
+                        leading: const GlyphIcon(AppGlyphs.vpn),
+                        title: EmojiText(
+                          nodeName ?? l10n.homeNotConnected,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(status),
+                        value: running,
+                        onChanged: _setRunning,
                       ),
-                      subtitle: Text(status),
-                      value: running,
-                      onChanged: _setRunning,
-                    ),
-                    DecorationListItem(
-                      leading: const GlyphIcon(AppGlyphs.target),
-                      title: Text(l10n.homeScenePick),
-                      subtitle: Text(
-                        scenario.isGlobal
-                            ? '${_scenarioLabel(scenario)} · '
-                                  '${l10n.sceneGlobalActive}'
-                            : _scenarioLabel(scenario),
-                      ),
-                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                      onPressed: _openScenePick,
-                    ),
-                    DecorationListItem(
-                      leading: const GlyphIcon(AppGlyphs.bolt),
-                      title: Text(l10n.homeConnectivityTest),
-                      subtitle: Text(
-                        _testing
-                            ? '${l10n.homeConnectivityTesting} $_testStep'
-                            : l10n.actionDelayTest,
-                      ),
-                      trailing: _testing
-                          ? Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 8,
-                              children: [
-                                const ActivityIndicator(size: 16),
-                                Text(l10n.homeConnectivityCancel),
-                              ],
-                            )
-                          : null,
-                      onPressed: _testing
-                          ? _cancelConnectivityTest
-                          : () => unawaited(_connectivityTest(nodeName)),
-                    ),
-                    for (final result in _testResults)
                       DecorationListItem(
-                        leading: GlyphIcon(
-                          result.ok ? AppGlyphs.checkCircle : AppGlyphs.warning,
-                          color: result.ok
-                              ? context.colorScheme.primary
-                              : context.colorScheme.error,
+                        leading: const GlyphIcon(AppGlyphs.rules),
+                        title: Text(l10n.homeRoutingRule),
+                        subtitle: Text(
+                          mode == Mode.direct
+                              ? '${mode.label} · ${mode.description}'
+                              : mode.label,
                         ),
-                        title: Text(
-                          result.text,
-                          style: AppTextStyle.footnote
-                              .of(context)
-                              .copyWith(
-                                color: result.ok
-                                    ? null
-                                    : context.colorScheme.error,
-                              ),
-                        ),
+                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                        onPressed: () => _openRoutingRule(mode),
                       ),
-                  ],
+                      DecorationListItem(
+                        leading: const GlyphIcon(AppGlyphs.target),
+                        title: Text(l10n.homeScenePick),
+                        subtitle: Text(
+                          scenePick.verifying
+                              ? '${_scenarioLabel(scenario)} · '
+                                    '${l10n.sceneVerifying}'
+                              : scenePick.phase == ScenePickPhase.failed
+                              ? '${_scenarioLabel(scenario)} · '
+                                    '${l10n.homeScenePickFailedKeepNode}'
+                              : _scenarioLabel(scenario),
+                        ),
+                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                        onPressed: _openScenePick,
+                      ),
+                      DecorationListItem(
+                        leading: const GlyphIcon(AppGlyphs.bolt),
+                        title: Text(l10n.homeConnectivityTest),
+                        subtitle: Text(
+                          _testing
+                              ? '${l10n.homeConnectivityTesting} $_testStep'
+                              : l10n.actionDelayTest,
+                        ),
+                        trailing: _testing
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 8,
+                                children: [
+                                  const ActivityIndicator(size: 16),
+                                  Text(
+                                    l10n.homeConnectivityCancel,
+                                    style: AppTextStyle.subheadline.of(context),
+                                  ),
+                                ],
+                              )
+                            : null,
+                        onPressed: _testing
+                            ? _cancelConnectivityTest
+                            : () => unawaited(_connectivityTest(nodeName)),
+                      ),
+                      for (final result in _testResults)
+                        DecorationListItem(
+                          leading: GlyphIcon(
+                            result.ok
+                                ? AppGlyphs.checkCircle
+                                : AppGlyphs.warning,
+                            color: result.ok
+                                ? context.colorScheme.primary
+                                : context.colorScheme.error,
+                          ),
+                          title: Text(
+                            result.text,
+                            style: AppTextStyle.caption1
+                                .of(context)
+                                .copyWith(
+                                  color: result.ok
+                                      ? null
+                                      : context.colorScheme.error,
+                                ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               if (accountStrip != null)

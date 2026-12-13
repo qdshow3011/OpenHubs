@@ -18,6 +18,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'ai_chat_store.dart';
 import 'ai_common.dart';
 import 'ai_markdown.dart';
+import 'ai_recommended.dart';
 import 'ai_settings_view.dart';
 import 'models.dart';
 import 'balance_view.dart';
@@ -62,6 +63,11 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   var _drawerOpen = false;
   AiDrawerOpenNotifier? _drawerNotifier;
   var _drawerSearching = false;
+  var _modelPickerOpen = false;
+  final _modelSearchController = TextEditingController();
+  var _recommendSeed = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  List<String>? _remoteQuestions;
+  int? _remoteSeed;
   AiSettingsMode? _settingsMode;
   var _showParams = false;
   var _temporary = false;
@@ -111,7 +117,14 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
 
   void _setDrawer(bool open) {
     setState(() => _drawerOpen = open);
-    _drawerNotifier?.set(open);
+    _drawerNotifier?.set(open || _settingsMode != null);
+  }
+
+  /// 更多/设置全屏页（方案五第12项）：打开即占满、不露底层，
+  /// 底部菜单同步隐藏，关闭后恢复。
+  void _setSettingsMode(AiSettingsMode? mode) {
+    setState(() => _settingsMode = mode);
+    _drawerNotifier?.set(mode != null || _drawerOpen);
   }
 
   @override
@@ -126,6 +139,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     _drawerNotifier?.set(false);
     _inputController.dispose();
     _drawerSearchController.dispose();
+    _modelSearchController.dispose();
     _scrollController.dispose();
     unawaited(_speech.stop());
     unawaited(_tts.stop());
@@ -163,11 +177,26 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   }
 
   AiChatSession _newSession() {
+    _recommendSeed++;
+    _remoteQuestions = null;
+    _remoteSeed = null;
+    unawaited(_loadRemoteQuestions(_recommendSeed));
     return AiChatSession(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       updatedAt: DateTime.now().millisecondsSinceEpoch,
       params: _defaultParams ?? const AiChatParams(),
     );
+  }
+
+  Future<void> _loadRemoteQuestions(int seed) async {
+    final remote = await ref
+        .read(xboardProvider.notifier)
+        .aiSuggestedQuestions(seed);
+    if (!mounted || remote.isEmpty || seed != _recommendSeed) return;
+    setState(() {
+      _remoteQuestions = remote;
+      _remoteSeed = seed;
+    });
   }
 
   XboardAiOverview get _overview => widget.overview;
@@ -216,44 +245,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       );
     }
     return (model: _autoModel(), manual: false, downgradedFrom: null);
-  }
-
-  String _sceneDisplayName() {
-    final l10n = context.appLocalizations;
-    final scenario = ref.read(overseasScenarioProvider);
-    final scenarioLabel = switch (scenario) {
-      OverseasScenario.general => l10n.overseasScenarioGeneral,
-      OverseasScenario.streaming => l10n.overseasScenarioStreaming,
-      OverseasScenario.social => l10n.sceneSmart,
-      OverseasScenario.work => l10n.sceneSmart,
-      OverseasScenario.smart => l10n.sceneSmart,
-      OverseasScenario.global => l10n.sceneGlobal,
-      OverseasScenario.ai => l10n.overseasScenarioAi,
-    };
-    if (scenario != OverseasScenario.ai) return scenarioLabel;
-    final app = ref.read(aiAppProvider);
-    final appLabel = switch (app) {
-      AiApp.general => l10n.aiAppGeneral,
-      AiApp.chatgpt => 'ChatGPT',
-      AiApp.claude => 'Claude',
-      AiApp.muse => 'Muse',
-      AiApp.gemini => 'Gemini',
-    };
-    final task = ref.read(aiTaskProvider);
-    return [
-      scenarioLabel,
-      appLabel,
-      if (task != AiTask.none)
-        switch (task) {
-          AiTask.none => l10n.aiTaskDefault,
-          AiTask.chat => l10n.aiTaskChat,
-          AiTask.coding => l10n.aiTaskCoding,
-          AiTask.translate => l10n.aiTaskTranslate,
-          AiTask.longform => l10n.aiTaskLongform,
-          AiTask.writing => l10n.aiTaskWriting,
-          AiTask.review => l10n.aiTaskReview,
-        },
-    ].join(' · ');
   }
 
   void _persist() {
@@ -739,32 +730,23 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
             _inputBar(context, model),
           ],
         ),
+        if (_modelPickerOpen) _modelPickerPanel(context),
         if (_drawerOpen) _drawer(context),
+        // 方案五第12项：更多/设置全屏，顶部不留空间、不露底层。
         if (_settingsMode != null)
           Positioned.fill(
-            child: GestureDetector(
-              onTap: () => setState(() => _settingsMode = null),
-              child: ColoredBox(
-                color: context.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.35,
-                ),
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: GestureDetector(
-                    onTap: () {},
-                    child: SizedBox(
-                      height: MediaQuery.sizeOf(context).height * 0.82,
-                      child: _settings(context),
-                    ),
-                  ),
-                ),
-              ),
+            child: ColoredBox(
+              color: context.colorScheme.surface,
+              child: _settings(context),
             ),
           ),
       ],
     );
   }
 
+  /// 历史会话抽屉（方案五第11项）：全宽、底色与对话页原底色同色
+  /// 一体（不另加色块/色差），文字缩小一号，底部新建胶囊靠左、
+  /// 搜索+设置胶囊靠右贴底，位置按目标截图。
   Widget _drawer(BuildContext context) {
     final l10n = context.appLocalizations;
     Widget topRow(Glyph glyph, String label, VoidCallback onTap) {
@@ -772,19 +754,20 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         button: true,
         label: label,
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 13),
+            padding: const EdgeInsets.symmetric(vertical: 11),
             child: Row(
               children: [
-                GlyphIcon(glyph, size: 30),
-                const SizedBox(width: 22),
+                GlyphIcon(glyph, size: 27),
+                const SizedBox(width: 20),
                 Text(
                   label,
                   style: AppTextStyle.custom(
                     context,
-                    size: 27,
-                    leading: 32,
+                    size: 24,
+                    leading: 30,
                     weight: FontWeight.w600,
                   ),
                 ),
@@ -800,211 +783,215 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         button: true,
         label: label,
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: SizedBox(
-            width: 56,
-            height: 52,
-            child: Center(child: GlyphIcon(glyph, size: 26)),
+            width: 52,
+            height: 50,
+            child: Center(child: GlyphIcon(glyph, size: 24)),
           ),
         ),
       );
     }
 
-    final width = MediaQuery.sizeOf(context).width;
     return Positioned.fill(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: width < 380 ? width * 0.86 : 340,
-            child: ColoredBox(
-              color: context.colorScheme.surface,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 18, 24, 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      child: GestureDetector(
+        onHorizontalDragEnd: (details) {
+          if ((details.primaryVelocity ?? 0) < -240) _setDrawer(false);
+        },
+        child: ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 14, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        topRow(AppGlyphs.home, l10n.aiDrawerHome, () {
+                        Expanded(
+                          child: topRow(AppGlyphs.home, l10n.aiDrawerHome, () {
+                            _setDrawer(false);
+                            setState(() {
+                              _session = _newSession();
+                              _error = null;
+                              _notice = null;
+                            });
+                          }),
+                        ),
+                        Semantics(
+                          button: true,
+                          label: l10n.close,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _setDrawer(false),
+                            child: const SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: Center(
+                                child: GlyphIcon(AppGlyphs.close, size: 22),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    topRow(AppGlyphs.photos, l10n.aiDrawerImages, () {
+                      _setDrawer(false);
+                      setState(() => _imageGen = true);
+                      unawaited(_store.savePrefs({'imageGen': true}));
+                    }),
+                    topRow(AppGlyphs.grid, l10n.more, () {
+                      _setDrawer(false);
+                      _setSettingsMode(AiSettingsMode.more);
+                    }),
+                  ],
+                ),
+              ),
+              if (_drawerSearching)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: context.colorScheme.surfaceContainer,
+                      shape: AppShape.all(22),
+                    ),
+                    child: Row(
+                      children: [
+                        const GlyphIcon(AppGlyphs.search, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _drawerSearchController,
+                            autofocus: true,
+                            autocorrect: false,
+                            style: AppTextStyle.custom(
+                              context,
+                              size: 15,
+                              leading: 20,
+                            ),
+                            decoration: const InputDecoration.collapsed(
+                              hintText: null,
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 14, 24, 4),
+                child: Text(
+                  l10n.aiDrawerChats,
+                  style: AppTextStyle.custom(
+                    context,
+                    size: 17,
+                    leading: 22,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Expanded(child: _sessionList(context)),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  10,
+                  20,
+                  16 + MediaQuery.paddingOf(context).bottom,
+                ),
+                child: Row(
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: l10n.aiDrawerNew,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
                           _setDrawer(false);
                           setState(() {
                             _session = _newSession();
                             _error = null;
                             _notice = null;
+                            _pendingImage = null;
                           });
-                        }),
-                        topRow(AppGlyphs.photos, l10n.aiDrawerImages, () {
-                          _setDrawer(false);
-                          setState(() => _imageGen = true);
-                          unawaited(_store.savePrefs({'imageGen': true}));
-                        }),
-                        topRow(AppGlyphs.grid, l10n.more, () {
-                          _setDrawer(false);
-                          setState(() => _settingsMode = AiSettingsMode.more);
-                        }),
-                      ],
-                    ),
-                  ),
-                  if (_drawerSearching)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: ShapeDecoration(
-                          color: context.colorScheme.surfaceContainer,
-                          shape: AppShape.all(22),
-                        ),
-                        child: Row(
-                          children: [
-                            const GlyphIcon(AppGlyphs.search, size: 20),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                controller: _drawerSearchController,
-                                autofocus: true,
-                                autocorrect: false,
-                                style: AppTextStyle.body.of(context),
-                                decoration: const InputDecoration.collapsed(
-                                  hintText: null,
-                                ),
-                                onChanged: (_) => setState(() {}),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 6),
-                    child: Text(
-                      l10n.aiDrawerChats,
-                      style: AppTextStyle.custom(
-                        context,
-                        size: 20,
-                        leading: 26,
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Expanded(child: _sessionList(context)),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      20,
-                      10,
-                      20,
-                      14 + context.bottomInset,
-                    ),
-                    child: Row(
-                      children: [
-                        Semantics(
-                          button: true,
-                          label: l10n.aiDrawerNew,
-                          child: GestureDetector(
-                            onTap: () {
-                              _setDrawer(false);
-                              setState(() {
-                                _session = _newSession();
-                                _error = null;
-                                _notice = null;
-                                _pendingImage = null;
-                              });
-                            },
-                            child: Container(
-                              height: 56,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 26,
-                              ),
-                              decoration: ShapeDecoration(
-                                color: const Color(0xff0a84ff),
-                                shape: AppShape.all(28),
-                                shadows: [
-                                  BoxShadow(
-                                    color: const Color(
-                                      0xff0a84ff,
-                                    ).withValues(alpha: 0.35),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const GlyphIcon(
-                                    AppGlyphs.compose,
-                                    size: 24,
-                                    color: Color(0xffffffff),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Text(
-                                    l10n.aiDrawerNew,
-                                    style: AppTextStyle.custom(
-                                      context,
-                                      size: 19,
-                                      leading: 24,
-                                      weight: FontWeight.w600,
-                                    ).copyWith(color: const Color(0xffffffff)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          height: 56,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                        },
+                        child: Container(
+                          height: 54,
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
                           decoration: ShapeDecoration(
-                            color: context.colorScheme.surfaceContainerHigh,
-                            shape: AppShape.all(28),
+                            color: const Color(0xff0a84ff),
+                            shape: AppShape.all(27),
+                            shadows: [
+                              BoxShadow(
+                                color: const Color(
+                                  0xff0a84ff,
+                                ).withValues(alpha: 0.35),
+                                blurRadius: 14,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              capsuleIcon(
-                                AppGlyphs.search,
-                                l10n.aiDrawerSearch,
-                                () => setState(
-                                  () => _drawerSearching = !_drawerSearching,
-                                ),
+                              const GlyphIcon(
+                                AppGlyphs.compose,
+                                size: 22,
+                                color: Color(0xffffffff),
                               ),
-                              capsuleIcon(
-                                AppGlyphs.settings,
-                                l10n.settings,
-                                () {
-                                  _setDrawer(false);
-                                  setState(
-                                    () =>
-                                        _settingsMode = AiSettingsMode.settings,
-                                  );
-                                },
+                              const SizedBox(width: 9),
+                              Text(
+                                l10n.aiDrawerNew,
+                                style: AppTextStyle.custom(
+                                  context,
+                                  size: 17,
+                                  leading: 22,
+                                  weight: FontWeight.w600,
+                                ).copyWith(color: const Color(0xffffffff)),
                               ),
                             ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => _setDrawer(false),
-              child: ColoredBox(
-                color: context.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.35,
+                    const Spacer(),
+                    Container(
+                      height: 54,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: ShapeDecoration(
+                        color: context.colorScheme.surfaceContainerHigh,
+                        shape: AppShape.all(27),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          capsuleIcon(
+                            AppGlyphs.search,
+                            l10n.aiDrawerSearch,
+                            () => setState(
+                              () => _drawerSearching = !_drawerSearching,
+                            ),
+                          ),
+                          capsuleIcon(AppGlyphs.settings, l10n.settings, () {
+                            _setDrawer(false);
+                            _setSettingsMode(AiSettingsMode.settings);
+                          }),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1013,10 +1000,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     return AiSettingsView(
       mode: _settingsMode ?? AiSettingsMode.settings,
       overview: _overview,
-      onClose: () => setState(() => _settingsMode = null),
+      onClose: () => _setSettingsMode(null),
       onPickModel: (modelId) {
         _pickModel(modelId);
-        setState(() => _settingsMode = null);
+        _setSettingsMode(null);
       },
       currentAssistantId: _session?.assistantId,
       onUseAssistant: (assistantId) {
@@ -1029,7 +1016,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
             ),
           );
         }
-        setState(() => _settingsMode = null);
+        _setSettingsMode(null);
       },
       webSearch: _webSearch,
       imageGen: _imageGen,
@@ -1123,20 +1110,32 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                 l10n.aiChatSessions,
               ),
               Expanded(
-                child: GestureDetector(
-                  onTap: () => unawaited(_showModelPicker()),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          model?.name ?? l10n.aiChatPickModel,
-                          style: AppTextStyle.headline.of(context),
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                child: Semantics(
+                  button: true,
+                  label: model?.name ?? l10n.aiChatPickModel,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () =>
+                        setState(() => _modelPickerOpen = !_modelPickerOpen),
+                    child: SizedBox(
+                      height: 44,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              model?.name ?? l10n.aiChatPickModel,
+                              style: AppTextStyle.headline.of(context),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Transform.rotate(
+                            angle: _modelPickerOpen ? 3.14159 : 0,
+                            child: const GlyphIcon(AppGlyphs.chevronDown),
+                          ),
+                        ],
                       ),
-                      const GlyphIcon(AppGlyphs.chevronDown),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -1178,15 +1177,17 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
         child: Text(
           l10n.aiChatNoSessions,
-          style: AppTextStyle.body
-              .of(context)
-              .copyWith(color: context.colorScheme.onSurfaceVariant),
+          style: AppTextStyle.custom(
+            context,
+            size: 15,
+            leading: 20,
+          ).copyWith(color: context.colorScheme.onSurfaceVariant),
         ),
       );
     }
     return PrismListView(
       padding: const EdgeInsets.fromLTRB(24, 2, 24, 12),
-      estimatedItemExtent: 50,
+      estimatedItemExtent: 46,
       itemCount: visible.length,
       itemBuilder: (context, index) {
         final item = visible[index];
@@ -1208,8 +1209,8 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
               overflow: TextOverflow.ellipsis,
               style: AppTextStyle.custom(
                 context,
-                size: 18,
-                leading: 24,
+                size: 16,
+                leading: 21,
                 weight: selected ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
@@ -1272,58 +1273,103 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     }
   }
 
+  /// 新会话空状态（方案五第13、14项）：取消「帮我写/解释一下」
+  /// 等建议卡，改为输入框上方左对齐「为你推荐」约4条问题胶囊，
+  /// 宽度随文字收缩，点击即发送；发送后消息列表接管、推荐消失。
+  /// 问题先用内置轮换，服务端拉取接入后经
+  /// aiLoadRecommendedQuestions 传入，失败自动回落内置。
   Widget _emptyState(BuildContext context) {
     final l10n = context.appLocalizations;
-    final prompts = [
-      l10n.aiChatPromptWrite,
-      l10n.aiChatPromptExplain,
-      l10n.aiChatPromptTranslate,
-      l10n.aiChatPromptCode,
-    ];
-    return ListView(
-      padding: context.listInsets.page().copyWith(top: 48, bottom: 12),
-      children: [
-        Text(
-          l10n.aiEmptyGreeting,
-          textAlign: TextAlign.center,
-          style: AppTextStyle.custom(
-            context,
-            size: 24,
-            leading: 30,
-            weight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          height: 96,
-          child: PrismListView(
-            scrollDirection: Axis.horizontal,
-            itemCount: prompts.length,
-            gap: 10,
-            itemBuilder: (context, index) {
-              final prompt = prompts[index];
-              return GestureDetector(
-                onTap: () {
-                  _inputController.text = prompt;
-                  _inputController.selection = TextSelection.collapsed(
-                    offset: prompt.length,
-                  );
-                },
-                child: Container(
-                  width: 180,
-                  padding: const EdgeInsets.all(14),
-                  decoration: ShapeDecoration(
-                    color: context.colorScheme.surfaceContainer,
-                    shape: AppShape.all(18),
-                  ),
-                  child: Text(prompt),
+    final chinese = Localizations.localeOf(context).languageCode == 'zh';
+    final questions = aiRecommendedQuestions(
+      _recommendSeed,
+      chinese: chinese,
+      remote: _remoteSeed == _recommendSeed ? _remoteQuestions : null,
+    );
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        context.listInsets.margin,
+        8,
+        context.listInsets.margin,
+        12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Center(
+              child: Text(
+                l10n.aiEmptyGreeting,
+                textAlign: TextAlign.center,
+                style: AppTextStyle.custom(
+                  context,
+                  size: 24,
+                  leading: 30,
+                  weight: FontWeight.w600,
                 ),
-              );
-            },
+              ),
+            ),
           ),
-        ),
-        if (_error != null) _inlineNote(context, _error!, warning: true),
-      ],
+          if (_error != null) _inlineNote(context, _error!, warning: true),
+          if (!keyboardOpen) ...[
+            Text(
+              chinese ? '为你推荐' : 'Recommended for you',
+              style: AppTextStyle.custom(
+                context,
+                size: 14,
+                leading: 19,
+              ).copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 10),
+            for (final question in questions) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Semantics(
+                  button: true,
+                  label: question,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _sending
+                        ? null
+                        : () {
+                            _inputController.text = question;
+                            unawaited(_send());
+                          },
+                    child: Container(
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.sizeOf(context).width * 0.88,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: ShapeDecoration(
+                        color: context.colorScheme.surface,
+                        shape: RoundedSuperellipseBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: context.colorScheme.outlineVariant,
+                          ),
+                        ),
+                      ),
+                      child: Text(
+                        question,
+                        style: AppTextStyle.custom(
+                          context,
+                          size: 15,
+                          leading: 21,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ],
+        ],
+      ),
     );
   }
 
@@ -1360,8 +1406,8 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         !_sending) {
       return const SizedBox.shrink();
     }
-    // 方案四第7项定版：无称谓，用户靠右浅蓝气泡，AI靠左浅灰气泡，
-    // 大圆角胶囊状（单行时半径约半高），消息下无操作标识、长按保留。
+    // 方案五第3、8项：用户靠右深蓝椭圆胶囊（按截图），宽度随
+    // 文字长短收缩、上限约八成屏宽；AI靠左浅灰气泡不变。
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -1393,7 +1439,14 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         else if (message.content.isEmpty)
           const SizedBox.shrink()
         else if (isUser)
-          SelectableText(message.content, style: aiChatTextStyle(context))
+          SelectableText(
+            message.content,
+            style: AppTextStyle.custom(
+              context,
+              size: 17,
+              leading: 24,
+            ).copyWith(color: const Color(0xffe9edff)),
+          )
         else
           AiMarkdown(text: message.content, codeTheme: _codeTheme),
         if (message.toolNote case final note?)
@@ -1412,8 +1465,23 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       ],
     );
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final bubbleMaxWidth = screenWidth * (isUser ? 0.82 : 0.88);
+    final bubbleMaxWidth = screenWidth * (isUser ? 0.80 : 0.88);
     final colorScheme = context.colorScheme;
+    final bubble = Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isUser ? 18 : 20,
+        vertical: isUser ? 12 : 14,
+      ),
+      decoration: ShapeDecoration(
+        color: isUser
+            ? const Color(0xff0d2196)
+            : colorScheme.brightness == Brightness.dark
+            ? colorScheme.surfaceContainerHigh
+            : colorScheme.surfaceContainerHighest,
+        shape: AppShape.all(isUser ? 26 : 28),
+      ),
+      child: content,
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: _density == 'compact' ? 14 : 28),
       child: GestureDetector(
@@ -1424,18 +1492,8 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
             constraints: BoxConstraints(
               maxWidth: bubbleMaxWidth > 640 ? 640 : bubbleMaxWidth,
             ),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              decoration: ShapeDecoration(
-                color: isUser
-                    ? colorScheme.primaryContainer
-                    : colorScheme.brightness == Brightness.dark
-                    ? colorScheme.surfaceContainerHigh
-                    : colorScheme.surfaceContainerHighest,
-                shape: AppShape.all(28),
-              ),
-              child: content,
-            ),
+            // IntrinsicWidth 让短句气泡随文字收缩，不撑满整行。
+            child: isUser ? IntrinsicWidth(child: bubble) : bubble,
           ),
         ),
       ),
@@ -1757,37 +1815,43 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                   _sending ? null : () => unawaited(_showPlusMenu(model)),
                 ),
                 Expanded(
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      TextField(
-                        controller: _inputController,
-                        keyboardType: TextInputType.multiline,
-                        textInputAction: TextInputAction.send,
-                        textAlign: TextAlign.left,
-                        style: AppTextStyle.body.of(context),
-                        minLines: 1,
-                        maxLines: 5,
-                        decoration: const InputDecoration.collapsed(
-                          hintText: null,
-                        ),
-                        onSubmitted: (_) => unawaited(_send()),
-                      ),
-                      if (isEmpty)
-                        IgnorePointer(
-                          child: Text(
-                            l10n.aiChatHint,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: AppTextStyle.body
-                                .of(context)
-                                .copyWith(
-                                  color: context.colorScheme.onSurfaceVariant,
-                                ),
+                  // 方案五第4项：单行时输入文字与占位文字上下居中
+                  // （最小高与两侧图标同高），多行随行数增高。
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        TextField(
+                          controller: _inputController,
+                          keyboardType: TextInputType.multiline,
+                          textInputAction: TextInputAction.send,
+                          textAlign: TextAlign.left,
+                          textAlignVertical: TextAlignVertical.center,
+                          style: AppTextStyle.body.of(context),
+                          minLines: 1,
+                          maxLines: 5,
+                          decoration: const InputDecoration.collapsed(
+                            hintText: null,
                           ),
+                          onSubmitted: (_) => unawaited(_send()),
                         ),
-                    ],
+                        if (isEmpty)
+                          IgnorePointer(
+                            child: Text(
+                              l10n.aiChatHint,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: AppTextStyle.body
+                                  .of(context)
+                                  .copyWith(
+                                    color: context.colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 if (_sending)
@@ -1918,112 +1982,233 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     );
   }
 
-  Future<void> _showModelPicker() async {
+  /// 顶部模型下拉（方案五第6、7项）：点模型名在顶栏下方展开，
+  /// 文字缩小一号、每项只留模型名字（无备注/单价），点选即
+  /// 切换并自动配置、顶部名称同步更新；点面板外关闭。
+  Widget _modelPickerPanel(BuildContext context) {
     final l10n = context.appLocalizations;
-    final searchController = TextEditingController();
-    await dialogs.showCommonDialog<void>(
-      child: Builder(
-        builder: (dialogContext) {
-          return StatefulBuilder(
-            builder: (context, setDialogState) {
-              final query = searchController.text;
-              final groups = aiFeaturedGroupsOf(_overview);
-              final all = [
-                for (final model in _overview.chatModels)
-                  if (model.matches(query)) model,
-              ];
-              Widget modelRow(XboardAiModel model) {
-                return DecorationListItem(
-                  leading: GlyphIcon(
-                    _session?.modelId == model.id
-                        ? AppGlyphs.checkCircle
-                        : AppGlyphs.sparkle,
-                  ),
-                  title: Text(model.name),
-                  subtitle: Text(aiModelSubtitle(l10n, model)),
-                  onPressed: () {
-                    Navigator.of(dialogContext).pop();
-                    _pickModel(model.id);
-                  },
-                );
-              }
+    final query = _modelSearchController.text.trim();
+    final groups = aiFeaturedGroupsOf(_overview);
+    final searching = query.isNotEmpty;
+    final matches = [
+      for (final model in _overview.chatModels)
+        if (model.matches(query)) model,
+    ];
 
-              return AlertDialog(
-                title: l10n.aiChatPickModel,
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    child: Text(l10n.close),
+    Widget modelRow(XboardAiModel model) {
+      final selected = _session?.modelId == model.id;
+      return Semantics(
+        button: true,
+        label: model.name,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            setState(() => _modelPickerOpen = false);
+            _pickModel(model.id);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: selected
+                      ? const GlyphIcon(AppGlyphs.checkCircle, size: 18)
+                      : null,
+                ),
+                Expanded(
+                  child: Text(
+                    model.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.custom(
+                      context,
+                      size: 15,
+                      leading: 20,
+                      weight: selected ? FontWeight.w600 : FontWeight.w400,
+                    ),
                   ),
-                ],
-                child: SizedBox(
-                  width: 560,
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      FormRow(
-                        title: l10n.aiChatSearchAll,
-                        trailing: FormRowTextField(
-                          controller: searchController,
-                          hintText: l10n.aiChatSearchAll,
-                          autocorrect: false,
-                          onChanged: (_) => setDialogState(() {}),
-                        ),
-                      ),
-                      generateSection(
-                        items: [
-                          DecorationListItem(
-                            leading: GlyphIcon(
-                              _session?.modelId == null
-                                  ? AppGlyphs.checkCircle
-                                  : AppGlyphs.bolt,
-                            ),
-                            title: Text(l10n.aiChatAutoOption),
-                            subtitle: Text(
-                              _autoModel() == null
-                                  ? ''
-                                  : l10n.aiChatAutoConfigured(
-                                      _autoModel()!.name,
-                                      _sceneDisplayName(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget groupTitle(String title) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+        child: Text(
+          title,
+          style: AppTextStyle.custom(
+            context,
+            size: 12,
+            leading: 16,
+          ).copyWith(color: context.colorScheme.onSurfaceVariant),
+        ),
+      );
+    }
+
+    return Positioned.fill(
+      child: Stack(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _modelPickerOpen = false),
+            child: const ColoredBox(color: Color(0x00000000)),
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                context.listInsets.margin,
+                56,
+                context.listInsets.margin,
+                16,
+              ),
+              child: Container(
+                constraints: BoxConstraints(
+                  maxWidth: 560,
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.62,
+                ),
+                decoration: ShapeDecoration(
+                  color: context.colorScheme.surface,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(color: context.colorScheme.outlineVariant),
+                  ),
+                  shadows: [
+                    BoxShadow(
+                      color: const Color(0xff000000).withValues(alpha: 0.25),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      child: Row(
+                        children: [
+                          const GlyphIcon(AppGlyphs.search, size: 17),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _modelSearchController,
+                              autocorrect: false,
+                              style: AppTextStyle.custom(
+                                context,
+                                size: 14,
+                                leading: 19,
+                              ),
+                              decoration: InputDecoration.collapsed(
+                                hintText: l10n.aiChatSearchAll,
+                                hintStyle:
+                                    AppTextStyle.custom(
+                                      context,
+                                      size: 14,
+                                      leading: 19,
+                                    ).copyWith(
+                                      color:
+                                          context.colorScheme.onSurfaceVariant,
                                     ),
+                              ),
+                              onChanged: (_) => setState(() {}),
                             ),
-                            onPressed: () {
-                              Navigator.of(dialogContext).pop();
-                              _pickModel(null);
-                            },
                           ),
                         ],
                       ),
-                      if (query.trim().isEmpty)
-                        for (final group in groups)
-                          if (group.models.isNotEmpty)
-                            generateSection(
-                              title: group.company,
-                              items: [
+                    ),
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.only(bottom: 12),
+                        children: [
+                          Semantics(
+                            button: true,
+                            label: l10n.aiChatAutoOption,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                setState(() => _modelPickerOpen = false);
+                                _pickModel(null);
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 9,
+                                ),
+                                child: Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 24,
+                                      child: _session?.modelId == null
+                                          ? const GlyphIcon(
+                                              AppGlyphs.checkCircle,
+                                              size: 18,
+                                            )
+                                          : null,
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        l10n.aiChatAutoOption,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyle.custom(
+                                          context,
+                                          size: 15,
+                                          leading: 20,
+                                          weight: _session?.modelId == null
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (searching) ...[
+                            if (matches.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  12,
+                                  16,
+                                  4,
+                                ),
+                                child: Text(
+                                  l10n.aiModelsEmpty,
+                                  style: AppTextStyle.custom(
+                                    context,
+                                    size: 14,
+                                    leading: 19,
+                                  ),
+                                ),
+                              ),
+                            for (final model in matches) modelRow(model),
+                          ] else
+                            for (final group in groups)
+                              if (group.models.isNotEmpty) ...[
+                                groupTitle(group.company),
                                 for (final model in group.models)
                                   modelRow(model),
                               ],
-                            )
-                          else
-                            generateSection(
-                              title: l10n.aiAllModels,
-                              items: [
-                                if (all.isEmpty)
-                                  DecorationListItem(
-                                    title: Text(l10n.aiModelsEmpty),
-                                  ),
-                                for (final model in all) modelRow(model),
-                              ],
-                            ),
-                    ],
-                  ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              );
-            },
-          );
-        },
+              ),
+            ),
+          ),
+        ],
       ),
     );
-    searchController.dispose();
   }
 }
