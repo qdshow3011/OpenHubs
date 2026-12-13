@@ -379,7 +379,8 @@ void main() {
       expect(find.textContaining('¥86.66'), findsNothing);
       expect(find.text('模型配置'), findsNothing);
       expect(find.text('应用推荐'), findsNothing);
-      expect(find.textContaining('已自动配置：GPT X'), findsOneWidget);
+      expect(find.textContaining('已自动配置'), findsNothing);
+      expect(find.textContaining('已选择并自动配置'), findsNothing);
       expect(find.text('有问题，随便问'), findsOneWidget);
       // Drawer: 首页/图像/更多 + 聊天 history + bottom capsules.
       await tester.tap(find.bySemanticsLabel('会话'));
@@ -389,9 +390,10 @@ void main() {
       expect(find.text('更多'), findsOneWidget);
       expect(find.text('聊天'), findsOneWidget);
       expect(find.text('新建'), findsWidgets);
-      expect(find.text('查询会话'), findsOneWidget);
+      expect(find.text('查询会话'), findsNothing);
+      expect(find.bySemanticsLabel('查询会话'), findsOneWidget);
       // 设置 only carries 记忆/数据/接入/外观.
-      await tester.tap(find.text('设置'));
+      await tester.tap(find.bySemanticsLabel('设置'));
       await tester.pump();
       for (final group in ['记忆', '数据', '接入', '外观']) {
         expect(find.text(group), findsWidgets, reason: group);
@@ -440,14 +442,16 @@ void main() {
         // 三页签已取消：无模型配置/应用推荐页签，打开即对话。
         expect(find.text('模型配置'), findsNothing);
         expect(find.text('应用推荐'), findsNothing);
-        expect(find.textContaining('已自动配置：GPT X'), findsOneWidget);
+        expect(find.textContaining('已自动配置'), findsNothing);
+        expect(find.textContaining('已选择并自动配置'), findsNothing);
         expect(find.text('GPT X'), findsWidgets);
         // 左上抽屉：聊天历史 + 更多/设置分开承载七组。
         await tester.tap(find.bySemanticsLabel('会话'));
         await tester.pump();
         expect(find.text('聊天'), findsOneWidget);
-        expect(find.text('查询会话'), findsOneWidget);
-        await tester.tap(find.text('设置'));
+        expect(find.text('查询会话'), findsNothing);
+        expect(find.bySemanticsLabel('查询会话'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('设置'));
         await tester.pump();
         for (final group in ['记忆', '数据', '接入', '外观']) {
           expect(find.text(group), findsWidgets, reason: group);
@@ -486,7 +490,7 @@ void main() {
       );
       await tester.tap(find.bySemanticsLabel('会话'));
       await tester.pump();
-      await tester.tap(find.text('设置'));
+      await tester.tap(find.bySemanticsLabel('设置'));
       await tester.pump();
       await tester.tap(find.text('接入').first);
       await tester.pump();

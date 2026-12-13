@@ -3,17 +3,18 @@ import 'package:shtong/models/models.dart';
 
 import 'logic.dart';
 
-/// Scene selection, three scenes (next-version scheme section 2):
-/// 普通跨境 / 办公社交 / AI应用. [streaming] and [social] survive only as
-/// legacy storage keys and panel group names; they migrate onto
-/// [general] and [work] and are never offered in the UI. AI 应用 keeps
-/// its level-2 split ([AiApp]) and optional [AiTask] preference.
-enum OverseasScenario { general, streaming, social, work, ai }
+/// Scene selection (scheme 4 section 2): 普通跨境 / 智能分流 / 全局代理 /
+/// AI应用. [streaming], [social] and [work] survive only as legacy
+/// storage keys and panel group names and are never offered in the UI;
+/// their remembered nodes are dropped, not migrated. AI 应用 keeps its
+/// level-2 split ([AiApp]) and optional [AiTask] preference.
+enum OverseasScenario { general, streaming, social, work, smart, global, ai }
 
-/// The three scenes the UI offers, in display order.
+/// The scenes the UI offers, in display order.
 const sceneChoices = [
   OverseasScenario.general,
-  OverseasScenario.work,
+  OverseasScenario.smart,
+  OverseasScenario.global,
   OverseasScenario.ai,
 ];
 
@@ -67,12 +68,20 @@ extension AiTaskInfo on AiTask {
 extension OverseasScenarioInfo on OverseasScenario {
   String get storageKey => name;
 
-  bool get isAi => this == OverseasScenario.ai;
+  bool get isAi => canonical == OverseasScenario.ai;
+
+  bool get isGlobal => canonical == OverseasScenario.global;
+
+  /// Routing mode this scene runs in: 全局代理 sends everything through
+  /// the selected node (Mode.global); every other scene keeps the smart
+  /// rule split, domestic direct and overseas proxied (Mode.rule).
+  Mode get mode => isGlobal ? Mode.global : Mode.rule;
 
   /// Legacy scenes collapse onto their successor scene.
   OverseasScenario get canonical => switch (this) {
     OverseasScenario.streaming => OverseasScenario.general,
-    OverseasScenario.social => OverseasScenario.work,
+    OverseasScenario.social => OverseasScenario.smart,
+    OverseasScenario.work => OverseasScenario.smart,
     _ => this,
   };
 
@@ -80,6 +89,8 @@ extension OverseasScenarioInfo on OverseasScenario {
   /// which uses the main selector group. The AI group depends on [app].
   String? groupNameFor(AiApp app) => switch (this) {
     OverseasScenario.general => null,
+    OverseasScenario.smart => null,
+    OverseasScenario.global => 'GLOBAL',
     OverseasScenario.ai => app.groupName,
     OverseasScenario.streaming => '流媒体',
     OverseasScenario.social => '社交通讯',

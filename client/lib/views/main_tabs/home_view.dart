@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:shtong/common/common.dart';
-import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/form/form.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
@@ -22,8 +21,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Home (Shadowrocket-style): one top card with node connect, scene
 /// pick and connectivity test, then every node in one flat list (no
-/// region grouping or folding), exactly one checked. Routing is fixed
-/// smart routing (Mode.rule); blocks are focusable in visual order.
+/// region grouping or folding), exactly one checked. Routing follows
+/// the scene: 全局代理 runs Mode.global, every other scene the smart
+/// rule split; blocks are focusable in visual order.
 class HomeView extends ConsumerStatefulWidget {
   const HomeView({super.key});
 
@@ -34,16 +34,27 @@ class HomeView extends ConsumerStatefulWidget {
 class _HomeViewState extends ConsumerState<HomeView> {
   var _nodeQuery = '';
   var _testing = false;
+  var _testGeneration = 0;
+  String? _testStep;
+  var _testResults = <({String text, bool ok})>[];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (ref.read(patchClashConfigProvider).mode != Mode.rule) {
-        ref.read(setupActionProvider.notifier).changeMode(Mode.rule);
-      }
+      unawaited(_syncModeWithScene());
     });
+  }
+
+  /// A stored 全局代理 scene must survive a restart, so the mode is
+  /// reconciled with the loaded scene instead of forced back to rule.
+  Future<void> _syncModeWithScene() async {
+    await ref.read(overseasScenarioProvider.notifier).ensureLoaded();
+    if (!mounted) return;
+    final mode = ref.read(overseasScenarioProvider).mode;
+    if (ref.read(patchClashConfigProvider).mode != mode) {
+      ref.read(setupActionProvider.notifier).changeMode(mode);
+    }
   }
 
   void _setRunning(bool value) {
@@ -71,14 +82,80 @@ class _HomeViewState extends ConsumerState<HomeView> {
     }
   }
 
-  Future<void> _connectivityTest(List<Group> groups) async {
-    if (_testing || groups.isEmpty) return;
-    setState(() => _testing = true);
-    try {
-      await ref.read(proxiesActionProvider.notifier).delayTestGroups(groups);
-    } finally {
-      if (mounted) setState(() => _testing = false);
+  /// Stepwise test of the selected node only: connectivity/delay, then
+  /// a real overseas domain through it, each result shown as it lands.
+  /// The old version delay-tested every proxy in every group behind a
+  /// lone ellipsis (minutes, no verdict) and silently disabled the row
+  /// when no groups had loaded, so a tap looked like nothing happened.
+  Future<void> _connectivityTest(String? nodeName) async {
+    if (_testing) return;
+    final l10n = context.appLocalizations;
+    if (nodeName == null || nodeName.isEmpty) {
+      setState(
+        () => _testResults = [(text: l10n.homeConnectivityNoNode, ok: false)],
+      );
+      return;
     }
+    final generation = ++_testGeneration;
+    bool stale() => generation != _testGeneration || !mounted;
+    String failureReason() => ref.read(isStartProvider)
+        ? l10n.homeConnectivityReasonTimeout
+        : l10n.homeConnectivityReasonNotConnected;
+    setState(() {
+      _testing = true;
+      _testResults = [];
+      _testStep = '1/2 ${l10n.homeConnectivityStepNode}';
+    });
+    final probe = ref.read(proxiesActionProvider.notifier).probeProxy;
+    final nodeDelay = await probe(
+      proxyName: nodeName,
+      testUrl: defaultTestUrl,
+      timeout: const Duration(seconds: 5),
+    );
+    if (stale()) return;
+    setState(() {
+      _testResults = [
+        (
+          text: nodeDelay == null
+              ? l10n.homeConnectivityNodeFail(nodeName, failureReason())
+              : l10n.homeConnectivityNodeOk(nodeName, '$nodeDelay'),
+          ok: nodeDelay != null,
+        ),
+      ];
+      _testStep = '2/2 ${l10n.homeConnectivityStepOverseas}';
+    });
+    final overseasDelay = await probe(
+      proxyName: nodeName,
+      testUrl: 'https://www.google.com',
+      timeout: const Duration(seconds: 5),
+    );
+    if (stale()) return;
+    setState(() {
+      _testing = false;
+      _testStep = null;
+      _testResults = [
+        ..._testResults,
+        (
+          text: overseasDelay == null
+              ? l10n.homeConnectivityOverseasFail(failureReason())
+              : l10n.homeConnectivityOverseasOk('$overseasDelay'),
+          ok: overseasDelay != null,
+        ),
+      ];
+    });
+  }
+
+  void _cancelConnectivityTest() {
+    if (!_testing) return;
+    _testGeneration++;
+    setState(() {
+      _testing = false;
+      _testStep = null;
+      _testResults = [
+        ..._testResults,
+        (text: context.appLocalizations.homeConnectivityCancelled, ok: false),
+      ];
+    });
   }
 
   void _openScenePick() {
@@ -98,7 +175,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final l10n = context.appLocalizations;
     return switch (scenario.canonical) {
       OverseasScenario.general => l10n.sceneGeneral,
-      OverseasScenario.work => l10n.sceneWork,
+      OverseasScenario.smart => l10n.sceneSmart,
+      OverseasScenario.global => l10n.sceneGlobal,
       _ => l10n.overseasScenarioAi,
     };
   }
@@ -109,14 +187,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final running = ref.watch(isStartProvider);
     final runTime = ref.watch(runTimeProvider);
     final selection = currentSelectionOf(
-      mode: Mode.rule,
+      mode: ref.watch(patchClashConfigProvider.select((state) => state.mode)),
       groups: ref.watch(groupsProvider),
       selectedMap: ref.watch(selectedMapProvider),
     );
     final traffic = ref.watch(
       trafficsProvider.select((state) => state.list.safeLast(const Traffic())),
     );
-    final groups = ref.watch(currentGroupsStateProvider).value;
     final scenario = ref.watch(overseasScenarioProvider).canonical;
     final nodeName = selection?.node;
     final status = running
@@ -179,19 +256,56 @@ class _HomeViewState extends ConsumerState<HomeView> {
                     DecorationListItem(
                       leading: const GlyphIcon(AppGlyphs.target),
                       title: Text(l10n.homeScenePick),
-                      subtitle: Text(_scenarioLabel(scenario)),
+                      subtitle: Text(
+                        scenario.isGlobal
+                            ? '${_scenarioLabel(scenario)} · '
+                                  '${l10n.sceneGlobalActive}'
+                            : _scenarioLabel(scenario),
+                      ),
                       trailing: const GlyphIcon(AppGlyphs.chevronForward),
                       onPressed: _openScenePick,
                     ),
                     DecorationListItem(
                       leading: const GlyphIcon(AppGlyphs.bolt),
                       title: Text(l10n.homeConnectivityTest),
-                      subtitle: Text(l10n.actionDelayTest),
-                      trailing: _testing ? const Text('…') : null,
-                      onPressed: groups.isEmpty
-                          ? null
-                          : () => unawaited(_connectivityTest(groups)),
+                      subtitle: Text(
+                        _testing
+                            ? '${l10n.homeConnectivityTesting} $_testStep'
+                            : l10n.actionDelayTest,
+                      ),
+                      trailing: _testing
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 8,
+                              children: [
+                                const ActivityIndicator(size: 16),
+                                Text(l10n.homeConnectivityCancel),
+                              ],
+                            )
+                          : null,
+                      onPressed: _testing
+                          ? _cancelConnectivityTest
+                          : () => unawaited(_connectivityTest(nodeName)),
                     ),
+                    for (final result in _testResults)
+                      DecorationListItem(
+                        leading: GlyphIcon(
+                          result.ok ? AppGlyphs.checkCircle : AppGlyphs.warning,
+                          color: result.ok
+                              ? context.colorScheme.primary
+                              : context.colorScheme.error,
+                        ),
+                        title: Text(
+                          result.text,
+                          style: AppTextStyle.footnote
+                              .of(context)
+                              .copyWith(
+                                color: result.ok
+                                    ? null
+                                    : context.colorScheme.error,
+                              ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -326,11 +440,18 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final delay = node.delayMs;
     return DecorationListItem(
       isSelected: checked,
-      leading: GlyphIcon(
-        checked ? AppGlyphs.check : AppGlyphs.proxies,
-        color: checked ? context.colorScheme.primary : null,
+      horizontalTitleGap: 10,
+      minVerticalPadding: 6,
+      minHeight: 48,
+      leading: _regionBadge(context, node, checked),
+      title: EmojiText(
+        node.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyle.subheadline
+            .of(context)
+            .copyWith(color: context.colorScheme.onSurface),
       ),
-      title: EmojiText(node.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         [
           if (node.region.isNotEmpty) node.region,
@@ -340,6 +461,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
           if (manual) '已手动指定',
           if (locked) '充值后可用',
         ].join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyle.caption1
+            .of(context)
+            .copyWith(color: context.colorScheme.onSurfaceVariant),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -350,7 +476,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
                 : delay > 0
                 ? '$delay ms'
                 : l10n.delayFailed,
-            style: TextStyle(color: context.colorScheme.delayColor(delay)),
+            style: AppTextStyle.caption1
+                .of(context)
+                .copyWith(color: context.colorScheme.delayColor(delay)),
           ),
           const SizedBox(width: 4),
           GestureDetector(
@@ -368,6 +496,69 @@ class _HomeViewState extends ConsumerState<HomeView> {
                   .read(scenePickProvider.notifier)
                   .applyManual(scenario, node.name),
             ),
+    );
+  }
+
+  /// Circular region badge sized to the two text lines beside it
+  /// (subheadline 20 dp + caption1 16 dp), Shadowrocket-style; the
+  /// checked node keeps its check as a corner badge on the circle.
+  Widget _regionBadge(BuildContext context, CatalogNode node, bool checked) {
+    final colorScheme = context.colorScheme;
+    final code = regionCodeOfNode(node);
+    return SizedBox(
+      width: 36,
+      height: 36,
+      child: Stack(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: ShapeDecoration(
+              color: colorScheme.secondaryContainer,
+              shape: AppShape.full.copyWith(
+                side: BorderSide(
+                  color: checked
+                      ? colorScheme.primary
+                      : const Color(0x00000000),
+                  width: 2,
+                ),
+              ),
+            ),
+            child: code == null
+                ? GlyphIcon(
+                    AppGlyphs.proxies,
+                    size: 18,
+                    color: colorScheme.onSecondaryContainer,
+                  )
+                : Text(
+                    code,
+                    style: AppTextStyle.caption2
+                        .of(context, emphasized: true)
+                        .copyWith(color: colorScheme.onSecondaryContainer),
+                  ),
+          ),
+          if (checked)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                width: 14,
+                height: 14,
+                alignment: Alignment.center,
+                decoration: ShapeDecoration(
+                  color: colorScheme.primary,
+                  shape: AppShape.full,
+                ),
+                child: GlyphIcon(
+                  AppGlyphs.check,
+                  size: 9,
+                  color: colorScheme.onPrimary,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 

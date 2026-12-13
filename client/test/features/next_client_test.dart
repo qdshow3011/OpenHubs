@@ -23,7 +23,7 @@ CatalogNode _node(
 }
 
 void main() {
-  group('three scenes', () {
+  group('scenes', () {
     test('legacy scenes migrate onto their successor', () {
       expect(
         OverseasScenarioInfo.fromStorageKey('streaming'),
@@ -31,13 +31,25 @@ void main() {
       );
       expect(
         OverseasScenarioInfo.fromStorageKey('social'),
-        OverseasScenario.work,
+        OverseasScenario.smart,
+      );
+      expect(
+        OverseasScenarioInfo.fromStorageKey('work'),
+        OverseasScenario.smart,
       );
       expect(sceneChoices, [
         OverseasScenario.general,
-        OverseasScenario.work,
+        OverseasScenario.smart,
+        OverseasScenario.global,
         OverseasScenario.ai,
       ]);
+    });
+
+    test('only the global scene runs in global mode', () {
+      expect(OverseasScenario.global.mode, Mode.global);
+      expect(OverseasScenario.smart.mode, Mode.rule);
+      expect(OverseasScenario.general.mode, Mode.rule);
+      expect(OverseasScenario.ai.mode, Mode.rule);
     });
   });
 
@@ -101,22 +113,24 @@ void main() {
             SceneNodeMemory(nodeName: 'US 01', manual: true, verifiedAt: at),
           )
           .withMemory(
-            OverseasScenario.work,
+            OverseasScenario.global,
             const SceneNodeMemory(nodeName: 'JP 01'),
           );
       final decoded = SceneNodeMemories.decode(memories.encode());
       expect(decoded.of(OverseasScenario.ai)?.nodeName, 'US 01');
       expect(decoded.of(OverseasScenario.ai)?.manual, isTrue);
       expect(decoded.of(OverseasScenario.ai)?.verifiedAt, at);
-      expect(decoded.of(OverseasScenario.work)?.manual, isFalse);
+      expect(decoded.of(OverseasScenario.global)?.manual, isFalse);
       expect(decoded.of(OverseasScenario.general), isNull);
     });
 
-    test('legacy scene keys land on the successor scene', () {
+    test('removed legacy scene memory is dropped, not migrated', () {
       final decoded = SceneNodeMemories.decode(
-        '{"social":{"node":"SG 01","manual":true}}',
+        '{"social":{"node":"SG 01","manual":true},'
+        '"work":{"node":"JP 01","manual":true}}',
       );
-      expect(decoded.of(OverseasScenario.work)?.nodeName, 'SG 01');
+      expect(decoded.byScene, isEmpty);
+      expect(decoded.of(OverseasScenario.smart), isNull);
     });
 
     test('garbage decodes to empty', () {

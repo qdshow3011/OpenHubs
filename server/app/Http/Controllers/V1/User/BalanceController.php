@@ -58,6 +58,7 @@ class BalanceController extends Controller {
             'billing_mode' => \App\Services\Billing\PricingService::get('billing_mode'),
             'pricing' => \App\Services\Billing\PricingService::all(),
             'trial' => \App\Services\Billing\TrialService::statusArray($user),
+            'annual_fee' => \App\Services\Billing\AnnualFeeService::statusArray($user),
             'warn_level' => \App\Services\Billing\WalletService::warnLevel($user),
             'today_spend' => \App\Services\Billing\WalletService::todaySpend($user->id)]);
     }

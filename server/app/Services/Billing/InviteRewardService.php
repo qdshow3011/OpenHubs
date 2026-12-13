@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * 邀请返佣（方案3第12项，取代首充固定 ¥100）：专属永久邀请码/链接，
- * 注册可选填；被邀请人每笔充值到账，按后台比例（默认 8%）给邀请人
+ * 注册可选填；被邀请人每笔余额充值到账、每笔软件年费订单支付（方案四第17项返佣范围含年费与充值），按后台比例（默认 8%）给邀请人
  * 返佣入余额，不设上限、逐笔记录比例快照，调比例只影响新充值；
  * 自邀（本人/同设备）不返，退款按比例扣回（可记负额），后台可冻结资格。
  * 旧固定奖励表 v2_invite_reward 保留，存量已发不追回；其首充单退款仍扣回。
@@ -92,6 +92,21 @@ class InviteRewardService
      */
     public static function onRechargePaid(User $invitee, RechargeOrder $order, bool $isFirstRecharge = false): void
     {
+        self::onPaid($invitee, (string) $order->trade_no, (int) $order->amount, 'recharge');
+    }
+
+    /** 被邀请人软件年费订单支付成功时调用：同比例返佣（赠送单金额 0 不返） */
+    public static function onAnnualFeePaid(User $invitee, \App\Models\AnnualFeeOrder $order): void
+    {
+        if ((int) $order->amount_cents <= 0) {
+            return;
+        }
+        self::onPaid($invitee, (string) $order->trade_no, (int) $order->amount_cents, 'annual_fee');
+    }
+
+    /** 返佣统一入口：$sourceType=recharge 余额充值 / annual_fee 软件年费，单号唯一幂等 */
+    private static function onPaid(User $invitee, string $tradeNo, int $amount, string $sourceType): void
+    {
         if (!Schema::hasTable('v2_invite_commission')) {
             return;
         }
@@ -103,20 +118,23 @@ class InviteRewardService
         if ($inviterId <= 0) {
             return;
         }
-        if (InviteCommission::where('recharge_trade_no', $order->trade_no)->exists()) {
+        if (InviteCommission::where('recharge_trade_no', $tradeNo)->exists()) {
             return; // 幂等
         }
         $rate = self::ratePercent();
-        $amount = (int) $order->amount;
         $commission = (int) round($amount * $rate / 100);
         $base = [
             'inviter_id' => $inviterId,
             'invitee_id' => (int) $invitee->id,
-            'recharge_trade_no' => (string) $order->trade_no,
+            'recharge_trade_no' => $tradeNo,
             'recharge_cents' => $amount,
             'rate_percent' => $rate,
             'commission_cents' => $commission,
         ];
+        if (Schema::hasColumn('v2_invite_commission', 'source_type')) {
+            $base['source_type'] = $sourceType;
+        }
+        $sourceLabel = $sourceType === 'annual_fee' ? '软件年费' : '充值';
         $reject = function (string $status, string $reason) use ($base) {
             InviteCommission::create($base + ['status' => $status, 'reason' => $reason]);
         };
@@ -142,20 +160,20 @@ class InviteRewardService
             $reject(InviteCommission::STATUS_REJECTED, '返佣比例为 0 或金额不足一分，不返佣');
             return;
         }
-        DB::transaction(function () use ($base, $inviter, $invitee, $order, $rate, $commission) {
+        DB::transaction(function () use ($base, $inviter, $invitee, $tradeNo, $amount, $sourceType, $sourceLabel, $rate, $commission) {
             $record = InviteCommission::create($base + [
                 'status' => InviteCommission::STATUS_PAID,
                 'paid_at' => time(),
             ]);
             WalletService::apply((int) $inviter->id, $commission, WalletService::TYPE_INVITE_REWARD,
-                'invite_commission:' . $order->trade_no,
-                '邀请返佣（被邀请人充值 ¥' . number_format(((int) $order->amount) / 100, 2) . ' × ' . rtrim(rtrim(number_format($rate, 2), '0'), '.') . '%）',
-                ['invitee_id' => (int) $invitee->id, 'recharge_trade_no' => (string) $order->trade_no,
-                 'recharge_cents' => (int) $order->amount, 'rate_percent' => $rate,
+                'invite_commission:' . $tradeNo,
+                '邀请返佣（被邀请人' . $sourceLabel . ' ¥' . number_format($amount / 100, 2) . ' × ' . rtrim(rtrim(number_format($rate, 2), '0'), '.') . '%）',
+                ['invitee_id' => (int) $invitee->id, 'recharge_trade_no' => $tradeNo,
+                 'recharge_cents' => $amount, 'rate_percent' => $rate,
                  'commission_id' => (int) $record->id, 'source' => '邀请返佣']);
         });
         Log::info('invite commission paid', ['inviter_id' => $inviterId, 'invitee_id' => $invitee->id,
-            'recharge_cents' => $amount, 'commission_cents' => $commission]);
+            'source_type' => $sourceType, 'recharge_cents' => $amount, 'commission_cents' => $commission]);
     }
 
     /**
@@ -248,6 +266,7 @@ class InviteRewardService
                     'invitee_email' => $invitee?->email,
                     'registered_at' => $invitee?->created_at ? (is_numeric($invitee->created_at) ? (int) $invitee->created_at : $invitee->created_at->timestamp) : null,
                     'recharge_trade_no' => $r->recharge_trade_no,
+                    'source_type' => $r->source_type ?? 'recharge',
                     'recharge_cents' => (int) $r->recharge_cents,
                     'rate_percent' => (float) $r->rate_percent,
                     'commission_cents' => (int) $r->commission_cents,

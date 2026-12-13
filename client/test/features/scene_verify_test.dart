@@ -39,8 +39,12 @@ void main() {
         'https://www.telegram.org',
       );
       expect(
-        sceneProbeUrl(OverseasScenario.work, AiApp.general),
-        'https://github.com',
+        sceneProbeUrl(OverseasScenario.smart, AiApp.general),
+        'https://www.google.com',
+      );
+      expect(
+        sceneProbeUrl(OverseasScenario.global, AiApp.general),
+        'https://www.google.com',
       );
       expect(
         sceneProbeUrl(OverseasScenario.general, AiApp.general),

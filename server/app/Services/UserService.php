@@ -68,6 +68,8 @@ class UserService
             'balance_cents' => $balance,
             'recharge_min_cents' => \App\Services\Billing\PricingService::get('recharge_min_cents'),
             'trial' => $trial,
+            // 方案四第17项：年费状态（版本/到期日/锁定）供客户端显示与锁定付费功能
+            'annual_fee' => \App\Services\Billing\AnnualFeeService::statusArray($user),
             'message' => match ($status) {
                 'active' => '余额充足，按量扣费中。',
                 'trial' => '免费试用中，充值后可用全部节点与 AI。',

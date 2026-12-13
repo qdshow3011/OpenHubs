@@ -91,6 +91,7 @@ class BillingController extends Controller
             'invitee_id' => (int) $r->invitee_id,
             'invitee_email' => User::whereKey($r->invitee_id)->value('email'),
             'recharge_trade_no' => $r->recharge_trade_no,
+            'source_type' => $r->source_type ?? 'recharge',
             'recharge_cents' => (int) $r->recharge_cents,
             'rate_percent' => (float) $r->rate_percent,
             'commission_cents' => (int) $r->commission_cents,
@@ -145,6 +146,37 @@ class BillingController extends Controller
             'reconcile' => PlanMigrationService::reconcile(),
             'billing_mode' => PricingService::get('billing_mode'),
         ]);
+    }
+
+    /** 软件年费订单流水（方案四第17项） */
+    public function annualFeeOrders(Request $request)
+    {
+        $page = max(1, (int) $request->input('page', 1));
+        $perPage = min(100, max(1, (int) $request->input('per_page', 50)));
+        $query = \App\Models\AnnualFeeOrder::orderByDesc('id');
+        if ($request->input('user_id')) {
+            $query->where('user_id', (int) $request->input('user_id'));
+        }
+        $total = (clone $query)->count();
+        return $this->success(['orders' => $query->forPage($page, $perPage)->get(), 'total' => $total]);
+    }
+
+    /**
+     * 存量用户赠送一年软件年费（拟定过渡）：默认演练，
+     * 传 execute=1 才真正执行；同批次幂等（见 AnnualFeeService）。
+     */
+    public function grantAnnualFeeExisting(Request $request)
+    {
+        $request->validate([
+            'execute' => 'nullable|boolean',
+            // 单一档位，旧 plan 参数兼容忽略
+            'plan' => 'nullable|string',
+            'batch' => 'nullable|string|max:64',
+        ]);
+        $result = \App\Services\Billing\AnnualFeeService::grantExistingUsersOneYear(
+            !$request->boolean('execute'),
+            $request->input('batch', 'existing-users-1y'));
+        return $this->success($result);
     }
 
     /** 充值退款登记：扣回余额 + 邀请返佣扣回 */

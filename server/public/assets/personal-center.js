@@ -612,6 +612,43 @@
     if (/region:[a-z]{2}/.test(s) || /日本|japan|美国|usa|新加坡|singapore|韩国|korea|台湾|taiwan|德国|英国|法国|加拿大|澳大利亚/.test(s)) return '境外';
     return '未知';
   }
+  /* ---------- 客户端下载：登录后换短期签名链接（方案四第17项） ---------- */
+  function bindClientDownloads() {
+    var loadBtn = document.getElementById('pc-dl-load');
+    var box = document.getElementById('pc-dl-box');
+    if (!loadBtn || !box) return;
+    loadBtn.onclick = function () {
+      loadBtn.disabled = true; loadBtn.textContent = '加载中…';
+      api('/user/downloads').then(dataOf).then(function (d) {
+        var files = (d && d.files) || [];
+        if (!d || !d.version || !files.length) {
+          box.innerHTML = '<span class="muted">暂无可下载文件，请稍后再试。</span>';
+          return;
+        }
+        box.innerHTML = '<p class="muted">版本 ' + esc(d.version) + '，按你的系统选择：</p>'
+          + '<div class="row" style="flex-wrap:wrap;gap:8px">'
+          + files.map(function (f) {
+              return '<button class="btn" data-dl-file="' + esc(f.name) + '">' + esc(f.name)
+                + (f.size ? '（' + fmtBytes(f.size) + '）' : '') + '</button>';
+            }).join('')
+          + '</div>';
+        box.querySelectorAll('[data-dl-file]').forEach(function (b) {
+          b.onclick = function () {
+            var name = b.getAttribute('data-dl-file');
+            b.disabled = true;
+            api('/user/downloads/' + encodeURIComponent(d.version) + '/' + encodeURIComponent(name) + '/link')
+              .then(dataOf).then(function (r) {
+                if (r && r.url) { window.location.href = r.url; }
+                else { toast('下载链接生成失败，请重试'); }
+              }).catch(function (e) { toast(e.message || '下载链接生成失败'); })
+              .then(function () { b.disabled = false; });
+          };
+        });
+      }).catch(function (e) {
+        box.innerHTML = '<span class="muted">' + esc(e.message || '加载失败') + '</span>';
+      });
+    };
+  }
   function viewVpn() {
     setView(loadingPanel('VPN 状态与流量', '网页端可查节点、场景与流量；建立隧道请打开客户端。'));
     Promise.all([
@@ -637,7 +674,9 @@
         + SCENES.map(function (s) { return '<button class="chip' + (state.scene === s[0] ? ' on' : '') + '" data-scene="' + s[0] + '">' + s[1] + '</button>'; }).join('')
         + '</div><p class="muted">' + esc((SCENES.find(function (s) { return s[0] === state.scene; }) || [])[2] || '')
         + '。全新界面一键优选在客户端完成连通验证后切换；网页端保存场景偏好。</p>'
-        + '<div class="row"><a class="btn primary" href="/#download">下载 / 打开客户端连接</a><button class="btn" data-go="bills">查看流量账单</button></div></div>'
+        + '<div class="row"><button class="btn" data-go="bills">查看流量账单</button></div></div>'
+        + '<div class="card"><h3>客户端下载</h3><p class="muted">登录后定向下载：点文件即生成短期有效的下载链接，过期重新点击即可。</p>'
+        + '<div id="pc-dl-box"><button class="btn primary" id="pc-dl-load">查看可下载文件</button></div></div>'
         + '<div class="card"><h3>节点状态' + (state.scene === 'ai' ? '（AI应用场景仅列地区合规节点）' : '') + '</h3>'
         + (eligible.length ? '<div class="tblwrap"><table><thead><tr><th>节点</th><th>地区</th><th>倍率</th><th>状态</th><th>近30天流量</th></tr></thead><tbody>'
           + eligible.slice(0, 80).map(function (n) {
@@ -647,6 +686,7 @@
           }).join('') + '</tbody></table></div>' : '<div class="muted">当前场景暂无合格节点，请在客户端同步节点或手工选节点。</div>')
         + '</div>'));
       bindPanelCommon();
+      bindClientDownloads();
       document.querySelectorAll('[data-scene]').forEach(function (b) {
         b.onclick = function () {
           state.scene = b.getAttribute('data-scene');

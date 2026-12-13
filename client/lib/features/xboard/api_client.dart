@@ -27,6 +27,12 @@ const xboardSubscriptionUserAgent = 'shtong/0.2.2 flclash';
 /// a saved address always wins over this preset.
 const defaultPanelBaseUrl = 'https://aaa.getbesthubs.com';
 
+/// How long an AI generation may take before its first byte (plan4
+/// item 4): Dio's receive timeout runs to the response headers, and a
+/// reasoning model or an image routinely needs over the 30s the panel
+/// calls get, which read as "cannot connect to the server".
+const aiGenerationReceiveTimeout = Duration(minutes: 5);
+
 class XboardException implements ReasonedException {
   const XboardException(this.message, {this.reason, this.statusCode});
 
@@ -236,13 +242,18 @@ class XboardApiClient {
     });
   }
 
-  Future<Map<String, Object?>> _post(String path, Map<String, Object?> body) {
+  Future<Map<String, Object?>> _post(
+    String path,
+    Map<String, Object?> body, {
+    Duration? receiveTimeout,
+  }) {
     return _guard(() async {
       final response = await _dio.postUri(
         _uri(path),
         data: body,
         options: Options(
           headers: {..._authHeaders, 'Content-Type': 'application/json'},
+          receiveTimeout: receiveTimeout,
         ),
       );
       return _envelopeData(response);
@@ -636,7 +647,11 @@ class XboardApiClient {
 
   /// 图片生成（工具）：prompt -> 图片 data URI，计费走 AI 额度账本。
   Future<AiGeneratedImages> aiGenerateImage({required String prompt}) async {
-    final data = await _post('/api/v1/user/ai/images', {'prompt': prompt});
+    final data = await _post(
+      '/api/v1/user/ai/images',
+      {'prompt': prompt},
+      receiveTimeout: aiGenerationReceiveTimeout,
+    );
     final result = aiGeneratedImagesFromJson(data);
     if (result.images.isEmpty) {
       throw const XboardException('AI returned no image');
@@ -790,12 +805,20 @@ class XboardApiClient {
       ),
       options: Options(
         headers: {..._authHeaders, 'Content-Type': 'application/json'},
+        receiveTimeout: aiGenerationReceiveTimeout,
         responseType: ResponseType.stream,
         validateStatus: (status) => status != null && status < 500,
       ),
     );
     final contentType = response.headers.value('content-type') ?? '';
-    if (!contentType.contains('text/event-stream')) {
+    // A proxy in front of the panel can relabel the stream; a 200 that
+    // is not a JSON/HTML error body is parsed as SSE either way.
+    final isStream =
+        contentType.contains('text/event-stream') ||
+        (response.statusCode == 200 &&
+            !contentType.contains('json') &&
+            !contentType.contains('html'));
+    if (!isStream) {
       final bodyText = await response.data.stream
           .transform(utf8.decoder)
           .join();
@@ -909,6 +932,7 @@ class XboardApiClient {
       ),
       options: Options(
         headers: {..._authHeaders, 'Content-Type': 'application/json'},
+        receiveTimeout: aiGenerationReceiveTimeout,
       ),
     );
     final body = xboardAsMap(response.data);

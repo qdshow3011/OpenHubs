@@ -8886,12 +8886,6 @@ abstract class AppLocalizations {
   /// **'Social / messaging'**
   String get overseasScenarioSocial;
 
-  /// No description provided for @overseasScenarioWork.
-  ///
-  /// In en, this message translates to:
-  /// **'Development / work'**
-  String get overseasScenarioWork;
-
   /// No description provided for @overseasScenarioHint.
   ///
   /// In en, this message translates to:
@@ -10565,6 +10559,24 @@ abstract class AppLocalizations {
   /// **'Cross-border'**
   String get sceneGeneral;
 
+  /// No description provided for @sceneSmart.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart routing'**
+  String get sceneSmart;
+
+  /// No description provided for @sceneGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Global proxy'**
+  String get sceneGlobal;
+
+  /// No description provided for @sceneGlobalActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Global mode: all traffic uses the selected node, no splitting'**
+  String get sceneGlobalActive;
+
   /// No description provided for @sceneStreaming.
   ///
   /// In en, this message translates to:
@@ -10576,12 +10588,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Social'**
   String get sceneSocial;
-
-  /// No description provided for @sceneWork.
-  ///
-  /// In en, this message translates to:
-  /// **'Work & social'**
-  String get sceneWork;
 
   /// No description provided for @scenePickLoginHint.
   ///
@@ -10642,6 +10648,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connectivity test'**
   String get homeConnectivityTest;
+
+  /// No description provided for @homeConnectivityTesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing'**
+  String get homeConnectivityTesting;
+
+  /// No description provided for @homeConnectivityCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get homeConnectivityCancel;
+
+  /// No description provided for @homeConnectivityStepNode.
+  ///
+  /// In en, this message translates to:
+  /// **'Node connectivity and delay'**
+  String get homeConnectivityStepNode;
+
+  /// No description provided for @homeConnectivityStepOverseas.
+  ///
+  /// In en, this message translates to:
+  /// **'Overseas domain reachability'**
+  String get homeConnectivityStepOverseas;
+
+  /// No description provided for @homeConnectivityNodeOk.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} reachable, {ms} ms'**
+  String homeConnectivityNodeOk(String name, String ms);
+
+  /// No description provided for @homeConnectivityNodeFail.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} unreachable: {reason}'**
+  String homeConnectivityNodeFail(String name, String reason);
+
+  /// No description provided for @homeConnectivityOverseasOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Overseas domain reachable, {ms} ms'**
+  String homeConnectivityOverseasOk(String ms);
+
+  /// No description provided for @homeConnectivityOverseasFail.
+  ///
+  /// In en, this message translates to:
+  /// **'Overseas domain unreachable: {reason}'**
+  String homeConnectivityOverseasFail(String reason);
+
+  /// No description provided for @homeConnectivityNoNode.
+  ///
+  /// In en, this message translates to:
+  /// **'No node selected; pick a node first'**
+  String get homeConnectivityNoNode;
+
+  /// No description provided for @homeConnectivityCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Test cancelled'**
+  String get homeConnectivityCancelled;
+
+  /// No description provided for @homeConnectivityReasonTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'timed out, the node may be unavailable'**
+  String get homeConnectivityReasonTimeout;
+
+  /// No description provided for @homeConnectivityReasonNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'not connected; turn the connection on and retry'**
+  String get homeConnectivityReasonNotConnected;
 
   /// No description provided for @homeNotConnected.
   ///

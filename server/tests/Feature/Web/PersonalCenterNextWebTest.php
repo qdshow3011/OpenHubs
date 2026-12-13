@@ -39,14 +39,30 @@ class PersonalCenterNextWebTest extends TestCase
             ->assertSee('BH_BASE', false);
     }
 
-    public function test_landing_copy_uses_new_wording_only(): void
+    public function test_landing_shell_shows_login_entry_only_when_logged_out(): void
     {
+        // 2026-12-14 口径：落地页登录后才能查阅。根路径只下发登录入口壳，
+        // 不展示介绍内容/下载/价格/VPN 字样；壳页 JS 检测到 localStorage
+        // 登录令牌后才向带鉴权的 /user/landing 加载内容。
         $html = $this->get('/')->assertOk()->getContent();
-        $this->assertStringContainsString('AI最佳模型试用', $html);
-        $this->assertStringContainsString('全新界面一键优选', $html);
-        foreach (['AI单对话', 'AI 单对话', 'AI应用：单对话', '单对话', '四标签新界面', '四海通'] as $old) {
-            $this->assertStringNotContainsString($old, $html, "落地页仍含旧文案：{$old}");
+        $this->assertStringContainsString('/login', $html);
+        $this->assertStringContainsString('登录', $html);
+        $this->assertStringContainsString('VUE_NAIVE_ACCESS_TOKEN', $html);
+        $this->assertStringContainsString('/user/landing', $html);
+        foreach (['AI最佳模型试用', 'AI 应用加速', 'AI应用加速', '对话主流大模型',
+                  'AI单对话', 'AI 单对话', '单对话', '四标签新界面', '四海通',
+                  '下载', 'VPN', '0.35', '/downloads', '/user/downloads',
+                  '管理后台', '/register'] as $hidden) {
+            $this->assertStringNotContainsString($hidden, $html, "未登录落地壳仍暴露：{$hidden}");
         }
+    }
+
+    public function test_landing_content_requires_login(): void
+    {
+        // 防直链：未登录直接请求内容接口一律 403，且响应不含落地内容。
+        $response = $this->get('/user/landing')->assertStatus(403);
+        $this->assertStringNotContainsString('AI最佳模型试用', $response->getContent());
+        $this->assertStringNotContainsString('客户端下载', $response->getContent());
     }
 
     public function test_manuals_seeder_writes_three_manuals_idempotently(): void

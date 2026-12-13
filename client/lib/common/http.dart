@@ -51,7 +51,17 @@ class ShtongHttpOverrides extends HttpOverrides {
     );
     final credentials = authentication.credentials;
     final userInfo = credentials.isNotEmpty ? '${credentials.first}@' : '';
-    return 'PROXY ${userInfo}localhost:$mixedPort';
+    final proxy = 'PROXY ${userInfo}localhost:$mixedPort';
+    // Plan4 item 4: the panel/AI control plane must not depend on the
+    // selected node (or a core that claims to run but never opened its
+    // mixed port, as on iOS) to reach its own server, so it goes
+    // direct first and falls back to the proxy. Everything else keeps
+    // the proxy first, with DIRECT behind it for a dead mixed port.
+    if (url.host == 'getbesthubs.com' ||
+        url.host.endsWith('.getbesthubs.com')) {
+      return 'DIRECT; $proxy';
+    }
+    return '$proxy; DIRECT';
   }
 
   static bool allowBadCertificate(

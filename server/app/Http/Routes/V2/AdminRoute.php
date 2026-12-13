@@ -124,6 +124,9 @@ class AdminRoute
                 $router->get('/traffic-billing-logs', [BillingController::class, 'trafficBillingLogs']);
                 $router->get('/migration-report', [BillingController::class, 'migrationReport']);
                 $router->post('/refund-recharge', [BillingController::class, 'refundRecharge']);
+                // 软件年费：订单流水 + 存量赠送一年（默认演练，execute=1 才执行）
+                $router->get('/annual-fee-orders', [BillingController::class, 'annualFeeOrders']);
+                $router->post('/annual-fee/grant-existing', [BillingController::class, 'grantAnnualFeeExisting']);
             });
 
             // Mail Templates

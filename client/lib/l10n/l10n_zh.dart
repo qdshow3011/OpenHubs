@@ -4736,9 +4736,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get overseasScenarioSocial => '社交 / 通讯';
 
   @override
-  String get overseasScenarioWork => '办公社交';
-
-  @override
   String get overseasScenarioHint => 'AI应用自动排除香港、澳门和大陆节点';
 
   @override
@@ -5619,13 +5616,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sceneGeneral => '普通跨境';
 
   @override
+  String get sceneSmart => '智能分流';
+
+  @override
+  String get sceneGlobal => '全局代理';
+
+  @override
+  String get sceneGlobalActive => '全局模式：全部流量走所选节点，不分流';
+
+  @override
   String get sceneStreaming => '流媒体';
 
   @override
   String get sceneSocial => '社交通讯';
-
-  @override
-  String get sceneWork => '办公社交';
 
   @override
   String get scenePickLoginHint => '登录后使用场景优选';
@@ -5656,6 +5659,50 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeConnectivityTest => '连通性测试';
+
+  @override
+  String get homeConnectivityTesting => '测试中';
+
+  @override
+  String get homeConnectivityCancel => '取消';
+
+  @override
+  String get homeConnectivityStepNode => '节点连通与延迟';
+
+  @override
+  String get homeConnectivityStepOverseas => '境外域名可达';
+
+  @override
+  String homeConnectivityNodeOk(String name, String ms) {
+    return '$name 连通，延迟 $ms ms';
+  }
+
+  @override
+  String homeConnectivityNodeFail(String name, String reason) {
+    return '$name 连通失败：$reason';
+  }
+
+  @override
+  String homeConnectivityOverseasOk(String ms) {
+    return '境外域名可达，延迟 $ms ms';
+  }
+
+  @override
+  String homeConnectivityOverseasFail(String reason) {
+    return '境外域名不可达：$reason';
+  }
+
+  @override
+  String get homeConnectivityNoNode => '未选择节点，请先选择节点后再测试';
+
+  @override
+  String get homeConnectivityCancelled => '已取消测试';
+
+  @override
+  String get homeConnectivityReasonTimeout => '超时未响应，节点可能不可用';
+
+  @override
+  String get homeConnectivityReasonNotConnected => '未连接，请打开连接开关后重试';
 
   @override
   String get homeNotConnected => '未连接';

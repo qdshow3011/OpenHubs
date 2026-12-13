@@ -12,19 +12,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:shtong/features/quick_connect/help_view.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
-import 'package:shtong/views/about.dart';
 
 import 'balance_view.dart';
 import 'api_client.dart';
 import 'devices_view.dart';
-import 'invite_view.dart';
 import 'models.dart';
-import 'nodes_view.dart';
-import 'billing_view.dart';
 import 'state.dart';
-import 'tickets_view.dart';
 
 class XboardView extends ConsumerStatefulWidget {
   const XboardView({super.key});
@@ -92,7 +86,7 @@ class _XboardAccountView extends ConsumerWidget {
             if (state.balanceInfo != null || userInfo != null)
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.addCircle),
-                title: Text(appLocalizations.xboardRecharge),
+                title: Text(appLocalizations.mineBalanceRecharge),
                 subtitle: Text(appLocalizations.xboardBalance),
                 trailing: Text(
                   formatCents(state.balanceInfo?.balance ?? userInfo!.balance),
@@ -116,6 +110,11 @@ class _XboardAccountView extends ConsumerWidget {
                 title: Text(appLocalizations.xboardSpeedLimit),
                 trailing: Text('${subscribe!.speedLimit} Mbps'),
               ),
+            ListItem.open(
+              leading: const GlyphIcon(AppGlyphs.devices),
+              title: Text(appLocalizations.devices),
+              widget: const XboardDevicesView(),
+            ),
           ],
         ),
         generateSection(
@@ -149,101 +148,6 @@ class _XboardAccountView extends ConsumerWidget {
                         ),
                       );
                     },
-            ),
-          ],
-        ),
-        generateSection(
-          items: [
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.sparkle),
-              title: Text(appLocalizations.mineBalanceRecharge),
-              widget: const XboardBalanceView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.devices),
-              title: Text(appLocalizations.xboardNodes),
-              widget: const XboardNodesView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.devices),
-              title: Text(appLocalizations.devices),
-              widget: const XboardDevicesView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.exchanges),
-              title: Text(appLocalizations.mineBilling),
-              widget: const XboardBillingView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.send),
-              title: Text(appLocalizations.xboardTickets),
-              widget: const XboardTicketsView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.link),
-              title: Text(appLocalizations.xboardInvite),
-              widget: const XboardInviteView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.addCircle),
-              title: const Text('余额充值'),
-              subtitle: Text(
-                state.balanceCents == null
-                    ? '充值到账后 VPN 与 AI 全部开通'
-                    : '当前余额 ${formatCents(state.balanceCents!)}',
-              ),
-              widget: const XboardBalanceView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.info),
-              title: const Text('帮助'),
-              subtitle: const Text('客户端使用手册与客服'),
-              widget: const HelpView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.info),
-              title: Text(appLocalizations.about),
-              widget: const AboutView(),
-            ),
-            DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.cloudDownload),
-              title: Text(appLocalizations.xboardImportSubscription),
-              subtitle: Text(appLocalizations.xboardImportSubscriptionDesc),
-              onPressed: () {
-                unawaited(
-                  globalState.safeRun(
-                    () => notifier.importSubscription().then(
-                      (_) => dialogs.showBanner(
-                        currentAppLocalizations.xboardImported,
-                      ),
-                    ),
-                    silence: false,
-                    title: appLocalizations.xboardImportSubscription,
-                  ),
-                );
-              },
-            ),
-            DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.refresh),
-              title: Text(appLocalizations.xboardResetSubscription),
-              subtitle: Text(appLocalizations.xboardResetSubscriptionTip),
-              onPressed: () {
-                unawaited(
-                  globalState.safeRun(
-                    () => notifier.resetSubscription(),
-                    silence: false,
-                    title: appLocalizations.xboardResetSubscription,
-                  ),
-                );
-              },
-            ),
-            DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.close),
-              title: Text(appLocalizations.xboardLogout),
-              subtitle: Text(appLocalizations.xboardConfirmLogout),
-              onPressed: () {
-                unawaited(notifier.logout());
-              },
             ),
           ],
         ),

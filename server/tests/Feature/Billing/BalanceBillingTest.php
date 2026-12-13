@@ -181,6 +181,8 @@ class BalanceBillingTest extends TestCase
     public function test_traffic_daily_settlement_trial_first_and_idempotent(): void
     {
         $this->balanceMode();
+        // 方案四第17项：连接流量默认只统计不扣费；本用例验证开关开启后恢复旧扣费逻辑
+        PricingService::update(['traffic_billing_enabled' => 1]);
         $user = $this->makeUser(['balance' => 10000]);
         $date = date('Y-m-d', strtotime('-1 day'));
         // 2GB 计费字节（已含倍率）→ 70 分

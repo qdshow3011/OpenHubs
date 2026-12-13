@@ -6,6 +6,8 @@ import 'package:shtong/features/quick_connect/diagnostics.dart';
 import 'package:shtong/features/quick_connect/feature_hub.dart';
 import 'package:shtong/features/quick_connect/announcements_view.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
+import 'package:shtong/features/quick_connect/scenario.dart';
+import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/features/xboard/nodes_view.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
@@ -91,15 +93,20 @@ class _ModeSegmented extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Routing is fixed to smart rule splitting (v0.2.2 scheme 1): no
-    // scene/config/proxy/direct switch anywhere in the client.
+    // Routing follows the scene (scheme 4 section 2): 全局代理 runs
+    // Mode.global, every other scene the smart rule split. A mode left
+    // over from outside the scene system is reconciled back.
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
-    if (mode != Mode.rule) {
+    final sceneMode = ref.watch(
+      overseasScenarioProvider.select((state) => state.mode),
+    );
+    if (mode != sceneMode) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (ref.read(patchClashConfigProvider).mode != Mode.rule) {
-          _changeMode(ref, Mode.rule);
+        final target = ref.read(overseasScenarioProvider).mode;
+        if (ref.read(patchClashConfigProvider).mode != target) {
+          _changeMode(ref, target);
         }
       });
     }
@@ -112,7 +119,7 @@ class _ModeSegmented extends ConsumerWidget {
           const GlyphIcon(AppGlyphs.rules, size: 20),
           Flexible(
             child: Text(
-              Mode.rule.label,
+              mode.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyle.footnote.of(context, emphasized: true),

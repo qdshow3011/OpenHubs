@@ -29,8 +29,9 @@ class SceneNodeMemory {
   }
 }
 
-/// All three scenes' memories, keyed by canonical scene. Legacy scene
-/// keys in stored data land on their successor scene.
+/// Every scene's memory, keyed by canonical scene. A removed legacy
+/// scene's memory is dropped on decode instead of migrating, so it
+/// cannot resurface under its successor.
 class SceneNodeMemories {
   const SceneNodeMemories([this.byScene = const {}]);
 
@@ -78,9 +79,9 @@ class SceneNodeMemories {
       final node = value['node'];
       if (node is! String || node.isEmpty) continue;
       final verified = value['verifiedAt'];
-      final scenario = OverseasScenarioInfo.fromStorageKey(
-        entry.key.toString(),
-      );
+      final key = entry.key.toString();
+      if (key == 'work' || key == 'social') continue;
+      final scenario = OverseasScenarioInfo.fromStorageKey(key);
       byScene[scenario] = SceneNodeMemory(
         nodeName: node,
         manual: value['manual'] == true,

@@ -27,10 +27,17 @@ class PricingService
         // 方案3第12项：邀请按被邀请人每笔充值返佣，默认 8%，后台可调、
         // 调整经调价公告即时生效、只影响调整后的新充值（逐笔记录比例快照）。
         // 旧固定奖励参数 invite_reward_cents / invite_first_recharge_min_cents 已废止。
-        'invite_commission_rate_percent' => [8.0, '邀请返佣比例', '%（被邀请人每笔充值返佣）'],
+        'invite_commission_rate_percent' => [8.0, '邀请返佣比例', '%（被邀请人余额充值与软件年费订单返佣）'],
         'trial_traffic_gb' => [10, '免费试用流量', 'GB'],
         'trial_days' => [7, '免费试用天数', '天'],
         'balance_default_group_id' => [0, '余额制默认权限组', '0=自动取套餐最常用组'],
+        // 方案四第17项收费结构：软件使用年费一口价（2026-12-14 用户定
+        // ¥599/年，不分个人/专业档位，后台可调、改价走调价公告）+ Token 用量费。
+        // 设备上限维持上方 device_limit=8 台，不再按档位区分。
+        'annual_fee_cents' => [59900, '软件年费', '分/年（¥599/年，一口价）'],
+        // 连接流量不对外收费：流量同步/统计保留，只统计不扣费、不进账单；
+        // 置 1 可恢复旧的按量扣费（开关保留，默认关）。
+        'traffic_billing_enabled' => [0, '连接流量扣费开关', '0=只统计不扣费（现行）/1=恢复按量扣费'],
     ];
 
     public static function isBalanceMode(): bool
@@ -72,6 +79,7 @@ class PricingService
         $out['traffic_price_yuan_per_gb'] = round($out['traffic_price_cents_per_gb'] / 100, 4);
         $out['recharge_tiers_yuan'] = array_map(fn ($c) => $c / 100, $out['recharge_tiers_cents']);
         $out['recharge_min_yuan'] = $out['recharge_min_cents'] / 100;
+        $out['annual_fee_yuan'] = $out['annual_fee_cents'] / 100;
         return $out;
     }
 

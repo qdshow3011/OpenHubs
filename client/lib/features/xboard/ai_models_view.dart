@@ -136,6 +136,19 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     unawaited(_store.saveDefaultParams(params));
   }
 
+  /// Plan4 item 14: the config page's text one step smaller (body
+  /// 17 -> 15), every level scaled alike so buttons and trailing
+  /// text shrink with the rows. Trial/access sections keep theirs.
+  Widget _smallerText(BuildContext context, Widget child) {
+    if (widget.section != AiModelsSection.all) return child;
+    final scaler = MediaQuery.textScalerOf(context);
+    return MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scaler.scale(1) * 15 / 17)),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
@@ -152,44 +165,49 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
       );
     }
 
-    return ListView(
-      padding: context.listInsets.page().copyWith(
-        top: context.sectionsTopPadding,
-        bottom: 20 + context.bottomInset,
-      ),
-      children: [
-        if (widget.section != AiModelsSection.trial) _keysSection(context),
-        if (widget.section != AiModelsSection.access) ...[
-          generateSection(
-            items: [
-              FormRow(
-                title: l10n.aiChatSearchAll,
-                trailing: FormRowTextField(
-                  controller: _searchController,
-                  hintText: l10n.aiChatSearchAll,
-                  autocorrect: false,
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-            ],
-          ),
-          if (query.isEmpty) ...[
-            featured(l10n.aiClosedFeatured, board.closed),
-            featured(l10n.aiOpenFeatured, board.open),
-          ] else
+    return _smallerText(
+      context,
+      ListView(
+        padding: context.listInsets.page().copyWith(
+          top: context.sectionsTopPadding,
+          bottom: 20 + context.bottomInset,
+        ),
+        children: [
+          if (widget.section != AiModelsSection.trial) _keysSection(context),
+          if (widget.section != AiModelsSection.access) ...[
             generateSection(
-              title: l10n.aiAllModels,
               items: [
-                if (_overview.chatModels.where((m) => m.matches(query)).isEmpty)
-                  DecorationListItem(title: Text(l10n.aiModelsEmpty)),
-                for (final model in _overview.chatModels)
-                  if (model.matches(query)) _modelCard(context, model),
+                FormRow(
+                  title: l10n.aiChatSearchAll,
+                  trailing: FormRowTextField(
+                    controller: _searchController,
+                    hintText: l10n.aiChatSearchAll,
+                    autocorrect: false,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
               ],
             ),
-          if (widget.section == AiModelsSection.trial)
-            _defaultParamsSection(context),
+            if (query.isEmpty) ...[
+              featured(l10n.aiClosedFeatured, board.closed),
+              featured(l10n.aiOpenFeatured, board.open),
+            ] else
+              generateSection(
+                title: l10n.aiAllModels,
+                items: [
+                  if (_overview.chatModels
+                      .where((m) => m.matches(query))
+                      .isEmpty)
+                    DecorationListItem(title: Text(l10n.aiModelsEmpty)),
+                  for (final model in _overview.chatModels)
+                    if (model.matches(query)) _modelCard(context, model),
+                ],
+              ),
+            if (widget.section == AiModelsSection.trial)
+              _defaultParamsSection(context),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -565,53 +583,56 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     final board = aiTrialBoardOf(_overview);
     showNestedSheet<void>(
       context,
-      builder: (sheetContext) => ListView(
-        shrinkWrap: true,
-        padding: sheetContext.listInsets.page().copyWith(top: 12, bottom: 20),
-        children: [
-          for (final (title, rows) in [
-            ('闭源精选', board.closed),
-            ('开源精选', board.open),
-          ])
+      builder: (sheetContext) => _smallerText(
+        sheetContext,
+        ListView(
+          shrinkWrap: true,
+          padding: sheetContext.listInsets.page().copyWith(top: 12, bottom: 20),
+          children: [
+            for (final (title, rows) in [
+              ('闭源精选', board.closed),
+              ('开源精选', board.open),
+            ])
+              generateSection(
+                title: title,
+                items: [
+                  for (final row in rows)
+                    DecorationListItem(
+                      isSelected: _defaultModelId == row.model.id,
+                      leading: GlyphIcon(
+                        _defaultModelId == row.model.id
+                            ? AppGlyphs.check
+                            : AppGlyphs.sparkle,
+                      ),
+                      title: Text(row.model.name),
+                      subtitle: Text(
+                        [
+                          if (row.vendor.isNotEmpty) row.vendor,
+                          if (_priceLine(row.model).isNotEmpty)
+                            _priceLine(row.model),
+                        ].join(' · '),
+                      ),
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        unawaited(_setDefaultModel(row.model));
+                      },
+                    ),
+                ],
+              ),
             generateSection(
-              title: title,
               items: [
-                for (final row in rows)
-                  DecorationListItem(
-                    isSelected: _defaultModelId == row.model.id,
-                    leading: GlyphIcon(
-                      _defaultModelId == row.model.id
-                          ? AppGlyphs.check
-                          : AppGlyphs.sparkle,
-                    ),
-                    title: Text(row.model.name),
-                    subtitle: Text(
-                      [
-                        if (row.vendor.isNotEmpty) row.vendor,
-                        if (_priceLine(row.model).isNotEmpty)
-                          _priceLine(row.model),
-                      ].join(' · '),
-                    ),
-                    onPressed: () {
-                      Navigator.of(sheetContext).pop();
-                      unawaited(_setDefaultModel(row.model));
-                    },
-                  ),
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.refresh),
+                  title: const Text('恢复最便宜'),
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_restoreCheapestDefault());
+                  },
+                ),
               ],
             ),
-          generateSection(
-            items: [
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.refresh),
-                title: const Text('恢复最便宜'),
-                onPressed: () {
-                  Navigator.of(sheetContext).pop();
-                  unawaited(_restoreCheapestDefault());
-                },
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -690,68 +711,73 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
             }
           }
 
-          return ListView(
-            shrinkWrap: true,
-            padding: sheetContext.listInsets.page().copyWith(
-              top: 12,
-              bottom: 20,
-            ),
-            children: [
-              generateSection(
-                title: editing == null ? '新增密钥' : '编辑密钥',
-                items: [
-                  FormRow(
-                    title: '应用名称',
-                    trailing: FormRowTextField(
-                      controller: nameController,
-                      hintText: 'BH-001',
-                      autocorrect: false,
-                    ),
-                  ),
-                  DecorationListItem(
-                    title: const Text('可用模型'),
-                    subtitle: Text(_allowedModelsLabel(allowed)),
-                    trailing: const GlyphIcon(AppGlyphs.chevronDown),
-                    onPressed: () => _showAllowedModelsPicker(
-                      sheetContext,
-                      allowed,
-                      (value) => setSheetState(() => allowed = value),
-                    ),
-                  ),
-                  if (editing == null) ...[
+          return _smallerText(
+            sheetContext,
+            ListView(
+              shrinkWrap: true,
+              padding: sheetContext.listInsets.page().copyWith(
+                top: 12,
+                bottom: 20,
+              ),
+              children: [
+                generateSection(
+                  title: editing == null ? '新增密钥' : '编辑密钥',
+                  items: [
                     FormRow(
-                      title: '月子额度（元，可选）',
+                      title: '应用名称',
                       trailing: FormRowTextField(
-                        controller: subquotaController,
-                        hintText: '不限',
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
+                        controller: nameController,
+                        hintText: 'BH-001',
+                        autocorrect: false,
+                      ),
+                    ),
+                    DecorationListItem(
+                      title: const Text('可用模型'),
+                      subtitle: Text(_allowedModelsLabel(allowed)),
+                      trailing: const GlyphIcon(AppGlyphs.chevronDown),
+                      onPressed: () => _showAllowedModelsPicker(
+                        sheetContext,
+                        allowed,
+                        (value) => setSheetState(() => allowed = value),
+                      ),
+                    ),
+                    if (editing == null) ...[
+                      FormRow(
+                        title: '月子额度（元，可选）',
+                        trailing: FormRowTextField(
+                          controller: subquotaController,
+                          hintText: '不限',
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9.]'),
+                            ),
+                          ],
                         ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                        ],
                       ),
-                    ),
-                    FormRow(
-                      title: '有效期天数（可选）',
-                      trailing: FormRowTextField(
-                        controller: expiryController,
-                        hintText: '永久',
-                        keyboardType: const TextInputType.numberWithOptions(),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
-                        ],
+                      FormRow(
+                        title: '有效期天数（可选）',
+                        trailing: FormRowTextField(
+                          controller: expiryController,
+                          hintText: '永久',
+                          keyboardType: const TextInputType.numberWithOptions(),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
+                          ],
+                        ),
                       ),
+                    ],
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.check),
+                      title: Text(editing == null ? '新增密钥' : '保存'),
+                      onPressed: saving ? null : () => unawaited(save()),
                     ),
                   ],
-                  DecorationListItem(
-                    leading: const GlyphIcon(AppGlyphs.check),
-                    title: Text(editing == null ? '新增密钥' : '保存'),
-                    onPressed: saving ? null : () => unawaited(save()),
-                  ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -769,52 +795,58 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     showNestedSheet<void>(
       context,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) => ListView(
-          shrinkWrap: true,
-          padding: sheetContext.listInsets.page().copyWith(top: 12, bottom: 20),
-          children: [
-            generateSection(
-              title: '可用模型',
-              items: [
-                DecorationListItem(
-                  isSelected: selected.isEmpty,
-                  leading: GlyphIcon(
-                    selected.isEmpty ? AppGlyphs.check : AppGlyphs.sparkle,
-                  ),
-                  title: const Text('全部模型'),
-                  onPressed: () => setSheetState(() => selected = {}),
-                ),
-                for (final model in _overview.chatModels)
-                  DecorationListItem(
-                    isSelected: selected.contains(model.id),
-                    leading: GlyphIcon(
-                      selected.contains(model.id)
-                          ? AppGlyphs.check
-                          : AppGlyphs.sparkle,
-                    ),
-                    title: Text(model.name),
-                    subtitle: _priceLine(model).isEmpty
-                        ? null
-                        : Text(_priceLine(model)),
-                    onPressed: () => setSheetState(() {
-                      if (selected.contains(model.id)) {
-                        selected.remove(model.id);
-                      } else {
-                        selected.add(model.id);
-                      }
-                    }),
-                  ),
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.check),
-                  title: const Text('确定'),
-                  onPressed: () {
-                    onChanged(selected.toList());
-                    Navigator.of(sheetContext).pop();
-                  },
-                ),
-              ],
+        builder: (sheetContext, setSheetState) => _smallerText(
+          sheetContext,
+          ListView(
+            shrinkWrap: true,
+            padding: sheetContext.listInsets.page().copyWith(
+              top: 12,
+              bottom: 20,
             ),
-          ],
+            children: [
+              generateSection(
+                title: '可用模型',
+                items: [
+                  DecorationListItem(
+                    isSelected: selected.isEmpty,
+                    leading: GlyphIcon(
+                      selected.isEmpty ? AppGlyphs.check : AppGlyphs.sparkle,
+                    ),
+                    title: const Text('全部模型'),
+                    onPressed: () => setSheetState(() => selected = {}),
+                  ),
+                  for (final model in _overview.chatModels)
+                    DecorationListItem(
+                      isSelected: selected.contains(model.id),
+                      leading: GlyphIcon(
+                        selected.contains(model.id)
+                            ? AppGlyphs.check
+                            : AppGlyphs.sparkle,
+                      ),
+                      title: Text(model.name),
+                      subtitle: _priceLine(model).isEmpty
+                          ? null
+                          : Text(_priceLine(model)),
+                      onPressed: () => setSheetState(() {
+                        if (selected.contains(model.id)) {
+                          selected.remove(model.id);
+                        } else {
+                          selected.add(model.id);
+                        }
+                      }),
+                    ),
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.check),
+                    title: const Text('确定'),
+                    onPressed: () {
+                      onChanged(selected.toList());
+                      Navigator.of(sheetContext).pop();
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

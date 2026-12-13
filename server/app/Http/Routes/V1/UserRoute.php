@@ -17,6 +17,7 @@ use App\Http\Controllers\V1\User\TicketController;
 use App\Http\Controllers\V1\User\UserController;
 use App\Http\Controllers\V1\User\AiController;
 use App\Http\Controllers\V1\User\BalanceController;
+use App\Http\Controllers\V1\User\AnnualFeeController;
 use App\Http\Controllers\V1\User\ClientSyncController;
 use Illuminate\Contracts\Routing\Registrar;
 
@@ -61,6 +62,9 @@ class UserRoute
             $router->get('/balance/bill', [BalanceController::class, 'bill']);
             $router->get('/balance/pricing', [BalanceController::class, 'pricing']);
             $router->post('/balance/warn-threshold', [BalanceController::class, 'setWarnThreshold']);
+            // 软件年费（方案四第17项）：状态/订单 + 余额支付开通续费
+            $router->get('/annual-fee', [AnnualFeeController::class, 'info']);
+            $router->post('/annual-fee/purchase', [AnnualFeeController::class, 'purchase']);
             // 客户端启动同步：榜单 + 价格 + 余额/试用
             $router->get('/client/sync', [ClientSyncController::class, 'sync'])
                 ->middleware('throttle:60,1');

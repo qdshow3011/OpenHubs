@@ -27,8 +27,10 @@ String sceneProbeUrl(OverseasScenario scenario, AiApp app) {
   }
   return switch (scenario) {
     OverseasScenario.streaming => 'https://www.youtube.com',
-    OverseasScenario.social => 'https://www.telegram.org',
-    OverseasScenario.work => 'https://github.com',
+    OverseasScenario.social => 'https://www.google.com',
+    OverseasScenario.work => 'https://www.google.com',
+    OverseasScenario.smart => 'https://www.google.com',
+    OverseasScenario.global => 'https://www.google.com',
     OverseasScenario.general => 'https://www.google.com',
     OverseasScenario.ai => 'https://openrouter.ai',
   };

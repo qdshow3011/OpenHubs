@@ -105,7 +105,14 @@ class UserController extends Controller
                 'discount',
                 'commission_rate',
                 'telegram_id',
-                'uuid'
+                'uuid',
+                'annual_plan',
+                'annual_started_at',
+                'annual_expires_at',
+                'trial_status',
+                'trial_expires_at',
+                'trial_used_bytes',
+                'trial_traffic_bytes'
             ])
             ->first();
         if (!$user) {
@@ -115,6 +122,9 @@ class UserController extends Controller
         $user['group_name'] = $user->group_id ? ServerGroup::whereKey($user->group_id)->value('name') : null;
         $user['plan_name'] = $user['group_name'];
         $user['avatar_url'] = 'https://cdn.v2ex.com/gravatar/' . md5($user->email) . '?s=64&d=identicon';
+        // 方案四第17项：年费状态（版本、到期日）供客户端账号页显示
+        $user['annual_fee'] = \App\Services\Billing\AnnualFeeService::statusArray($user);
+        unset($user['trial_status'], $user['trial_expires_at'], $user['trial_used_bytes'], $user['trial_traffic_bytes']);
         return $this->success($user);
     }
 
@@ -151,6 +161,9 @@ class UserController extends Controller
                 'trial_expires_at',
                 'trial_used_bytes',
                 'trial_traffic_bytes',
+                'annual_plan',
+                'annual_started_at',
+                'annual_expires_at',
             ])
             ->first();
         if (!$user) {
@@ -167,6 +180,7 @@ class UserController extends Controller
         }
         $user['subscribe_url'] = Helper::getSubscribeUrl($user['token']);
         $user['account'] = (new UserService())->accountStatus($user);
+        $user['annual_fee'] = \App\Services\Billing\AnnualFeeService::statusArray($user);
         unset($user['banned'], $user['trial_status'], $user['trial_expires_at'], $user['trial_used_bytes'], $user['trial_traffic_bytes']);
         $user = HookManager::filter('user.subscribe.response', $user);
         return $this->success($user);

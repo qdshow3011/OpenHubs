@@ -73,11 +73,29 @@ $dashboard = function (Request $request) {
     }
 };
 
-Route::get('/', function () {
-    return view('landing', [
-        'admin_path' => admin_setting('secure_path', admin_setting('frontend_admin_path', hash('crc32b', config('app.key')))),
-    ]);
+// 落地页登录后查阅（2026-12-14 口径，取代方案四第 17 项公开介绍页）：
+// 根路径只下发登录入口壳，不展示介绍内容/下载/价格；登录态在
+// localStorage，壳页 JS 检测到令牌后才向带鉴权的 /user/landing
+// 加载落地内容（含下载入口），无令牌不请求不展示。
+Route::get('/', [\App\Http\Controllers\LandingController::class, 'index']);
+
+// 客户端下载改登录后定向（方案四第 17 项）：发行文件移出 public，
+// 存 storage/app/downloads/{version}/。登录用户先列文件/换短期签名链接，
+// 再凭签名链接下载；旧公开直链 /downloads/... 一律 404。
+// 落地内容片段同在此鉴权组内，未登录直链 /user/landing 一律 403。
+Route::middleware(['user', 'throttle:60,1'])->group(function () {
+    Route::get('/user/landing', [\App\Http\Controllers\LandingController::class, 'content']);
+    Route::get('/user/downloads', [\App\Http\Controllers\DownloadController::class, 'index']);
+    Route::get('/user/downloads/{version}/{file}/link', [\App\Http\Controllers\DownloadController::class, 'link'])
+        ->where(['version' => 'v[0-9]+(\.[0-9]+){1,3}', 'file' => '[^/]+']);
 });
+Route::get('/download/{version}/{file}', [\App\Http\Controllers\DownloadController::class, 'download'])
+    ->middleware('signed')
+    ->where(['version' => 'v[0-9]+(\.[0-9]+){1,3}', 'file' => '[^/]+'])
+    ->name('client.download');
+Route::get('/downloads/{any}', function () {
+    abort(404);
+})->where('any', '.*');
 
 // 下一版个人中心：以 AI最佳模型试用 对话为核心（参照 ChatGPT/LibreChat/LobeChat），
 // 余额/账单/密钥/邀请/公告/文档/VPN 状态收纳侧栏；未登录先跳注册/登录（含邀请码），
