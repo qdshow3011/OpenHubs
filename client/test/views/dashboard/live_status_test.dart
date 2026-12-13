@@ -9,7 +9,6 @@ import 'package:shtong/providers/providers.dart';
 import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/views/dashboard/widgets/live_status.dart';
-import 'package:flutter/material.dart' show SelectableText;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -89,13 +88,7 @@ void main() {
     await settle(tester);
   }
 
-  Finder front(String text) => find
-      .byWidgetPredicate(
-        (widget) =>
-            (widget is Text && widget.data == text) ||
-            (widget is SelectableText && widget.data == text),
-      )
-      .hitTestable();
+  Finder front(String text) => find.text(text).hitTestable();
 
   Finder badge(String label) => find.byWidgetPredicate(
     (widget) => widget is Semantics && widget.properties.label == label,
