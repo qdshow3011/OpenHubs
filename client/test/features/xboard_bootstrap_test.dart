@@ -110,7 +110,9 @@ void main() {
       expect(catalog.first.selected, isTrue);
       expect(catalog.first.rate, 2);
       expect(catalog.first.region, '日本');
-      expect(catalog[1].usable, isFalse);
+      // Offline is a ranking signal only: upstream nodes never report
+      // it, so it must not make the node ineligible.
+      expect(catalog[1].usable, isTrue);
       expect(catalog[1].favorite, isTrue);
       expect(catalog[1].region, '香港');
       expect(catalog.last.inSubscription, isFalse);
@@ -127,15 +129,15 @@ void main() {
       expect(filterCatalog(catalog, 'tokyo').single.name, 'Tokyo 01');
       expect(filterCatalog(catalog, '香港').single.name, 'HK 01');
       expect(sortCatalog(catalog, NodeSort.rate).map((node) => node.name), [
-        'Tokyo 01',
         'HK 01',
+        'Tokyo 01',
         'SG 01',
       ]);
       expect(
         groupCatalogByRegion(catalog).keys,
         containsAll(['日本', '香港', '新加坡']),
       );
-      expect(autoSelectNode(catalog)?.name, 'Tokyo 01');
+      expect(autoSelectNode(catalog)?.name, 'HK 01');
     });
 
     test('region codes match whole tokens only', () {

@@ -252,6 +252,30 @@ class Preferences {
     await preferences?.setBool('sceneModelManual', manual);
   }
 
+  /// Per-scene node memory as one JSON string:
+  /// {scene: {node, manual, verifiedAt}}. Names and times only.
+  Future<String?> getSceneNodeMemory() async {
+    final preferences = await _store.value;
+    return preferences?.getString('sceneNodeMemory');
+  }
+
+  Future<void> saveSceneNodeMemory(String encoded) async {
+    final preferences = await _store.value;
+    await preferences?.setString('sceneNodeMemory', encoded);
+  }
+
+  /// Cached AI overview JSON (model board + prices) so the trial list
+  /// paints before the startup sync lands and survives a failed sync.
+  Future<String?> getAiOverviewCache() async {
+    final preferences = await _store.value;
+    return preferences?.getString('aiOverviewCache');
+  }
+
+  Future<void> saveAiOverviewCache(String encoded) async {
+    final preferences = await _store.value;
+    await preferences?.setString('aiOverviewCache', encoded);
+  }
+
   Future<Map<String, Object?>?> getConfigMap() async {
     try {
       final preferences = await _store.value;

@@ -531,7 +531,13 @@ class XboardApiClient {
   }
 
   Future<XboardAiOverview> aiOverview() async {
-    return XboardAiOverview.fromJson(await _get('/api/v1/user/ai/overview'));
+    return XboardAiOverview.fromJson(await aiOverviewRaw());
+  }
+
+  /// Raw overview payload, so the caller can cache the exact board and
+  /// prices the panel sent for the next cold start.
+  Future<Map<String, Object?>> aiOverviewRaw() {
+    return _get('/api/v1/user/ai/overview');
   }
 
   Future<XboardAiCreatedKey> aiCreateKey({

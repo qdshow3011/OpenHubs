@@ -309,6 +309,110 @@ class XboardSubscribe {
   }
 }
 
+/// Free-trial state (scheme section 9): VPN only, AI locked until the
+/// first recharge. Parsed flexibly so panel field naming can evolve.
+class XboardTrialInfo {
+  const XboardTrialInfo({
+    this.active = false,
+    this.trafficTotalBytes = 0,
+    this.trafficUsedBytes = 0,
+    this.expiresAt = 0,
+  });
+
+  static XboardTrialInfo? fromJson(Map<String, Object?> json) {
+    final nested = xboardAsMap(json['trial']);
+    final source = nested ?? json;
+    final active = xboardAsBool(
+      source['is_trial'] ??
+          source['trial_active'] ??
+          source['active'] ??
+          json['is_trial'],
+    );
+    final total = xboardAsInt(
+      source['trial_traffic_total'] ??
+          source['traffic_total'] ??
+          source['transfer_enable'] ??
+          source['trial_transfer_enable'],
+    );
+    final used = xboardAsInt(
+      source['trial_traffic_used'] ?? source['traffic_used'],
+    );
+    final expires = xboardAsEpochSeconds(
+      source['trial_expires_at'] ??
+          source['expires_at'] ??
+          source['expired_at'] ??
+          source['trial_expired_at'],
+    );
+    if (!active && nested == null && total == 0 && expires == 0) return null;
+    return XboardTrialInfo(
+      active: active || nested != null,
+      trafficTotalBytes: total,
+      trafficUsedBytes: used,
+      expiresAt: expires,
+    );
+  }
+
+  final bool active;
+  final int trafficTotalBytes;
+  final int trafficUsedBytes;
+
+  /// Epoch seconds; 0 when the panel did not report an expiry.
+  final int expiresAt;
+
+  int get remainingBytes => trafficTotalBytes > trafficUsedBytes
+      ? trafficTotalBytes - trafficUsedBytes
+      : 0;
+
+  int? daysLeft({DateTime? now}) {
+    if (expiresAt <= 0) return null;
+    final seconds =
+        expiresAt - (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+    if (seconds <= 0) return 0;
+    return (seconds + 86399) ~/ 86400;
+  }
+
+  bool get expired =>
+      expiresAt > 0 &&
+      expiresAt < DateTime.now().millisecondsSinceEpoch ~/ 1000;
+}
+
+/// Price parameters the panel maintains (scheme sections 6-7), synced
+/// at startup; null fields mean the panel did not report them.
+class XboardPricing {
+  const XboardPricing({
+    this.trafficCnyPerGb,
+    this.tokenMultiplier,
+    this.exchangeRate,
+    this.minRechargeCents,
+    this.balanceWarnCents,
+  });
+
+  static XboardPricing? fromJson(Map<String, Object?> json) {
+    final nested =
+        xboardAsMap(json['pricing']) ?? xboardAsMap(json['price_params']);
+    if (nested == null) return null;
+    return XboardPricing(
+      trafficCnyPerGb: xboardAsNullableDouble(
+        nested['traffic_cny_per_gb'] ?? nested['traffic_price_per_gb'],
+      ),
+      tokenMultiplier: xboardAsNullableDouble(
+        nested['token_multiplier'] ?? nested['token_price_multiplier'],
+      ),
+      exchangeRate: xboardAsNullableDouble(
+        nested['exchange_rate'] ?? nested['usd_cny_rate'],
+      ),
+      minRechargeCents: xboardAsNullableInt(nested['min_recharge_cents']),
+      balanceWarnCents: xboardAsNullableInt(nested['balance_warn_cents']),
+    );
+  }
+
+  final double? trafficCnyPerGb;
+  final double? tokenMultiplier;
+  final double? exchangeRate;
+  final int? minRechargeCents;
+  final int? balanceWarnCents;
+}
+
 class XboardUserInfo {
   const XboardUserInfo({
     this.email = '',
@@ -321,6 +425,7 @@ class XboardUserInfo {
     this.lastLoginAt,
     this.createdAt,
     this.banned = false,
+    this.trial,
   });
 
   factory XboardUserInfo.fromJson(Map<String, Object?> json) {
@@ -335,6 +440,7 @@ class XboardUserInfo {
       lastLoginAt: xboardAsNullableInt(json['last_login_at']),
       createdAt: xboardAsNullableInt(json['created_at']),
       banned: xboardAsBool(json['banned']),
+      trial: XboardTrialInfo.fromJson(json),
     );
   }
 
@@ -348,6 +454,7 @@ class XboardUserInfo {
   final int? lastLoginAt;
   final int? createdAt;
   final bool banned;
+  final XboardTrialInfo? trial;
 }
 
 class XboardNode {
@@ -1001,6 +1108,9 @@ class XboardBootstrap {
     this.announcements = const [],
     this.devices = const [],
     this.service = const {},
+    this.trial,
+    this.balanceCents,
+    this.pricing,
   });
 
   factory XboardBootstrap.fromJson(Map<String, Object?> json) {
@@ -1044,6 +1154,14 @@ class XboardBootstrap {
           XboardDevice.fromJson(item),
       ],
       service: service,
+      trial:
+          XboardTrialInfo.fromJson(json) ??
+          XboardTrialInfo.fromJson(user) ??
+          XboardTrialInfo.fromJson(subscription),
+      balanceCents: xboardAsNullableInt(
+        user['balance'] ?? json['balance'] ?? subscription['balance'],
+      ),
+      pricing: XboardPricing.fromJson(json),
     );
   }
 
@@ -1062,6 +1180,9 @@ class XboardBootstrap {
   final List<XboardAnnouncement> announcements;
   final List<XboardDevice> devices;
   final Map<String, Object?> service;
+  final XboardTrialInfo? trial;
+  final int? balanceCents;
+  final XboardPricing? pricing;
 
   bool get hasUser => email.isNotEmpty || planName.isNotEmpty;
 }
@@ -1228,6 +1349,9 @@ class XboardAiModel {
     this.completionPriceCnyPer1m,
     this.defaultParams = const XboardAiDefaultParams(),
     this.endpoints = const [],
+    this.intelligenceIndex,
+    this.openSource,
+    this.boardRank = 0,
   });
 
   factory XboardAiModel.fromJson(Map<String, Object?> json) {
@@ -1261,6 +1385,20 @@ class XboardAiModel {
           ? XboardAiDefaultParams(maxOutputTokens: maxOutput)
           : XboardAiDefaultParams.fromJson(params),
       endpoints: xboardAsStringList(json['endpoints']),
+      intelligenceIndex: xboardAsNullableDouble(
+        json['intelligence_index'] ?? json['intelligence'] ?? json['index'],
+      ),
+      openSource:
+          json['is_open_source'] == null &&
+              json['open_source'] == null &&
+              json['open_weights'] == null
+          ? null
+          : xboardAsBool(
+              json['is_open_source'] ??
+                  json['open_source'] ??
+                  json['open_weights'],
+            ),
+      boardRank: xboardAsInt(json['board_rank'] ?? json['rank']),
     );
   }
 
@@ -1296,6 +1434,14 @@ class XboardAiModel {
   final double? promptPriceCnyPer1m;
   final double? completionPriceCnyPer1m;
   final XboardAiDefaultParams defaultParams;
+
+  /// Artificial Analysis intelligence index from the daily board sync;
+  /// null on panels that predate the board.
+  final double? intelligenceIndex;
+
+  /// Open-weights flag from the board; null when unreported.
+  final bool? openSource;
+  final int boardRank;
 
   /// API endpoints this model answers on (`chat/completions`, …).
   final List<String> endpoints;
@@ -1693,6 +1839,7 @@ class XboardAiOverview {
     this.memories = const [],
     this.chatSetting = const XboardAiChatSetting(),
     this.tools = const XboardAiTools(),
+    this.pricing,
   });
 
   factory XboardAiOverview.fromJson(Map<String, Object?> json) {
@@ -1777,6 +1924,7 @@ class XboardAiOverview {
       tools: tools == null
           ? const XboardAiTools()
           : XboardAiTools.fromJson(tools),
+      pricing: XboardPricing.fromJson(json),
     );
   }
 
@@ -1802,6 +1950,7 @@ class XboardAiOverview {
   final List<XboardAiMemory> memories;
   final XboardAiChatSetting chatSetting;
   final XboardAiTools tools;
+  final XboardPricing? pricing;
 
   XboardAiAssistant? assistantById(String? id) {
     if (id == null || id.isEmpty) return null;

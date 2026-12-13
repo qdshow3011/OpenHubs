@@ -302,10 +302,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sendFromPhonePermissionDenied =>
-      '휴대폰에서 링크를 받으려면 四海通가 로컬 네트워크에 접근할 수 있도록 \'근처 기기\' 권한이 필요합니다. 앱 설정에서 켜 주세요.';
+      '휴대폰에서 링크를 받으려면 BestHubs가 로컬 네트워크에 접근할 수 있도록 \'근처 기기\' 권한이 필요합니다. 앱 설정에서 켜 주세요.';
 
   @override
-  String get sendFromPhonePageTitle => '四海通로 링크 보내기';
+  String get sendFromPhonePageTitle => 'BestHubs로 링크 보내기';
 
   @override
   String get sendFromPhonePageHint => '구독 링크 또는 프록시 공유 링크';
@@ -320,7 +320,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sendFromPhoneConfirmTitle => '휴대폰에서 받은 링크를 가져올까요?';
 
   @override
-  String get shareQrcodeTip => '다른 기기의 四海通로 스캔하면 이 프로필을 가져올 수 있습니다.';
+  String get shareQrcodeTip => '다른 기기의 BestHubs로 스캔하면 이 프로필을 가져올 수 있습니다.';
 
   @override
   String get qrcodeTooLongTip => '이 링크는 너무 길어 QR 코드로 만들 수 없습니다. 링크 복사를 사용하세요.';
@@ -1148,7 +1148,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get disclaimerDesc =>
-      '四海通(이하 \"본 소프트웨어\")를 사용하기 전에 본 고지를 주의 깊게 읽고 충분히 이해해 주세요. \"동의\"를 누르면 아래 내용을 읽고 이해했음을 뜻합니다. 계속하지 않으려면 \"종료\"를 누르세요.';
+      'BestHubs(이하 \"본 소프트웨어\")를 사용하기 전에 본 고지를 주의 깊게 읽고 충분히 이해해 주세요. \"동의\"를 누르면 아래 내용을 읽고 이해했음을 뜻합니다. 계속하지 않으려면 \"종료\"를 누르세요.';
 
   @override
   String get disclaimerSoftwareTitle => '소프트웨어의 성격';
@@ -2119,7 +2119,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get helperCorruptTip =>
-      '헬퍼 서비스를 사용할 수 없어 TUN 모드를 켤 수 없습니다. 四海通를 다시 설치하여 복구하세요.';
+      '헬퍼 서비스를 사용할 수 없어 TUN 모드를 켤 수 없습니다. BestHubs를 다시 설치하여 복구하세요.';
 
   @override
   String get tunAuthorizationFailed => 'TUN 권한을 얻지 못해 끄기로 되돌렸습니다.';
@@ -2129,12 +2129,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows에서 四海通Core.exe 실행을 거부했습니다(오류 $code). Smart App Control이나 AppLocker와 같은 앱 제어 정책이 서명되지 않은 프로그램을 차단합니다. 해당 정책에서 四海通를 허용하거나 정책을 끈 후 다시 시도하세요.';
+    return 'Windows에서 BestHubsCore.exe 실행을 거부했습니다(오류 $code). Smart App Control이나 AppLocker와 같은 앱 제어 정책이 서명되지 않은 프로그램을 차단합니다. 해당 정책에서 BestHubs를 허용하거나 정책을 끈 후 다시 시도하세요.';
   }
 
   @override
   String get coreBlockedBySmartAppControlTip =>
-      '서명되지 않아 Windows Smart App Control이 四海通Core.exe를 차단했습니다. Windows 보안 → 앱 및 브라우저 컨트롤 → Smart App Control 설정에서 끔을 선택한 후 四海通를 다시 시작하세요. Smart App Control은 Windows를 다시 설치하지 않으면 다시 켤 수 없습니다.';
+      '서명되지 않아 Windows Smart App Control이 BestHubsCore.exe를 차단했습니다. Windows 보안 → 앱 및 브라우저 컨트롤 → Smart App Control 설정에서 끔을 선택한 후 BestHubs를 다시 시작하세요. Smart App Control은 Windows를 다시 설치하지 않으면 다시 켤 수 없습니다.';
 
   @override
   String get hideFromList => '목록에서 숨기기';
@@ -2942,7 +2942,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get initFailedTip =>
-      '四海通를 시작하는 중 오류가 발생하여 계속할 수 없습니다. 세부 정보를 복사하여 문제를 보고하세요. 문제가 계속되면 데이터를 지우면 대개 앱이 다시 시작됩니다.';
+      'BestHubs를 시작하는 중 오류가 발생하여 계속할 수 없습니다. 세부 정보를 복사하여 문제를 보고하세요. 문제가 계속되면 데이터를 지우면 대개 앱이 다시 시작됩니다.';
 
   @override
   String get errorDetails => '오류 세부 정보';
@@ -3544,7 +3544,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mitmEnableTip =>
-      '켜면 四海通가 복호화되는 호스트로 보내는 모든 내용을 읽을 수 있습니다(쿠키와 비밀번호 포함). 재작성이 필요한 호스트에만 켜세요.';
+      '켜면 BestHubs가 복호화되는 호스트로 보내는 모든 내용을 읽을 수 있습니다(쿠키와 비밀번호 포함). 재작성이 필요한 호스트에만 켜세요.';
 
   @override
   String get generateCertificate => '인증서 생성';
@@ -3554,7 +3554,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get regenerateCertificateTip =>
-      '새 인증서가 현재 인증서를 대체하며, 四海通는 가능한 경우 현재 인증서를 이 기기의 신뢰할 수 있는 루트에서 제거합니다. 현재 인증서를 신뢰하는 다른 모든 기기에는 새 인증서를 설치해야 합니다.';
+      '새 인증서가 현재 인증서를 대체하며, BestHubs는 가능한 경우 현재 인증서를 이 기기의 신뢰할 수 있는 루트에서 제거합니다. 현재 인증서를 신뢰하는 다른 모든 기기에는 새 인증서를 설치해야 합니다.';
 
   @override
   String get exportCertificate => '인증서 내보내기';
@@ -3636,7 +3636,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mitmInstallSystemCaTip =>
-      'root가 감지되어 인증서가 Magisk, KernelSU 또는 APatch 모듈 \"四海通 MITM CA\"로 시스템 신뢰 인증서에 추가됩니다. 이후 이 기기의 모든 앱이 이를 신뢰하며, 개인 키를 가진 사람은 이 기기의 HTTPS 트래픽을 복호화할 수 있습니다. 되돌리려면 인증서를 다시 생성하거나 root 관리자에서 모듈을 제거한 뒤 다시 시작하세요. root가 거부되면 사용자 인증서로 설치합니다.';
+      'root가 감지되어 인증서가 Magisk, KernelSU 또는 APatch 모듈 \"BestHubs MITM CA\"로 시스템 신뢰 인증서에 추가됩니다. 이후 이 기기의 모든 앱이 이를 신뢰하며, 개인 키를 가진 사람은 이 기기의 HTTPS 트래픽을 복호화할 수 있습니다. 되돌리려면 인증서를 다시 생성하거나 root 관리자에서 모듈을 제거한 뒤 다시 시작하세요. root가 거부되면 사용자 인증서로 설치합니다.';
 
   @override
   String get mitmInstallUserCaTip =>
@@ -3662,7 +3662,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String mitmOldSystemCertificateLeftTip(Object name) {
-    return '이전 인증서 $name이(가) 시스템의 신뢰할 수 있는 인증서에 남아 있습니다. 루트 관리자에서 四海通의 루트 권한을 허용한 뒤 다시 생성하거나, 그곳에서 \'四海通 MITM CA\' 모듈을 제거하고 다시 시작하세요.';
+    return '이전 인증서 $name이(가) 시스템의 신뢰할 수 있는 인증서에 남아 있습니다. 루트 관리자에서 BestHubs의 루트 권한을 허용한 뒤 다시 생성하거나, 그곳에서 \'BestHubs MITM CA\' 모듈을 제거하고 다시 시작하세요.';
   }
 
   @override
@@ -3688,14 +3688,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      '인증서는 루트 모듈 \'四海通 MITM CA\'가 시스템에 추가했습니다. 루트 관리자에서 四海通의 루트 권한을 허용한 뒤 다시 시도하거나, 그곳에서 모듈을 제거하고 다시 시작하세요.';
+      '인증서는 루트 모듈 \'BestHubs MITM CA\'가 시스템에 추가했습니다. 루트 관리자에서 BestHubs의 루트 권한을 허용한 뒤 다시 시도하거나, 그곳에서 모듈을 제거하고 다시 시작하세요.';
 
   @override
   String get mitmDecryptHost => '이 호스트 복호화';
 
   @override
   String mitmDecryptHostTip(Object host) {
-    return '$host을(를) 호스트 이름 목록에 추가할까요? 四海通가 쿠키와 비밀번호를 포함해 이 호스트로 보내는 내용을 읽을 수 있습니다.';
+    return '$host을(를) 호스트 이름 목록에 추가할까요? BestHubs가 쿠키와 비밀번호를 포함해 이 호스트로 보내는 내용을 읽을 수 있습니다.';
   }
 
   @override
@@ -3840,22 +3840,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mitmSkipFinalRule => '모듈 규칙은 맨 앞에 들어가므로 최종 규칙은 그 뒤의 모든 규칙을 가립니다';
 
   @override
-  String get mitmSkipDeviceRule => '이 규칙에는 四海通가 읽을 수 없는 기기 또는 네트워크 정보가 필요합니다';
+  String get mitmSkipDeviceRule =>
+      '이 규칙에는 BestHubs가 읽을 수 없는 기기 또는 네트워크 정보가 필요합니다';
 
   @override
   String get mitmSkipRequirement => '이 기기는 이 줄의 사용 조건을 충족하지 않습니다';
 
   @override
-  String get mitmSkipManagedCa => 'CA 인증서는 四海通가 관리하며 모듈이 변경할 수 없습니다';
+  String get mitmSkipManagedCa => 'CA 인증서는 BestHubs가 관리하며 모듈이 변경할 수 없습니다';
 
   @override
   String get mitmSkipProxies => '모듈은 프록시와 프록시 그룹을 변경할 수 없습니다';
 
   @override
-  String get mitmSkipAppOnly => '원래 앱에만 있는 기능으로, 四海通에는 대응하는 항목이 없습니다';
+  String get mitmSkipAppOnly => '원래 앱에만 있는 기능으로, BestHubs에는 대응하는 항목이 없습니다';
 
   @override
-  String get mitmSkipReflect => '四海通는 패킷을 보낸 쪽으로 되돌려 보낼 수 없습니다';
+  String get mitmSkipReflect => 'BestHubs는 패킷을 보낸 쪽으로 되돌려 보낼 수 없습니다';
 
   @override
   String get mitmSkipConditional => '조건부 재작성은 지원되지 않습니다';
@@ -4008,7 +4009,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateNotVerified => '다운로드한 업데이트를 확인할 수 없습니다.';
 
   @override
-  String get updateRestartTip => '업데이트를 설치하기 위해 四海通가 종료되며, 완료되면 다시 열립니다.';
+  String get updateRestartTip => '업데이트를 설치하기 위해 BestHubs가 종료되며, 완료되면 다시 열립니다.';
 
   @override
   String get updateDownloadFailed => '업데이트를 다운로드할 수 없습니다.';
@@ -5882,8 +5883,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ruleTestHint => '도메인을 입력하세요. 예: example.com';
 
   @override
-  String get ruleTestNoMatch =>
-      '추가된 규칙과 일치하지 않습니다. 프로필 규칙으로 결정됩니다.';
+  String get ruleTestNoMatch => '추가된 규칙과 일치하지 않습니다. 프로필 규칙으로 결정됩니다.';
 
   @override
   String get startupNoPlan => '아직 활성 요금제가 없습니다. 요금제를 선택해 계속하세요.';
@@ -5892,8 +5892,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get startupExpired => '요금제가 만료되었습니다. 갱신해 계속하세요.';
 
   @override
-  String get startupExhausted =>
-      '트래픽이 소진되었습니다. 갱신해 계속하세요.';
+  String get startupExhausted => '트래픽이 소진되었습니다. 갱신해 계속하세요.';
 
   @override
   String get overallUsageDesc => 'VPN과 AI를 합친 개요: 추세와 비중.';
@@ -5939,8 +5938,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiChatTemporary => '임시 채팅';
 
   @override
-  String get aiChatTemporaryDesc =>
-      '이 채팅은 기록에 저장되지 않으며 메모리를 사용하지 않습니다.';
+  String get aiChatTemporaryDesc => '이 채팅은 기록에 저장되지 않으며 메모리를 사용하지 않습니다.';
 
   @override
   String get aiToolWebSearch => '웹 검색';
@@ -6021,16 +6019,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiToolFileParse => '파일 파싱';
 
   @override
-  String get aiToolFileParseDesc =>
-      '입력창에 텍스트 파일을 첨부하면 내용이 메시지와 함께 전송됩니다.';
+  String get aiToolFileParseDesc => '입력창에 텍스트 파일을 첨부하면 내용이 메시지와 함께 전송됩니다.';
 
   @override
-  String get aiToolImageGenDesc =>
-      '설명을 입력하면 이미지를 생성합니다. AI 한도에서 장별로 과금됩니다.';
+  String get aiToolImageGenDesc => '설명을 입력하면 이미지를 생성합니다. AI 한도에서 장별로 과금됩니다.';
 
   @override
-  String get aiToolVoiceDesc =>
-      '음성 입력 및 소리 내어 읽기(기기 음성 서비스).';
+  String get aiToolVoiceDesc => '음성 입력 및 소리 내어 읽기(기기 음성 서비스).';
 
   @override
   String get aiToolPerUse => '건당 약';
@@ -6042,15 +6037,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiMemoryEnabled => '채팅 간 메모리';
 
   @override
-  String get aiMemoryDesc =>
-      '켜면 메모리 항목이 매 채팅마다 모델에 제공됩니다. 임시 채팅에서는 사용하지 않습니다.';
+  String get aiMemoryDesc => '켜면 메모리 항목이 매 채팅마다 모델에 제공됩니다. 임시 채팅에서는 사용하지 않습니다.';
 
   @override
   String get aiMemoryAdd => '메모리 추가';
 
   @override
-  String get aiMemoryHint =>
-      '예: 칭다오 거주, 간결한 답변 선호';
+  String get aiMemoryHint => '예: 칭다오 거주, 간결한 답변 선호';
 
   @override
   String get aiMemoryEmpty => '아직 메모리 항목이 없습니다';
@@ -6065,15 +6058,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiDataExport => '기록 내보내기';
 
   @override
-  String get aiDataExportDesc =>
-      '모든 채팅을 JSON으로 클립보드에 복사해 백업할 수 있습니다.';
+  String get aiDataExportDesc => '모든 채팅을 JSON으로 클립보드에 복사해 백업할 수 있습니다.';
 
   @override
   String get aiDataImport => '기록 가져오기';
 
   @override
-  String get aiDataImportDesc =>
-      '이전에 내보낸 JSON을 붙여넣어 로컬 기록에 병합합니다.';
+  String get aiDataImportDesc => '이전에 내보낸 JSON을 붙여넣어 로컬 기록에 병합합니다.';
 
   @override
   String get aiDataImportHint => '내보낸 JSON 붙여넣기';
@@ -6088,8 +6079,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiDataClear => '기록 전체 삭제';
 
   @override
-  String get aiDataClearConfirm =>
-      '채팅 기록을 모두 삭제하시겠습니까? 되돌릴 수 없습니다.';
+  String get aiDataClearConfirm => '채팅 기록을 모두 삭제하시겠습니까? 되돌릴 수 없습니다.';
 
   @override
   String get aiDataTokenStats => '토큰 사용량';
@@ -6122,8 +6112,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiAppearanceCodeLight => '밝은 코드';
 
   @override
-  String get aiAppearanceLanguageDesc =>
-      '언어는 시스템 설정에서 전환되며 앱 전체에 적용됩니다.';
+  String get aiAppearanceLanguageDesc => '언어는 시스템 설정에서 전환되며 앱 전체에 적용됩니다.';
 
   @override
   String get aiChatImageGenerating => '이미지 생성 중…';

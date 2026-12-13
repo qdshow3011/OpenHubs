@@ -85,7 +85,7 @@ class XboardBalanceView extends ConsumerStatefulWidget {
 }
 
 class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
-  static const _quickAmounts = [5000, 10000, 20000, 50000];
+  static const _quickAmounts = [10000, 20000, 50000, 100000];
 
   late final TextEditingController _amountController;
   int? _selectedCents;
@@ -135,10 +135,12 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
 
   Future<void> _rechargeWith(XboardPaymentMethod method) async {
     final amount = _amountCents;
-    if (amount == null || amount < 100) {
+    final minCents =
+        ref.read(xboardProvider).pricing?.minRechargeCents ?? 10000;
+    if (amount == null || amount < minCents) {
       await dialogs.showAlert(
         title: context.appLocalizations.tip,
-        message: TextSpan(text: context.appLocalizations.xboardInvalidAmount),
+        message: TextSpan(text: '最低充值 ${formatCents(minCents)}'),
       );
       return;
     }

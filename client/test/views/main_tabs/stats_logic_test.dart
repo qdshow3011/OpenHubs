@@ -69,10 +69,10 @@ void main() {
       expect(gate(authed: false, hasPlan: false), StartupGateKind.login);
     });
 
-    test('logged in without a plan goes to the shop', () {
-      expect(gate(hasPlan: false), StartupGateKind.shopNoPlan);
-      expect(gate(expired: true), StartupGateKind.shopExpired);
-      expect(gate(exhausted: true), StartupGateKind.shopExhausted);
+    test('logged in always lands on home, whatever the plan state', () {
+      expect(gate(hasPlan: false), StartupGateKind.none);
+      expect(gate(expired: true), StartupGateKind.none);
+      expect(gate(exhausted: true), StartupGateKind.none);
     });
 
     test('network failure never bounces the user', () {
