@@ -55,7 +55,7 @@ String statsCsv(List<String> header, List<List<Object?>> rows) {
   ].join('\n');
 }
 
-enum StartupGate { none, login, shopNoPlan, shopExpired, shopExhausted }
+enum StartupGateKind { none, login, shopNoPlan, shopExpired, shopExhausted }
 
 /// Where a cold start lands. Local login state is read first; a network
 /// failure during the account sync ([syncFailed], or no subscription data
