@@ -156,9 +156,12 @@ class ServerLatencyService
                     && (int) $latest->consecutive_failures === self::AUTO_REMOVE_THRESHOLD
                 ) {
                     $server = Server::find($row['server_id']);
-                    if ($server && !empty($server->group_ids)) {
-                        $removedGroups = $server->group_ids;
+                    if ($server && $server->show) {
+                        // v0.2.2 节点全量下发不再看权限组，摘除须同时
+                        // show=false 才真正下线；group_ids 仍清空留痕。
+                        $removedGroups = $server->group_ids ?? [];
                         $server->group_ids = [];
+                        $server->show = false;
                         $server->save();
                         $latest->auto_removed_at = $now;
                         $latest->auto_removed_reason = '连续 ' . self::AUTO_REMOVE_THRESHOLD . ' 次延迟测试失败';
@@ -201,6 +204,11 @@ class ServerLatencyService
         $latest->auto_removed_reason = null;
         $latest->removed_group_ids = null;
         $latest->save();
+        $server = Server::find($serverId);
+        if ($server && !$server->show) {
+            $server->show = true;
+            $server->save();
+        }
     }
 
     /**

@@ -98,7 +98,8 @@ class RegisterServiceTest extends TestCase
         ]));
 
         $this->assertFalse($success);
-        $this->assertSame(400201, $result[0]);
+        $this->assertSame(409, $result[0]);
+        $this->assertSame('email_exists', $result[2] ?? null);
         $this->assertSame(1, User::byEmail($email)->count());
     }
 

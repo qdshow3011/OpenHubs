@@ -54,11 +54,11 @@ class ServerService
      */
     public static function getAvailableServers(User $user): array
     {
-        $trialOnly = \App\Services\Billing\TrialService::isTrialOnly($user);
-        $servers = Server::whereJsonContains('group_ids', (string) $user->group_id)
-            // 试用期仅标准节点（倍率≤1），高倍率节点充值后可用（方案 9.1）
-            ->when($trialOnly, fn ($q) => $q->where('rate', '<=', 1))
-            ->where('show', true)
+        // v0.2.2 取消订阅/套餐：已登录用户直接下发全部可用节点，
+        // 不再按权限组/套餐/到期过滤。实际连接仍由节点侧用户名单
+        // 按余额/试用把关（getAvailableUsers），余额不足在
+        // bootstrap/server-fetch 的 account 状态里明确提示充值。
+        $servers = Server::where('show', true)
             ->where(function ($query) {
                 $query->whereNull('transfer_enable')
                     ->orWhere('transfer_enable', 0)
@@ -102,33 +102,20 @@ class ServerService
      */
     public static function getAvailableUsers(Server $node)
     {
-        $groupIds = $node->group_ids ?? [];
-        if (empty($groupIds)) {
-            return collect();
-        }
-        $query = User::toBase()
-            ->whereIn('group_id', $groupIds)
-            ->where('banned', 0);
-        if (\App\Services\Billing\PricingService::isBalanceMode()) {
-            // 余额制：余额为正可用全部节点；试用中仅标准节点（倍率≤1）
-            $trialAllowed = (float) ($node->rate ?? 1) <= 1;
-            $query->where(function ($q) use ($trialAllowed) {
-                $q->where('balance', '>', 0);
-                if ($trialAllowed) {
-                    $q->orWhere(function ($t) {
-                        $t->where('trial_status', 'active')
-                            ->where('trial_expires_at', '>', time())
-                            ->whereRaw('trial_used_bytes < trial_traffic_bytes');
-                    });
-                }
-            });
-        } else {
-            $query->whereRaw('u + d < transfer_enable')
-                ->where(function ($query) {
-                    $query->where('expired_at', '>=', time())
-                        ->orWhere('expired_at', NULL);
+        // v0.2.2：节点侧不再按权限组/套餐/到期过滤；余额为正可用
+        // 全部节点，试用中仅标准节点（倍率≤1，防试用刷高倍率上游）。
+        $query = User::toBase()->where('banned', 0);
+        $trialAllowed = (float) ($node->rate ?? 1) <= 1;
+        $query->where(function ($q) use ($trialAllowed) {
+            $q->where('balance', '>', 0);
+            if ($trialAllowed) {
+                $q->orWhere(function ($t) {
+                    $t->where('trial_status', 'active')
+                        ->where('trial_expires_at', '>', time())
+                        ->whereRaw('trial_used_bytes < trial_traffic_bytes');
                 });
-        }
+            }
+        });
         $users = $query
             ->select([
                 'id',

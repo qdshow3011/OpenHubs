@@ -110,7 +110,7 @@
     <div class="note muted" data-role="user-message"></div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>用户</th><th>套餐</th><th>区间流量</th><th>本周期已用</th><th>套餐总量</th><th>剩余</th><th>到期时间</th></tr></thead>
+        <thead><tr><th>用户</th><th>历史套餐（已取消）</th><th>区间流量</th><th>本周期已用</th><th>历史流量包</th><th>剩余</th><th>历史到期</th></tr></thead>
         <tbody data-role="user-rows"><tr><td colspan="7" class="empty">加载中</td></tr></tbody>
       </table>
     </div>

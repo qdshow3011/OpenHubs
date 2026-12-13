@@ -136,7 +136,9 @@ class UserServerTrafficTest extends TestCase
     {
         $user = $this->makeUser();
         $otherGroup = ServerGroup::forceCreate(['name' => 'other-group']);
+        // v0.2.2 全部节点可见，不可见只剩 show=false
         $hidden = $this->makeServer('Hidden Node', $otherGroup);
+        $hidden->forceFill(['show' => false])->save();
         $res = $this->report($user, 'dev-1', [['server_id' => $hidden->id, 'date' => $this->today(), 'u_cum' => 1000, 'd_cum' => 1000]]);
         $res->assertOk();
         $this->assertEquals(0, $res->json('data.accepted'));

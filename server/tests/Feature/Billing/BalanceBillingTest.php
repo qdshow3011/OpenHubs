@@ -322,14 +322,14 @@ class BalanceBillingTest extends TestCase
         $guest->assertOk();
         $this->assertCount(6, $guest->json('data.ranking.open'));
 
-        // 套餐下单关闭、套餐列表为空
+        // v0.2.2 套餐/商店接口已取消：410 + reason=plan_discontinued
         $planResp = $this->withHeaders(['Authorization' => 'Bearer ' . $token])
             ->getJson('/api/v1/user/plan/fetch');
-        $planResp->assertOk();
-        $this->assertSame([], $planResp->json('data'));
+        $planResp->assertStatus(410)->assertJsonPath('reason', 'plan_discontinued');
         $orderResp = $this->withHeaders(['Authorization' => 'Bearer ' . $token])
             ->postJson('/api/v1/user/order/save', ['plan_id' => 1, 'period' => 'monthly']);
-        $this->assertStringContainsString('取消套餐', (string) $orderResp->json('message'));
+        $orderResp->assertStatus(410)->assertJsonPath('reason', 'plan_discontinued');
+        $this->assertStringContainsString('套餐与商店已取消', (string) $orderResp->json('message'));
     }
 
     public function test_recharge_minimum_enforced_in_balance_mode(): void

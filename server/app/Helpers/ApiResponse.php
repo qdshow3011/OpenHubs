@@ -43,17 +43,22 @@ trait ApiResponse
      */
     private function jsonResponse($status, $codeResponse, $data, $error): JsonResponse
     {
-        list($code, $message) = $codeResponse;
+        // $codeResponse 可带第三个元素 reason（机器可读错误原因，如
+        // invalid_credentials / rate_limited / insufficient_balance），
+        // 客户端据此给明确提示，不再笼统报“服务器拒绝了请求”。
+        $code = $codeResponse[0] ?? 500;
+        $message = $codeResponse[1] ?? '';
+        $reason = $codeResponse[2] ?? null;
         // 中文不得转成 \uXXXX：浏览器或页面直接展示原始 JSON 时会被当成乱码。
         $options = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
         return response()
-            ->json([
+            ->json(array_filter([
                 'status' => $status,
-                // 'code'    => $code,
                 'message' => $message,
+                'reason' => $reason,
                 'data' => $data ?? null,
                 'error' => $error,
-            ], (int) substr(((string) $code), 0, 3), [], $options);
+            ], fn ($v) => $v !== null), (int) substr(((string) $code), 0, 3), [], $options);
     }
 
 

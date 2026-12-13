@@ -124,7 +124,7 @@ class ClientController extends Controller
         }
         return $this->success([
             'subscribe_url' => Helper::getSubscribeUrl($user->token),
-            'message' => '订阅已重置，旧订阅链接立即失效，请在客户端重新导入。',
+            'message' => '节点配置链接已重置，旧链接立即失效，请在客户端重新同步。',
         ]);
     }
 

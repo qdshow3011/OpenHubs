@@ -28,6 +28,13 @@ class BalanceController extends Controller {
         }
         return response($payload);
     }
+    /** 充值支付方式（原 order/getPaymentMethod 迁至余额口径） */
+    public function paymentMethods() {
+        $methods = Payment::select([
+            'id', 'name', 'payment', 'icon', 'handling_fee_fixed', 'handling_fee_percent'
+        ])->where('enable', 1)->orderBy('sort', 'ASC')->get();
+        return $this->success($methods);
+    }
     public function info(Request $request) {
         $user = User::findOrFail($request->user()->id);
         $page = max(1, (int)$request->input('page', 1));

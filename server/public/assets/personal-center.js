@@ -360,7 +360,7 @@
     setView(loadingPanel('余额与充值', '余额、充值与 AI 额度同一账号；充值到账后自动刷新。'));
     Promise.all([
       api('/api/v1/user/balance/info?page=1&per_page=10').then(dataOf),
-      api('/api/v1/user/order/getPaymentMethod').then(dataOf).catch(function () { return []; })
+      api('/api/v1/user/balance/payment-methods').then(dataOf).catch(function () { return []; })
     ]).then(function (res) {
       var info = res[0] || {}, methods = res[1] || [];
       state.balance = info;
@@ -381,7 +381,7 @@
         + '<div id="pc-pay-result" style="margin-top:14px"></div></div>'
         + '<div class="card"><h3>最近余额流水</h3>' + balanceLogsTable(info.logs || [])
         + '<div style="margin-top:10px"><button class="btn" data-go="bills">查看统一账单</button> '
-        + '<a class="btn" href="/dashboard-legacy#/plan">购买订阅 / 套餐商店（旧版）</a></div></div>'));
+        + '</div></div>'));
       bindPanelCommon();
       var amountInput = document.getElementById('pc-amount');
       document.querySelectorAll('[data-amount]').forEach(function (b) {
@@ -613,8 +613,8 @@
       });
       setView(panelShell('VPN 状态与流量', '网页端不建立隧道：选好场景后打开客户端一键连接，状态与客户端同账号同步。',
         '<div class="cards">'
-        + '<div class="card"><div class="muted">套餐 / 到期</div><div class="big" style="font-size:22px">' + esc((sub.plan && sub.plan.name) || usage.plan || '未开通') + '</div>'
-        + '<div class="muted">到期 ' + (sub.expired_at || usage.expired_at ? fmtTime(sub.expired_at || usage.expired_at) : '-') + ' · 设备上限 ' + esc(sub.device_limit || '-') + '</div></div>'
+        + '<div class="card"><div class="muted">账户余额（按量扣费）</div><div class="big" style="font-size:22px">' + yuan(sub.balance) + '</div>'
+        + '<div class="muted">' + esc((sub.account && sub.account.message) || '登录即拥有全部节点') + ' · 设备上限 ' + esc(sub.device_limit || '-') + '</div></div>'
         + '<div class="card"><div class="muted">今日 / 本月流量</div><div class="big">' + fmtBytes(usage.today) + '</div><div class="muted">本月 ' + fmtBytes(usage.month) + ' · 本周期已用 ' + fmtBytes(usage.cycle_used) + (usage.remaining != null ? ' · 剩余 ' + fmtBytes(usage.remaining) : '') + '</div></div>'
         + '<div class="card"><div class="muted">可用节点</div><div class="big">' + online + ' / ' + nodes.length + '</div><div class="muted">在线 / 全部（当前场景合格 ' + eligible.length + ' 个）</div></div></div>'
         + '<div class="card"><h3>三场景选择</h3><div class="tabs">'
@@ -628,7 +628,7 @@
             var t = ((byNode.nodes || []).find(function (x) { return x.id === n.id; }) || {});
             return '<tr><td>' + esc(n.name) + '</td><td>' + nodeRegionHint(n) + '</td><td>' + esc(n.rate != null ? n.rate + 'x' : '-') + '</td>'
               + '<td>' + (n.is_online ? '在线' : '离线') + '</td><td>' + (t.has_data ? fmtBytes(t.total) : '暂无上报数据') + '</td></tr>';
-          }).join('') + '</tbody></table></div>' : '<div class="muted">当前场景暂无合格节点，请同步订阅或在客户端手工选节点。</div>')
+          }).join('') + '</tbody></table></div>' : '<div class="muted">当前场景暂无合格节点，请在客户端同步节点或手工选节点。</div>')
         + '</div>'));
       bindPanelCommon();
       document.querySelectorAll('[data-scene]').forEach(function (b) {
@@ -643,13 +643,13 @@
   }
   function viewAccount() {
     var u = state.user || {};
-    setView(panelShell('账号设置', '账号、提醒与安全设置；订单与工单在旧版个人中心。',
+    setView(panelShell('账号设置', '账号、提醒与安全设置；工单在旧版个人中心。',
       '<div class="card"><h3>账号</h3><table><tbody>'
       + '<tr><th>邮箱</th><td>' + esc(u.email || '-') + '</td></tr>'
       + '<tr><th>注册时间</th><td>' + fmtTime(u.created_at) + '</td></tr>'
       + '<tr><th>上次登录</th><td>' + fmtTime(u.last_login_at) + '</td></tr>'
       + '<tr><th>余额</th><td>' + yuan(u.balance) + '</td></tr></tbody></table>'
-      + '<div class="row" style="margin-top:12px"><a class="btn" href="/dashboard-legacy#/order">我的订单（旧版）</a>'
+      + '<div class="row" style="margin-top:12px"><button class="btn" data-go="bills">账单明细</button>'
       + '<a class="btn" href="/dashboard-legacy#/ticket">我的工单（旧版）</a>'
       + '<a class="btn" href="/dashboard-legacy#/profile">旧版账号页</a></div></div>'
       + '<div class="card"><h3>修改密码</h3>'

@@ -113,20 +113,21 @@ class LatencyReportTest extends TestCase
     public function test_report_skips_servers_the_user_cannot_see(): void
     {
         $user = $this->makeUser();
-        $hidden = $this->makeServer(['name' => 'Other Group Node', 'group_ids' => [(string) $this->otherGroup->id]]);
+        // v0.2.2 登录即全部节点：其他权限组节点可见，仅 show=false 不可见
+        $otherGroup = $this->makeServer(['name' => 'Other Group Node', 'group_ids' => [(string) $this->otherGroup->id]]);
         $invisible = $this->makeServer(['name' => 'Hidden Node', 'show' => false]);
         $ghostId = 999999;
 
         $this->report($user, [
-            $this->makeResult($hidden->id, 'ok', 100),
+            $this->makeResult($otherGroup->id, 'ok', 100),
             $this->makeResult($invisible->id, 'ok', 100),
             $this->makeResult($ghostId, 'ok', 100),
         ])
             ->assertOk()
-            ->assertJsonPath('data.accepted', 0)
-            ->assertJsonPath('data.skipped', 3);
+            ->assertJsonPath('data.accepted', 1)
+            ->assertJsonPath('data.skipped', 2);
 
-        $this->assertSame(0, ServerLatencyReport::count());
+        $this->assertSame(1, ServerLatencyReport::count());
     }
 
     public function test_three_consecutive_failures_auto_removes_from_groups(): void

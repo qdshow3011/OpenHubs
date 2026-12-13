@@ -12,8 +12,8 @@ require_once __DIR__ . '/../../../plugins-core/WechatPay/Plugin.php';
 
 class WechatPayTest extends TestCase
 {
-    private string $privateKey;
-    private string $publicKey;
+    private string $privateKey = '';
+    private string $publicKey = '';
 
     protected function setUp(): void
     {

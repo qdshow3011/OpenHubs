@@ -123,7 +123,8 @@ class OrderServiceConcurrencyTest extends TestCase
             'trade_no' => $order->trade_no,
         ]);
 
-        $response->assertStatus(400);
+        // v0.2.2 商店订单接口已取消，统一 410
+        $response->assertStatus(410);
         $this->assertSame(Order::STATUS_PENDING, Order::findOrFail($order->id)->status);
         $this->assertNull(User::findOrFail($user->id)->plan_id);
     }

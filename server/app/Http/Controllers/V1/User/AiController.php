@@ -106,6 +106,17 @@ class AiController extends Controller
         ]);
     }
 
+    /** 密钥清单（配置页密钥管理；明文只在新建时显示一次） */
+    public function keys(Request $request)
+    {
+        $keys = AiKey::where('user_id', $request->user()->id)->orderByDesc('id')->get()
+            ->map(function (AiKey $k) {
+                $this->entitlements->rollKeyPeriod($k);
+                return $k->toPublicArray();
+            })->all();
+        return $this->success(['keys' => $keys]);
+    }
+
     public function createKey(Request $request)
     {
         $validated = $request->validate([
@@ -120,11 +131,12 @@ class AiController extends Controller
         $overview = $this->entitlements->overview($user);
         if (!$overview['active']) {
             return $this->fail([402, ($overview['status'] ?? null) === 'trial_only'
-                ? '试用期仅 VPN，充值后开通 AI' : '尚未开通 AI 大模型权益']);
+                ? '试用期仅 VPN，充值（最低 100 元）后可用 AI' : '余额不足，请充值（最低 100 元）后使用 AI',
+                'insufficient_balance']);
         }
         if ($overview['key_limit'] !== null
             && AiKey::where('user_id', $user->id)->count() >= $overview['key_limit']) {
-            return $this->fail([400, '应用密钥数量已达套餐上限']);
+            return $this->fail([400, '应用密钥数量已达上限', 'key_limit_reached']);
         }
         $plain = 'bh-sk-' . Str::random(48);
         $key = AiKey::create([

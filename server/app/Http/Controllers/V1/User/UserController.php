@@ -130,33 +130,22 @@ class UserController extends Controller
 
     public function getSubscribe(Request $request)
     {
+        // v0.2.2：无套餐概念，返回节点配置链接 + 余额账号状态。
         $user = User::where('id', $request->user()->id)
             ->select([
-                'plan_id',
                 'token',
-                'expired_at',
-                'u',
-                'd',
-                'transfer_enable',
+                'balance',
                 'email',
                 'uuid',
                 'device_limit',
                 'speed_limit',
-                'next_reset_at'
             ])
             ->first();
         if (!$user) {
-            return $this->fail([400, __('The user does not exist')]);
-        }
-        if ($user->plan_id) {
-            $user['plan'] = Plan::find($user->plan_id);
-            if (!$user['plan']) {
-                return $this->fail([400, __('Subscription plan does not exist')]);
-            }
+            return $this->fail([404, __('The user does not exist'), 'user_not_found']);
         }
         $user['subscribe_url'] = Helper::getSubscribeUrl($user['token']);
-        $userService = new UserService();
-        $user['reset_day'] = $userService->getResetDay($user);
+        $user['account'] = (new UserService())->accountStatus($user);
         $user = HookManager::filter('user.subscribe.response', $user);
         return $this->success($user);
     }
