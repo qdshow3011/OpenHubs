@@ -9,6 +9,7 @@ import 'package:shtong/providers/providers.dart';
 import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/views/dashboard/widgets/live_status.dart';
+import 'package:flutter/material.dart' show SelectableText;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
