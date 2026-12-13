@@ -7953,7 +7953,7 @@ abstract class AppLocalizations {
   /// No description provided for @xboardNodesEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No nodes — check that the plan is active.'**
+  /// **'No nodes yet — sync and try again.'**
   String get xboardNodesEmpty;
 
   /// No description provided for @xboardTickets.
@@ -8643,7 +8643,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodesEmptyNoNodes.
   ///
   /// In en, this message translates to:
-  /// **'Your plan is active, but the panel has no nodes right now. Refresh later or contact support.'**
+  /// **'No nodes available from the server right now. Refresh later or contact support.'**
   String get nodesEmptyNoNodes;
 
   /// No description provided for @syncNow.
@@ -8691,7 +8691,7 @@ abstract class AppLocalizations {
   /// No description provided for @subscriptionDeviceLimit.
   ///
   /// In en, this message translates to:
-  /// **'Online devices exceed your plan limit. Sign out elsewhere or upgrade.'**
+  /// **'Too many devices online. Sign out another device.'**
   String get subscriptionDeviceLimit;
 
   /// No description provided for @announcements.
@@ -9033,7 +9033,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatHint.
   ///
   /// In en, this message translates to:
-  /// **'Type a message'**
+  /// **'Ask anything'**
   String get aiChatHint;
 
   /// No description provided for @aiChatSend.
@@ -11230,6 +11230,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved'**
   String get aiSaved;
+
+  /// No description provided for @authInvalidCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect email or password'**
+  String get authInvalidCredentials;
+
+  /// No description provided for @authRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts, please try again later'**
+  String get authRateLimited;
+
+  /// No description provided for @authAccountBanned.
+  ///
+  /// In en, this message translates to:
+  /// **'This account has been disabled'**
+  String get authAccountBanned;
+
+  /// No description provided for @authValidationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the email and password format'**
+  String get authValidationFailed;
+
+  /// No description provided for @authEmailExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This email is already registered, please sign in'**
+  String get authEmailExists;
+
+  /// No description provided for @authServerError.
+  ///
+  /// In en, this message translates to:
+  /// **'Server error, please try again later'**
+  String get authServerError;
+
+  /// No description provided for @authInsufficientBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient balance, please recharge (minimum ¥100)'**
+  String get authInsufficientBalance;
+
+  /// No description provided for @planDiscontinued.
+  ///
+  /// In en, this message translates to:
+  /// **'Plans are discontinued; everything is pay-as-you-go by balance'**
+  String get planDiscontinued;
+
+  /// No description provided for @homeScenePick.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene pick'**
+  String get homeScenePick;
+
+  /// No description provided for @homeAllNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'All nodes'**
+  String get homeAllNodes;
+
+  /// No description provided for @accountStatusActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance active, pay as you go'**
+  String get accountStatusActive;
+
+  /// No description provided for @accountStatusTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Free trial; recharge for all nodes and AI'**
+  String get accountStatusTrial;
+
+  /// No description provided for @accountStatusInsufficient.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient balance, please recharge (minimum ¥100)'**
+  String get accountStatusInsufficient;
+
+  /// No description provided for @accountStatusBanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Account disabled'**
+  String get accountStatusBanned;
+
+  /// No description provided for @mineAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get mineAccount;
+
+  /// No description provided for @mineBalanceRecharge.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance & recharge'**
+  String get mineBalanceRecharge;
+
+  /// No description provided for @mineBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing'**
+  String get mineBilling;
+
+  /// No description provided for @mineBillingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Recharges, usage charges and invite rewards'**
+  String get mineBillingDesc;
+
+  /// No description provided for @mineInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite friends'**
+  String get mineInvite;
+
+  /// No description provided for @mineHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get mineHelp;
+
+  /// No description provided for @configVpnStats.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN usage'**
+  String get configVpnStats;
+
+  /// No description provided for @configTokenStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Token usage'**
+  String get configTokenStats;
+
+  /// No description provided for @configTestRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Test rule'**
+  String get configTestRule;
+
+  /// No description provided for @aiDrawerImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get aiDrawerImages;
+
+  /// No description provided for @aiDrawerChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get aiDrawerChats;
+
+  /// No description provided for @aiDrawerNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get aiDrawerNew;
+
+  /// No description provided for @aiDrawerSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chats'**
+  String get aiDrawerSearch;
+
+  /// No description provided for @aiRenameSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get aiRenameSession;
+
+  /// No description provided for @aiEmptyGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'What would you like to explore today?'**
+  String get aiEmptyGreeting;
+
+  /// No description provided for @aiPlusMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get aiPlusMenu;
+
+  /// No description provided for @aiClosedFeatured.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed-source picks'**
+  String get aiClosedFeatured;
+
+  /// No description provided for @aiOpenFeatured.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source picks'**
+  String get aiOpenFeatured;
+
+  /// No description provided for @aiKeyManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Key management'**
+  String get aiKeyManagement;
+
+  /// No description provided for @aiNewAppKey.
+  ///
+  /// In en, this message translates to:
+  /// **'New app key'**
+  String get aiNewAppKey;
+
+  /// No description provided for @aiKeyList.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys'**
+  String get aiKeyList;
+
+  /// No description provided for @aiAppKey.
+  ///
+  /// In en, this message translates to:
+  /// **'App key'**
+  String get aiAppKey;
+
+  /// No description provided for @aiCopyRemark.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy notes'**
+  String get aiCopyRemark;
+
+  /// No description provided for @settingsAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearance;
+
+  /// No description provided for @settingsNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get settingsNotifications;
+
+  /// No description provided for @settingsVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get settingsVoice;
+
+  /// No description provided for @settingsAccountSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Account security & sign-in'**
+  String get settingsAccountSecurity;
+
+  /// No description provided for @settingsStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get settingsStorage;
+
+  /// No description provided for @settingsDataManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Data management'**
+  String get settingsDataManagement;
+
+  /// No description provided for @settingsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About & privacy'**
+  String get settingsAbout;
+
+  /// No description provided for @nodeDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Node details'**
+  String get nodeDetail;
+
+  /// No description provided for @aiDrawerHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get aiDrawerHome;
 }
 
 class _AppLocalizationsDelegate

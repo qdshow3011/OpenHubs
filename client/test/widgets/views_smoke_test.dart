@@ -119,12 +119,9 @@ void main() {
     });
   }
 
-  final toolDestinations = <String, Type>{
-    'Theme': ThemeView,
-    'Backup and restore': BackupAndRestore,
-    'General': GeneralView,
-    'Advanced configuration': AdvancedConfigView,
-  };
+  // v0.2.2 settings: eight groups, Appearance opens the theme page
+  // directly; the rest nest one level deeper.
+  final toolDestinations = <String, Type>{'Appearance': ThemeView};
 
   for (final entry in toolDestinations.entries) {
     testWidgets('tools opens ${entry.key}', (tester) async {
@@ -241,6 +238,8 @@ void main() {
     );
     await tester.pump();
 
+    await tester.tap(find.text('General'));
+    await tester.pumpAndSettle();
     final advanced = find.text('Advanced configuration');
     await tester.scrollUntilVisible(
       advanced,

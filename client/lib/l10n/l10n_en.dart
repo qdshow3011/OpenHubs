@@ -4502,7 +4502,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Node connection details come from the subscription; this list shows status only.';
 
   @override
-  String get xboardNodesEmpty => 'No nodes — check that the plan is active.';
+  String get xboardNodesEmpty => 'No nodes yet — sync and try again.';
 
   @override
   String get xboardTickets => 'Tickets';
@@ -4881,7 +4881,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nodesEmptyNoNodes =>
-      'Your plan is active, but the panel has no nodes right now. Refresh later or contact support.';
+      'No nodes available from the server right now. Refresh later or contact support.';
 
   @override
   String get syncNow => 'Sync now';
@@ -4911,7 +4911,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subscriptionDeviceLimit =>
-      'Online devices exceed your plan limit. Sign out elsewhere or upgrade.';
+      'Too many devices online. Sign out another device.';
 
   @override
   String get announcements => 'Announcements';
@@ -5092,7 +5092,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChat => 'Chat';
 
   @override
-  String get aiChatHint => 'Type a message';
+  String get aiChatHint => 'Ask anything';
 
   @override
   String get aiChatSend => 'Send';
@@ -6278,4 +6278,147 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSaved => 'Saved';
+
+  @override
+  String get authInvalidCredentials => 'Incorrect email or password';
+
+  @override
+  String get authRateLimited => 'Too many attempts, please try again later';
+
+  @override
+  String get authAccountBanned => 'This account has been disabled';
+
+  @override
+  String get authValidationFailed =>
+      'Please check the email and password format';
+
+  @override
+  String get authEmailExists =>
+      'This email is already registered, please sign in';
+
+  @override
+  String get authServerError => 'Server error, please try again later';
+
+  @override
+  String get authInsufficientBalance =>
+      'Insufficient balance, please recharge (minimum ¥100)';
+
+  @override
+  String get planDiscontinued =>
+      'Plans are discontinued; everything is pay-as-you-go by balance';
+
+  @override
+  String get homeScenePick => 'Scene pick';
+
+  @override
+  String get homeAllNodes => 'All nodes';
+
+  @override
+  String get accountStatusActive => 'Balance active, pay as you go';
+
+  @override
+  String get accountStatusTrial => 'Free trial; recharge for all nodes and AI';
+
+  @override
+  String get accountStatusInsufficient =>
+      'Insufficient balance, please recharge (minimum ¥100)';
+
+  @override
+  String get accountStatusBanned => 'Account disabled';
+
+  @override
+  String get mineAccount => 'Account';
+
+  @override
+  String get mineBalanceRecharge => 'Balance & recharge';
+
+  @override
+  String get mineBilling => 'Billing';
+
+  @override
+  String get mineBillingDesc => 'Recharges, usage charges and invite rewards';
+
+  @override
+  String get mineInvite => 'Invite friends';
+
+  @override
+  String get mineHelp => 'Help';
+
+  @override
+  String get configVpnStats => 'VPN usage';
+
+  @override
+  String get configTokenStats => 'Token usage';
+
+  @override
+  String get configTestRule => 'Test rule';
+
+  @override
+  String get aiDrawerImages => 'Images';
+
+  @override
+  String get aiDrawerChats => 'Chats';
+
+  @override
+  String get aiDrawerNew => 'New';
+
+  @override
+  String get aiDrawerSearch => 'Search chats';
+
+  @override
+  String get aiRenameSession => 'Rename';
+
+  @override
+  String get aiEmptyGreeting => 'What would you like to explore today?';
+
+  @override
+  String get aiPlusMenu => 'Add';
+
+  @override
+  String get aiClosedFeatured => 'Closed-source picks';
+
+  @override
+  String get aiOpenFeatured => 'Open-source picks';
+
+  @override
+  String get aiKeyManagement => 'Key management';
+
+  @override
+  String get aiNewAppKey => 'New app key';
+
+  @override
+  String get aiKeyList => 'Keys';
+
+  @override
+  String get aiAppKey => 'App key';
+
+  @override
+  String get aiCopyRemark => 'Copy notes';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsNotifications => 'Notifications';
+
+  @override
+  String get settingsVoice => 'Voice';
+
+  @override
+  String get settingsAccountSecurity => 'Account security & sign-in';
+
+  @override
+  String get settingsStorage => 'Storage';
+
+  @override
+  String get settingsDataManagement => 'Data management';
+
+  @override
+  String get settingsAbout => 'About & privacy';
+
+  @override
+  String get nodeDetail => 'Node details';
+
+  @override
+  String get aiDrawerHome => 'Home';
 }

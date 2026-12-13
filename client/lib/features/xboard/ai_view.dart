@@ -11,7 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'ai_chat_view.dart';
 import 'models.dart';
 import 'balance_view.dart';
-import 'plans_view.dart';
 import 'state.dart';
 
 export 'ai_models_view.dart'
@@ -64,19 +63,11 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(xboardProvider);
-    final l10n = context.appLocalizations;
-    return Scaffold(
-      title: l10n.navSelectModel,
-      iconActions: [
-        if (state.authed)
-          IconButtonData(
-            glyph: AppGlyphs.refresh,
-            tooltip: l10n.xboardRefresh,
-            isLoading: state.busy,
-            onPressed: () => unawaited(_refresh()),
-          ),
-      ],
-      body: NullStatusSwitcher(
+    // No title bar text (ChatGPT-style); the chat header carries the
+    // drawer button, model name and voice entry.
+    return SafeArea(
+      bottom: false,
+      child: NullStatusSwitcher(
         isLoading: !state.initialized,
         child: !state.authed ? _loginFirst(context) : _content(context, state),
       ),
@@ -92,7 +83,6 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
       ),
       children: [
         generateSection(
-          title: l10n.navSelectModel,
           items: [
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.sparkle),
@@ -105,7 +95,7 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
               onPressed: () {
                 ref
                     .read(currentPageLabelProvider.notifier)
-                    .toPage(PageLabel.userCenter);
+                    .toPage(PageLabel.mine);
               },
             ),
           ],
@@ -155,7 +145,20 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
               ),
             ],
           ),
-        _quotaStrip(context, state, overview),
+        if (state.accountStatus == 'insufficient_balance')
+          generateSection(
+            items: [
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.warning),
+                title: Text(l10n.accountStatusInsufficient),
+                subtitle: Text(
+                  '${l10n.xboardBalance} '
+                  '${formatCents(state.balanceCents ?? 0)}',
+                ),
+                widget: const XboardBalanceView(),
+              ),
+            ],
+          ),
         Expanded(
           child: AiChatTab(overview: overview, onRefresh: _refresh),
         ),
@@ -197,70 +200,6 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
               widget: const XboardBalanceView(),
             ),
           ],
-        ),
-      ],
-    );
-  }
-
-  /// Compact quota header above the tabs; the full breakdown lives on
-  /// the usage charts page in system settings.
-  Widget _quotaStrip(
-    BuildContext context,
-    XboardState state,
-    XboardAiOverview overview,
-  ) {
-    final l10n = context.appLocalizations;
-    final entitlement = overview.entitlement;
-    if (entitlement == null) {
-      return generateSection(
-        title: l10n.aiQuota,
-        items: [
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.sparkle),
-            title: Text(l10n.aiNoEntitlement),
-            subtitle: Text(l10n.aiNoEntitlementDesc),
-          ),
-          ListItem.open(
-            leading: const GlyphIcon(AppGlyphs.sparkle),
-            title: Text(l10n.aiViewPlans),
-            widget: const XboardPlansView(aiOnly: true),
-          ),
-        ],
-      );
-    }
-    final level = entitlement.quotaWarningLevel();
-    return generateSection(
-      items: [
-        DecorationListItem(
-          leading: const GlyphIcon(AppGlyphs.sparkle),
-          title: Text(
-            '${entitlement.planName.isEmpty ? l10n.aiQuota : entitlement.planName}'
-            ' · ${l10n.aiRemaining} '
-            '${formatCnyCents(entitlement.remainingCents)}'
-            ' / ${formatCnyCents(entitlement.totalCents)}',
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 4),
-              LinearProgressIndicator(
-                minHeight: 4,
-                value: entitlement.usedFraction,
-                backgroundColor: context.colorScheme.primary.opacity15,
-              ),
-              if (level > 0)
-                Text(
-                  switch (level) {
-                    100 => l10n.aiQuotaExhausted,
-                    95 => l10n.aiQuotaWarning95,
-                    _ => l10n.aiQuotaWarning80,
-                  },
-                  style: AppTextStyle.footnote
-                      .of(context)
-                      .copyWith(color: context.colorScheme.warning),
-                ),
-            ],
-          ),
         ),
       ],
     );

@@ -98,15 +98,17 @@ void main() {
     expect(scenePick.calls, isEmpty);
   });
 
-  testWidgets('no plan guides to the shop', (tester) async {
+  testWidgets('logged in without nodes guides to sync, not a shop', (
+    tester,
+  ) async {
     await mockPreferences({'overseasScenario': 'general'});
     await pumpCard(
       tester,
       state: const XboardState(initialized: true, authed: true),
     );
 
-    expect(find.text('已登录，但未找到有效套餐。'), findsOneWidget);
-    expect(find.text('去购买套餐'), findsOneWidget);
+    expect(find.text('去购买套餐'), findsNothing);
+    expect(find.text('立即同步'), findsWidgets);
   });
 
   testWidgets('scene and AI app taps run the shared pick', (tester) async {

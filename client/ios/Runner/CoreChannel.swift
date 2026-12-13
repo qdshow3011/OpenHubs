@@ -328,9 +328,14 @@ final class CoreChannel: NSObject {
         case .disconnected, .invalid:
             endPolling()
             if wasRunning && !expectedStop {
+                let detail = tunnelError()
                 serviceChannel.invokeMethod(
                     "stopped",
-                    arguments: ["message": "iOS VPN tunnel stopped"]
+                    arguments: [
+                        "message": detail.map {
+                            "iOS VPN tunnel stopped: \($0)"
+                        } ?? "iOS VPN tunnel stopped"
+                    ]
                 )
             }
             wasRunning = false

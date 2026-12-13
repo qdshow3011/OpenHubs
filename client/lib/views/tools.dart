@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/quick_connect/feature_hub.dart';
-import 'package:shtong/features/xboard/xboard.dart';
+import 'package:shtong/features/xboard/devices_view.dart';
+import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/l10n/l10n.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
@@ -19,6 +20,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'config/advanced.dart';
 import 'developer.dart';
+import 'logs.dart';
+import 'resources.dart';
 import 'disclaimer.dart';
 import 'theme.dart';
 
@@ -64,38 +67,26 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     );
   }
 
-  Widget _getOtherList(bool enableDeveloperMode) {
-    return generateSection(
-      title: context.appLocalizations.other,
-      items: [
-        const _DisclaimerItem(),
-        if (enableDeveloperMode) const _DeveloperItem(),
-        const _InfoItem(),
-      ],
-    );
-  }
-
-  Widget _getSettingList() {
-    return generateSection(
-      title: context.appLocalizations.settings,
-      items: [
-        const _FeatureHubItem(),
-        const _GeneralItem(),
-        const _LocaleItem(),
-        const _ThemeItem(),
-        if (system.isDesktop) const _HotkeyItem(),
-        if (system.isAndroid) const _AccessItem(),
-        const _BackupItem(),
-        const _AdvancedConfigItem(),
-      ],
+  Widget _groupPage(String title, List<Widget> items) {
+    return BaseScaffold(
+      title: title,
+      body: ListView(
+        padding: context.listInsets.page().copyWith(
+          top: context.sectionsTopPadding,
+          bottom: 20 + context.bottomInset,
+        ),
+        children: [generateSection(items: items)],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.appLocalizations;
     final developerMode = ref.watch(
       appSettingProvider.select((state) => state.developerMode),
     );
+    final authed = ref.watch(xboardProvider.select((state) => state.authed));
     final items = [
       Consumer(
         builder: (_, ref, _) {
@@ -108,12 +99,105 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           );
         },
       ),
-      _getSettingList(),
-      const _AiSettingsSection(),
-      _getOtherList(developerMode),
+      generateSection(
+        items: [
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.settings),
+            title: Text(l10n.general),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            widget: _groupPage(l10n.general, [
+              const _GeneralItem(),
+              const _LocaleItem(),
+              const _FeatureHubItem(),
+              const _AdvancedConfigItem(),
+              if (system.isDesktop) const _HotkeyItem(),
+              if (system.isAndroid) const _AccessItem(),
+              if (developerMode) const _DeveloperItem(),
+            ]),
+          ),
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.palette),
+            title: Text(l10n.settingsAppearance),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            widget: const ThemeView(),
+          ),
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.info),
+            title: Text(l10n.settingsNotifications),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            widget: const _NotificationsPage(),
+          ),
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.keyboard),
+            title: Text(l10n.settingsVoice),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            widget: const _VoicePage(),
+          ),
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.lock),
+            title: Text(l10n.settingsAccountSecurity),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            widget: _groupPage(l10n.settingsAccountSecurity, [
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.devices),
+                title: Text(l10n.devices),
+                widget: const XboardDevicesView(),
+              ),
+            ]),
+          ),
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.resources),
+            title: Text(l10n.settingsStorage),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            widget: _groupPage(l10n.settingsStorage, [
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.resources),
+                title: Text(l10n.resources),
+                widget: const ResourcesView(),
+              ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.logs),
+                title: Text(l10n.logs),
+                widget: const LogsView(),
+              ),
+            ]),
+          ),
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.dataUsage),
+            title: Text(l10n.settingsDataManagement),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            widget: _groupPage(l10n.settingsDataManagement, [
+              const _BackupItem(),
+            ]),
+          ),
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.info),
+            title: Text(l10n.settingsAbout),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            widget: _groupPage(l10n.settingsAbout, [
+              const _InfoItem(),
+              const _DisclaimerItem(),
+            ]),
+          ),
+        ],
+      ),
+      if (authed)
+        generateSection(
+          items: [
+            DecorationListItem(
+              leading: const GlyphIcon(AppGlyphs.close),
+              title: Text(
+                l10n.xboardLogout,
+                style: TextStyle(color: context.colorScheme.error),
+              ),
+              onPressed: () =>
+                  unawaited(ref.read(xboardProvider.notifier).logout()),
+            ),
+          ],
+        ),
     ];
     return Scaffold(
-      title: context.appLocalizations.navSystemSettings,
+      title: l10n.settings,
       body: Builder(
         builder: (context) => PrismListView(
           key: toolsStoreKey,
@@ -125,6 +209,77 @@ class _ToolViewState extends ConsumerState<ToolsView> {
             bottom: 20 + context.bottomInset,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _NotificationsPage extends ConsumerWidget {
+  const _NotificationsPage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.appLocalizations;
+    final setting = ref.watch(appSettingProvider);
+    return BaseScaffold(
+      title: l10n.settingsNotifications,
+      body: ListView(
+        padding: context.listInsets.page().copyWith(
+          top: context.sectionsTopPadding,
+          bottom: 20 + context.bottomInset,
+        ),
+        children: [
+          generateSection(
+            items: [
+              ListItem.toggle(
+                title: Text(l10n.announcements),
+                value: setting.autoCheckUpdate,
+                onChanged: (value) => ref
+                    .read(appSettingProvider.notifier)
+                    .update((state) => state.copyWith(autoCheckUpdate: value)),
+              ),
+              ListItem.toggle(
+                title: Text(l10n.settingsNotifications),
+                value: setting.showNotificationStopAction,
+                onChanged: (value) => ref
+                    .read(appSettingProvider.notifier)
+                    .update(
+                      (state) =>
+                          state.copyWith(showNotificationStopAction: value),
+                    ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VoicePage extends StatelessWidget {
+  const _VoicePage();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.appLocalizations;
+    return BaseScaffold(
+      title: l10n.settingsVoice,
+      body: ListView(
+        padding: context.listInsets.page().copyWith(
+          top: context.sectionsTopPadding,
+          bottom: 20 + context.bottomInset,
+        ),
+        children: [
+          generateSection(
+            items: [
+              DecorationListItem(
+                leading: const GlyphIcon(AppGlyphs.keyboard),
+                title: Text(l10n.aiChatVoice),
+                subtitle: Text(l10n.aiToolVoiceDesc),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -159,19 +314,6 @@ class _LocaleItem extends ConsumerWidget {
           : basicLocaleListResolution([
               currentLocale,
             ], AppLocalizations.supportedLocales),
-    );
-  }
-}
-
-class _ThemeItem extends StatelessWidget {
-  const _ThemeItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.paintbrush),
-      title: Text(context.appLocalizations.theme),
-      widget: const ThemeView(),
     );
   }
 }
@@ -289,36 +431,6 @@ class _DeveloperItem extends StatelessWidget {
       leading: const GlyphIcon(AppGlyphs.cpu),
       title: Text(context.appLocalizations.developerMode),
       widget: const DeveloperView(),
-    );
-  }
-}
-
-class _AiSettingsSection extends ConsumerWidget {
-  const _AiSettingsSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.appLocalizations;
-    final overview = ref.watch(
-      xboardProvider.select((state) => state.aiOverview),
-    );
-    final entitlement = overview?.entitlement;
-    return generateSection(
-      title: l10n.aiSettingsSection,
-      items: [
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.sparkle),
-          title: Text(l10n.aiSettingUsage),
-          subtitle: Text(
-            entitlement == null
-                ? '-'
-                : '${l10n.aiRemaining} '
-                      '${formatCnyCents(entitlement.remainingCents)}'
-                      ' / ${formatCnyCents(entitlement.totalCents)}',
-          ),
-          widget: const AiUsageView(),
-        ),
-      ],
     );
   }
 }

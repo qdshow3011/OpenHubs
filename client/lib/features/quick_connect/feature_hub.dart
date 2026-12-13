@@ -4,8 +4,8 @@ import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/xboard/devices_view.dart';
 import 'package:shtong/features/xboard/invite_view.dart';
-import 'package:shtong/features/xboard/orders_view.dart';
-import 'package:shtong/features/xboard/plans_view.dart';
+import 'package:shtong/features/xboard/balance_view.dart';
+import 'package:shtong/features/xboard/billing_view.dart';
 import 'package:shtong/features/xboard/tickets_view.dart';
 import 'package:shtong/features/xboard/nodes_view.dart';
 import 'package:shtong/features/xboard/state.dart';
@@ -118,8 +118,8 @@ class FeatureHubView extends ConsumerWidget {
             items: [
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.sparkle),
-                title: Text(l10n.xboardPlans),
-                widget: const XboardPlansView(),
+                title: Text(l10n.mineBalanceRecharge),
+                widget: const XboardBalanceView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.devices),
@@ -133,8 +133,8 @@ class FeatureHubView extends ConsumerWidget {
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.exchanges),
-                title: Text(l10n.xboardOrders),
-                widget: const XboardOrdersView(),
+                title: Text(l10n.mineBilling),
+                widget: const XboardBillingView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),

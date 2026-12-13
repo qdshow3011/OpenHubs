@@ -1,3 +1,11 @@
+/// An error carrying a machine-readable panel [reason] (login and
+/// billing failures), so the UI can name the exact cause instead of a
+/// generic HTTP status line.
+abstract interface class ReasonedException implements Exception {
+  String? get reason;
+  String get message;
+}
+
 final class MessageException implements Exception {
   final String message;
 

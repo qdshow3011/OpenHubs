@@ -9,7 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'models.dart';
-import 'plans_view.dart';
+import 'balance_view.dart';
 import 'state.dart';
 
 /// AI usage charts page (system settings entry). Charts are drawn with
@@ -394,8 +394,8 @@ class _AiUsageViewState extends ConsumerState<AiUsageView> {
           ),
           ListItem.open(
             leading: const GlyphIcon(AppGlyphs.sparkle),
-            title: Text(l10n.aiViewPlans),
-            widget: const XboardPlansView(aiOnly: true),
+            title: Text(l10n.mineBalanceRecharge),
+            widget: const XboardBalanceView(),
           ),
         ],
       );
@@ -500,8 +500,8 @@ class _AiUsageViewState extends ConsumerState<AiUsageView> {
         ),
         ListItem.open(
           leading: const GlyphIcon(AppGlyphs.sparkle),
-          title: Text(l10n.aiBuyOverage),
-          widget: const XboardPlansView(aiOnly: true),
+          title: Text(l10n.mineBalanceRecharge),
+          widget: const XboardBalanceView(),
         ),
       ],
     );

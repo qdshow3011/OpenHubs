@@ -4498,7 +4498,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Node connection details come from the subscription; this list shows status only.';
 
   @override
-  String get xboardNodesEmpty => 'No nodes — check that the plan is active.';
+  String get xboardNodesEmpty => 'No nodes yet — sync and try again.';
 
   @override
   String get xboardTickets => 'Tickets';
@@ -4878,7 +4878,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get nodesEmptyNoNodes =>
-      'Your plan is active, but the panel has no nodes right now. Refresh later or contact support.';
+      'No nodes available from the server right now. Refresh later or contact support.';
 
   @override
   String get syncNow => 'Sync now';
@@ -4908,7 +4908,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subscriptionDeviceLimit =>
-      'Online devices exceed your plan limit. Sign out elsewhere or upgrade.';
+      'Too many devices online. Sign out another device.';
 
   @override
   String get announcements => 'Announcements';
@@ -5089,7 +5089,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiChat => 'Chat';
 
   @override
-  String get aiChatHint => 'Type a message';
+  String get aiChatHint => 'Спросите что угодно';
 
   @override
   String get aiChatSend => 'Send';
@@ -5655,7 +5655,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Zero setup: tap Go to chat and it is configured for you.';
 
   @override
-  String get aiGoChat => 'Go to chat';
+  String get aiGoChat => 'В чат';
 
   @override
   String get aiUseThirdParty => 'Use in third-party apps';
@@ -6278,4 +6278,146 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiSaved => 'Сохранено';
+
+  @override
+  String get authInvalidCredentials => 'Неверная почта или пароль';
+
+  @override
+  String get authRateLimited => 'Слишком много попыток, попробуйте позже';
+
+  @override
+  String get authAccountBanned => 'Аккаунт отключён';
+
+  @override
+  String get authValidationFailed => 'Проверьте формат почты и пароля';
+
+  @override
+  String get authEmailExists => 'Эта почта уже зарегистрирована, войдите';
+
+  @override
+  String get authServerError => 'Ошибка сервера, попробуйте позже';
+
+  @override
+  String get authInsufficientBalance =>
+      'Недостаточно средств, пополните (минимум 100 ¥)';
+
+  @override
+  String get planDiscontinued =>
+      'Тарифы отменены; оплата по балансу за использование';
+
+  @override
+  String get homeScenePick => 'Выбор по сценарию';
+
+  @override
+  String get homeAllNodes => 'Все узлы';
+
+  @override
+  String get accountStatusActive => 'Баланс активен, оплата по факту';
+
+  @override
+  String get accountStatusTrial =>
+      'Пробный период; пополните для всех узлов и ИИ';
+
+  @override
+  String get accountStatusInsufficient =>
+      'Недостаточно средств, пополните (минимум 100 ¥)';
+
+  @override
+  String get accountStatusBanned => 'Аккаунт отключён';
+
+  @override
+  String get mineAccount => 'Аккаунт';
+
+  @override
+  String get mineBalanceRecharge => 'Баланс и пополнение';
+
+  @override
+  String get mineBilling => 'Счета';
+
+  @override
+  String get mineBillingDesc => 'Пополнения, списания и награды';
+
+  @override
+  String get mineInvite => 'Пригласить друзей';
+
+  @override
+  String get mineHelp => 'Помощь';
+
+  @override
+  String get configVpnStats => 'Статистика VPN';
+
+  @override
+  String get configTokenStats => 'Статистика токенов';
+
+  @override
+  String get configTestRule => 'Проверка правила';
+
+  @override
+  String get aiDrawerImages => 'Изображения';
+
+  @override
+  String get aiDrawerChats => 'Чаты';
+
+  @override
+  String get aiDrawerNew => 'Новый';
+
+  @override
+  String get aiDrawerSearch => 'Поиск чатов';
+
+  @override
+  String get aiRenameSession => 'Переименовать';
+
+  @override
+  String get aiEmptyGreeting => 'Что обсудим сегодня?';
+
+  @override
+  String get aiPlusMenu => 'Добавить';
+
+  @override
+  String get aiClosedFeatured => 'Закрытые модели';
+
+  @override
+  String get aiOpenFeatured => 'Открытые модели';
+
+  @override
+  String get aiKeyManagement => 'Управление ключами';
+
+  @override
+  String get aiNewAppKey => 'Новый ключ приложения';
+
+  @override
+  String get aiKeyList => 'Список ключей';
+
+  @override
+  String get aiAppKey => 'Ключ приложения';
+
+  @override
+  String get aiCopyRemark => 'Копировать заметку';
+
+  @override
+  String get settingsAppearance => 'Внешний вид';
+
+  @override
+  String get settingsNotifications => 'Уведомления';
+
+  @override
+  String get settingsVoice => 'Голос';
+
+  @override
+  String get settingsAccountSecurity => 'Безопасность аккаунта';
+
+  @override
+  String get settingsStorage => 'Хранилище';
+
+  @override
+  String get settingsDataManagement => 'Управление данными';
+
+  @override
+  String get settingsAbout => 'О приложении и конфиденциальности';
+
+  @override
+  String get nodeDetail => 'Сведения об узле';
+
+  @override
+  String get aiDrawerHome => 'Главная';
 }

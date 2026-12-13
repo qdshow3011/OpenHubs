@@ -3,11 +3,9 @@ import 'dart:async';
 import 'package:shtong/common/common.dart';
 import 'package:shtong/features/quick_connect/help_view.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
+import 'package:shtong/features/xboard/billing_view.dart';
 import 'package:shtong/features/xboard/invite_view.dart';
 import 'package:shtong/features/xboard/models.dart';
-import 'package:shtong/features/xboard/orders_view.dart';
-import 'package:shtong/views/about.dart';
-import 'package:shtong/features/xboard/plans_view.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/view.dart';
 import 'package:shtong/ui/icons/icons.dart';
@@ -16,10 +14,8 @@ import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'usage_pages.dart';
-
-/// v0.2.0 Me tab: account header, user center, overall usage and system
-/// settings (both keep their existing internals, only the entry moved).
+/// v0.2.2 Me tab: eight flat entries, balance first. No user-center
+/// submenu, no separate system-settings entry, no shop/plans.
 class MineView extends ConsumerStatefulWidget {
   const MineView({super.key});
 
@@ -36,11 +32,22 @@ class _MineViewState extends ConsumerState<MineView> {
     );
   }
 
+  String _statusText(BuildContext context, XboardState state) {
+    final l10n = context.appLocalizations;
+    if (!state.authed) return l10n.registerOrLogin;
+    return switch (state.accountStatus) {
+      'trial' => l10n.accountStatusTrial,
+      'banned' => l10n.accountStatusBanned,
+      'insufficient_balance' => l10n.accountStatusInsufficient,
+      _ => l10n.accountStatusActive,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
     final state = ref.watch(xboardProvider);
-    final subscribe = state.subscribe;
+    final announcements = state.announcements.length;
     return Scaffold(
       title: l10n.navMine,
       body: ListView(
@@ -56,86 +63,61 @@ class _MineViewState extends ConsumerState<MineView> {
                 title: Text(
                   state.authed && state.email.isNotEmpty
                       ? state.email
-                      : l10n.registerOrLogin,
+                      : l10n.mineAccount,
                 ),
-                subtitle: Text(
-                  [
-                    subscribe?.plan?.name ?? l10n.xboardNoPlan,
-                    if (subscribe?.expireDate != null)
-                      '${l10n.expireTime} ${subscribe!.expireDate!.show}',
-                    if (subscribe != null)
-                      '${l10n.configVpnTraffic} '
-                          '${formatBytes(subscribe.upload + subscribe.download)}'
-                          ' / ${formatBytes(subscribe.transferEnable)}',
-                    if (state.aiLocked) '免费试用中 · 充值后开通 AI',
-                    if (state.balanceCents != null)
-                      '余额 ${formatCents(state.balanceCents!)}',
-                  ].join(' · '),
-                ),
-              ),
-            ],
-          ),
-          generateSection(
-            items: [
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.account),
-                title: Text(l10n.navUserCenter),
-                widget: const XboardView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.dataUsage),
-                title: Text(l10n.mineOverallUsage),
-                subtitle: Text(l10n.overallUsageDesc),
-                widget: const OverallUsageView(),
+                subtitle: Text(_statusText(context, state)),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onPressed: () =>
+                    unawaited(BaseNavigator.push(context, const XboardView())),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.addCircle),
-                title: Text('余额充值'),
+                title: Text(l10n.mineBalanceRecharge),
                 subtitle: Text(
                   state.balanceCents == null
-                      ? '充值到账后 VPN 与 AI 全部开通'
-                      : '当前余额 ${formatCents(state.balanceCents!)}',
+                      ? l10n.accountStatusInsufficient
+                      : '${l10n.xboardBalance} '
+                            '${formatCents(state.balanceCents!)}',
                 ),
                 widget: const XboardBalanceView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.exchanges),
-                title: const Text('账单'),
-                subtitle: const Text('订单、充值与消费记录'),
-                widget: const XboardOrdersView(),
+                title: Text(l10n.mineBilling),
+                subtitle: Text(l10n.mineBillingDesc),
+                widget: const XboardBillingView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.link),
-                title: Text(l10n.xboardInvite),
-                subtitle: const Text('邀请好友，首充达标得奖励'),
+                title: Text(l10n.mineInvite),
                 widget: const XboardInviteView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
                 title: Text(l10n.announcements),
-                widget: const HelpView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.addCircle),
-                title: Text(l10n.aiChatGoShop),
-                widget: const XboardPlansView(),
+                trailing: announcements > 0 ? Text('$announcements') : null,
+                widget: const AnnouncementsView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
-                title: const Text('帮助'),
-                subtitle: const Text('使用手册、公告与诊断'),
+                title: Text(l10n.mineHelp),
                 widget: const HelpView(),
               ),
               ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.info),
-                title: Text(l10n.about),
-                widget: const AboutView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.tools),
-                title: Text(l10n.navSystemSettings),
+                leading: const GlyphIcon(AppGlyphs.settings),
+                title: Text(l10n.settings),
                 widget: const ToolsView(),
               ),
+              if (state.authed)
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.close),
+                  title: Text(
+                    l10n.xboardLogout,
+                    style: TextStyle(color: context.colorScheme.error),
+                  ),
+                  onPressed: () =>
+                      unawaited(ref.read(xboardProvider.notifier).logout()),
+                ),
             ],
           ),
         ],

@@ -7,9 +7,9 @@ import 'package:shtong/features/quick_connect/feature_hub.dart';
 import 'package:shtong/features/quick_connect/help_view.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/xboard/nodes_view.dart';
+import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/view.dart';
-import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
@@ -33,6 +33,8 @@ AccountSummary _summaryOf(WidgetRef ref) {
     authed: xboard.authed,
     busy: xboard.busy,
     subscribe: xboard.subscribe,
+    bootstrap: xboard.bootstrap,
+    balanceCents: xboard.balanceCents,
   );
 }
 
@@ -41,12 +43,8 @@ String _accountText(BuildContext context, AccountSummary summary) {
   return switch (summary.kind) {
     AccountSummaryKind.loading => l10n.diagnosticUnknown,
     AccountSummaryKind.signedOut => l10n.accountSummarySignedOut,
-    AccountSummaryKind.signedInNoPlan => l10n.accountSummaryNoPlan,
-    AccountSummaryKind.signedIn => l10n.accountSummaryPlan(
-      summary.planName,
-      summary.remainingBytes.traffic.show,
-      summary.expireDate?.show ?? l10n.infiniteTime,
-    ),
+    AccountSummaryKind.signedIn =>
+      '${l10n.xboardBalance} ${formatCents(summary.balanceCents ?? 0)}',
   };
 }
 
@@ -93,78 +91,33 @@ class _ModeSegmented extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Routing is fixed to smart rule splitting (v0.2.2 scheme 1): no
+    // scene/config/proxy/direct switch anywhere in the client.
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
-    final l10n = context.appLocalizations;
-    final tone = DashboardColors.of(context).tone;
-    final style = AppTextStyle.footnote.of(context, emphasized: true);
-    final segments =
-        <
-          ({
-            String label,
-            String desc,
-            Glyph glyph,
-            bool selected,
-            VoidCallback onTap,
-          })
-        >[
-          (
-            label: Mode.rule.label,
-            desc: Mode.rule.description,
-            glyph: AppGlyphs.rules,
-            selected: mode == Mode.rule,
-            onTap: () => _changeMode(ref, Mode.rule),
-          ),
-          (
-            label: Mode.global.label,
-            desc: Mode.global.description,
-            glyph: AppGlyphs.proxies,
-            selected: mode == Mode.global,
-            onTap: () => _changeMode(ref, Mode.global),
-          ),
-          (
-            label: l10n.manualSelection,
-            desc: l10n.manualSelectionDesc,
-            glyph: AppGlyphs.target,
-            selected: false,
-            onTap: () => pushNestedPage<void>(context, const XboardNodesView()),
-          ),
-        ];
+    if (mode != Mode.rule) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (ref.read(patchClashConfigProvider).mode != Mode.rule) {
+          _changeMode(ref, Mode.rule);
+        }
+      });
+    }
     return SizedBox(
       height: height,
-      child: ConnectedButtonGroup(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 8,
         children: [
-          for (final (index, item) in segments.indexed)
-            Expanded(
-              child: ConnectedButton(
-                selected: item.selected,
-                first: index == 0,
-                last: index == segments.length - 1,
-                outer: outer,
-                inner: 12,
-                background: tone,
-                semanticLabel: '${item.label}. ${item.desc}',
-                onTap: item.onTap,
-                builder: (foreground) => SizedBox(
-                  height: height,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 2,
-                    children: [
-                      GlyphIcon(item.glyph, size: 18, color: foreground),
-                      Text(
-                        item.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: style.copyWith(color: foreground),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+          const GlyphIcon(AppGlyphs.rules, size: 20),
+          Flexible(
+            child: Text(
+              Mode.rule.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.footnote.of(context, emphasized: true),
             ),
+          ),
         ],
       ),
     );
@@ -261,10 +214,9 @@ class _OutboundModeCardState extends ConsumerState<OutboundModeCard> {
       syncFailed: xboard.syncError != null,
     );
     final healthText = switch (health) {
-      SubscriptionHealth.expired => l10n.subscriptionExpired,
-      SubscriptionHealth.trafficExhausted => l10n.subscriptionTrafficExhausted,
       SubscriptionHealth.deviceLimitReached => l10n.subscriptionDeviceLimit,
-      SubscriptionHealth.banned => l10n.subscriptionBanned,
+      SubscriptionHealth.banned => l10n.authAccountBanned,
+      SubscriptionHealth.insufficientBalance => l10n.accountStatusInsufficient,
       SubscriptionHealth.syncFailed => l10n.syncFailedRetry,
       _ => null,
     };

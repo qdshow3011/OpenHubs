@@ -6,7 +6,6 @@ import 'package:shtong/features/quick_connect/scenario.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/quick_connect/scene_verify.dart';
 import 'package:shtong/features/quick_connect/state.dart';
-import 'package:shtong/features/xboard/plans_view.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/nodes_view.dart';
 import 'package:shtong/features/xboard/view.dart';
@@ -134,12 +133,8 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
       delays: {for (final byName in delayMap.values) ...byName},
       marks: ref.watch(proxyMarksProvider),
     );
-    final hasPlan =
-        xboard.subscribe?.plan != null ||
-        (xboard.bootstrap?.planName.isNotEmpty ?? false);
     final reason = nodeEmptyReason(
       authed: xboard.authed,
-      hasPlan: hasPlan,
       hasSubscriptionProfile: ref.watch(
         profilesProvider.select((profiles) => profiles.isNotEmpty),
       ),
@@ -346,11 +341,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
         l10n.scenePickLoginHint,
         colorScheme.onSurfaceVariant,
       ),
-      NodeEmptyReason.noPlan => (
-        AppGlyphs.warning,
-        l10n.accountSummaryNoPlan,
-        colorScheme.onSurfaceVariant,
-      ),
       NodeEmptyReason.notSynced || NodeEmptyReason.noNodes => (
         AppGlyphs.warning,
         l10n.xboardNodesEmpty,
@@ -436,10 +426,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
       NodeEmptyReason.signedOut => (
         l10n.registerOrLogin,
         () => pushNestedPage<void>(context, const XboardView()),
-      ),
-      NodeEmptyReason.noPlan => (
-        l10n.goBuyPlan,
-        () => pushNestedPage<void>(context, const XboardPlansView()),
       ),
       NodeEmptyReason.notSynced || NodeEmptyReason.noNodes => (
         l10n.syncNow,

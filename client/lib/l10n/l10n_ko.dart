@@ -4374,7 +4374,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'Node connection details come from the subscription; this list shows status only.';
 
   @override
-  String get xboardNodesEmpty => 'No nodes — check that the plan is active.';
+  String get xboardNodesEmpty => 'No nodes yet — sync and try again.';
 
   @override
   String get xboardTickets => 'Tickets';
@@ -4744,7 +4744,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get nodesEmptyNoNodes =>
-      'Your plan is active, but the panel has no nodes right now. Refresh later or contact support.';
+      'No nodes available from the server right now. Refresh later or contact support.';
 
   @override
   String get syncNow => 'Sync now';
@@ -4774,7 +4774,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get subscriptionDeviceLimit =>
-      'Online devices exceed your plan limit. Sign out elsewhere or upgrade.';
+      'Too many devices online. Sign out another device.';
 
   @override
   String get announcements => 'Announcements';
@@ -4955,7 +4955,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiChat => 'Chat';
 
   @override
-  String get aiChatHint => 'Type a message';
+  String get aiChatHint => '무엇이든 물어보세요';
 
   @override
   String get aiChatSend => 'Send';
@@ -5513,7 +5513,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'Zero setup: tap Go to chat and it is configured for you.';
 
   @override
-  String get aiGoChat => 'Go to chat';
+  String get aiGoChat => '대화로 이동';
 
   @override
   String get aiUseThirdParty => 'Use in third-party apps';
@@ -6122,4 +6122,142 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get aiSaved => '저장됨';
+
+  @override
+  String get authInvalidCredentials => '이메일 또는 비밀번호가 올바르지 않습니다';
+
+  @override
+  String get authRateLimited => '시도가 너무 많습니다. 나중에 다시 시도하세요';
+
+  @override
+  String get authAccountBanned => '계정이 비활성화되었습니다';
+
+  @override
+  String get authValidationFailed => '이메일과 비밀번호 형식을 확인하세요';
+
+  @override
+  String get authEmailExists => '이미 등록된 이메일입니다. 로그인하세요';
+
+  @override
+  String get authServerError => '서버 오류입니다. 나중에 다시 시도하세요';
+
+  @override
+  String get authInsufficientBalance => '잔액이 부족합니다. 충전하세요(최소 100위안)';
+
+  @override
+  String get planDiscontinued => '요금제는 폐지되었고 잔액 종량제로 전환되었습니다';
+
+  @override
+  String get homeScenePick => '장면 최적 선택';
+
+  @override
+  String get homeAllNodes => '모든 노드';
+
+  @override
+  String get accountStatusActive => '잔액 사용 중, 종량제';
+
+  @override
+  String get accountStatusTrial => '무료 체험 중, 충전하면 모든 노드와 AI 사용 가능';
+
+  @override
+  String get accountStatusInsufficient => '잔액 부족, 충전하세요(최소 100위안)';
+
+  @override
+  String get accountStatusBanned => '계정 비활성화';
+
+  @override
+  String get mineAccount => '계정';
+
+  @override
+  String get mineBalanceRecharge => '잔액 충전';
+
+  @override
+  String get mineBilling => '청구 내역';
+
+  @override
+  String get mineBillingDesc => '충전, 차감, 초대 보상 기록';
+
+  @override
+  String get mineInvite => '친구 초대';
+
+  @override
+  String get mineHelp => '도움말';
+
+  @override
+  String get configVpnStats => 'VPN 통계';
+
+  @override
+  String get configTokenStats => '토큰 통계';
+
+  @override
+  String get configTestRule => '규칙 테스트';
+
+  @override
+  String get aiDrawerImages => '이미지';
+
+  @override
+  String get aiDrawerChats => '채팅';
+
+  @override
+  String get aiDrawerNew => '새로 만들기';
+
+  @override
+  String get aiDrawerSearch => '대화 검색';
+
+  @override
+  String get aiRenameSession => '이름 변경';
+
+  @override
+  String get aiEmptyGreeting => '오늘은 무엇이 궁금하세요?';
+
+  @override
+  String get aiPlusMenu => '추가';
+
+  @override
+  String get aiClosedFeatured => '폐쇄형精选';
+
+  @override
+  String get aiOpenFeatured => '오픈소스精选';
+
+  @override
+  String get aiKeyManagement => '키 관리';
+
+  @override
+  String get aiNewAppKey => '새 앱 키';
+
+  @override
+  String get aiKeyList => '키 목록';
+
+  @override
+  String get aiAppKey => '앱 키';
+
+  @override
+  String get aiCopyRemark => '비고 복사';
+
+  @override
+  String get settingsAppearance => '외관';
+
+  @override
+  String get settingsNotifications => '알림';
+
+  @override
+  String get settingsVoice => '음성';
+
+  @override
+  String get settingsAccountSecurity => '계정 보안 및 로그인';
+
+  @override
+  String get settingsStorage => '저장 공간';
+
+  @override
+  String get settingsDataManagement => '데이터 관리';
+
+  @override
+  String get settingsAbout => '정보 및 개인정보';
+
+  @override
+  String get nodeDetail => '노드 상세';
+
+  @override
+  String get aiDrawerHome => '홈';
 }

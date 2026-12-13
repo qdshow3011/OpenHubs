@@ -227,3 +227,16 @@ XboardAiModel? aiTrialDefaultModel(XboardAiOverview overview) {
   }
   return aiBalancedModel(overview.chatModels);
 }
+
+/// True while the AI history drawer is open; the home shell hides the
+/// bottom four tabs then, and restores them on close.
+class AiDrawerOpenNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = value;
+}
+
+final aiDrawerOpenProvider = NotifierProvider<AiDrawerOpenNotifier, bool>(
+  AiDrawerOpenNotifier.new,
+);

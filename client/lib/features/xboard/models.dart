@@ -330,12 +330,15 @@ class XboardTrialInfo {
     );
     final total = xboardAsInt(
       source['trial_traffic_total'] ??
+          source['traffic_total_bytes'] ??
           source['traffic_total'] ??
           source['transfer_enable'] ??
           source['trial_transfer_enable'],
     );
     final used = xboardAsInt(
-      source['trial_traffic_used'] ?? source['traffic_used'],
+      source['trial_traffic_used'] ??
+          source['traffic_used_bytes'] ??
+          source['traffic_used'],
     );
     final expires = xboardAsEpochSeconds(
       source['trial_expires_at'] ??
@@ -1111,12 +1114,15 @@ class XboardBootstrap {
     this.trial,
     this.balanceCents,
     this.pricing,
+    this.accountStatus = '',
+    this.rechargeMinCents,
   });
 
   factory XboardBootstrap.fromJson(Map<String, Object?> json) {
     final user = xboardAsMap(json['user']) ?? const <String, Object?>{};
     final subscription =
         xboardAsMap(json['subscription']) ?? const <String, Object?>{};
+    final account = xboardAsMap(json['account']) ?? const <String, Object?>{};
     final service = xboardAsMap(json['service']) ?? const <String, Object?>{};
     List<Map<String, Object?>> mapsOf(Object? value) {
       if (value is! List) return const [];
@@ -1135,7 +1141,9 @@ class XboardBootstrap {
       deviceLimit: xboardAsNullableInt(
         user['device_limit'] ?? subscription['device_limit'],
       ),
-      subscriptionStatus: xboardAsString(subscription['status']),
+      subscriptionStatus: xboardAsString(
+        account['status'] ?? subscription['status'],
+      ),
       subscriptionExpiredAt: xboardAsEpochSeconds(subscription['expired_at']),
       trafficExhausted: xboardAsBool(subscription['traffic_exhausted']),
       nodes: [
@@ -1155,11 +1163,23 @@ class XboardBootstrap {
       ],
       service: service,
       trial:
+          XboardTrialInfo.fromJson(account) ??
           XboardTrialInfo.fromJson(json) ??
           XboardTrialInfo.fromJson(user) ??
           XboardTrialInfo.fromJson(subscription),
       balanceCents: xboardAsNullableInt(
-        user['balance'] ?? json['balance'] ?? subscription['balance'],
+        account['balance_cents'] ??
+            user['balance_cents'] ??
+            user['balance'] ??
+            json['balance'] ??
+            subscription['balance_cents'] ??
+            subscription['balance'],
+      ),
+      accountStatus: xboardAsString(
+        account['status'] ?? subscription['status'],
+      ),
+      rechargeMinCents: xboardAsNullableInt(
+        account['recharge_min_cents'] ?? subscription['recharge_min_cents'],
       ),
       pricing: XboardPricing.fromJson(json),
     );
@@ -1183,6 +1203,11 @@ class XboardBootstrap {
   final XboardTrialInfo? trial;
   final int? balanceCents;
   final XboardPricing? pricing;
+
+  /// active | trial | insufficient_balance | banned (v0.2.2 account
+  /// status; empty on an older panel).
+  final String accountStatus;
+  final int? rechargeMinCents;
 
   bool get hasUser => email.isNotEmpty || planName.isNotEmpty;
 }

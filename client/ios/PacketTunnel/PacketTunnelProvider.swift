@@ -217,6 +217,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             )
             return
         }
+        recordError(stageNote("starting core TUN"))
         let started = CoreBridge.startTun(
             fd: fd,
             stack: "gvisor",
@@ -228,7 +229,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 + "\"congestion-controller\":\"\"}"
         )
         if started {
-            clearRecordedError()
+            recordError(stageNote("core TUN started"))
             finish(nil)
         } else {
             failAndExit("core TUN did not start", finish: finish)
@@ -280,7 +281,19 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             )
         case "setCapture":
             let enabled = (object["enabled"] as? NSNumber)?.boolValue ?? false
+            recordError(stageNote("setCapture \(enabled)"))
             setTunnelNetworkSettings(settings(capture: enabled)) { error in
+                if let error = error {
+                    self.recordError(
+                        self.stageNote(
+                            "setCapture failed: \(error.localizedDescription)"
+                        )
+                    )
+                } else {
+                    self.recordError(
+                        self.stageNote("setCapture \(enabled) applied")
+                    )
+                }
                 var reply: [String: Any] = ["ok": error == nil]
                 if let error = error {
                     reply["error"] = error.localizedDescription

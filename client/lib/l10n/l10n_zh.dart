@@ -4248,7 +4248,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xboardNodeMetaOnly => '节点连接信息来自订阅，这里仅显示状态。';
 
   @override
-  String get xboardNodesEmpty => '暂无节点，请确认套餐有效。';
+  String get xboardNodesEmpty => '暂无节点，请同步后重试。';
 
   @override
   String get xboardTickets => '工单';
@@ -4609,7 +4609,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nodesEmptyNotSynced => '订阅还没同步成功。点右上角刷新重试，或到账号页重新同步。';
 
   @override
-  String get nodesEmptyNoNodes => '套餐有效，但后端暂时没有可用节点。请稍后刷新，或联系客服。';
+  String get nodesEmptyNoNodes => '后端暂时没有可用节点。请稍后刷新，或联系客服。';
 
   @override
   String get syncNow => '立即同步';
@@ -4635,7 +4635,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subscriptionTrafficExhausted => '流量已用完，续费或重置流量后可继续使用。';
 
   @override
-  String get subscriptionDeviceLimit => '在线设备超过套餐上限，请退出其他设备或升级套餐。';
+  String get subscriptionDeviceLimit => '在线设备超过上限，请退出其他设备。';
 
   @override
   String get announcements => '公告';
@@ -4808,7 +4808,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiChat => '内置对话';
 
   @override
-  String get aiChatHint => '输入消息';
+  String get aiChatHint => '有问题，随便问';
 
   @override
   String get aiChatSend => '发送';
@@ -5950,4 +5950,142 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiSaved => '已保存';
+
+  @override
+  String get authInvalidCredentials => '账号或密码不正确';
+
+  @override
+  String get authRateLimited => '尝试次数过多，请稍后再试';
+
+  @override
+  String get authAccountBanned => '账号已被停用，请联系客服';
+
+  @override
+  String get authValidationFailed => '请检查邮箱与密码格式';
+
+  @override
+  String get authEmailExists => '该邮箱已注册，请直接登录';
+
+  @override
+  String get authServerError => '服务器异常，请稍后再试';
+
+  @override
+  String get authInsufficientBalance => '余额不足，请充值（最低 100 元）';
+
+  @override
+  String get planDiscontinued => '套餐已取消，全部按余额按量扣费';
+
+  @override
+  String get homeScenePick => '场景优选';
+
+  @override
+  String get homeAllNodes => '全部节点';
+
+  @override
+  String get accountStatusActive => '余额充足，按量扣费中';
+
+  @override
+  String get accountStatusTrial => '免费试用中，充值后可用全部节点与 AI';
+
+  @override
+  String get accountStatusInsufficient => '余额不足，请充值（最低 100 元）';
+
+  @override
+  String get accountStatusBanned => '账号已被停用';
+
+  @override
+  String get mineAccount => '账号';
+
+  @override
+  String get mineBalanceRecharge => '余额充值';
+
+  @override
+  String get mineBilling => '账单';
+
+  @override
+  String get mineBillingDesc => '充值、扣费与邀请奖励记录';
+
+  @override
+  String get mineInvite => '邀请好友';
+
+  @override
+  String get mineHelp => '帮助';
+
+  @override
+  String get configVpnStats => 'VPN统计';
+
+  @override
+  String get configTokenStats => 'Token统计';
+
+  @override
+  String get configTestRule => '测试规则';
+
+  @override
+  String get aiDrawerImages => '图像';
+
+  @override
+  String get aiDrawerChats => '聊天';
+
+  @override
+  String get aiDrawerNew => '新建';
+
+  @override
+  String get aiDrawerSearch => '查询会话';
+
+  @override
+  String get aiRenameSession => '重命名';
+
+  @override
+  String get aiEmptyGreeting => '今天想聊点什么？';
+
+  @override
+  String get aiPlusMenu => '添加';
+
+  @override
+  String get aiClosedFeatured => '闭源精选';
+
+  @override
+  String get aiOpenFeatured => '开源精选';
+
+  @override
+  String get aiKeyManagement => '密钥管理';
+
+  @override
+  String get aiNewAppKey => '新建应用密钥';
+
+  @override
+  String get aiKeyList => '密钥清单';
+
+  @override
+  String get aiAppKey => '应用密钥';
+
+  @override
+  String get aiCopyRemark => '复制备注';
+
+  @override
+  String get settingsAppearance => '外观';
+
+  @override
+  String get settingsNotifications => '通知';
+
+  @override
+  String get settingsVoice => '语音';
+
+  @override
+  String get settingsAccountSecurity => '账户安全与登录';
+
+  @override
+  String get settingsStorage => '存储';
+
+  @override
+  String get settingsDataManagement => '数据管理';
+
+  @override
+  String get settingsAbout => '关于与隐私声明';
+
+  @override
+  String get nodeDetail => '节点详情';
+
+  @override
+  String get aiDrawerHome => '首页';
 }

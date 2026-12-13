@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:shtong/common/exception.dart';
 import 'package:shtong/common/webdav.dart';
 import 'package:shtong/core/method.dart';
 import 'package:shtong/l10n/l10n.dart';
@@ -29,6 +30,21 @@ final class _Failure {
 }
 
 String? networkErrorMessage(Object error, AppLocalizations appLocalizations) {
+  if (error is ReasonedException) {
+    final byReason = switch (error.reason) {
+      'invalid_credentials' => appLocalizations.authInvalidCredentials,
+      'rate_limited' => appLocalizations.authRateLimited,
+      'account_banned' => appLocalizations.authAccountBanned,
+      'validation_failed' => appLocalizations.authValidationFailed,
+      'email_exists' => appLocalizations.authEmailExists,
+      'server_error' => appLocalizations.authServerError,
+      'insufficient_balance' => appLocalizations.authInsufficientBalance,
+      'plan_discontinued' => appLocalizations.planDiscontinued,
+      _ => null,
+    };
+    if (byReason != null) return byReason;
+    if (error.message.isNotEmpty) return error.message;
+  }
   final failure = _failureOf(error);
   return failure == null ? null : _messageOf(failure, appLocalizations);
 }

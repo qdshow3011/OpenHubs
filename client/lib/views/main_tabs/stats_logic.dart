@@ -55,26 +55,16 @@ String statsCsv(List<String> header, List<List<Object?>> rows) {
   ].join('\n');
 }
 
-enum StartupGateKind { none, login, shopNoPlan, shopExpired, shopExhausted }
+enum StartupGateKind { none, login }
 
-/// Where a cold start lands. Local login state is read first; a network
-/// failure during the account sync ([syncFailed], or no subscription data
-/// at all while [hasLocalSession]) never bounces the user to login/shop.
+/// Where a cold start lands: signed out goes to register/login,
+/// signed in always lands on home (balance/trial shown there).
 StartupGateKind startupGateOf({
   required bool initialized,
   required bool authed,
-  required bool hasPlan,
-  required bool expired,
-  required bool trafficExhausted,
-  required bool syncFailed,
-  required bool hasSubscriptionData,
 }) {
   if (!initialized) return StartupGateKind.none;
-  if (!authed) return StartupGateKind.login;
-  // Logged in always lands on home (section 16): no plan, zero balance
-  // or an expired trial is shown on home with a recharge entry, never
-  // an intercepting shop window.
-  return StartupGateKind.none;
+  return authed ? StartupGateKind.none : StartupGateKind.login;
 }
 
 /// First added rule matching [domain], for the config page's rule test.

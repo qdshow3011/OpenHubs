@@ -78,10 +78,10 @@ void main() {
     await pump(tester, const FeatureHubView());
 
     for (final label in [
-      'Plans',
+      'Balance & recharge',
       'Devices',
       'Invite',
-      'Orders',
+      'Billing',
       'Announcements',
       'Tickets',
       'Nodes',
@@ -130,7 +130,7 @@ void main() {
       expect(find.text(label), findsOneWidget, reason: label);
     }
     expect(find.text('Settings'), findsNothing);
-    expect(find.text('Manual selection'), findsOneWidget);
+    expect(find.text('Settings'), findsNothing);
 
     await tester.tap(find.text('Announcements'));
     await tester.pumpAndSettle();

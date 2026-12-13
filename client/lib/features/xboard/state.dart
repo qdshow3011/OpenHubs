@@ -20,10 +20,8 @@ class XboardState {
     this.authed = false,
     this.subscribe,
     this.userInfo,
-    this.plans = const [],
     this.servers = const [],
     this.serversEtag,
-    this.orders = const [],
     this.paymentMethods = const [],
     this.tickets = const [],
     this.invite,
@@ -36,6 +34,7 @@ class XboardState {
     this.announcements = const [],
     this.devices = const [],
     this.aiOverview,
+    this.aiKeys = const [],
     this.balanceInfo,
     this.devicesUnavailable = false,
     this.syncError,
@@ -49,10 +48,8 @@ class XboardState {
   final bool authed;
   final XboardSubscribe? subscribe;
   final XboardUserInfo? userInfo;
-  final List<XboardPlan> plans;
   final List<XboardNode> servers;
   final String? serversEtag;
-  final List<XboardOrder> orders;
   final List<XboardPaymentMethod> paymentMethods;
   final List<XboardTicket> tickets;
   final XboardInviteInfo? invite;
@@ -65,6 +62,7 @@ class XboardState {
   final List<XboardAnnouncement> announcements;
   final List<XboardDevice> devices;
   final XboardAiOverview? aiOverview;
+  final List<XboardAiKey> aiKeys;
   final XboardBalanceInfo? balanceInfo;
   final bool devicesUnavailable;
   final String? syncError;
@@ -80,6 +78,20 @@ class XboardState {
   int? get balanceCents =>
       balanceInfo?.balance ?? userInfo?.balance ?? bootstrap?.balanceCents;
 
+  /// active | trial | insufficient_balance | banned; derived locally
+  /// when an older panel sends no account block.
+  String get accountStatus {
+    final fromPanel = bootstrap?.accountStatus ?? '';
+    if (fromPanel.isNotEmpty) return fromPanel;
+    if (userInfo?.banned ?? false) return 'banned';
+    if ((balanceCents ?? 0) > 0) return 'active';
+    if (aiLocked) return 'trial';
+    return authed ? 'insufficient_balance' : '';
+  }
+
+  int get rechargeMinCents =>
+      bootstrap?.rechargeMinCents ?? pricing?.minRechargeCents ?? 10000;
+
   XboardPricing? get pricing => aiOverview?.pricing ?? bootstrap?.pricing;
 
   XboardState copyWith({
@@ -88,10 +100,8 @@ class XboardState {
     bool? authed,
     XboardSubscribe? subscribe,
     XboardUserInfo? userInfo,
-    List<XboardPlan>? plans,
     List<XboardNode>? servers,
     String? serversEtag,
-    List<XboardOrder>? orders,
     List<XboardPaymentMethod>? paymentMethods,
     List<XboardTicket>? tickets,
     XboardInviteInfo? invite,
@@ -106,6 +116,7 @@ class XboardState {
     List<XboardAnnouncement>? announcements,
     List<XboardDevice>? devices,
     XboardAiOverview? aiOverview,
+    List<XboardAiKey>? aiKeys,
     bool clearAiOverview = false,
     XboardBalanceInfo? balanceInfo,
     bool? devicesUnavailable,
@@ -121,10 +132,8 @@ class XboardState {
       authed: authed ?? this.authed,
       subscribe: subscribe ?? this.subscribe,
       userInfo: userInfo ?? this.userInfo,
-      plans: plans ?? this.plans,
       servers: servers ?? this.servers,
       serversEtag: serversEtag ?? this.serversEtag,
-      orders: orders ?? this.orders,
       paymentMethods: paymentMethods ?? this.paymentMethods,
       tickets: tickets ?? this.tickets,
       invite: invite ?? this.invite,
@@ -141,6 +150,7 @@ class XboardState {
       announcements: announcements ?? this.announcements,
       devices: devices ?? this.devices,
       aiOverview: clearAiOverview ? null : (aiOverview ?? this.aiOverview),
+      aiKeys: aiKeys ?? this.aiKeys,
       balanceInfo: balanceInfo ?? this.balanceInfo,
       devicesUnavailable: devicesUnavailable ?? this.devicesUnavailable,
       syncError: clearSyncError ? null : (syncError ?? this.syncError),
@@ -298,22 +308,12 @@ class Xboard extends _$Xboard {
     state = state.copyWith(subscribe: subscribe);
   }
 
-  Future<void> refreshPlans({bool guest = false}) async {
-    final plans = await _guarded(() => _api().planFetch(guest: guest));
-    state = state.copyWith(plans: plans);
-  }
-
   Future<void> refreshServers() async {
     final result = await _guarded(
       () => _api().serverFetch(etag: state.serversEtag),
     );
     if (result.notModified) return;
     state = state.copyWith(servers: result.nodes, serversEtag: result.etag);
-  }
-
-  Future<void> refreshOrders() async {
-    final orders = await _guarded(() => _api().orderFetch());
-    state = state.copyWith(orders: orders);
   }
 
   Future<void> refreshPaymentMethods() async {
@@ -459,7 +459,7 @@ class Xboard extends _$Xboard {
           subscribeOk &&
           subscribe != null &&
           subscribe.subscribeUrl.isNotEmpty &&
-          health == SubscriptionHealth.ok) {
+          health.canSyncNodes) {
         await importSubscription();
       }
       // Stamped only once the import (when asked for) has landed, so a
@@ -574,6 +574,11 @@ class Xboard extends _$Xboard {
     } catch (_) {}
   }
 
+  Future<void> refreshAiKeys() async {
+    final keys = await _guarded(() => _api().aiKeys());
+    state = state.copyWith(aiKeys: keys);
+  }
+
   Future<XboardAiCreatedKey> createAiKey({
     required String name,
     int? monthlySubquotaCents,
@@ -589,6 +594,7 @@ class Xboard extends _$Xboard {
       ),
     );
     await refreshAiOverview().catchError((Object _) {});
+    await refreshAiKeys().catchError((Object _) {});
     return created;
   }
 
@@ -735,16 +741,6 @@ class Xboard extends _$Xboard {
     return _guarded(() => _api().aiUsageSummary(days: days));
   }
 
-  Future<String> createOrder(int planId, String period, {String? couponCode}) {
-    return _guarded(
-      () => _api().orderSave(planId, period, couponCode: couponCode),
-    );
-  }
-
-  Future<XboardCheckoutResult> checkout(String tradeNo, int method) {
-    return _guarded(() => _api().orderCheckout(tradeNo, method));
-  }
-
   Future<void> refreshBalance() async {
     final info = await _guarded(() => _api().balanceInfo());
     state = state.copyWith(balanceInfo: info);
@@ -756,38 +752,6 @@ class Xboard extends _$Xboard {
 
   Future<int> checkRecharge(String tradeNo) {
     return _guarded(() => _api().rechargeCheck(tradeNo));
-  }
-
-  /// Pays an order from the balance (checkout method 0). A type 2 result
-  /// means the balance is short; its shortfall is what to recharge.
-  Future<XboardCheckoutResult> payWithBalance(String tradeNo) async {
-    final result = await checkout(tradeNo, 0);
-    if (result.isPaid) {
-      await refreshBalance().catchError((Object _) {});
-      await refreshOrders().catchError((Object _) {});
-      await refreshUserInfo().catchError((Object _) {});
-    }
-    return result;
-  }
-
-  Future<XboardOrder> orderDetail(String tradeNo) async {
-    final order = await _guarded(() => _api().orderDetail(tradeNo));
-    state = state.copyWith(
-      orders: [
-        for (final item in state.orders)
-          if (item.tradeNo == tradeNo) order else item,
-      ],
-    );
-    return order;
-  }
-
-  Future<int> checkOrder(String tradeNo) {
-    return _guarded(() => _api().orderCheck(tradeNo));
-  }
-
-  Future<void> cancelOrder(String tradeNo) async {
-    await _guarded(() => _api().orderCancel(tradeNo));
-    await refreshOrders();
   }
 
   Future<void> saveTicket(String subject, int level, String message) async {
@@ -820,7 +784,7 @@ class Xboard extends _$Xboard {
           .read(profilesActionProvider.notifier)
           .upsertProfileFromLink(
             subscribe.subscribeUrl,
-            label: subscribe.plan?.name,
+            label: 'BestHubs',
             previousLink: previousUrl,
           );
     }
@@ -838,7 +802,7 @@ class Xboard extends _$Xboard {
           .read(profilesActionProvider.notifier)
           .upsertProfileFromLink(
             subscribe.subscribeUrl,
-            label: subscribe.plan?.name,
+            label: 'BestHubs',
             makeCurrent: true,
           ),
     );
@@ -857,17 +821,11 @@ class Xboard extends _$Xboard {
       syncFailed: state.syncError != null,
       banned: state.userInfo?.banned ?? false,
     );
-    if (health != SubscriptionHealth.ok) {
+    if (!health.canSyncNodes) {
       throw XboardException(switch (health) {
-        SubscriptionHealth.expired => l10n.subscriptionExpired,
-        SubscriptionHealth.trafficExhausted =>
-          l10n.subscriptionTrafficExhausted,
         SubscriptionHealth.deviceLimitReached => l10n.subscriptionDeviceLimit,
-        SubscriptionHealth.noPlan => l10n.accountSummaryNoPlan,
-        SubscriptionHealth.banned => l10n.subscriptionBanned,
-        SubscriptionHealth.syncFailed => l10n.syncFailedRetry,
-        SubscriptionHealth.ok ||
-        SubscriptionHealth.signedOut => l10n.syncFailedRetry,
+        SubscriptionHealth.banned => l10n.accountStatusBanned,
+        _ => l10n.syncFailedRetry,
       });
     }
     final subscribeUrl = state.subscribe?.subscribeUrl ?? '';

@@ -16,7 +16,6 @@ import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'plans_view.dart';
 import 'state.dart';
 import 'view.dart';
 
@@ -403,7 +402,6 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
     final l10n = context.appLocalizations;
     return switch (reason) {
       NodeEmptyReason.signedOut => l10n.nodesEmptySignedOut,
-      NodeEmptyReason.noPlan => l10n.nodesEmptyNoPlan,
       NodeEmptyReason.notSynced => l10n.nodesEmptyNotSynced,
       NodeEmptyReason.noNodes => l10n.nodesEmptyNoNodes,
       NodeEmptyReason.none => l10n.xboardNodesEmpty,
@@ -454,9 +452,6 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
     );
     final reason = nodeEmptyReason(
       authed: state.authed,
-      hasPlan:
-          state.subscribe?.plan != null ||
-          (state.bootstrap?.planName.isNotEmpty ?? false),
       hasSubscriptionProfile: hasProfile,
       catalogCount: catalog.length,
     );
@@ -640,12 +635,6 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
                         leading: const GlyphIcon(AppGlyphs.account),
                         title: Text(l10n.registerOrLogin),
                         widget: const XboardView(),
-                      ),
-                    if (reason == NodeEmptyReason.noPlan)
-                      ListItem.open(
-                        leading: const GlyphIcon(AppGlyphs.sparkle),
-                        title: Text(l10n.goBuyPlan),
-                        widget: const XboardPlansView(),
                       ),
                     if (reason == NodeEmptyReason.notSynced)
                       DecorationListItem(

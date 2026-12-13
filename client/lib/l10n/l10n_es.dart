@@ -4548,7 +4548,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Node connection details come from the subscription; this list shows status only.';
 
   @override
-  String get xboardNodesEmpty => 'No nodes — check that the plan is active.';
+  String get xboardNodesEmpty => 'No nodes yet — sync and try again.';
 
   @override
   String get xboardTickets => 'Tickets';
@@ -4929,7 +4929,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get nodesEmptyNoNodes =>
-      'Your plan is active, but the panel has no nodes right now. Refresh later or contact support.';
+      'No nodes available from the server right now. Refresh later or contact support.';
 
   @override
   String get syncNow => 'Sync now';
@@ -4959,7 +4959,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get subscriptionDeviceLimit =>
-      'Online devices exceed your plan limit. Sign out elsewhere or upgrade.';
+      'Too many devices online. Sign out another device.';
 
   @override
   String get announcements => 'Announcements';
@@ -5140,7 +5140,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get aiChat => 'Chat';
 
   @override
-  String get aiChatHint => 'Type a message';
+  String get aiChatHint => 'Pregunta lo que sea';
 
   @override
   String get aiChatSend => 'Send';
@@ -5707,7 +5707,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Zero setup: tap Go to chat and it is configured for you.';
 
   @override
-  String get aiGoChat => 'Go to chat';
+  String get aiGoChat => 'Ir al chat';
 
   @override
   String get aiUseThirdParty => 'Use in third-party apps';
@@ -6333,4 +6333,146 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get aiSaved => 'Guardado';
+
+  @override
+  String get authInvalidCredentials => 'Correo o contraseña incorrectos';
+
+  @override
+  String get authRateLimited => 'Demasiados intentos, inténtelo más tarde';
+
+  @override
+  String get authAccountBanned => 'Esta cuenta ha sido desactivada';
+
+  @override
+  String get authValidationFailed =>
+      'Compruebe el formato del correo y la contraseña';
+
+  @override
+  String get authEmailExists => 'Este correo ya está registrado, inicie sesión';
+
+  @override
+  String get authServerError => 'Error del servidor, inténtelo más tarde';
+
+  @override
+  String get authInsufficientBalance =>
+      'Saldo insuficiente, recargue (mínimo ¥100)';
+
+  @override
+  String get planDiscontinued =>
+      'Los planes se cancelaron; todo se cobra por saldo';
+
+  @override
+  String get homeScenePick => 'Selección por escenario';
+
+  @override
+  String get homeAllNodes => 'Todos los nodos';
+
+  @override
+  String get accountStatusActive => 'Saldo activo, pago por uso';
+
+  @override
+  String get accountStatusTrial => 'Prueba gratuita; recargue para todo';
+
+  @override
+  String get accountStatusInsufficient =>
+      'Saldo insuficiente, recargue (mínimo ¥100)';
+
+  @override
+  String get accountStatusBanned => 'Cuenta desactivada';
+
+  @override
+  String get mineAccount => 'Cuenta';
+
+  @override
+  String get mineBalanceRecharge => 'Saldo y recarga';
+
+  @override
+  String get mineBilling => 'Facturación';
+
+  @override
+  String get mineBillingDesc => 'Recargas, cargos y recompensas';
+
+  @override
+  String get mineInvite => 'Invitar amigos';
+
+  @override
+  String get mineHelp => 'Ayuda';
+
+  @override
+  String get configVpnStats => 'Uso de VPN';
+
+  @override
+  String get configTokenStats => 'Uso de tokens';
+
+  @override
+  String get configTestRule => 'Probar regla';
+
+  @override
+  String get aiDrawerImages => 'Imágenes';
+
+  @override
+  String get aiDrawerChats => 'Chats';
+
+  @override
+  String get aiDrawerNew => 'Nuevo';
+
+  @override
+  String get aiDrawerSearch => 'Buscar chats';
+
+  @override
+  String get aiRenameSession => 'Renombrar';
+
+  @override
+  String get aiEmptyGreeting => '¿Qué quieres explorar hoy?';
+
+  @override
+  String get aiPlusMenu => 'Añadir';
+
+  @override
+  String get aiClosedFeatured => 'Selección cerrada';
+
+  @override
+  String get aiOpenFeatured => 'Selección abierta';
+
+  @override
+  String get aiKeyManagement => 'Gestión de claves';
+
+  @override
+  String get aiNewAppKey => 'Nueva clave de app';
+
+  @override
+  String get aiKeyList => 'Claves';
+
+  @override
+  String get aiAppKey => 'Clave de app';
+
+  @override
+  String get aiCopyRemark => 'Copiar notas';
+
+  @override
+  String get settingsAppearance => 'Apariencia';
+
+  @override
+  String get settingsNotifications => 'Notificaciones';
+
+  @override
+  String get settingsVoice => 'Voz';
+
+  @override
+  String get settingsAccountSecurity => 'Seguridad de la cuenta';
+
+  @override
+  String get settingsStorage => 'Almacenamiento';
+
+  @override
+  String get settingsDataManagement => 'Gestión de datos';
+
+  @override
+  String get settingsAbout => 'Acerca de y privacidad';
+
+  @override
+  String get nodeDetail => 'Detalles del nodo';
+
+  @override
+  String get aiDrawerHome => 'Inicio';
 }

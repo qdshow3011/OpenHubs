@@ -15,12 +15,15 @@ import 'ai_usage_view.dart';
 import 'models.dart';
 import 'state.dart';
 
-/// AI 设置七组（v0.2.0 阶段2）：模型试用/应用助手/工具调用/记忆/
-/// 数据/接入/外观。抽屉底部设置按钮进入，组内页在本页内切换；
-/// 模型试用与接入复用 AiModelsTab 的对应切片，与配置页 AI模型配置同源。
+/// Which drawer entry opened this sheet: 更多 carries 模型试用/
+/// 应用助手/工具调用/联网搜索，设置 carries 记忆/数据/接入/外观.
+/// One function lives in exactly one place (v0.2.2 scheme 9/12).
+enum AiSettingsMode { more, settings }
+
 class AiSettingsView extends ConsumerStatefulWidget {
   const AiSettingsView({
     super.key,
+    this.mode = AiSettingsMode.settings,
     required this.overview,
     required this.onClose,
     required this.onPickModel,
@@ -39,6 +42,7 @@ class AiSettingsView extends ConsumerStatefulWidget {
     required this.onClearHistory,
   });
 
+  final AiSettingsMode mode;
   final XboardAiOverview overview;
   final VoidCallback onClose;
 
@@ -103,7 +107,7 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
-    final groups = [
+    final allGroups = [
       (AppGlyphs.sparkle, l10n.aiSetModelTrial),
       (AppGlyphs.puzzle, l10n.aiSetAssistants),
       (AppGlyphs.wrench, l10n.aiSetTools),
@@ -111,7 +115,14 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
       (AppGlyphs.dataUsage, l10n.aiSetData),
       (AppGlyphs.key, l10n.aiSetAccess),
       (AppGlyphs.palette, l10n.aiSetAppearance),
+      (AppGlyphs.search, l10n.aiToolWebSearch),
     ];
+    final visible = widget.mode == AiSettingsMode.more
+        ? const [0, 1, 2, 7]
+        : const [3, 4, 5, 6];
+    final title = _group < 0
+        ? (widget.mode == AiSettingsMode.more ? l10n.more : l10n.settings)
+        : allGroups[_group].$2;
     return ColoredBox(
       color: context.colorScheme.surface,
       child: Column(
@@ -128,19 +139,23 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
               children: [
                 TonalButton(
                   size: TonalButtonSize.bar,
-                  glyph: AppGlyphs.chevronBack,
+                  glyph: _group < 0 ? AppGlyphs.close : AppGlyphs.chevronBack,
                   label: _group < 0 ? l10n.close : l10n.settings,
                   onPressed: () => _group < 0
                       ? widget.onClose()
                       : setState(() => _group = -1),
                 ),
-                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    _group < 0 ? l10n.settings : groups[_group].$2,
+                    title,
+                    textAlign: TextAlign.center,
                     style: AppTextStyle.headline.of(context),
                     overflow: TextOverflow.ellipsis,
                   ),
+                ),
+                GestureDetector(
+                  onTap: () => dialogs.showBanner(title),
+                  child: const GlyphIcon(AppGlyphs.info),
                 ),
               ],
             ),
@@ -155,10 +170,10 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
                     children: [
                       generateSection(
                         items: [
-                          for (final (index, group) in groups.indexed)
+                          for (final index in visible)
                             DecorationListItem(
-                              leading: GlyphIcon(group.$1),
-                              title: Text(group.$2),
+                              leading: GlyphIcon(allGroups[index].$1),
+                              title: Text(allGroups[index].$2),
                               trailing: const GlyphIcon(
                                 AppGlyphs.chevronForward,
                               ),
@@ -166,6 +181,23 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
                             ),
                         ],
                       ),
+                      if (widget.mode == AiSettingsMode.settings)
+                        generateSection(
+                          items: [
+                            DecorationListItem(
+                              leading: const GlyphIcon(AppGlyphs.close),
+                              title: Text(
+                                l10n.xboardLogout,
+                                style: TextStyle(
+                                  color: context.colorScheme.error,
+                                ),
+                              ),
+                              onPressed: () => unawaited(
+                                ref.read(xboardProvider.notifier).logout(),
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
                   )
                 : _groupPage(context, _group),
@@ -187,6 +219,7 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
         section: AiModelsSection.access,
         onGoChat: widget.onPickModel,
       ),
+      7 => _webSearchPage(context),
       _ => _appearancePage(context),
     };
   }
@@ -485,6 +518,31 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
             leading: const GlyphIcon(AppGlyphs.keyboard),
             title: Text(l10n.aiChatVoice),
             subtitle: Text(l10n.aiToolVoiceDesc),
+          ),
+        ],
+      ),
+    ]);
+  }
+
+  Widget _webSearchPage(BuildContext context) {
+    final l10n = context.appLocalizations;
+    final tools = _overview.tools;
+    return _scroll([
+      generateSection(
+        items: [
+          DecorationListItem(
+            leading: const GlyphIcon(AppGlyphs.search),
+            title: Text(l10n.aiToolWebSearch),
+            subtitle: Text(
+              '${l10n.aiToolWebSearchDesc} '
+              '${l10n.aiToolPerUse} ${formatCnyCents(tools.webSearchPriceCents)}',
+            ),
+            trailing: Switch(
+              value: widget.webSearch && tools.webSearchEnabled,
+              onChanged: tools.webSearchEnabled
+                  ? (value) => widget.onToolsChanged(webSearch: value)
+                  : null,
+            ),
           ),
         ],
       ),

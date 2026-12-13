@@ -1,5 +1,6 @@
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/manager/app_manager.dart';
 import 'package:shtong/models/common.dart';
 import 'package:shtong/providers/providers.dart';
@@ -81,6 +82,7 @@ class _HomeShell extends ConsumerWidget {
     final floating = ref.watch(
       appSettingProvider.select((state) => state.floatingNavigationBar),
     );
+    final drawerOpen = ref.watch(aiDrawerOpenProvider);
     return Surface(
       color: SurfaceLevel.page.colorOf(context.colorScheme),
       child: Column(
@@ -104,7 +106,7 @@ class _HomeShell extends ConsumerWidget {
                   end: 0,
                   bottom: 0,
                   child: AnimatedVisibility.bottomNavigation(
-                    visible: isMobile && floating,
+                    visible: isMobile && floating && !drawerOpen,
                     child: BarItemPresence.held(
                       child: _NavigationPadding(
                         child: NavigationDock(
@@ -128,7 +130,7 @@ class _HomeShell extends ConsumerWidget {
             ),
           ),
           AnimatedVisibility.bottomNavigation(
-            visible: isMobile && !floating,
+            visible: isMobile && !floating && !drawerOpen,
             child: _NavigationPadding(
               child: NavigationBar(
                 destinations: [

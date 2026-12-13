@@ -31,12 +31,10 @@ class AiModelsTab extends ConsumerStatefulWidget {
     super.key,
     required this.overview,
     required this.onGoChat,
-    this.subscribe,
     this.section = AiModelsSection.all,
   });
 
   final XboardAiOverview overview;
-  final XboardSubscribe? subscribe;
   final void Function(String modelId) onGoChat;
   final AiModelsSection section;
 
@@ -67,6 +65,12 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     _subquotaController = TextEditingController();
     _keyExpiryController = TextEditingController();
     unawaited(_loadDefaults());
+    unawaited(
+      ref
+          .read(xboardProvider.notifier)
+          .refreshAiKeys()
+          .catchError((Object _) {}),
+    );
   }
 
   @override
@@ -90,6 +94,11 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
 
   XboardAiOverview get _overview => widget.overview;
 
+  List<XboardAiKey> get _keys {
+    final listed = ref.watch(xboardProvider).aiKeys;
+    return listed.isNotEmpty ? listed : _overview.keys;
+  }
+
   String get _apiKeyOrPlaceholder => _createdKey?.secret ?? '<your-api-key>';
 
   Future<void> _setDefaultModel(XboardAiModel model) async {
@@ -108,49 +117,28 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
     final query = _searchController.text.trim();
+    final board = aiTrialBoardOf(_overview);
+    Widget featured(String title, List<AiTrialRow> rows) {
+      return generateSection(
+        title: title,
+        items: [
+          if (rows.isEmpty)
+            DecorationListItem(title: Text(l10n.aiModelFeaturedEmpty)),
+          for (final row in rows) _trialCard(context, row),
+        ],
+      );
+    }
+
     return ListView(
       padding: context.listInsets.page().copyWith(
         top: context.sectionsTopPadding,
         bottom: 20 + context.bottomInset,
       ),
       children: [
-        if (widget.subscribe != null && widget.subscribe!.transferEnable > 0)
-          generateSection(
-            title: l10n.aiQuota,
-            items: [
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.vpn),
-                title: Text(l10n.aiVpnTraffic),
-                subtitle: SubscriptionInfoView(
-                  subscriptionInfo: widget.subscribe!.subscriptionInfo,
-                ),
-              ),
-              if (_overview.entitlement case final entitlement?)
-                DecorationListItem(
-                  title: Text(
-                    '${l10n.aiUsed} ${formatCnyCents(entitlement.usedCents)}'
-                    '${entitlement.reservedCents > 0 ? ' · ${l10n.aiReserved} ${formatCnyCents(entitlement.reservedCents)}' : ''}'
-                    '${entitlement.extraQuotaCents > 0 ? ' · ${l10n.aiExtraQuota} ${formatCnyCents(entitlement.extraQuotaCents)}' : ''}',
-                  ),
-                  subtitle: Text(
-                    [
-                      if (entitlement.keyLimit > 0)
-                        '${l10n.aiKeyLimit} ${_overview.keys.length} / ${entitlement.keyLimit}',
-                      if (entitlement.concurrency > 0)
-                        '${l10n.aiConcurrency} ${entitlement.concurrency}',
-                      if (entitlement.expireDate != null)
-                        '${l10n.aiExpires} ${entitlement.expireDate!.show}',
-                    ].join(' · '),
-                  ),
-                ),
-            ],
-          ),
+        // 一键配置 first: Base URL / 应用密钥 / 默认模型 only.
+        if (widget.section != AiModelsSection.trial) _oneClickSection(context),
         if (widget.section != AiModelsSection.access) ...[
           generateSection(
-            items: [DecorationListItem(title: Text(l10n.aiSetModelTrialDesc))],
-          ),
-          generateSection(
-            title: l10n.aiFeaturedModels,
             items: [
               FormRow(
                 title: l10n.aiChatSearchAll,
@@ -164,18 +152,8 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
             ],
           ),
           if (query.isEmpty) ...[
-            for (final (title, rows) in [
-              ('闭源精选', aiTrialBoardOf(_overview).closed),
-              ('开源精选', aiTrialBoardOf(_overview).open),
-            ])
-              generateSection(
-                title: title,
-                items: [
-                  if (rows.isEmpty)
-                    DecorationListItem(title: Text(l10n.aiModelFeaturedEmpty)),
-                  for (final row in rows) _trialCard(context, row),
-                ],
-              ),
+            featured(l10n.aiClosedFeatured, board.closed),
+            featured(l10n.aiOpenFeatured, board.open),
           ] else
             generateSection(
               title: l10n.aiAllModels,
@@ -186,12 +164,10 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
                   if (model.matches(query)) _modelCard(context, model),
               ],
             ),
-          _defaultParamsSection(context),
+          if (widget.section == AiModelsSection.trial)
+            _defaultParamsSection(context),
         ],
-        if (widget.section != AiModelsSection.trial) ...[
-          _keysSection(context),
-          _oneClickSection(context),
-        ],
+        if (widget.section != AiModelsSection.trial) _keysSection(context),
       ],
     );
   }
@@ -208,17 +184,8 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
           if (isDefault) l10n.aiIsDefaultModel,
         ].join(' · '),
       ),
-      trailing: widget.section == AiModelsSection.trial
-          ? TonalButton(
-              size: TonalButtonSize.bar,
-              glyph: AppGlyphs.info,
-              label: l10n.aiParamTable,
-              onPressed: () => unawaited(_showModelDetail(model)),
-            )
-          : Text(l10n.aiGoChat),
-      onPressed: widget.section == AiModelsSection.trial
-          ? () => widget.onGoChat(model.id)
-          : () => unawaited(_showModelDetail(model)),
+      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+      onPressed: () => unawaited(_showModelDetail(model)),
     );
   }
 
@@ -244,14 +211,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
           if (price.isNotEmpty) price,
         ].join(' · '),
       ),
-      trailing: widget.section == AiModelsSection.trial
-          ? TonalButton(
-              size: TonalButtonSize.bar,
-              glyph: AppGlyphs.info,
-              label: context.appLocalizations.aiParamTable,
-              onPressed: () => unawaited(_showModelDetail(model)),
-            )
-          : Text(context.appLocalizations.aiGoChat),
+      trailing: const GlyphIcon(AppGlyphs.chevronForward),
       onPressed: () => _pickTrialModel(context, model),
     );
   }
@@ -263,11 +223,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
       unawaited(BaseNavigator.push(context, const XboardBalanceView()));
       return;
     }
-    if (widget.section == AiModelsSection.trial) {
-      widget.onGoChat(model.id);
-    } else {
-      unawaited(_showModelDetail(model));
-    }
+    unawaited(_showModelDetail(model));
   }
 
   Widget _defaultParamsSection(BuildContext context) {
@@ -462,7 +418,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
       '',
       '${l10n.aiModelDetailUsage}:',
       '1. ${l10n.aiUseInChat}: ${l10n.aiUseInChatDesc}',
-      '2. ${l10n.aiUseThirdParty}: ${l10n.aiUseThirdPartyDesc}',
+      '2. ${l10n.aiSectionOneClick}: Base URL / ${l10n.aiAppKey} / ${l10n.aiDefaultModel}',
       '${l10n.aiBaseUrl}: ${_overview.aiBaseUrl}',
       '${l10n.aiModel}: ${model.id}',
       '3. ${l10n.aiUseApi}: ${l10n.aiUseApiDesc}',
@@ -499,7 +455,14 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
               TextButton(
                 onPressed: () =>
                     unawaited(dialogs.copy(modelDetailText(model))),
-                child: Text(l10n.aiModelDetailCopy),
+                child: Text(l10n.aiCopyRemark),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  widget.onGoChat(model.id);
+                },
+                child: Text(l10n.aiGoChat),
               ),
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
@@ -580,14 +543,6 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
                     title: l10n.aiUseInChat,
                     items: [
                       DecorationListItem(
-                        title: Text(l10n.aiUseInChatDesc),
-                        trailing: Text(l10n.aiGoChat),
-                        onPressed: () {
-                          Navigator.of(dialogContext).pop();
-                          widget.onGoChat(model.id);
-                        },
-                      ),
-                      DecorationListItem(
                         leading: GlyphIcon(
                           _defaultModelId == model.id
                               ? AppGlyphs.checkCircle
@@ -600,31 +555,6 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
                         ),
                         onPressed: () => unawaited(_setDefaultModel(model)),
                       ),
-                    ],
-                  ),
-                  generateSection(
-                    title: l10n.aiUseThirdParty,
-                    items: [
-                      DecorationListItem(
-                        title: Text(l10n.aiUseThirdPartyDesc),
-                        subtitle: Text(l10n.aiKeyEntryHint),
-                      ),
-                      copyRow(
-                        l10n.aiBaseUrl,
-                        _overview.aiBaseUrl,
-                        subtitle: _overview.aiBaseUrl,
-                      ),
-                      copyRow(l10n.aiModel, model.id, subtitle: model.id),
-                      for (final template in aiOneClickTemplates)
-                        copyRow(
-                          template,
-                          aiOneClickConfig(
-                            template,
-                            baseUrl: _overview.aiBaseUrl,
-                            apiKey: _apiKeyOrPlaceholder,
-                            model: model.id,
-                          ),
-                        ),
                     ],
                   ),
                   generateSection(
@@ -759,7 +689,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
       globalState.safeRun(
         run,
         silence: false,
-        title: context.appLocalizations.aiConnectApps,
+        title: context.appLocalizations.aiKeyManagement,
       ),
     );
   }
@@ -777,7 +707,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
               '${l10n.aiApiKey}: ${created.secret}\n'
               '${l10n.aiModel}: $model';
     return generateSection(
-      title: l10n.aiConnectApps,
+      title: l10n.aiKeyManagement,
       items: [
         FormRow(
           title: l10n.aiKeyName,
@@ -835,8 +765,9 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
         ),
         DecorationListItem(
           leading: const GlyphIcon(AppGlyphs.add),
-          title: Text(l10n.aiNewKey),
-          onPressed: _overview.hasEntitlement && !_creating
+          title: Text(l10n.aiNewAppKey),
+          onPressed:
+              (ref.read(xboardProvider).balanceCents ?? 0) > 0 && !_creating
               ? () => unawaited(_createKey())
               : null,
         ),
@@ -882,9 +813,9 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
             onPressed: () => unawaited(dialogs.copy(config)),
           ),
         ],
-        if (_overview.keys.isEmpty)
-          DecorationListItem(title: Text(l10n.aiKeysEmpty)),
-        for (final key in _overview.keys) ...[
+        DecorationListItem(title: Text(l10n.aiKeyList)),
+        if (_keys.isEmpty) DecorationListItem(title: Text(l10n.aiKeysEmpty)),
+        for (final key in _keys) ...[
           DecorationListItem(
             leading: const GlyphIcon(AppGlyphs.key),
             title: Text(key.name.isEmpty ? key.keyPrefix : key.name),
@@ -923,39 +854,27 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
   Widget _oneClickSection(BuildContext context) {
     final l10n = context.appLocalizations;
     final model =
-        _defaultModelId ?? aiBalancedModel(_overview.chatModels)?.id ?? '';
+        _defaultModelId ??
+        aiTrialDefaultModel(_overview)?.id ??
+        aiBalancedModel(_overview.chatModels)?.id ??
+        '';
+    final secret = _createdKey?.secret;
+    Widget copyRow(String title, String value) {
+      return DecorationListItem(
+        leading: const GlyphIcon(AppGlyphs.copy),
+        title: Text(title),
+        subtitle: Text(value.isEmpty ? '-' : value),
+        trailing: Text(l10n.aiCopyText),
+        onPressed: value.isEmpty ? null : () => unawaited(dialogs.copy(value)),
+      );
+    }
+
     return generateSection(
       title: l10n.aiSectionOneClick,
       items: [
-        DecorationListItem(
-          leading: const GlyphIcon(AppGlyphs.info),
-          title: Text(l10n.aiOneClickDesc),
-          subtitle: Text(
-            '${l10n.aiBaseUrl}: ${_overview.aiBaseUrl}\n'
-            '${l10n.aiDefaultModel}: $model',
-          ),
-        ),
-        if (_createdKey == null)
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.warning),
-            title: Text(l10n.aiOneClickNoKey),
-          ),
-        for (final template in aiOneClickTemplates)
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.copy),
-            title: Text(template),
-            trailing: Text(l10n.aiCopyConfig),
-            onPressed: () => unawaited(
-              dialogs.copy(
-                aiOneClickConfig(
-                  template,
-                  baseUrl: _overview.aiBaseUrl,
-                  apiKey: _apiKeyOrPlaceholder,
-                  model: model,
-                ),
-              ),
-            ),
-          ),
+        copyRow('Base URL', _overview.aiBaseUrl),
+        copyRow(l10n.aiAppKey, secret ?? l10n.aiOneClickNoKey),
+        copyRow(l10n.aiDefaultModel, model),
       ],
     );
   }

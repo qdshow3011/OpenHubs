@@ -4,21 +4,19 @@ import 'package:shtong/models/models.dart';
 
 /// The account states the home card can explain without another account
 /// system: it reads the existing Xboard session and subscription only.
-enum AccountSummaryKind { loading, signedOut, signedInNoPlan, signedIn }
+enum AccountSummaryKind { loading, signedOut, signedIn }
 
 class AccountSummary {
   const AccountSummary({
     required this.kind,
-    this.planName = '',
-    this.remainingBytes = 0,
-    this.expireDate,
+    this.balanceCents,
+    this.accountStatus = '',
     this.busy = false,
   });
 
   final AccountSummaryKind kind;
-  final String planName;
-  final int remainingBytes;
-  final DateTime? expireDate;
+  final int? balanceCents;
+  final String accountStatus;
   final bool busy;
 
   bool get canImport => kind == AccountSummaryKind.signedIn;
@@ -29,6 +27,8 @@ AccountSummary accountSummaryOf({
   required bool authed,
   required bool busy,
   XboardSubscribe? subscribe,
+  XboardBootstrap? bootstrap,
+  int? balanceCents,
 }) {
   if (!initialized) {
     return AccountSummary(kind: AccountSummaryKind.loading, busy: busy);
@@ -36,23 +36,10 @@ AccountSummary accountSummaryOf({
   if (!authed) {
     return AccountSummary(kind: AccountSummaryKind.signedOut, busy: busy);
   }
-  final plan = subscribe?.plan;
-  if (subscribe == null || plan == null || subscribe.subscribeUrl.isEmpty) {
-    return AccountSummary(
-      kind: AccountSummaryKind.signedInNoPlan,
-      planName: plan?.name ?? '',
-      busy: busy,
-    );
-  }
-  final used = subscribe.upload + subscribe.download;
-  final remaining = subscribe.transferEnable > used
-      ? subscribe.transferEnable - used
-      : 0;
   return AccountSummary(
     kind: AccountSummaryKind.signedIn,
-    planName: plan.name,
-    remainingBytes: remaining,
-    expireDate: subscribe.expireDate,
+    balanceCents: balanceCents ?? bootstrap?.balanceCents,
+    accountStatus: bootstrap?.accountStatus ?? '',
     busy: busy,
   );
 }
@@ -351,17 +338,28 @@ String formatProxyRate(double rate) {
 
 enum NodeSort { recommended, delay, rate }
 
-enum NodeEmptyReason { none, signedOut, noPlan, notSynced, noNodes }
+enum NodeEmptyReason { none, signedOut, notSynced, noNodes }
 
+/// Account health under balance billing (v0.2.2): no plan/expiry/traffic
+/// states remain; trial and insufficient-balance accounts still receive
+/// every node, so they can sync the node list.
 enum SubscriptionHealth {
   ok,
   signedOut,
   banned,
-  noPlan,
-  expired,
-  trafficExhausted,
+  trial,
+  insufficientBalance,
   deviceLimitReached,
   syncFailed,
+}
+
+extension SubscriptionHealthX on SubscriptionHealth {
+  bool get canSyncNodes => switch (this) {
+    SubscriptionHealth.ok ||
+    SubscriptionHealth.trial ||
+    SubscriptionHealth.insufficientBalance => true,
+    _ => false,
+  };
 }
 
 /// One row of the merged node list: subscription proxies carry the group
@@ -750,13 +748,11 @@ CatalogNode? autoSelectNode(List<CatalogNode> nodes) {
 
 NodeEmptyReason nodeEmptyReason({
   required bool authed,
-  required bool hasPlan,
   required bool hasSubscriptionProfile,
   required int catalogCount,
 }) {
   if (catalogCount > 0) return NodeEmptyReason.none;
   if (!authed) return NodeEmptyReason.signedOut;
-  if (!hasPlan) return NodeEmptyReason.noPlan;
   if (!hasSubscriptionProfile) return NodeEmptyReason.notSynced;
   return NodeEmptyReason.noNodes;
 }
@@ -771,33 +767,11 @@ SubscriptionHealth subscriptionHealth({
   DateTime? now,
 }) {
   if (!authed) return SubscriptionHealth.signedOut;
-  final status = bootstrap?.subscriptionStatus.toLowerCase() ?? '';
+  final status = (bootstrap?.accountStatus.isNotEmpty ?? false)
+      ? bootstrap!.accountStatus.toLowerCase()
+      : (bootstrap?.subscriptionStatus.toLowerCase() ?? '');
   if (banned || status == 'banned' || status == 'disabled') {
     return SubscriptionHealth.banned;
-  }
-  if (status == 'no_plan' || status == 'no_subscription') {
-    return SubscriptionHealth.noPlan;
-  }
-  final expiredAt = bootstrap != null && bootstrap.subscriptionExpiredAt > 0
-      ? bootstrap.subscriptionExpiredAt
-      : (subscribe?.expiredAt ?? 0);
-  final nowSeconds = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
-  if (status == 'expired' || (expiredAt > 0 && expiredAt < nowSeconds)) {
-    return SubscriptionHealth.expired;
-  }
-  final transfer = bootstrap != null && bootstrap.transferEnable > 0
-      ? bootstrap.transferEnable
-      : (subscribe?.transferEnable ?? 0);
-  final used = bootstrap != null && (bootstrap.upload + bootstrap.download) > 0
-      ? bootstrap.upload + bootstrap.download
-      : (subscribe == null ? 0 : subscribe.upload + subscribe.download);
-  // A traffic_exhausted flag only counts against a finite quota: with
-  // transferEnable <= 0 the plan is unlimited and the flag is stale.
-  if (transfer > 0 &&
-      ((bootstrap?.trafficExhausted ?? false) ||
-          status == 'traffic_exhausted' ||
-          used >= transfer)) {
-    return SubscriptionHealth.trafficExhausted;
   }
   final limit = bootstrap?.deviceLimit ?? subscribe?.deviceLimit;
   if (status == 'device_limit' ||
@@ -807,11 +781,10 @@ SubscriptionHealth subscriptionHealth({
           deviceCount > limit)) {
     return SubscriptionHealth.deviceLimitReached;
   }
-  final hasPlan =
-      (bootstrap?.planName.isNotEmpty ?? false) ||
-      subscribe?.plan != null ||
-      (subscribe?.subscribeUrl.isNotEmpty ?? false);
-  if (!hasPlan) return SubscriptionHealth.noPlan;
+  if (status == 'insufficient_balance') {
+    return SubscriptionHealth.insufficientBalance;
+  }
+  if (status == 'trial') return SubscriptionHealth.trial;
   if (syncFailed) return SubscriptionHealth.syncFailed;
   return SubscriptionHealth.ok;
 }

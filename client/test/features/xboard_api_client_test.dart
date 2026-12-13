@@ -132,6 +132,29 @@ void main() {
       expect(adapter.requests, hasLength(1));
     });
 
+    test('login failure surfaces reason and status from the body', () async {
+      final (:client, adapter: _) = _client({
+        '/api/v1/passport/auth/login': _raw(401, {
+          'status': 'fail',
+          'message': 'Invalid credentials',
+          'reason': 'invalid_credentials',
+        }),
+      });
+      await expectLater(
+        client.login('a@example.com', 'wrong'),
+        throwsA(
+          isA<XboardException>()
+              .having((error) => error.reason, 'reason', 'invalid_credentials')
+              .having((error) => error.statusCode, 'statusCode', 401)
+              .having(
+                (error) => error.message,
+                'message',
+                'Invalid credentials',
+              ),
+        ),
+      );
+    });
+
     test('register sends no email code, invite only when present', () async {
       final (:adapter, :client) = _client({
         '/api/v1/passport/auth/register': _ok({
@@ -302,23 +325,6 @@ void main() {
       expect(await empty.client.getStat(), isEmpty);
     });
 
-    test('plans fetch from guest and user paths', () async {
-      final (:adapter, :client) = _client({
-        '/api/v1/guest/plan/fetch': _ok([
-          {'id': 1, 'name': 'Basic'},
-        ]),
-        '/api/v1/user/plan/fetch': _ok([
-          {'id': 2, 'name': 'Pro'},
-        ]),
-      });
-      expect((await client.planFetch(guest: true)).single.name, 'Basic');
-      expect((await client.planFetch()).single.name, 'Pro');
-      expect(adapter.requests.map((request) => request.uri.path), [
-        '/api/v1/guest/plan/fetch',
-        '/api/v1/user/plan/fetch',
-      ]);
-    });
-
     test('servers return nodes with etag and honor not-modified', () async {
       final (:adapter, :client) = _client({
         '/api/v1/user/server/fetch': (
@@ -373,63 +379,8 @@ void main() {
     });
   });
 
-  group('order endpoints', () {
-    test('save returns the trade number and sends the coupon', () async {
-      final (:adapter, :client) = _client({
-        '/api/v1/user/order/save': _ok('T1'),
-      });
-      expect(await client.orderSave(2, 'monthly', couponCode: 'OFF'), 'T1');
-      expect(adapter.requests.single.data, {
-        'plan_id': 2,
-        'period': 'monthly',
-        'coupon_code': 'OFF',
-      });
-      final nested = _client({
-        '/api/v1/user/order/save': _ok({'trade_no': 'T2'}),
-      });
-      expect(await nested.client.orderSave(2, 'monthly'), 'T2');
-      final empty = _client({'/api/v1/user/order/save': _ok('')});
-      await expectLater(
-        empty.client.orderSave(2, 'monthly'),
-        throwsA(isA<XboardException>()),
-      );
-    });
-
-    test('checkout, check, detail, fetch, methods and cancel', () async {
-      final (:adapter, :client) = _client({
-        '/api/v1/user/order/checkout': _ok({
-          'type': 1,
-          'data': 'https://example.invalid/pay',
-        }),
-        '/api/v1/user/order/check': _ok(3),
-        '/api/v1/user/order/detail': _ok({'id': 9, 'trade_no': 'T1'}),
-        '/api/v1/user/order/fetch': _ok([
-          {'id': 9, 'trade_no': 'T1', 'status': 3},
-        ]),
-        '/api/v1/user/order/getPaymentMethod': _ok([
-          {'id': 1, 'name': 'Alipay', 'payment': 'alipay'},
-        ]),
-        '/api/v1/user/order/cancel': _ok(true),
-      });
-      final checkout = await client.orderCheckout('T1', 1, token: 'tok');
-      expect(checkout.type, 1);
-      expect(checkout.paymentUrl, 'https://example.invalid/pay');
-      expect(adapter.requests.last.data, {
-        'trade_no': 'T1',
-        'method': 1,
-        'token': 'tok',
-      });
-      expect(await client.orderCheck('T1'), 3);
-      expect(adapter.requests.last.uri.queryParameters['trade_no'], 'T1');
-      expect((await client.orderDetail('T1')).id, 9);
-      expect((await client.orderFetch(status: 3)).single.status, 3);
-      expect(adapter.requests.last.uri.queryParameters['status'], '3');
-      expect((await client.getPaymentMethods()).single.name, 'Alipay');
-      await client.orderCancel('T1');
-      expect(adapter.requests.last.data, {'trade_no': 'T1'});
-    });
-
-    test('balance info, recharge and balance checkout', () async {
+  group('balance endpoints', () {
+    test('balance info, recharge, payment methods and ai keys', () async {
       final (:adapter, :client) = _client({
         '/api/v1/user/balance/info': _ok({
           'balance': 1500,
@@ -443,9 +394,13 @@ void main() {
           'trade_no': 'R1',
         }),
         '/api/v1/user/balance/check': _ok(1),
-        '/api/v1/user/order/checkout': _raw(200, {
-          'type': 2,
-          'data': {'shortfall': 300, 'balance': 1500},
+        '/api/v1/user/balance/payment-methods': _ok([
+          {'id': 1, 'name': 'Alipay'},
+        ]),
+        '/api/v1/user/ai/keys': _ok({
+          'keys': [
+            {'id': 7, 'name': 'app', 'enabled': true},
+          ],
         }),
       });
       final info = await client.balanceInfo();
@@ -457,23 +412,18 @@ void main() {
       expect(recharge.paymentCode, 'qr-text');
       expect(recharge.tradeNo, 'R1');
       expect(adapter.requests.last.data, {'amount': 5000, 'method': 1});
-      final checkout = await client.orderCheckout('T1', 0);
-      expect(checkout.isInsufficientBalance, isTrue);
-      expect(checkout.shortfall, 300);
-      expect(checkout.balance, 1500);
-      expect(adapter.requests.last.data, {'trade_no': 'T1', 'method': 0});
+      final methods = await client.getPaymentMethods();
+      expect(methods.single.id, 1);
+      expect(
+        adapter.requests.last.uri.path,
+        '/api/v1/user/balance/payment-methods',
+      );
+      final keys = await client.aiKeys();
+      expect(keys.single.id, 7);
+      expect(adapter.requests.last.uri.path, '/api/v1/user/ai/keys');
       expect(await client.rechargeCheck('R1'), 1);
       expect(adapter.requests.last.uri.path, '/api/v1/user/balance/check');
       expect(adapter.requests.last.uri.queryParameters['trade_no'], 'R1');
-    });
-
-    test('order check accepts string and status shapes', () async {
-      final stringy = _client({'/api/v1/user/order/check': _ok('2')});
-      expect(await stringy.client.orderCheck('T1'), 2);
-      final status = _client({
-        '/api/v1/user/order/check': _ok({'status': 1}),
-      });
-      expect(await status.client.orderCheck('T1'), 1);
     });
   });
 

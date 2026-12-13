@@ -23,11 +23,9 @@ import 'devices_view.dart';
 import 'invite_view.dart';
 import 'models.dart';
 import 'nodes_view.dart';
-import 'orders_view.dart';
-import 'plans_view.dart';
+import 'billing_view.dart';
 import 'state.dart';
 import 'tickets_view.dart';
-import 'package:shtong/views/main_tabs/usage_pages.dart';
 
 class XboardView extends ConsumerStatefulWidget {
   const XboardView({super.key});
@@ -49,7 +47,7 @@ class _XboardViewState extends ConsumerState<XboardView> {
     final appLocalizations = context.appLocalizations;
     return Scaffold(
       title: state.authed
-          ? appLocalizations.navUserCenter
+          ? appLocalizations.mineAccount
           : appLocalizations.xboard,
       body: NullStatusSwitcher(
         isLoading: !state.initialized,
@@ -84,9 +82,13 @@ class _XboardAccountView extends ConsumerWidget {
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.account),
               title: Text(appLocalizations.xboardLoggedInAs(state.email)),
-              subtitle: subscribe?.plan == null
-                  ? Text(appLocalizations.xboardNoPlan)
-                  : Text(subscribe!.plan!.name),
+              subtitle: Text(switch (state.accountStatus) {
+                'trial' => appLocalizations.accountStatusTrial,
+                'insufficient_balance' =>
+                  appLocalizations.accountStatusInsufficient,
+                'banned' => appLocalizations.accountStatusBanned,
+                _ => appLocalizations.accountStatusActive,
+              }),
             ),
             if (state.balanceInfo != null || userInfo != null)
               DecorationListItem(
@@ -105,43 +107,6 @@ class _XboardAccountView extends ConsumerWidget {
                 title: Text(appLocalizations.xboardCommissionBalance),
                 trailing: Text(formatCents(userInfo.commissionBalance)),
               ),
-            if (subscribe != null)
-              DecorationListItem(
-                title: Text(appLocalizations.xboardTraffic),
-                subtitle: SubscriptionInfoView(
-                  subscriptionInfo: subscribe.subscriptionInfo,
-                ),
-              ),
-            if (state.aiOverview?.entitlement case final entitlement?)
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.sparkle),
-                title: Text(appLocalizations.aiQuota),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${appLocalizations.aiRemaining} '
-                      '${formatCnyCents(entitlement.remainingCents)}'
-                      ' / ${formatCnyCents(entitlement.totalCents)}',
-                    ),
-                    const SizedBox(height: 4),
-                    LinearProgressIndicator(
-                      minHeight: 4,
-                      value: entitlement.usedFraction,
-                      backgroundColor: context.colorScheme.primary.opacity15,
-                    ),
-                  ],
-                ),
-              ),
-            if (subscribe != null && subscribe.resetDay > 0)
-              DecorationListItem(
-                title: Text(appLocalizations.xboardTraffic),
-                subtitle: Text(
-                  appLocalizations.xboardResetDay(
-                    subscribe.resetDay.toString(),
-                  ),
-                ),
-              ),
             if (subscribe?.deviceLimit != null)
               DecorationListItem(
                 title: Text(appLocalizations.xboardDeviceLimit),
@@ -152,115 +117,6 @@ class _XboardAccountView extends ConsumerWidget {
                 title: Text(appLocalizations.xboardSpeedLimit),
                 trailing: Text('${subscribe!.speedLimit} Mbps'),
               ),
-            if (subscribe?.expireDate != null)
-              DecorationListItem(
-                title: Text(appLocalizations.expireTime),
-                trailing: Text(subscribe!.expireDate!.show),
-              ),
-          ],
-        ),
-        generateSection(
-          title: appLocalizations.xboardVpnUsage,
-          items: [
-            if (state.vpnUsage case final usage?) ...[
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.status),
-                title: Text(appLocalizations.xboardVpnUsageCycle),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      usage.unlimited
-                          ? '${formatBytes(usage.cycleUsed)} (${appLocalizations.xboardVpnUsageUnlimited})'
-                          : '${formatBytes(usage.cycleUsed)} / ${formatBytes(usage.quota!)}',
-                    ),
-                    if (usage.usedFraction case final fraction?) ...[
-                      const SizedBox(height: 4),
-                      LinearProgressIndicator(
-                        minHeight: 4,
-                        value: fraction,
-                        backgroundColor: context.colorScheme.primary.opacity15,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              DecorationListItem(
-                title: Text(appLocalizations.xboardVpnUsageToday),
-                trailing: Text(formatBytes(usage.today)),
-              ),
-              DecorationListItem(
-                title: Text(appLocalizations.xboardVpnUsageMonth),
-                trailing: Text(formatBytes(usage.month)),
-              ),
-              DecorationListItem(
-                title: Text(appLocalizations.xboardVpnUsageRemaining),
-                trailing: Text(
-                  usage.unlimited
-                      ? appLocalizations.xboardVpnUsageUnlimited
-                      : formatBytes(usage.remaining ?? 0),
-                ),
-              ),
-              DecorationListItem(
-                title: Text(appLocalizations.xboardVpnUsageDaily),
-              ),
-              for (final day in usage.daily.reversed.take(5))
-                DecorationListItem(
-                  title: Text(day.date),
-                  trailing: Text(
-                    day.hasSplit
-                        ? '↑ ${formatBytes(day.upload ?? 0)}  '
-                              '↓ ${formatBytes(day.download ?? 0)}'
-                        : formatBytes(day.total),
-                  ),
-                ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.moreCircle),
-                title: Text(appLocalizations.usageMoreQuery),
-                widget: const VpnTrafficView(),
-              ),
-            ] else if (state.vpnUsageError != null)
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.warning),
-                title: Text(appLocalizations.xboardVpnUsageLoadFailed),
-                subtitle: Text(state.vpnUsageError!),
-              )
-            else
-              DecorationListItem(title: Text(appLocalizations.loading)),
-            if (state.vpnUsageByNode case final byNode?) ...[
-              DecorationListItem(
-                title: Text(appLocalizations.xboardVpnUsageByNode),
-              ),
-              for (final node in byNode.nodes.where((item) => item.hasData))
-                DecorationListItem(
-                  title: Text(node.name),
-                  trailing: Text(
-                    '↑ ${formatBytes(node.upload)}  ↓ ${formatBytes(node.download)}',
-                  ),
-                ),
-              if (byNode.reportedNodes == 0)
-                DecorationListItem(
-                  title: Text(appLocalizations.xboardVpnUsageNoNodeData),
-                ),
-            ] else if (state.vpnUsageByNodeError != null)
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.warning),
-                title: Text(appLocalizations.xboardVpnUsageLoadFailed),
-                subtitle: Text(state.vpnUsageByNodeError!),
-              ),
-            DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.refresh),
-              title: Text(appLocalizations.syncNow),
-              onPressed: () {
-                unawaited(
-                  globalState.safeRun(
-                    () => notifier.refreshVpnUsage(),
-                    silence: false,
-                    title: appLocalizations.xboardVpnUsage,
-                  ),
-                );
-              },
-            ),
           ],
         ),
         generateSection(
@@ -269,7 +125,7 @@ class _XboardAccountView extends ConsumerWidget {
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.warning),
                 title: Text(health),
-                subtitle: Text(appLocalizations.nodeRateTrafficHint),
+                subtitle: Text(appLocalizations.mineBalanceRecharge),
               ),
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.refresh),
@@ -318,8 +174,8 @@ class _XboardAccountView extends ConsumerWidget {
             ),
             ListItem.open(
               leading: const GlyphIcon(AppGlyphs.sparkle),
-              title: Text(appLocalizations.xboardPlans),
-              widget: const XboardPlansView(),
+              title: Text(appLocalizations.mineBalanceRecharge),
+              widget: const XboardBalanceView(),
             ),
             ListItem.open(
               leading: const GlyphIcon(AppGlyphs.devices),
@@ -333,8 +189,8 @@ class _XboardAccountView extends ConsumerWidget {
             ),
             ListItem.open(
               leading: const GlyphIcon(AppGlyphs.exchanges),
-              title: Text(appLocalizations.xboardOrders),
-              widget: const XboardOrdersView(),
+              title: Text(appLocalizations.mineBilling),
+              widget: const XboardBillingView(),
             ),
             ListItem.open(
               leading: const GlyphIcon(AppGlyphs.send),
@@ -428,11 +284,10 @@ String? _healthText(BuildContext context, XboardState state) {
     deviceCount: state.devices.isEmpty ? null : state.devices.length,
     syncFailed: state.syncError != null,
   )) {
-    SubscriptionHealth.expired => l10n.subscriptionExpired,
-    SubscriptionHealth.trafficExhausted => l10n.subscriptionTrafficExhausted,
     SubscriptionHealth.deviceLimitReached => l10n.subscriptionDeviceLimit,
-    SubscriptionHealth.noPlan => l10n.accountSummaryNoPlan,
-    SubscriptionHealth.banned => l10n.subscriptionBanned,
+    SubscriptionHealth.banned => l10n.authAccountBanned,
+    SubscriptionHealth.insufficientBalance => l10n.accountStatusInsufficient,
+    SubscriptionHealth.trial => l10n.accountStatusTrial,
     SubscriptionHealth.syncFailed => l10n.syncFailedRetry,
     SubscriptionHealth.ok || SubscriptionHealth.signedOut => null,
   };

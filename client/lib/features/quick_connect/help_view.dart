@@ -24,7 +24,7 @@ class HelpView extends ConsumerWidget {
     final l10n = context.appLocalizations;
     final state = ref.watch(xboardProvider);
     return Scaffold(
-      title: l10n.announcements,
+      title: l10n.mineHelp,
       iconActions: [
         IconButtonData(
           glyph: AppGlyphs.refresh,
@@ -88,6 +88,60 @@ class HelpView extends ConsumerWidget {
                 title: Text(l10n.about),
                 widget: const AboutView(),
               ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Announcements alone (Me tab entry); Help keeps its own page.
+class AnnouncementsView extends ConsumerWidget {
+  const AnnouncementsView({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.appLocalizations;
+    final state = ref.watch(xboardProvider);
+    return Scaffold(
+      title: l10n.announcements,
+      iconActions: [
+        IconButtonData(
+          glyph: AppGlyphs.refresh,
+          tooltip: l10n.xboardRefresh,
+          isLoading: state.busy,
+          onPressed: state.authed
+              ? () {
+                  unawaited(
+                    globalState.safeRun(
+                      () => ref
+                          .read(xboardProvider.notifier)
+                          .refreshAnnouncements(),
+                      silence: false,
+                      title: l10n.announcements,
+                    ),
+                  );
+                }
+              : null,
+        ),
+      ],
+      body: ListView(
+        padding: context.listInsets.page().copyWith(
+          top: context.sectionsTopPadding,
+          bottom: 20 + context.bottomInset,
+        ),
+        children: [
+          generateSection(
+            items: [
+              if (state.announcements.isEmpty)
+                DecorationListItem(title: Text(l10n.announcementsEmpty)),
+              for (final item in state.announcements)
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.info),
+                  title: Text(item.title),
+                  subtitle: item.content.isEmpty ? null : Text(item.content),
+                ),
             ],
           ),
         ],
