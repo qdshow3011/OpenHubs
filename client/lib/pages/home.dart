@@ -202,7 +202,8 @@ class _HomeShell extends ConsumerWidget {
   }
 }
 
-/// AI应用底栏（方案四第13项）：只留图标并收缩，当前项胶囊高亮。
+/// AI应用底栏（方案四第13项）：只留图标并收缩，当前项胶囊高亮；
+/// 胶囊菜单栏与上方胶囊输入框同宽近似（左右各多缩 4），图标均分。
 class _CompactNavigationBar extends StatelessWidget {
   const _CompactNavigationBar({
     required this.items,
@@ -220,64 +221,66 @@ class _CompactNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sideMargin = context.listInsets.margin + 4;
     return Padding(
-      padding: EdgeInsets.only(bottom: bottomMargin),
-      child: Center(
-        child: Container(
-          height: height,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: ShapeDecoration(
-            color: context.colorScheme.surfaceContainer,
-            shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.circular(26),
-              side: BorderSide(
-                color: context.colorScheme.outlineVariant,
-                width: 1,
-              ),
+      padding: EdgeInsets.fromLTRB(sideMargin, 0, sideMargin, bottomMargin),
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: ShapeDecoration(
+          color: context.colorScheme.surfaceContainer,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(26),
+            side: BorderSide(
+              color: context.colorScheme.outlineVariant,
+              width: 1,
             ),
-            shadows: [
-              BoxShadow(
-                color: const Color(0xff000000).withValues(alpha: 0.18),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (index, item) in items.indexed)
-                Semantics(
+          shadows: [
+            BoxShadow(
+              color: const Color(0xff000000).withValues(alpha: 0.18),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            for (final (index, item) in items.indexed)
+              Expanded(
+                child: Semantics(
                   button: true,
                   selected: index == selectedIndex,
                   label: item.label.labelFor(isMobile: true),
                   child: GestureDetector(
                     onTap: () => onSelected(index),
-                    child: Container(
-                      width: 58,
-                      height: 44,
-                      decoration: index == selectedIndex
-                          ? ShapeDecoration(
-                              color:
-                                  context.colorScheme.surfaceContainerHighest,
-                              shape: AppShape.all(22),
-                            )
-                          : null,
-                      child: Center(
-                        child: GlyphIcon(
-                          item.glyph,
-                          fill: index == selectedIndex ? 1 : 0,
-                          size: 26,
-                          color: index == selectedIndex
-                              ? context.colorScheme.onSurface
-                              : context.colorScheme.onSurfaceVariant,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Container(
+                        height: 44,
+                        decoration: index == selectedIndex
+                            ? ShapeDecoration(
+                                color:
+                                    context.colorScheme.surfaceContainerHighest,
+                                shape: AppShape.all(22),
+                              )
+                            : null,
+                        child: Center(
+                          child: GlyphIcon(
+                            item.glyph,
+                            fill: index == selectedIndex ? 1 : 0,
+                            size: 26,
+                            color: index == selectedIndex
+                                ? context.colorScheme.onSurface
+                                : context.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

@@ -1354,7 +1354,14 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   ) {
     final l10n = context.appLocalizations;
     final isUser = message.role == 'user';
-    // 方案四第7项定版：无称谓，用户靠右浅气泡，AI靠左纯文字。
+    if (message.content.isEmpty &&
+        message.imageDataUri == null &&
+        message.toolNote == null &&
+        !_sending) {
+      return const SizedBox.shrink();
+    }
+    // 方案四第7项定版：无称谓，用户靠右浅蓝气泡，AI靠左浅灰气泡，
+    // 大圆角胶囊状（单行时半径约半高），消息下无操作标识、长按保留。
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -1404,7 +1411,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           ),
       ],
     );
-    final bubbleMaxWidth = MediaQuery.sizeOf(context).width * 0.82;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final bubbleMaxWidth = screenWidth * (isUser ? 0.82 : 0.88);
+    final colorScheme = context.colorScheme;
     return Padding(
       padding: EdgeInsets.only(bottom: _density == 'compact' ? 14 : 28),
       child: GestureDetector(
@@ -1413,23 +1422,20 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxWidth: isUser
-                  ? (bubbleMaxWidth > 640 ? 640 : bubbleMaxWidth)
-                  : 640,
+              maxWidth: bubbleMaxWidth > 640 ? 640 : bubbleMaxWidth,
             ),
-            child: isUser
-                ? Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 11,
-                    ),
-                    decoration: ShapeDecoration(
-                      color: context.colorScheme.surfaceContainerHigh,
-                      shape: AppShape.all(24),
-                    ),
-                    child: content,
-                  )
-                : content,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              decoration: ShapeDecoration(
+                color: isUser
+                    ? colorScheme.primaryContainer
+                    : colorScheme.brightness == Brightness.dark
+                    ? colorScheme.surfaceContainerHigh
+                    : colorScheme.surfaceContainerHighest,
+                shape: AppShape.all(28),
+              ),
+              child: content,
+            ),
           ),
         ),
       ),
@@ -1602,10 +1608,12 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     final hasContent =
         !isEmpty || _pendingImage != null || _pendingFileText != null;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    // 方案四第13项补充：移动端无键盘时输入框底边贴收缩底栏顶边、不留
-    // 空隙（停靠时 bottomInset 为 0，body 底边即底栏顶边）；桌面保留 8。
+    // 方案四第13项定版：胶囊输入框在上、胶囊菜单栏在下、同宽近似，
+    // 两者紧邻留 12 小间距（停靠时 bottomInset 为 0，body 底边即底栏
+    // 顶边；浮动时 bottomInset 为底栏顶边距屏底距离）；键盘弹起时底栏
+    // 隐藏、输入框随键盘浮动（keyboard + 8）；桌面保留 8。
     final resting = context.isMobileView
-        ? context.bottomInset
+        ? 12 + context.bottomInset
         : 8 + context.bottomInset;
     final bottomPad = keyboard + 8 > resting ? keyboard + 8 : resting;
     Widget activeChip(String label, VoidCallback onClose) {
