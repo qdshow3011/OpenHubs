@@ -5,6 +5,7 @@ import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/views/connection/requests.dart';
 import 'package:shtong/views/profiles/profiles.dart';
 import 'package:shtong/views/proxies/proxies.dart';
+import 'package:shtong/views/resources.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,6 +41,7 @@ class _NodeConfigViewState extends ConsumerState<NodeConfigView> {
       const ProxiesView(),
       const RequestsView(),
       const ProfilesView(),
+      const ResourcesView(),
     ];
     return Scaffold(
       title: l10n.navNodeConfig,
@@ -60,6 +62,7 @@ class _NodeConfigViewState extends ConsumerState<NodeConfigView> {
                 (0, l10n.xboardNodes),
                 (1, l10n.requests),
                 (2, l10n.profiles),
+                (3, l10n.resources),
               ],
               value: _index,
               onChanged: (index) => setState(() {

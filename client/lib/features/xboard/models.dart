@@ -1184,42 +1184,105 @@ class XboardAiEntitlement {
   }
 }
 
+/// Default sampling parameters the panel ships per model
+/// (`default_params`); a missing block falls back to the panel defaults.
+class XboardAiDefaultParams {
+  const XboardAiDefaultParams({
+    this.temperature = 0.7,
+    this.topP = 1.0,
+    this.maxOutputTokens = 0,
+  });
+
+  factory XboardAiDefaultParams.fromJson(Map<String, Object?> json) {
+    return XboardAiDefaultParams(
+      temperature: xboardAsDouble(json['temperature'], 0.7),
+      topP: xboardAsDouble(json['top_p'], 1.0),
+      maxOutputTokens: xboardAsInt(json['max_output_tokens']),
+    );
+  }
+
+  final double temperature;
+  final double topP;
+  final int maxOutputTokens;
+}
+
 class XboardAiModel {
   const XboardAiModel({
     required this.id,
     this.provider = '',
+    this.company = '',
     this.name = '',
     this.category = '',
+    this.tagline = '',
+    this.isFeatured = false,
+    this.featuredSort = 0,
     this.contextLength = 0,
+    this.maxOutputTokens = 0,
     this.capabilities = const [],
+    this.capabilityLabels = const [],
     this.priceTier = '',
     this.aliases = const [],
     this.promptPrice,
     this.completionPrice,
+    this.promptPriceCnyPer1m,
+    this.completionPriceCnyPer1m,
+    this.defaultParams = const XboardAiDefaultParams(),
+    this.endpoints = const [],
   });
 
   factory XboardAiModel.fromJson(Map<String, Object?> json) {
     final id = xboardAsString(json['id']);
+    final params = xboardAsMap(json['default_params']);
+    final maxOutput = xboardAsInt(json['max_output_tokens']);
     return XboardAiModel(
       id: id,
       provider: xboardAsString(json['provider']),
+      company: xboardAsString(json['company']),
       name: xboardAsString(json['name'], id),
-      category: xboardAsString(json['category']),
+      category: xboardAsString(json['category'] ?? json['kind']),
+      tagline: xboardAsString(json['tagline']),
+      isFeatured: xboardAsBool(json['is_featured']),
+      featuredSort: xboardAsInt(json['featured_sort']),
       contextLength: xboardAsInt(json['context_length']),
+      maxOutputTokens: maxOutput,
       capabilities: xboardAsStringList(json['capabilities']),
+      capabilityLabels: xboardAsStringList(json['capability_labels']),
       priceTier: xboardAsString(json['price_tier']),
       aliases: xboardAsStringList(json['aliases']),
       promptPrice: xboardAsNullableDouble(json['prompt_price']),
       completionPrice: xboardAsNullableDouble(json['completion_price']),
+      promptPriceCnyPer1m: xboardAsNullableDouble(
+        json['prompt_price_cny_per_1m'],
+      ),
+      completionPriceCnyPer1m: xboardAsNullableDouble(
+        json['completion_price_cny_per_1m'],
+      ),
+      defaultParams: params == null
+          ? XboardAiDefaultParams(maxOutputTokens: maxOutput)
+          : XboardAiDefaultParams.fromJson(params),
+      endpoints: xboardAsStringList(json['endpoints']),
     );
   }
 
   final String id;
   final String provider;
+
+  /// Display company from the panel (OpenAI, 通义千问（阿里）, …); empty on
+  /// panels that predate the featured groups.
+  final String company;
   final String name;
   final String category;
+
+  /// One-line positioning （旗舰推理/均衡全能/快速便宜） from the panel.
+  final String tagline;
+  final bool isFeatured;
+  final int featuredSort;
   final int contextLength;
+  final int maxOutputTokens;
   final List<String> capabilities;
+
+  /// Panel-rendered capability labels （视觉/工具调用/推理/流式）.
+  final List<String> capabilityLabels;
   final String priceTier;
   final List<String> aliases;
 
@@ -1228,9 +1291,26 @@ class XboardAiModel {
   final double? promptPrice;
   final double? completionPrice;
 
+  /// CNY per million tokens at the panel settlement rate; null on old
+  /// panels, where the upstream price is shown instead.
+  final double? promptPriceCnyPer1m;
+  final double? completionPriceCnyPer1m;
+  final XboardAiDefaultParams defaultParams;
+
+  /// API endpoints this model answers on (`chat/completions`, …).
+  final List<String> endpoints;
+
   bool get isEmbedding =>
       category.toLowerCase().contains('embed') ||
       capabilities.any((item) => item.toLowerCase().contains('embed'));
+
+  bool get supportsVision => capabilities.any(
+    (item) => item == 'image' || item.toLowerCase().contains('vision'),
+  );
+
+  bool get supportsTools => capabilities.contains('tools');
+
+  bool get supportsReasoning => capabilities.contains('reasoning');
 
   bool matches(String query) {
     final needle = query.trim().toLowerCase();
@@ -1238,8 +1318,117 @@ class XboardAiModel {
     return id.toLowerCase().contains(needle) ||
         name.toLowerCase().contains(needle) ||
         provider.toLowerCase().contains(needle) ||
+        company.toLowerCase().contains(needle) ||
         aliases.any((alias) => alias.toLowerCase().contains(needle));
   }
+}
+
+/// One company group of featured models (`featured_models`); an empty
+/// [models] list means the panel has not synced that company yet.
+class XboardAiFeaturedGroup {
+  const XboardAiFeaturedGroup({
+    this.provider = '',
+    this.company = '',
+    this.models = const [],
+  });
+
+  factory XboardAiFeaturedGroup.fromJson(Map<String, Object?> json) {
+    final models = json['models'];
+    return XboardAiFeaturedGroup(
+      provider: xboardAsString(json['provider']),
+      company: xboardAsString(json['company']),
+      models: models is List
+          ? [
+              for (final item in models)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiModel.fromJson(map),
+            ]
+          : const [],
+    );
+  }
+
+  final String provider;
+  final String company;
+  final List<XboardAiModel> models;
+}
+
+/// One recommended AI app (`app_recommendations`) with per-platform
+/// official download URLs; a null URL means no official build there.
+class XboardAiAppRecommendation {
+  const XboardAiAppRecommendation({
+    this.slug = '',
+    this.name = '',
+    this.company = '',
+    this.tagline = '',
+    this.iconUrl,
+    this.downloads = const {},
+    this.regionNote = '',
+    this.sceneKey = '',
+    this.sort = 0,
+  });
+
+  factory XboardAiAppRecommendation.fromJson(Map<String, Object?> json) {
+    final downloads = xboardAsMap(json['downloads']);
+    String? urlOf(String platform) {
+      final nested = downloads?[platform];
+      final flat = json['${platform}_url'];
+      final value = nested ?? flat;
+      if (value is String && value.isNotEmpty) return value;
+      return null;
+    }
+
+    return XboardAiAppRecommendation(
+      slug: xboardAsString(json['slug']),
+      name: xboardAsString(json['name']),
+      company: xboardAsString(json['company']),
+      tagline: xboardAsString(json['tagline']),
+      iconUrl: urlOf('icon'),
+      downloads: {
+        for (final platform in aiAppPlatforms) platform: ?urlOf(platform),
+      },
+      regionNote: xboardAsString(json['region_note']),
+      sceneKey: xboardAsString(json['scene_key']),
+      sort: xboardAsInt(json['sort']),
+    );
+  }
+
+  final String slug;
+  final String name;
+  final String company;
+  final String tagline;
+  final String? iconUrl;
+
+  /// Platform key (`ios`/`android`/`windows`/`macos`/`web`) to URL.
+  final Map<String, String> downloads;
+  final String regionNote;
+
+  /// Scene the download/open action switches to (`ai.chatgpt`, …).
+  final String sceneKey;
+  final int sort;
+}
+
+/// Download platforms in display order.
+const aiAppPlatforms = ['ios', 'android', 'windows', 'macos', 'web'];
+
+/// Panel chat switches (`chat_settings`).
+class XboardAiChatSettings {
+  const XboardAiChatSettings({
+    this.imageInputEnabled = true,
+    this.defaultModel,
+  });
+
+  factory XboardAiChatSettings.fromJson(Map<String, Object?> json) {
+    final model = json['default_model'];
+    return XboardAiChatSettings(
+      imageInputEnabled: xboardAsBool(json['image_input_enabled'], true),
+      defaultModel: model is String && model.isNotEmpty ? model : null,
+    );
+  }
+
+  final bool imageInputEnabled;
+
+  /// Model id or stable alias the panel falls back to, when configured.
+  final String? defaultModel;
 }
 
 class XboardAiKey {
@@ -1381,6 +1570,9 @@ class XboardAiOverview {
   const XboardAiOverview({
     this.entitlement,
     this.models = const [],
+    this.featuredGroups = const [],
+    this.appRecommendations = const [],
+    this.chatSettings = const XboardAiChatSettings(),
     this.sceneModels = const {},
     this.keys = const [],
     this.usageSummary = const XboardAiUsageSummary(),
@@ -1390,6 +1582,9 @@ class XboardAiOverview {
   factory XboardAiOverview.fromJson(Map<String, Object?> json) {
     final entitlement = xboardAsMap(json['entitlement']);
     final models = json['models'];
+    final featured = json['featured_models'];
+    final apps = json['app_recommendations'];
+    final chatSettings = xboardAsMap(json['chat_settings']);
     final sceneModels = json['scene_models'];
     final keys = json['keys'];
     final usage = xboardAsMap(json['usage_summary']);
@@ -1404,6 +1599,23 @@ class XboardAiOverview {
                   XboardAiModel.fromJson(map),
             ]
           : const [],
+      featuredGroups: featured is List
+          ? [
+              for (final item in featured)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiFeaturedGroup.fromJson(map),
+            ]
+          : const [],
+      appRecommendations: apps is List
+          ? [
+              for (final item in apps)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiAppRecommendation.fromJson(map),
+            ]
+          : const [],
+      chatSettings: chatSettings == null
+          ? const XboardAiChatSettings()
+          : XboardAiChatSettings.fromJson(chatSettings),
       sceneModels: sceneModels is Map
           ? {
               for (final entry in sceneModels.entries)
@@ -1431,6 +1643,12 @@ class XboardAiOverview {
   final XboardAiEntitlement? entitlement;
   final List<XboardAiModel> models;
 
+  /// Seven-company featured groups; empty on panels before v0.1.20, where
+  /// the client groups the catalog by provider itself.
+  final List<XboardAiFeaturedGroup> featuredGroups;
+  final List<XboardAiAppRecommendation> appRecommendations;
+  final XboardAiChatSettings chatSettings;
+
   /// Panel scene -> preferred model ids/aliases, already resolved to catalog
   /// ids server-side; empty when the panel predates the mapping.
   final Map<String, List<String>> sceneModels;
@@ -1446,15 +1664,46 @@ class XboardAiOverview {
         if (!model.isEmbedding) model,
     ];
   }
+
+  XboardAiModel? modelById(String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final model in chatModels) {
+      if (model.id == id || model.aliases.contains(id)) return model;
+    }
+    return null;
+  }
 }
 
 class XboardAiChatMessage {
-  const XboardAiChatMessage({required this.role, required this.content});
+  const XboardAiChatMessage({
+    required this.role,
+    required this.content,
+    this.imageDataUri,
+  });
 
   final String role;
   final String content;
 
-  Map<String, Object?> toJson() => {'role': role, 'content': content};
+  /// `data:image/...;base64,...` for an attached picture, sent as an
+  /// OpenAI `image_url` content part the gateway forwards upstream.
+  final String? imageDataUri;
+
+  Map<String, Object?> toJson() {
+    final image = imageDataUri;
+    if (image == null || image.isEmpty) {
+      return {'role': role, 'content': content};
+    }
+    return {
+      'role': role,
+      'content': [
+        if (content.isNotEmpty) {'type': 'text', 'text': content},
+        {
+          'type': 'image_url',
+          'image_url': {'url': image},
+        },
+      ],
+    };
+  }
 }
 
 /// Reads assistant text from an OpenAI-shaped reply or a plain
@@ -1476,4 +1725,247 @@ String xboardAiChatContent(Map<String, Object?> json) {
     }
   }
   return '';
+}
+
+/// One day of settled AI usage (`usage-summary` daily rows, zero-filled
+/// server-side so charts can plot them as-is).
+class XboardAiUsageDay {
+  const XboardAiUsageDay({
+    this.date = '',
+    this.costCents = 0,
+    this.requests = 0,
+    this.promptTokens = 0,
+    this.completionTokens = 0,
+  });
+
+  factory XboardAiUsageDay.fromJson(Map<String, Object?> json) {
+    return XboardAiUsageDay(
+      date: xboardAsString(json['date']),
+      costCents: xboardAsInt(json['cost_cents']),
+      requests: xboardAsInt(json['requests']),
+      promptTokens: xboardAsInt(json['prompt_tokens']),
+      completionTokens: xboardAsInt(json['completion_tokens']),
+    );
+  }
+
+  final String date;
+  final int costCents;
+  final int requests;
+  final int promptTokens;
+  final int completionTokens;
+
+  int get totalTokens => promptTokens + completionTokens;
+}
+
+/// A usage slice (by model or by source) with its share of the window.
+class XboardAiUsageSlice {
+  const XboardAiUsageSlice({
+    this.key = '',
+    this.label = '',
+    this.costCents = 0,
+    this.requests = 0,
+    this.totalTokens = 0,
+    this.sharePercent = 0,
+  });
+
+  factory XboardAiUsageSlice.fromJson(Map<String, Object?> json) {
+    return XboardAiUsageSlice(
+      key: xboardAsString(json['model_id'] ?? json['source']),
+      label: xboardAsString(json['name'] ?? json['label']),
+      costCents: xboardAsInt(json['cost_cents']),
+      requests: xboardAsInt(json['requests']),
+      totalTokens: xboardAsInt(json['total_tokens']),
+      sharePercent: xboardAsDouble(json['share_percent']),
+    );
+  }
+
+  final String key;
+  final String label;
+  final int costCents;
+  final int requests;
+  final int totalTokens;
+  final double sharePercent;
+}
+
+/// Quota block of `usage-summary`, including the add-on pack.
+class XboardAiUsageQuota {
+  const XboardAiUsageQuota({
+    this.active = false,
+    this.planName,
+    this.quotaCents = 0,
+    this.usedCents = 0,
+    this.reservedCents = 0,
+    this.totalCents = 0,
+    this.totalUsedCents = 0,
+    this.remainingCents = 0,
+    this.usedPercent = 0,
+    this.alertLevel = 'normal',
+    this.periodEnd = 0,
+    this.addonTotalCents = 0,
+    this.addonUsedCents = 0,
+    this.addonRemainingCents = 0,
+    this.addonExpiresAt = 0,
+  });
+
+  factory XboardAiUsageQuota.fromJson(Map<String, Object?> json) {
+    final addon = xboardAsMap(json['addon']) ?? const {};
+    final planName = json['plan_name'];
+    return XboardAiUsageQuota(
+      active: xboardAsBool(json['active']),
+      planName: planName is String && planName.isNotEmpty ? planName : null,
+      quotaCents: xboardAsInt(json['quota_cents']),
+      usedCents: xboardAsInt(json['used_cents']),
+      reservedCents: xboardAsInt(json['reserved_cents']),
+      totalCents: xboardAsInt(json['total_cents']),
+      totalUsedCents: xboardAsInt(json['total_used_cents']),
+      remainingCents: xboardAsInt(json['remaining_cents']),
+      usedPercent: xboardAsDouble(json['used_percent']),
+      alertLevel: xboardAsString(json['alert_level'], 'normal'),
+      periodEnd: xboardAsEpochSeconds(json['period_end']),
+      addonTotalCents: xboardAsInt(addon['total_cents']),
+      addonUsedCents: xboardAsInt(addon['used_cents']),
+      addonRemainingCents: xboardAsInt(addon['remaining_cents']),
+      addonExpiresAt: xboardAsEpochSeconds(addon['expires_at']),
+    );
+  }
+
+  final bool active;
+  final String? planName;
+  final int quotaCents;
+  final int usedCents;
+  final int reservedCents;
+  final int totalCents;
+  final int totalUsedCents;
+  final int remainingCents;
+  final double usedPercent;
+
+  /// `normal` below 80% used, `warning` at 80%, `critical` at 95%.
+  final String alertLevel;
+  final int periodEnd;
+  final int addonTotalCents;
+  final int addonUsedCents;
+  final int addonRemainingCents;
+  final int addonExpiresAt;
+
+  double get usedFraction {
+    if (totalCents <= 0) return 0;
+    return (totalUsedCents / totalCents).clamp(0.0, 1.0).toDouble();
+  }
+}
+
+/// A month aggregate in `month_compare`.
+class XboardAiUsageMonth {
+  const XboardAiUsageMonth({
+    this.month = '',
+    this.costCents = 0,
+    this.requests = 0,
+    this.totalTokens = 0,
+  });
+
+  factory XboardAiUsageMonth.fromJson(Map<String, Object?> json) {
+    return XboardAiUsageMonth(
+      month: xboardAsString(json['month']),
+      costCents: xboardAsInt(json['cost_cents']),
+      requests: xboardAsInt(json['requests']),
+      totalTokens: xboardAsInt(json['total_tokens']),
+    );
+  }
+
+  final String month;
+  final int costCents;
+  final int requests;
+  final int totalTokens;
+}
+
+/// Full `GET /api/v1/user/ai/usage-summary` payload for the charts page.
+class XboardAiUsageDetail {
+  const XboardAiUsageDetail({
+    this.days = 30,
+    this.from = '',
+    this.to = '',
+    this.quota = const XboardAiUsageQuota(),
+    this.totalCostCents = 0,
+    this.totalRequests = 0,
+    this.totalPromptTokens = 0,
+    this.totalCompletionTokens = 0,
+    this.daily = const [],
+    this.byModel = const [],
+    this.bySource = const [],
+    this.forecastAvgDailyCents = 0,
+    this.forecastDays,
+    this.forecastExhaustDate,
+    this.thisMonth = const XboardAiUsageMonth(),
+    this.lastMonthSamePeriod = const XboardAiUsageMonth(),
+    this.lastMonthTotal = const XboardAiUsageMonth(),
+    this.monthChangePercent,
+  });
+
+  factory XboardAiUsageDetail.fromJson(Map<String, Object?> json) {
+    List<T> rows<T>(Object? value, T Function(Map<String, Object?>) parse) {
+      if (value is! List) return const [];
+      return [
+        for (final item in value)
+          if (xboardAsMap(item) case final map?) parse(map),
+      ];
+    }
+
+    final totals = xboardAsMap(json['totals']) ?? const {};
+    final forecast = xboardAsMap(json['forecast']) ?? const {};
+    final compare = xboardAsMap(json['month_compare']) ?? const {};
+    final exhaust = forecast['estimated_exhaust_date'];
+    return XboardAiUsageDetail(
+      days: xboardAsInt(json['days'], 30),
+      from: xboardAsString(json['from']),
+      to: xboardAsString(json['to']),
+      quota: XboardAiUsageQuota.fromJson(
+        xboardAsMap(json['quota']) ?? const {},
+      ),
+      totalCostCents: xboardAsInt(totals['cost_cents']),
+      totalRequests: xboardAsInt(totals['requests']),
+      totalPromptTokens: xboardAsInt(totals['prompt_tokens']),
+      totalCompletionTokens: xboardAsInt(totals['completion_tokens']),
+      daily: rows(json['daily'], XboardAiUsageDay.fromJson),
+      byModel: rows(json['by_model'], XboardAiUsageSlice.fromJson),
+      bySource: rows(json['by_source'], XboardAiUsageSlice.fromJson),
+      forecastAvgDailyCents: xboardAsInt(forecast['avg_daily_cost_cents']),
+      forecastDays: xboardAsNullableInt(forecast['estimated_days']),
+      forecastExhaustDate: exhaust is String && exhaust.isNotEmpty
+          ? exhaust
+          : null,
+      thisMonth: XboardAiUsageMonth.fromJson(
+        xboardAsMap(compare['this_month']) ?? const {},
+      ),
+      lastMonthSamePeriod: XboardAiUsageMonth.fromJson(
+        xboardAsMap(compare['last_month_same_period']) ?? const {},
+      ),
+      lastMonthTotal: XboardAiUsageMonth.fromJson(
+        xboardAsMap(compare['last_month_total']) ?? const {},
+      ),
+      monthChangePercent: xboardAsNullableDouble(compare['change_percent']),
+    );
+  }
+
+  final int days;
+  final String from;
+  final String to;
+  final XboardAiUsageQuota quota;
+  final int totalCostCents;
+  final int totalRequests;
+  final int totalPromptTokens;
+  final int totalCompletionTokens;
+  final List<XboardAiUsageDay> daily;
+  final List<XboardAiUsageSlice> byModel;
+
+  /// `chat` (built-in chat) and `api_key` (virtual keys), always both.
+  final List<XboardAiUsageSlice> bySource;
+  final int forecastAvgDailyCents;
+
+  /// Estimated days the remaining quota lasts at the last-7-day burn;
+  /// null when there was no recent spend to extrapolate from.
+  final int? forecastDays;
+  final String? forecastExhaustDate;
+  final XboardAiUsageMonth thisMonth;
+  final XboardAiUsageMonth lastMonthSamePeriod;
+  final XboardAiUsageMonth lastMonthTotal;
+  final double? monthChangePercent;
 }

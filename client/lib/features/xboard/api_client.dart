@@ -20,7 +20,7 @@ final latencyReportClientFactoryProvider = Provider<LatencyReportClientFactory>(
 /// The User-Agent the panel sees on subscription fetches. `flclash` is the
 /// keyword the panel's ClashMeta generator matches, so the panel answers
 /// with Mihomo YAML; `shtong` identifies this client.
-const xboardSubscriptionUserAgent = 'shtong flclash';
+const xboardSubscriptionUserAgent = 'shtong/0.2.0 flclash';
 
 /// The panel this build ships pointed at. Advanced settings can replace it;
 /// a saved address always wins over this preset.
@@ -566,6 +566,26 @@ class XboardApiClient {
     return XboardAiUsageSummary.fromJson(await _get('/api/v1/user/ai/usage'));
   }
 
+  /// Recommended AI apps with per-platform official download URLs.
+  Future<List<XboardAiAppRecommendation>> aiAppRecommendations() async {
+    final data = await _get('/api/v1/user/ai/app-recommendations');
+    final apps = data['apps'];
+    if (apps is! List) return const [];
+    return [
+      for (final item in apps)
+        if (xboardAsMap(item) case final map?)
+          XboardAiAppRecommendation.fromJson(map),
+    ];
+  }
+
+  /// Chart aggregates for the usage page: daily spend, by model, by
+  /// source, quota, forecast and month comparison over [days] days.
+  Future<XboardAiUsageDetail> aiUsageSummary({int days = 30}) async {
+    return XboardAiUsageDetail.fromJson(
+      await _get('/api/v1/user/ai/usage-summary', {'days': days}),
+    );
+  }
+
   Future<XboardVpnUsageByNode> vpnUsageByNode({String range = '30d'}) async {
     return XboardVpnUsageByNode.fromJson(
       await _get('/api/v1/user/stat/vpnUsageByNode', {'range': range}),
@@ -616,16 +636,22 @@ class XboardApiClient {
   /// A non-stream error body (quota exhausted, no entitlement) throws the
   /// panel message, like [aiChat].
   Stream<String> aiChatStream({
-    required String model,
+    String? model,
     required List<XboardAiChatMessage> messages,
+    double? temperature,
+    double? topP,
+    int? maxTokens,
   }) async* {
     final response = await _dio.postUri(
       _uri('/api/v1/user/ai/chat'),
-      data: {
-        'model': model,
-        'messages': [for (final message in messages) message.toJson()],
-        'stream': true,
-      },
+      data: aiChatPayload(
+        model: model,
+        messages: messages,
+        stream: true,
+        temperature: temperature,
+        topP: topP,
+        maxTokens: maxTokens,
+      ),
       options: Options(
         headers: {..._authHeaders, 'Content-Type': 'application/json'},
         responseType: ResponseType.stream,
@@ -700,15 +726,21 @@ class XboardApiClient {
   /// Built-in chat. The reply may arrive in the panel envelope or as a
   /// bare OpenAI-shaped body, so this reads the raw response.
   Future<String> aiChat({
-    required String model,
+    String? model,
     required List<XboardAiChatMessage> messages,
+    double? temperature,
+    double? topP,
+    int? maxTokens,
   }) async {
     final response = await _dio.postUri(
       _uri('/api/v1/user/ai/chat'),
-      data: {
-        'model': model,
-        'messages': [for (final message in messages) message.toJson()],
-      },
+      data: aiChatPayload(
+        model: model,
+        messages: messages,
+        temperature: temperature,
+        topP: topP,
+        maxTokens: maxTokens,
+      ),
       options: Options(
         headers: {..._authHeaders, 'Content-Type': 'application/json'},
       ),
@@ -857,7 +889,33 @@ XboardException _aiChatStreamError(String bodyText) {
       final data = xboardAsMap(body['data']);
       final inner = data == null ? '' : xboardAsString(data['message'], '');
       if (inner.isNotEmpty) return XboardException(inner);
+      final error = xboardAsMap(body['error']);
+      final errorMessage = error == null
+          ? ''
+          : xboardAsString(error['message'], '');
+      if (errorMessage.isNotEmpty) return XboardException(errorMessage);
     }
   } catch (_) {}
   return const XboardException('AI returned no content');
+}
+
+/// Chat request body. A null/empty [model] is omitted so the panel's
+/// configured default model applies; sampling parameters ride only when
+/// set, so an untouched chat sends exactly what it always sent.
+Map<String, Object?> aiChatPayload({
+  String? model,
+  required List<XboardAiChatMessage> messages,
+  bool stream = false,
+  double? temperature,
+  double? topP,
+  int? maxTokens,
+}) {
+  return {
+    if (model != null && model.isNotEmpty) 'model': model,
+    'messages': [for (final message in messages) message.toJson()],
+    if (stream) 'stream': true,
+    'temperature': ?temperature,
+    'top_p': ?topP,
+    if (maxTokens != null && maxTokens > 0) 'max_tokens': maxTokens,
+  };
 }

@@ -570,7 +570,7 @@
   <script>
     // “AI管理”一级分组与嵌入：管理前端为编译资产、无源码，故在壳页面以 DOM 注入方式
     // 在左侧“节点管理”分组之后新增一级分组“AI管理”（克隆节点管理分组保持样式/缩进/
-    // hover 一致，展开/收起由本脚本自行控制），其下 8 个子菜单各对应一个 AI 管理区块，
+    // hover 一致，展开/收起由本脚本自行控制），其下 9 个子菜单各对应一个 AI 管理区块，
     // 点击后拦截跳转，把管理界面渲染进框架右侧内容区 main#content 的 LayoutBody 位置，
     // 左侧菜单与顶部栏（LayoutHeader）保留。URL 使用 #/ai/<section>（pushState，
     // 不触发 SPA 未知路由的 404 页）；前进/后退由 popstate 处理，刷新时先落到
@@ -582,6 +582,7 @@
       var SECTIONS = [
         { key: 'channels', label: 'AI渠道管理' },
         { key: 'models', label: 'AI模型目录' },
+        { key: 'apps', label: '应用推荐管理' },
         { key: 'keys', label: 'AI虚拟密钥' },
         { key: 'quotas', label: 'AI用户额度' },
         { key: 'logs', label: 'AI消费日志' },

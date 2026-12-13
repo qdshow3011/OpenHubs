@@ -47,7 +47,9 @@
     traffic:{label:'我的流量',path:'/traffic-usage'},
     plan:{label:'购买订阅',path:'/plan'},
     'ai-overview':{label:'AI总览',path:'/ai'},
-    'ai-models':{label:'模型选择',path:'/ai/models'},
+    'ai-chat':{label:'AI对话',path:'/ai/chat'},
+    'ai-models':{label:'模型配置',path:'/ai/models'},
+    'ai-apps':{label:'应用推荐',path:'/ai/apps'},
     'ai-keys':{label:'我的虚拟密钥',path:'/ai/keys'},
     'ai-usage':{label:'我的消费记录',path:'/ai/usage'},
     'ai-redeem':{label:'我的兑换码',path:'/ai/redeem'},
@@ -389,8 +391,8 @@
     }catch(e){}
   }
   function ensureAiGroup(){
-    // “AI大模型”左侧分组：克隆“财务”分组（样式/缩进与现有分组一致），
-    // 标题改为 AI大模型，子项换成 6 个 AI 子菜单；找不到分组容器时回退到
+    // “AI应用”左侧分组：克隆“财务”分组（样式/缩进与现有分组一致），
+    // 标题改为 AI应用，子项换成 8 个 AI 子菜单；找不到分组容器时回退到
     // 在“我的订单”后插入自定义分组。
     try{
       if(document.querySelector('[data-bh-ai-group]'))return;
@@ -409,7 +411,7 @@
         var firstItem=clone.querySelector('.n-menu-item');
         var itemsParent=firstItem?firstItem.parentNode:null;
         clone.querySelectorAll('.n-menu-item').forEach(function(n){n.remove();});
-        setLabelText(clone,'AI大模型');
+        setLabelText(clone,'AI应用');
         AI_SUBS.forEach(function(sub){
           var menuItem=cloneItem(orderItem,sub.label,sub.icon,'item',sub.key);
           if(menuItem&&itemsParent)itemsParent.appendChild(menuItem);
@@ -419,7 +421,7 @@
         var wrap=document.createElement('div');
         wrap.setAttribute('data-bh-ai-group','1');
         wrap.className='n-menu-item-group';
-        wrap.innerHTML='<div class="n-menu-item-group-title">AI大模型</div>';
+        wrap.innerHTML='<div class="n-menu-item-group-title">AI应用</div>';
         var list=document.createElement('div');
         AI_SUBS.forEach(function(sub){
           var menuItem=cloneItem(orderItem,sub.label,sub.icon,'item',sub.key);
@@ -806,12 +808,14 @@
       document.body.removeChild(ta);
     }
   }
-  // ---- AI大模型：左侧“AI大模型”分组 + 6 个子菜单 ----
+  // ---- AI应用：左侧“AI应用”分组 + 8 个子菜单 ----
   // 管理员功能（渠道管理、模型上下架定价、用户额度调整、兑换码批量生成、
   // 系统配置）只留管理后台，个人中心不做；这里只放个人用户查阅及设置。
   var AI_SUBS=[
     {key:'ai-overview',label:'AI总览',path:'/ai',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>'},
-    {key:'ai-models',label:'模型选择',path:'/ai/models',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3"/></svg>'},
+    {key:'ai-chat',label:'AI对话',path:'/ai/chat',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'},
+    {key:'ai-models',label:'模型配置',path:'/ai/models',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3"/></svg>'},
+    {key:'ai-apps',label:'应用推荐',path:'/ai/apps',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>'},
     {key:'ai-keys',label:'我的虚拟密钥',path:'/ai/keys',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="14" r="4"/><path d="M11 11l8-8M16 6l2.5 2.5M13.5 8.5L16 11"/></svg>'},
     {key:'ai-usage',label:'我的消费记录',path:'/ai/usage',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="3.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="3.5" cy="18" r="1" fill="currentColor" stroke="none"/></svg>'},
     {key:'ai-redeem',label:'我的兑换码',path:'/ai/redeem',icon:'<svg viewBox="0 0 24 24" width="1em" height="1em" style="display:block" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4"/><path d="M5 12v8h14v-8M12 8v12M12 8s-4 0-4-2.5S12 3 12 8zm0 0s4 0 4-2.5S12 3 12 8z"/></svg>'},
@@ -1005,7 +1009,7 @@
     return el;
   }
   function buildAiModels(){
-    var el=aiPageShell('模型选择',
+    var el=aiPageShell('模型配置',
       '<div class="bh-card"><h3 class="bh-card-title">模型目录</h3>'
       +'<p class="bh-label">模型由服务后端下发，按公司分类；点“选用”可跳转到“我的虚拟密钥”页生成一键配置。</p>'
       +'<input data-ai-search class="bh-input" type="search" placeholder="搜索模型名称、模型ID或公司">'
@@ -1217,16 +1221,17 @@
     var el=aiPageShell('AI用量统计',
       '<div class="bh-card"><h3 class="bh-card-title">本月用量统计</h3>'
       +'<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">'
-      +'<p class="bh-label" style="margin:0">按模型与密钥汇总本月已结算费用（人民币）。</p>'
+      +'<p class="bh-label" style="margin:0">近 30 天消费趋势、模型与来源占比、额度预测（人民币，已结算）。</p>'
       +'<button class="bh-btn" data-ai-refresh style="min-width:80px">刷新</button></div>'
       +'<div style="margin-top:16px" data-ai-summary><div class="bh-empty">加载中…</div></div></div>'
       +'<div data-ai-noent></div>');
     if(!token()){el.querySelector('[data-ai-summary]').innerHTML='<div class="bh-empty">请先登录</div>';return el;}
     function load(force){
-      loadAiOverview(force).then(function(d){
+      Promise.all([loadAiOverview(force),api('/api/v1/user/ai/usage-summary?days=30')]).then(function(rs){
+        var d=rs[0],sum=(rs[1]&&rs[1].data)||{};
         el.querySelector('[data-ai-noent]').innerHTML=d.entitlement?'':aiNoEntHtml();
         aiBindGoPlan(el);
-        el.querySelector('[data-ai-summary]').innerHTML=aiSummaryHtml(d.usage_summary);
+        el.querySelector('[data-ai-summary]').innerHTML=aiUsageChartHtml(sum);
       }).catch(function(e){
         el.querySelector('[data-ai-summary]').innerHTML='<div class="bh-empty">加载失败：'+esc((e&&e.message)||'请刷新重试')+'</div>';
       });
@@ -1235,9 +1240,163 @@
     load(false);
     return el;
   }
+
+  function aiUsageChartHtml(sum){
+    if(!sum||!sum.daily)return '<div class="bh-empty">暂无用量数据</div>';
+    var q=sum.quota||{},f=sum.forecast||{},mc=sum.month_compare||{};
+    var maxCost=Math.max.apply(null,sum.daily.map(function(d){return d.cost_cents;}).concat([1]));
+    var bars=sum.daily.map(function(d){
+      var h=Math.max(2,Math.round(d.cost_cents/maxCost*80));
+      return '<div title="'+esc(d.date)+' '+yuan(d.cost_cents)+' / '+d.requests+' 次" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0">'
+        +'<div style="width:70%;height:'+h+'px;background:var(--n-color-target,#18a058);border-radius:2px 2px 0 0"></div></div>';
+    }).join('');
+    function rows(list,labelKey){
+      return (list||[]).map(function(r){
+        return '<tr><td>'+esc(r[labelKey]||r.model_id||'-')+'</td><td>'+yuan(r.cost_cents)+'</td><td>'+(r.share_percent!=null?r.share_percent+'%':'-')+'</td><td>'+r.requests+'</td><td>'+(r.total_tokens||0)+'</td></tr>';
+      }).join('')||'<tr><td colspan="5" class="bh-empty">暂无数据</td></tr>';
+    }
+    var alertNote=q.alert_level==='critical'?'（额度已用超 95%，请尽快续费或加购超额包）':q.alert_level==='warning'?'（额度已用超 80%）':'';
+    return '<p class="bh-label">额度已用 '+(q.used_percent!=null?q.used_percent:0)+'%'+alertNote+'，剩余 '+yuan(q.remaining_cents)
+      +'；超额包剩余 '+yuan((q.addon||{}).remaining_cents)+((q.addon||{}).expires_at?'（到期 '+fmtTime(q.addon.expires_at)+'）':'')+'</p>'
+      +'<h4>近 30 天每日消费</h4><div style="display:flex;gap:2px;align-items:flex-end;height:90px;border-bottom:1px solid var(--n-border-color,#d9d9d9)">'+bars+'</div>'
+      +'<p class="bh-label">'+esc(sum.from||'')+' 至 '+esc(sum.to||'')+'，合计 '+yuan((sum.totals||{}).cost_cents)+' / '+((sum.totals||{}).requests||0)+' 次</p>'
+      +'<h4>按模型</h4><div class="bh-table-wrap"><table class="bh-table"><thead><tr><th>模型</th><th>消费</th><th>占比</th><th>请求</th><th>Token</th></tr></thead><tbody>'+rows(sum.by_model,'name')+'</tbody></table></div>'
+      +'<h4>按来源</h4><div class="bh-table-wrap"><table class="bh-table"><thead><tr><th>来源</th><th>消费</th><th>占比</th><th>请求</th><th>Token</th></tr></thead><tbody>'+rows(sum.by_source,'label')+'</tbody></table></div>'
+      +'<p class="bh-label">近 7 日均耗 '+yuan(f.avg_daily_cost_cents)+'/天'
+      +(f.estimated_days!=null?'，按此速度额度预计可用 '+f.estimated_days+' 天（约 '+esc(f.estimated_exhaust_date||'')+' 用完）':'，近期无消费，暂不预测')
+      +'；本月已消费 '+yuan((mc.this_month||{}).cost_cents)+'，上月同期 '+yuan((mc.last_month_same_period||{}).cost_cents)
+      +(mc.change_percent!=null?'（'+(mc.change_percent>=0?'+':'')+mc.change_percent+'%）':'')+'。</p>';
+  }
+  function buildAiApps(){
+    var el=aiPageShell('应用推荐',
+      '<div class="bh-card"><h3 class="bh-card-title">热门 AI 应用</h3>'
+      +'<p class="bh-label">各平台官方下载地址，当前设备平台优先展示；地区可用性如实标注，装完配合客户端场景优选走对线路。</p>'
+      +'<div data-ai-apps><div class="bh-empty">加载中…</div></div></div>');
+    if(!token()){el.querySelector('[data-ai-apps]').innerHTML='<div class="bh-empty">请先登录</div>';return el;}
+    var ua=navigator.userAgent||'';
+    var current=/iPhone|iPad|iPod/i.test(ua)?'ios':/Android/i.test(ua)?'android':/Macintosh|Mac OS/i.test(ua)?'macos':/Windows/i.test(ua)?'windows':'web';
+    var labels={ios:'iOS',android:'Android',windows:'Windows',macos:'macOS',web:'网页版'};
+    loadAiOverview(false).then(function(d){
+      var apps=d.app_recommendations||[];
+      el.querySelector('[data-ai-apps]').innerHTML=apps.length?apps.map(function(a){
+        var links=Object.keys(labels).filter(function(k){return a.downloads&&a.downloads[k];}).map(function(k){
+          var primary=k===current;
+          return '<a class="bh-btn bh-btn-sm" style="text-decoration:none;'+(primary?'font-weight:700':'opacity:.75')+'" target="_blank" rel="noopener" href="'+esc(a.downloads[k])+'">'+labels[k]+(primary?'（当前设备）':'')+'</a>';
+        }).join(' ');
+        return '<div style="padding:14px 0;border-bottom:1px solid var(--n-border-color,#eee)">'
+          +'<strong>'+esc(a.name)+'</strong> <span class="bh-label">'+esc(a.company)+'</span>'
+          +'<p class="bh-label" style="margin:6px 0">'+esc(a.tagline||'')+'</p>'
+          +'<div style="display:flex;gap:8px;flex-wrap:wrap">'+links+'</div>'
+          +(a.region_note?'<p class="bh-label" style="margin:6px 0 0">'+esc(a.region_note)+'</p>':'')
+          +'</div>';
+      }).join(''):'<div class="bh-empty">暂无应用推荐</div>';
+    }).catch(function(e){
+      el.querySelector('[data-ai-apps]').innerHTML='<div class="bh-empty">加载失败：'+esc((e&&e.message)||'请刷新重试')+'</div>';
+    });
+    return el;
+  }
+  function buildAiChat(){
+    var el=aiPageShell('AI对话',
+      '<div class="bh-card"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">'
+      +'<select class="bh-select" data-ai-chat-model style="min-width:240px"><option value="">自动配置（默认模型）</option></select>'
+      +'<span class="bh-label" data-ai-chat-status>已自动配置：默认模型</span>'
+      +'<span class="bh-label" data-ai-chat-quota></span></div>'
+      +'<div data-ai-chat-messages style="margin:16px 0;display:flex;flex-direction:column;gap:12px;min-height:200px"></div>'
+      +'<div style="display:flex;gap:12px;align-items:flex-end"><textarea class="bh-code" data-ai-chat-input style="min-height:64px;flex:1" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>'
+      +'<button class="bh-btn" data-ai-chat-send style="min-width:96px">发送</button></div>'
+      +'<div data-ai-noent></div></div>');
+    if(!token()){el.querySelector('[data-ai-chat-messages]').innerHTML='<div class="bh-empty">请先登录</div>';return el;}
+    var history=[];
+    var select=el.querySelector('[data-ai-chat-model]');
+    var status=el.querySelector('[data-ai-chat-status]');
+    loadAiOverview(false).then(function(d){
+      el.querySelector('[data-ai-noent]').innerHTML=d.entitlement?'':aiNoEntHtml();
+      aiBindGoPlan(el);
+      if(d.entitlement)el.querySelector('[data-ai-chat-quota]').textContent='剩余额度 '+yuan(d.entitlement.remaining_cny_cents);
+      var settings=d.chat_settings||{};
+      (d.featured_models||[]).forEach(function(group){
+        if(!group.models||!group.models.length)return;
+        var og=document.createElement('optgroup');og.label=group.company;
+        group.models.forEach(function(m){
+          var opt=document.createElement('option');opt.value=m.id;
+          opt.textContent=m.name+'（'+(m.tagline||'')+'）';
+          og.appendChild(opt);
+        });
+        select.appendChild(og);
+      });
+      if(settings.default_model)status.textContent='已自动配置：'+settings.default_model;
+      select.onchange=function(){
+        status.textContent=select.value?('已选择并自动配置：'+select.value):('已自动配置：'+(settings.default_model||'默认模型'));
+      };
+    }).catch(function(){});
+    function bubble(role,text){
+      var div=document.createElement('div');
+      div.style.cssText='max-width:85%;padding:10px 14px;border-radius:10px;white-space:pre-wrap;word-break:break-word;'
+        +(role==='user'?'align-self:flex-end;background:var(--n-color-target,#18a058);color:#fff':'align-self:flex-start;background:var(--n-color-embedded,rgba(128,128,128,.12))');
+      div.textContent=text;
+      el.querySelector('[data-ai-chat-messages]').appendChild(div);
+      return div;
+    }
+    function send(){
+      var input=el.querySelector('[data-ai-chat-input]');
+      var text=input.value.trim();
+      if(!text)return;
+      input.value='';
+      bubble('user',text);
+      history.push({role:'user',content:text});
+      var reply=bubble('assistant','…');
+      var btn=el.querySelector('[data-ai-chat-send]');
+      btn.disabled=true;
+      var body={messages:history,stream:true};
+      if(select.value)body.model=select.value;
+      fetch('/api/v1/user/ai/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':token()||''},body:JSON.stringify(body)})
+        .then(function(r){
+          if(!r.ok)return r.text().then(function(t){throw new Error(t||('请求失败（'+r.status+'）'));});
+          if(!r.body||!r.body.getReader)return r.text().then(function(t){return t;});
+          var reader=r.body.getReader(),decoder=new TextDecoder(),buf='',full='';
+          function pump(){
+            return reader.read().then(function(res){
+              if(res.done)return full;
+              buf+=decoder.decode(res.value,{stream:true});
+              var lines=buf.split('\n');buf=lines.pop();
+              lines.forEach(function(line){
+                line=line.trim();
+                if(line.indexOf('data:')!==0)return;
+                var payload=line.slice(5).trim();
+                if(payload==='[DONE]')return;
+                try{
+                  var j=JSON.parse(payload);
+                  var delta=j.choices&&j.choices[0]&&(j.choices[0].delta||j.choices[0].message);
+                  if(delta&&delta.content){full+=delta.content;reply.textContent=full;}
+                }catch(e){}
+              });
+              return pump();
+            });
+          }
+          return pump();
+        })
+        .then(function(full){
+          if(typeof full==='string'&&full&&reply.textContent==='…'){
+            try{var j=JSON.parse(full);full=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||full;}catch(e){}
+            reply.textContent=full;
+          }
+          if(reply.textContent==='…')reply.textContent='（无回复内容）';
+          history.push({role:'assistant',content:reply.textContent});
+        })
+        .catch(function(e){reply.textContent='发送失败：'+((e&&e.message)||'请重试');history.pop();})
+        .then(function(){btn.disabled=false;});
+    }
+    el.querySelector('[data-ai-chat-send]').onclick=send;
+    el.querySelector('[data-ai-chat-input]').addEventListener('keydown',function(e){
+      if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}
+    });
+    return el;
+  }
   function buildAiPage(key){
     switch(key){
+      case 'ai-chat': return buildAiChat();
       case 'ai-models': return buildAiModels();
+      case 'ai-apps': return buildAiApps();
       case 'ai-keys': return buildAiKeys();
       case 'ai-usage': return buildAiUsage();
       case 'ai-redeem': return buildAiRedeem();

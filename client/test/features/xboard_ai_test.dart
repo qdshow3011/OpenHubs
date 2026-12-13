@@ -360,7 +360,7 @@ void main() {
       expect(find.text('查看AI与组合套餐'), findsOneWidget);
     });
 
-    testWidgets('entitlement shows quota, model, key and usage', (
+    testWidgets('entitlement shows quota and the three ai tabs', (
       tester,
     ) async {
       await pumpAi(
@@ -377,25 +377,21 @@ void main() {
         ),
       );
       expect(find.textContaining('¥86.66'), findsWidgets);
+      expect(find.text('对话'), findsOneWidget);
+      expect(find.text('模型配置'), findsOneWidget);
+      expect(find.text('应用推荐'), findsOneWidget);
+      // Chat opens auto-configured on the catalog model.
+      expect(find.textContaining('已自动配置：GPT X'), findsOneWidget);
+      expect(find.text('GPT X'), findsWidgets);
+      await tester.tap(find.text('模型配置'));
+      await tester.pump();
       expect(find.text('VPN流量'), findsOneWidget);
-      expect(find.text('模型选择'), findsOneWidget);
-      expect(find.text('模型应用'), findsOneWidget);
-      expect(find.text('一键配置'), findsOneWidget);
-      expect(find.text('从后端目录挑选模型，在这里直接对话试用。'), findsOneWidget);
-      expect(find.text('GPT X'), findsOneWidget);
-      expect(find.text('Cursor'), findsNothing);
-      await tester.tap(find.text('模型应用'));
-      await tester.pump();
-      expect(find.text('新建虚拟密钥，把月额度分给各个应用使用。'), findsOneWidget);
       expect(find.text('Cursor'), findsWidgets);
-      expect(find.text('本月用量'), findsOneWidget);
-      // The key form lists catalog models as allowed-model toggles.
-      expect(find.text('GPT X'), findsOneWidget);
-      await tester.tap(find.text('一键配置'));
-      await tester.pump();
-      expect(find.text('复制一份现成的配置，粘贴到常用软件就能连上。'), findsOneWidget);
       expect(find.text('Cherry Studio'), findsOneWidget);
-      expect(find.text('Cursor'), findsWidgets);
+      await tester.tap(find.text('应用推荐'));
+      await tester.pump();
+      expect(find.textContaining('ChatGPT'), findsWidgets);
+      expect(find.textContaining('Claude'), findsWidgets);
     });
 
     testWidgets('tapping a model opens its note and copies it', (tester) async {
@@ -423,7 +419,9 @@ void main() {
           aiOverview: XboardAiOverview.fromJson(_overviewJson()),
         ),
       );
-      await tester.tap(find.text('GPT X'));
+      await tester.tap(find.text('模型配置'));
+      await tester.pump();
+      await tester.tap(find.text('GPT X').first);
       // The note is selectable text, whose blinking caret keeps scheduling
       // frames, so pump a bounded window instead of pumpAndSettle here.
       await tester.pump();

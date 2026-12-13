@@ -33,7 +33,7 @@ void main() {
     expect(l10n.quickConnect, '一键连接');
     expect(l10n.xboardNodes, '节点');
     expect(l10n.featureHub, '功能');
-    expect(l10n.xboard, 'Xboard 账号');
+    expect(l10n.xboard, '账号');
     expect(l10n.xboardAccount, '账号');
     expect(l10n.announcements, '公告');
   });

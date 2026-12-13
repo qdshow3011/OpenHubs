@@ -39,6 +39,9 @@ return [
     'base_url' => $aiSetting('ai_base_url', env('AI_BASE_URL', 'https://aaa.getbesthubs.com/v1')),
     // 预留估算：请求未指定 max_tokens 时的保守输出上限
     'default_max_output_tokens' => (int) $aiSetting('ai_default_max_output_tokens', env('AI_DEFAULT_MAX_OUTPUT_TOKENS', 2048)),
+    // 对话开关（v0.1.20 设计 8.2，后台 AI系统配置可改）：图片输入开/关、默认对话模型
+    'chat_image_input_enabled' => filter_var($aiSetting('ai_chat_image_input_enabled', env('AI_CHAT_IMAGE_INPUT_ENABLED', true)), FILTER_VALIDATE_BOOLEAN),
+    'chat_default_model' => $aiSetting('ai_chat_default_model', env('AI_CHAT_DEFAULT_MODEL', 'besthubs/balanced')),
     // 模型价格未知时的默认预留（人民币分）
     'default_reserve_cents' => (int) $aiSetting('ai_default_reserve_cents', env('AI_DEFAULT_RESERVE_CENTS', 50)),
     // 稳定别名 -> 目录模型 ID（同步后按目录校验，目录缺失时别名不可用）

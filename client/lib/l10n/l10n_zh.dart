@@ -4038,13 +4038,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get httpConditionTip => '同一字段的条件满足其一即可，不同字段的都要满足。';
 
   @override
-  String get xboard => 'Xboard 账号';
+  String get xboard => '账号';
 
   @override
-  String get xboardPanelUrl => '面板地址';
+  String get xboardPanelUrl => '服务地址';
 
   @override
-  String get xboardPanelUrlHint => 'https://面板域名';
+  String get xboardPanelUrlHint => 'https://服务域名';
 
   @override
   String get xboardEmail => '邮箱';
@@ -4353,7 +4353,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xboardPanelRequired => '请先填写面板地址';
 
   @override
-  String get xboardInvalidPanelUrl => '请输入有效的面板地址（以 http:// 或 https:// 开头）';
+  String get xboardInvalidPanelUrl => '请输入有效的服务地址（以 http:// 或 https:// 开头）';
 
   @override
   String get xboardUnlimited => '不限';
@@ -4913,19 +4913,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiContextLength => '上下文';
 
   @override
-  String get navLinkVpn => '一键连接VPN';
+  String get navLinkVpn => '一键连接';
 
   @override
   String get navNodeConfig => '节点配置';
 
   @override
-  String get navSelectModel => '精选大模型应用';
+  String get navSelectModel => 'AI应用';
 
   @override
-  String get navLinkVpnShort => '一键连接';
-
-  @override
-  String get navSelectModelShort => 'AI应用';
+  String get appDisplayTitle => 'BestHubs-AI应用加速器';
 
   @override
   String get navUserCenter => '用户中心';
@@ -5183,4 +5180,459 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiOneClickNoKey => '尚未创建密钥，请先在「连接应用」中创建密钥再复制配置';
+
+  @override
+  String get aiTabChat => '对话';
+
+  @override
+  String get aiTabModelConfig => '模型配置';
+
+  @override
+  String get aiTabAppRecommend => '应用推荐';
+
+  @override
+  String get aiTabChatDesc => '打开即自动配好模型，直接输入就能聊；点顶部模型名可换模型。';
+
+  @override
+  String get aiTabModelConfigDesc => '七家公司精选模型，配置方式与参数明示；虚拟密钥与一键配置也在本页。';
+
+  @override
+  String get aiTabAppRecommendDesc => '热门 AI 应用按平台给官方下载地址，点开同时切到对应场景优选。';
+
+  @override
+  String aiChatAutoConfigured(String model, String scene) {
+    return '已自动配置：$model · $scene';
+  }
+
+  @override
+  String aiChatSelectedConfigured(String model) {
+    return '已选择并自动配置：$model';
+  }
+
+  @override
+  String get aiChatAutoOption => '自动配置（按场景选模型）';
+
+  @override
+  String get aiChatPickModel => '选择大模型';
+
+  @override
+  String get aiChatSearchAll => '搜索全部模型';
+
+  @override
+  String get aiChatNew => '新会话';
+
+  @override
+  String get aiChatSessions => '会话';
+
+  @override
+  String get aiChatNoSessions => '还没有会话';
+
+  @override
+  String get aiChatToday => '今天';
+
+  @override
+  String get aiChatYesterday => '昨天';
+
+  @override
+  String get aiChatEarlier => '更早';
+
+  @override
+  String get aiChatDeleteSession => '删除会话';
+
+  @override
+  String get aiChatDeleteSessionConfirm => '确定删除这个会话吗？删除后无法恢复。';
+
+  @override
+  String get aiChatCopy => '复制';
+
+  @override
+  String get aiChatRegenerate => '重新生成';
+
+  @override
+  String get aiChatParams => '参数';
+
+  @override
+  String get aiChatPresetBalanced => '均衡';
+
+  @override
+  String get aiChatPresetCreative => '创意';
+
+  @override
+  String get aiChatPresetStrict => '严谨';
+
+  @override
+  String get aiChatAdvanced => '高级参数';
+
+  @override
+  String get aiChatTemperature => '温度';
+
+  @override
+  String get aiChatMaxOutput => '最大输出';
+
+  @override
+  String aiChatQuotaLeft(String amount) {
+    return '剩余额度 $amount';
+  }
+
+  @override
+  String get aiChatNoQuotaGuide => '额度不足或尚未开通 AI 权益，去商店开通或购买超额包后继续。';
+
+  @override
+  String get aiChatGoShop => '去商店';
+
+  @override
+  String get aiChatImageAdd => '添加图片';
+
+  @override
+  String get aiChatImageUnsupported => '当前模型不支持图片输入，请换支持视觉的模型。';
+
+  @override
+  String get aiChatImageDisabled => '图片输入已关闭（后台设置）。';
+
+  @override
+  String get aiChatImageAttached => '已附图片';
+
+  @override
+  String get aiChatImageRemove => '移除图片';
+
+  @override
+  String aiChatDowngraded(String model, String fallback) {
+    return '$model 不可用，已降级为同公司均衡模型 $fallback';
+  }
+
+  @override
+  String aiChatSceneChanged(String model) {
+    return '场景已变化，已重新自动配置：$model';
+  }
+
+  @override
+  String get aiChatPromptWrite => '帮我写：';
+
+  @override
+  String get aiChatPromptExplain => '解释一下：';
+
+  @override
+  String get aiChatPromptTranslate => '翻译成英文：';
+
+  @override
+  String get aiChatPromptCode => '帮我写代码：';
+
+  @override
+  String get aiChatThinking => '正在思考…';
+
+  @override
+  String get aiModelFeaturedEmpty => '该公司模型待同步';
+
+  @override
+  String get aiPriceTierFlagship => '旗舰';
+
+  @override
+  String get aiPriceTierStandard => '均衡';
+
+  @override
+  String get aiPriceTierEconomy => '经济';
+
+  @override
+  String get aiPriceTierFree => '免费';
+
+  @override
+  String get aiModelMaxOutput => '最大输出';
+
+  @override
+  String aiModelPriceCny(String input, String output) {
+    return '输入 ¥$input / 输出 ¥$output 每百万 tokens';
+  }
+
+  @override
+  String get aiUseInChat => '客户端内对话';
+
+  @override
+  String get aiUseInChatDesc => '零配置，点“去对话”自动配好即聊。';
+
+  @override
+  String get aiGoChat => '去对话';
+
+  @override
+  String get aiUseThirdParty => '接入第三方软件';
+
+  @override
+  String get aiUseThirdPartyDesc => 'Base URL、模型 ID 与虚拟密钥三件套；按软件复制完整配置文本。';
+
+  @override
+  String get aiUseApi => 'API 直调';
+
+  @override
+  String get aiUseApiDesc => '端点逐项标注是否支持，附 curl 示例。';
+
+  @override
+  String get aiEndpointSupported => '支持';
+
+  @override
+  String get aiEndpointUnsupported => '不支持';
+
+  @override
+  String get aiCurlExample => 'curl 示例';
+
+  @override
+  String get aiCopyText => '复制';
+
+  @override
+  String get aiSetDefaultModel => '设为对话默认';
+
+  @override
+  String aiDefaultModelSet(String model) {
+    return '已设为对话默认：$model';
+  }
+
+  @override
+  String get aiIsDefaultModel => '当前对话默认';
+
+  @override
+  String get aiParamTable => '参数';
+
+  @override
+  String get aiParamRange => '可调范围';
+
+  @override
+  String get aiParamConcurrency => '并发 / RPM';
+
+  @override
+  String get aiParamBilling => '扣费方式';
+
+  @override
+  String get aiParamBillingDesc => '预留后按实际用量结算';
+
+  @override
+  String get aiUserDefaultParams => '我的默认参数';
+
+  @override
+  String get aiUserDefaultParamsDesc => '对话自动采用，可在对话里临时调整。';
+
+  @override
+  String get aiSave => '保存';
+
+  @override
+  String get aiResetDefaults => '恢复模型默认';
+
+  @override
+  String get aiParamsSaved => '参数已保存';
+
+  @override
+  String get aiKeyEntryHint => '虚拟密钥在本页下半区新建；未新建时配置文本用占位符。';
+
+  @override
+  String get aiAllModels => '全部目录';
+
+  @override
+  String get aiFeaturedModels => '精选模型';
+
+  @override
+  String get aiCapVision => '视觉';
+
+  @override
+  String get aiCapTools => '工具调用';
+
+  @override
+  String get aiCapReasoning => '推理';
+
+  @override
+  String get aiCapStreaming => '流式';
+
+  @override
+  String get aiAppCurrentPlatform => '当前平台';
+
+  @override
+  String get aiAppOtherPlatforms => '其他平台';
+
+  @override
+  String get aiAppDownload => '下载 / 打开';
+
+  @override
+  String get aiAppPlatformWeb => '网页版';
+
+  @override
+  String aiAppSceneLinked(String app) {
+    return '已切到 $app 场景并优选节点';
+  }
+
+  @override
+  String get aiAppSceneFailed => '场景优选未成功，已保留当前连接，仍可打开下载。';
+
+  @override
+  String get aiAppOpenFailed => '无法打开链接';
+
+  @override
+  String get aiAppFallbackNote => '清单为内置兜底，联网后自动更新。';
+
+  @override
+  String get aiAppRegion => '地区可用性';
+
+  @override
+  String get aiUsageRange7 => '近7天';
+
+  @override
+  String get aiUsageRange30 => '近30天';
+
+  @override
+  String get aiUsageRangeMonth => '本月';
+
+  @override
+  String get aiUsageQuotaOverview => '额度总览';
+
+  @override
+  String get aiUsageRemaining => '剩余';
+
+  @override
+  String aiUsageUsedPercent(String percent) {
+    return '已用 $percent%';
+  }
+
+  @override
+  String get aiUsageAddon => '超额包';
+
+  @override
+  String aiUsageAddonRemaining(String amount) {
+    return '超额包剩余 $amount';
+  }
+
+  @override
+  String aiUsageAddonExpires(String date) {
+    return '超额包到期 $date';
+  }
+
+  @override
+  String get aiUsageDailyTrend => '每日消费';
+
+  @override
+  String aiUsageDayDetail(
+    String date,
+    String cost,
+    String requests,
+    String tokens,
+  ) {
+    return '$date：消费 $cost，$requests 次请求，$tokens tokens';
+  }
+
+  @override
+  String get aiUsageByModelShare => '按模型占比';
+
+  @override
+  String get aiUsageBySource => '来源拆分';
+
+  @override
+  String get aiUsageSourceChat => '客户端对话';
+
+  @override
+  String get aiUsageSourceKey => '虚拟密钥';
+
+  @override
+  String get aiUsageTokenTrend => 'Token 趋势';
+
+  @override
+  String get aiUsageInputTokens => '输入';
+
+  @override
+  String get aiUsageOutputTokens => '输出';
+
+  @override
+  String get aiUsageForecast => '可用天数预测';
+
+  @override
+  String aiUsageForecastDays(String avg, String days, String date) {
+    return '按近7日均耗 $avg/天，预计可用 $days 天（至 $date）';
+  }
+
+  @override
+  String get aiUsageForecastNone => '近7日无消费，暂无法预测。';
+
+  @override
+  String get aiUsageMonthCompare => '本月 vs 上月';
+
+  @override
+  String get aiUsageThisMonth => '本月';
+
+  @override
+  String get aiUsageLastMonthSame => '上月同期';
+
+  @override
+  String get aiUsageLastMonthTotal => '上月整月';
+
+  @override
+  String aiUsageMonthChange(String percent) {
+    return '较上月同期 $percent%';
+  }
+
+  @override
+  String get aiUsageNoData => '暂无用量数据';
+
+  @override
+  String get aiUsageLoadFailed => '用量加载失败，点击重试';
+
+  @override
+  String aiUsagePeriodEnd(String date) {
+    return '额度周期至 $date';
+  }
+
+  @override
+  String get aiUsageTotalCost => '区间消费';
+
+  @override
+  String get aiUsageTotalTokens => '区间 Token';
+
+  @override
+  String get aiChatDefaultModelHint => '对话默认模型';
+
+  @override
+  String get brandTagline => 'AI应用加速器';
+
+  @override
+  String get advancedSettings => '高级设置';
+
+  @override
+  String get authEmailHint => '请输入邮箱';
+
+  @override
+  String get authPasswordHint => '请输入密码';
+
+  @override
+  String get authConfirmPasswordHint => '请再次输入密码';
+
+  @override
+  String get authCodeHint => '请输入邮箱验证码';
+
+  @override
+  String get authEmailInvalid => '请输入有效的邮箱地址';
+
+  @override
+  String get authToRegister => '还没有账号？去注册';
+
+  @override
+  String get authToLogin => '已有账号？去登录';
+
+  @override
+  String get scenePickTitle => '场景一键优选';
+
+  @override
+  String get scenePickAction => '一键优选';
+
+  @override
+  String get sceneGeneral => '通用出境';
+
+  @override
+  String get sceneStreaming => '流媒体';
+
+  @override
+  String get sceneSocial => '社交通讯';
+
+  @override
+  String get sceneWork => '开发办公';
+
+  @override
+  String get scenePickLoginHint => '登录后使用场景优选';
+
+  @override
+  String get scenePickNotVerified => '未验证';
+
+  @override
+  String get scenePickNoNode => '暂无可用节点';
 }

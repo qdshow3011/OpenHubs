@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\V2\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiAppRecommendation;
 use App\Models\AiChannel;
 use App\Models\AiEntitlement;
 use App\Models\AiKey;
@@ -32,6 +33,8 @@ class AiController extends Controller
         'ai_base_url' => 'base_url',
         'ai_aliases' => 'aliases',
         'ai_scene_models' => 'scene_models',
+        'ai_chat_image_input_enabled' => 'chat_image_input_enabled',
+        'ai_chat_default_model' => 'chat_default_model',
     ];
 
     private const ALIAS_KEYS = ['besthubs/fast', 'besthubs/balanced', 'besthubs/coding', 'besthubs/flagship'];
@@ -63,6 +66,8 @@ class AiController extends Controller
             'scene_models' => 'sometimes|array',
             'scene_models.*' => 'array',
             'scene_models.*.*' => 'string|max:128',
+            'chat_image_input_enabled' => 'sometimes|boolean',
+            'chat_default_model' => 'sometimes|nullable|string|max:128',
         ]);
         $settings = [];
         foreach (self::SETTING_KEYS as $settingKey => $configKey) {
@@ -82,7 +87,7 @@ class AiController extends Controller
                 config()->set('ai.scene_models', $value);
                 continue;
             }
-            $settings[$settingKey] = $value;
+            $settings[$settingKey] = is_bool($value) ? ($value ? '1' : '0') : $value;
             config()->set('ai.' . $configKey, $value);
         }
         if ($settings) {
@@ -122,6 +127,8 @@ class AiController extends Controller
         $config['monthly_cap_cents'] = (int) $config['monthly_cap_cents'];
         $config['default_reserve_cents'] = (int) $config['default_reserve_cents'];
         $config['default_max_output_tokens'] = (int) $config['default_max_output_tokens'];
+        $config['chat_image_input_enabled'] = filter_var($config['chat_image_input_enabled'] ?? true, FILTER_VALIDATE_BOOLEAN);
+        $config['chat_default_model'] = $config['chat_default_model'] ?? null;
         // 密钥只显示是否已配置，绝不回显
         $config['openrouter_key_configured'] = !empty(config('ai.openrouter_api_key'));
         return $config;
@@ -149,6 +156,7 @@ class AiController extends Controller
             'completion_multiplier' => (float) ($model->completion_multiplier ?? 1),
             'sort' => (int) $model->sort,
             'channel_id' => $model->channel_id,
+            'display_params_locked' => (bool) $model->display_params_locked,
         ]);
     }
 
@@ -560,6 +568,12 @@ class AiController extends Controller
             'sort' => 'sometimes|integer',
             'enabled' => 'sometimes|boolean',
             'channel_id' => 'nullable|integer|exists:v2_ai_channel,id',
+            'is_featured' => 'sometimes|boolean',
+            'featured_sort' => 'sometimes|integer',
+            'max_output_tokens' => 'nullable|integer|min:0',
+            'default_temperature' => 'nullable|numeric|min:0|max:2',
+            'default_top_p' => 'nullable|numeric|min:0|max:1',
+            'tagline' => 'nullable|string|max:128',
         ]);
         $model = AiModel::create([
             'model_id' => $validated['model_id'],
@@ -575,6 +589,14 @@ class AiController extends Controller
             'sort' => (int) ($validated['sort'] ?? 0),
             'enabled' => (bool) ($validated['enabled'] ?? true),
             'channel_id' => $validated['channel_id'] ?? null,
+            'is_featured' => (bool) ($validated['is_featured'] ?? false),
+            'featured_sort' => (int) ($validated['featured_sort'] ?? 0),
+            'max_output_tokens' => $validated['max_output_tokens'] ?? null,
+            'default_temperature' => $validated['default_temperature'] ?? null,
+            'default_top_p' => $validated['default_top_p'] ?? null,
+            'tagline' => $validated['tagline'] ?? null,
+            // 管理员手填展示参数即锁定，目录同步不再覆盖
+            'display_params_locked' => array_intersect_key($validated, array_flip(['max_output_tokens', 'default_temperature', 'default_top_p', 'tagline'])) !== [],
         ]);
         return $this->success($this->modelAdminArray($model));
     }
@@ -596,12 +618,19 @@ class AiController extends Controller
             'sort' => 'sometimes|integer',
             'enabled' => 'sometimes|boolean',
             'channel_id' => 'nullable|integer|exists:v2_ai_channel,id',
+            'is_featured' => 'sometimes|boolean',
+            'featured_sort' => 'sometimes|integer',
+            'max_output_tokens' => 'nullable|integer|min:0',
+            'default_temperature' => 'nullable|numeric|min:0|max:2',
+            'default_top_p' => 'nullable|numeric|min:0|max:1',
+            'tagline' => 'nullable|string|max:128',
+            'display_params_locked' => 'sometimes|boolean',
         ]);
         $model = AiModel::where('model_id', $validated['model_id'])->first();
         if (!$model) {
             return $this->fail([404, '模型不存在']);
         }
-        foreach (['name', 'provider', 'kind', 'context_length', 'prompt_price', 'completion_price', 'prompt_multiplier', 'completion_multiplier', 'capabilities', 'channel_id'] as $field) {
+        foreach (['name', 'provider', 'kind', 'context_length', 'prompt_price', 'completion_price', 'prompt_multiplier', 'completion_multiplier', 'capabilities', 'channel_id', 'max_output_tokens', 'default_temperature', 'default_top_p', 'tagline'] as $field) {
             if (array_key_exists($field, $validated)) {
                 $model->$field = $validated[$field];
             }
@@ -611,6 +640,18 @@ class AiController extends Controller
         }
         if (array_key_exists('enabled', $validated)) {
             $model->enabled = (bool) $validated['enabled'];
+        }
+        if (array_key_exists('is_featured', $validated)) {
+            $model->is_featured = (bool) $validated['is_featured'];
+        }
+        if (array_key_exists('featured_sort', $validated)) {
+            $model->featured_sort = (int) $validated['featured_sort'];
+        }
+        // 管理员校正展示参数即锁定（同步不再覆盖）；显式传 display_params_locked 可解锁恢复同步
+        if (array_key_exists('display_params_locked', $validated)) {
+            $model->display_params_locked = (bool) $validated['display_params_locked'];
+        } elseif (array_intersect_key($validated, array_flip(['max_output_tokens', 'default_temperature', 'default_top_p', 'tagline'])) !== []) {
+            $model->display_params_locked = true;
         }
         $model->save();
         return $this->success($this->modelAdminArray($model));
@@ -625,6 +666,105 @@ class AiController extends Controller
             return $this->fail([404, '模型不存在']);
         }
         $model->delete();
+        return $this->success(true);
+    }
+
+    // ---------------- 应用推荐管理 ----------------
+
+    /** 应用推荐清单（管理端，含停用的） */
+    public function appRecommendations()
+    {
+        $apps = AiAppRecommendation::orderBy('sort')->orderBy('id')->get()
+            ->map(fn (AiAppRecommendation $app) => $app->toPublicArray())->values();
+        return $this->success(['apps' => $apps]);
+    }
+
+    private function validateAppRecommendation(Request $request, bool $creating): array
+    {
+        return $request->validate([
+            'id' => $creating ? 'sometimes|integer' : 'required|integer',
+            'slug' => ($creating ? 'required' : 'sometimes') . '|string|max:64|regex:/^[a-z0-9][a-z0-9-]*$/',
+            'name' => ($creating ? 'required' : 'sometimes') . '|string|max:64',
+            'company' => ($creating ? 'required' : 'sometimes') . '|string|max:64',
+            'tagline' => 'nullable|string|max:255',
+            'icon_url' => 'nullable|url|max:512',
+            'ios_url' => 'nullable|url|max:512',
+            'android_url' => 'nullable|url|max:512',
+            'windows_url' => 'nullable|url|max:512',
+            'macos_url' => 'nullable|url|max:512',
+            'web_url' => 'nullable|url|max:512',
+            'region_note' => 'nullable|string|max:255',
+            'scene_key' => 'nullable|string|max:64',
+            'sort' => 'sometimes|integer',
+            'enabled' => 'sometimes|boolean',
+        ]);
+    }
+
+    public function createAppRecommendation(Request $request)
+    {
+        $validated = $this->validateAppRecommendation($request, true);
+        if (AiAppRecommendation::where('slug', $validated['slug'])->exists()) {
+            return $this->fail([400, '应用标识 slug 已存在']);
+        }
+        $app = AiAppRecommendation::create(array_merge(
+            ['sort' => 0, 'enabled' => true],
+            array_intersect_key($validated, array_flip([
+                'slug', 'name', 'company', 'tagline', 'icon_url', 'ios_url', 'android_url',
+                'windows_url', 'macos_url', 'web_url', 'region_note', 'scene_key', 'sort', 'enabled',
+            ]))
+        ));
+        return $this->success($app->toPublicArray());
+    }
+
+    public function updateAppRecommendation(Request $request)
+    {
+        $validated = $this->validateAppRecommendation($request, false);
+        $app = AiAppRecommendation::find($validated['id']);
+        if (!$app) {
+            return $this->fail([404, '应用不存在']);
+        }
+        if (isset($validated['slug']) && $validated['slug'] !== $app->slug
+            && AiAppRecommendation::where('slug', $validated['slug'])->exists()) {
+            return $this->fail([400, '应用标识 slug 已存在']);
+        }
+        foreach (['slug', 'name', 'company', 'tagline', 'icon_url', 'ios_url', 'android_url', 'windows_url', 'macos_url', 'web_url', 'region_note', 'scene_key'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $app->$field = $validated[$field];
+            }
+        }
+        if (array_key_exists('sort', $validated)) {
+            $app->sort = (int) $validated['sort'];
+        }
+        if (array_key_exists('enabled', $validated)) {
+            $app->enabled = (bool) $validated['enabled'];
+        }
+        $app->save();
+        return $this->success($app->toPublicArray());
+    }
+
+    public function toggleAppRecommendation(Request $request)
+    {
+        $validated = $request->validate([
+            'id' => 'required|integer',
+            'enabled' => 'required|boolean',
+        ]);
+        $app = AiAppRecommendation::find($validated['id']);
+        if (!$app) {
+            return $this->fail([404, '应用不存在']);
+        }
+        $app->enabled = (bool) $validated['enabled'];
+        $app->save();
+        return $this->success($app->toPublicArray());
+    }
+
+    public function deleteAppRecommendation(Request $request)
+    {
+        $validated = $request->validate(['id' => 'required|integer']);
+        $app = AiAppRecommendation::find($validated['id']);
+        if (!$app) {
+            return $this->fail([404, '应用不存在']);
+        }
+        $app->delete();
         return $this->success(true);
     }
 

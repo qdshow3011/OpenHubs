@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\V1\User;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiAppRecommendation;
 use App\Models\AiKey;
 use App\Models\AiModel;
 use App\Models\AiRedeemCode;
@@ -13,6 +14,7 @@ use App\Services\Ai\AiEntitlementService;
 use App\Services\Ai\AiGatewayService;
 use App\Services\Ai\AiQuotaException;
 use App\Services\Ai\AiSceneModelService;
+use App\Services\Ai\AiUsageSummaryService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -61,6 +63,15 @@ class AiController extends Controller
         return $this->success([
             'entitlement' => $entitlement['active'] ? $entitlement : null,
             'models' => $models,
+            // v0.1.20 模型配置页：七家精选分组（含参数展示值），客户端/个人中心共用
+            'featured_models' => AiModel::featuredGroups(),
+            // v0.1.20 应用推荐清单（只读下发，管理后台维护）
+            'app_recommendations' => AiAppRecommendation::enabledList(),
+            // 对话开关：图片输入开/关、默认对话模型（后台 AI系统配置）
+            'chat_settings' => [
+                'image_input_enabled' => (bool) config('ai.chat_image_input_enabled', true),
+                'default_model' => config('ai.chat_default_model'),
+            ],
             'scene_models' => app(AiSceneModelService::class)->resolved(),
             'keys' => $keys,
             'usage_summary' => $usageSummary,
@@ -203,15 +214,60 @@ class AiController extends Controller
         ]);
     }
 
+    /** 应用推荐清单（只读）：启用的应用按排序下发，含各平台官方下载地址与地区标注 */
+    public function appRecommendations()
+    {
+        return $this->success(['apps' => AiAppRecommendation::enabledList()]);
+    }
+
+    /**
+     * AI用量聚合（图表页）：按日（默认近30天，可传 days=7/30/本月天数，1-90）、
+     * 按模型、按来源（客户端对话/虚拟密钥），含额度总览、超额包、
+     * 近7日均耗预测、本月vs上月同期。只查登录用户自己的已结算用量。
+     */
+    public function usageSummary(Request $request)
+    {
+        $user = User::find($request->user()->id);
+        $days = (int) $request->input('days', 30);
+        return $this->success(app(AiUsageSummaryService::class)->summary($user, $days));
+    }
+
     /** 内置聊天：登录态调用，复用网关预留/结算，与其他 App 共用额度池 */
     public function chat(Request $request)
     {
         $user = User::find($request->user()->id);
-        $payload = $request->only(['model', 'messages', 'stream', 'temperature', 'max_tokens', 'tools', 'tool_choice', 'reasoning']);
+        $payload = $request->only(['model', 'messages', 'stream', 'temperature', 'top_p', 'max_tokens', 'tools', 'tool_choice', 'reasoning']);
+        // 未指定模型时用后台配置的默认对话模型（自动配置兜底）
+        if (empty($payload['model']) && config('ai.chat_default_model')) {
+            $payload['model'] = config('ai.chat_default_model');
+        }
+        // 图片输入开关关闭时明确拒绝带图消息，不静默丢图
+        if (!config('ai.chat_image_input_enabled', true) && $this->messagesContainImage($payload['messages'] ?? [])) {
+            return response()->json(['error' => ['message' => '图片输入已关闭', 'code' => 'image_input_disabled']], 403);
+        }
         try {
             return $this->gateway->handle('chat', $payload, $user, null);
         } catch (AiQuotaException $e) {
             return response()->json(['error' => ['message' => $e->getMessage(), 'code' => $e->errorCode]], $e->status);
         }
+    }
+
+    private function messagesContainImage($messages): bool
+    {
+        if (!is_array($messages)) {
+            return false;
+        }
+        foreach ($messages as $message) {
+            $content = is_array($message) ? ($message['content'] ?? null) : null;
+            if (!is_array($content)) {
+                continue;
+            }
+            foreach ($content as $part) {
+                if (is_array($part) && in_array($part['type'] ?? '', ['image_url', 'input_image', 'image'], true)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

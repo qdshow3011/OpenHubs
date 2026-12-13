@@ -4337,10 +4337,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Las condiciones de un mismo campo se cumplen con una de ellas; las de campos distintos, todas.';
 
   @override
-  String get xboard => 'Xboard';
+  String get xboard => 'Cuenta';
 
   @override
-  String get xboardPanelUrl => 'Panel URL';
+  String get xboardPanelUrl => 'Service URL';
 
   @override
   String get xboardPanelUrlHint => 'https://panel.example.com';
@@ -5247,19 +5247,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get aiContextLength => 'Context';
 
   @override
-  String get navLinkVpn => 'VPN con un toque';
+  String get navLinkVpn => 'Conectar';
 
   @override
   String get navNodeConfig => 'Ajustes de nodos';
 
   @override
-  String get navSelectModel => 'Apps de IA destacadas';
+  String get navSelectModel => 'Apps de IA';
 
   @override
-  String get navLinkVpnShort => 'One-tap';
-
-  @override
-  String get navSelectModelShort => 'AI Apps';
+  String get appDisplayTitle => 'BestHubs-AI App Accelerator';
 
   @override
   String get navUserCenter => 'User Center';
@@ -5532,4 +5529,472 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get aiOneClickNoKey =>
       'Aún no hay clave; crea una en Conectar aplicaciones antes de copiar';
+
+  @override
+  String get aiTabChat => 'Chat';
+
+  @override
+  String get aiTabModelConfig => 'Model setup';
+
+  @override
+  String get aiTabAppRecommend => 'App picks';
+
+  @override
+  String get aiTabChatDesc =>
+      'A model is auto-configured on open; tap the model name to switch.';
+
+  @override
+  String get aiTabModelConfigDesc =>
+      'Featured models from seven providers, with setup methods, parameters, keys and one-click configs.';
+
+  @override
+  String get aiTabAppRecommendDesc =>
+      'Popular AI apps with official per-platform downloads; opening one switches to its scene.';
+
+  @override
+  String aiChatAutoConfigured(String model, String scene) {
+    return 'Auto-configured: $model · $scene';
+  }
+
+  @override
+  String aiChatSelectedConfigured(String model) {
+    return 'Selected and auto-configured: $model';
+  }
+
+  @override
+  String get aiChatAutoOption => 'Auto (pick by scene)';
+
+  @override
+  String get aiChatPickModel => 'Choose a model';
+
+  @override
+  String get aiChatSearchAll => 'Search all models';
+
+  @override
+  String get aiChatNew => 'New chat';
+
+  @override
+  String get aiChatSessions => 'Chats';
+
+  @override
+  String get aiChatNoSessions => 'No chats yet';
+
+  @override
+  String get aiChatToday => 'Today';
+
+  @override
+  String get aiChatYesterday => 'Yesterday';
+
+  @override
+  String get aiChatEarlier => 'Earlier';
+
+  @override
+  String get aiChatDeleteSession => 'Delete chat';
+
+  @override
+  String get aiChatDeleteSessionConfirm =>
+      'Delete this chat? This cannot be undone.';
+
+  @override
+  String get aiChatCopy => 'Copy';
+
+  @override
+  String get aiChatRegenerate => 'Regenerate';
+
+  @override
+  String get aiChatParams => 'Parameters';
+
+  @override
+  String get aiChatPresetBalanced => 'Balanced';
+
+  @override
+  String get aiChatPresetCreative => 'Creative';
+
+  @override
+  String get aiChatPresetStrict => 'Precise';
+
+  @override
+  String get aiChatAdvanced => 'Advanced';
+
+  @override
+  String get aiChatTemperature => 'Temperature';
+
+  @override
+  String get aiChatMaxOutput => 'Max output';
+
+  @override
+  String aiChatQuotaLeft(String amount) {
+    return 'Quota left $amount';
+  }
+
+  @override
+  String get aiChatNoQuotaGuide =>
+      'Quota exhausted or no AI plan yet. Visit the shop to continue.';
+
+  @override
+  String get aiChatGoShop => 'Shop';
+
+  @override
+  String get aiChatImageAdd => 'Add image';
+
+  @override
+  String get aiChatImageUnsupported =>
+      'This model cannot read images. Switch to a vision model.';
+
+  @override
+  String get aiChatImageDisabled =>
+      'Image input is turned off in panel settings.';
+
+  @override
+  String get aiChatImageAttached => 'Image attached';
+
+  @override
+  String get aiChatImageRemove => 'Remove image';
+
+  @override
+  String aiChatDowngraded(String model, String fallback) {
+    return '$model is unavailable; switched to $fallback from the same provider';
+  }
+
+  @override
+  String aiChatSceneChanged(String model) {
+    return 'Scene changed; auto-configured $model';
+  }
+
+  @override
+  String get aiChatPromptWrite => 'Help me write: ';
+
+  @override
+  String get aiChatPromptExplain => 'Explain: ';
+
+  @override
+  String get aiChatPromptTranslate => 'Translate to English: ';
+
+  @override
+  String get aiChatPromptCode => 'Help me code: ';
+
+  @override
+  String get aiChatThinking => 'Thinking…';
+
+  @override
+  String get aiModelFeaturedEmpty => 'Models pending sync';
+
+  @override
+  String get aiPriceTierFlagship => 'Flagship';
+
+  @override
+  String get aiPriceTierStandard => 'Balanced';
+
+  @override
+  String get aiPriceTierEconomy => 'Economy';
+
+  @override
+  String get aiPriceTierFree => 'Free';
+
+  @override
+  String get aiModelMaxOutput => 'Max output';
+
+  @override
+  String aiModelPriceCny(String input, String output) {
+    return 'In ¥$input / Out ¥$output per 1M tokens';
+  }
+
+  @override
+  String get aiUseInChat => 'Chat in this app';
+
+  @override
+  String get aiUseInChatDesc =>
+      'Zero setup: tap Go to chat and it is configured for you.';
+
+  @override
+  String get aiGoChat => 'Go to chat';
+
+  @override
+  String get aiUseThirdParty => 'Use in third-party apps';
+
+  @override
+  String get aiUseThirdPartyDesc =>
+      'Base URL, model ID and a virtual key; copy a ready-made config per app.';
+
+  @override
+  String get aiUseApi => 'Direct API';
+
+  @override
+  String get aiUseApiDesc => 'Endpoints marked per model, with a curl example.';
+
+  @override
+  String get aiEndpointSupported => 'Supported';
+
+  @override
+  String get aiEndpointUnsupported => 'Not supported';
+
+  @override
+  String get aiCurlExample => 'curl example';
+
+  @override
+  String get aiCopyText => 'Copy';
+
+  @override
+  String get aiSetDefaultModel => 'Set as chat default';
+
+  @override
+  String aiDefaultModelSet(String model) {
+    return 'Chat default set to $model';
+  }
+
+  @override
+  String get aiIsDefaultModel => 'Current chat default';
+
+  @override
+  String get aiParamTable => 'Parameters';
+
+  @override
+  String get aiParamRange => 'Adjustable range';
+
+  @override
+  String get aiParamConcurrency => 'Concurrency / RPM';
+
+  @override
+  String get aiParamBilling => 'Billing';
+
+  @override
+  String get aiParamBillingDesc => 'Reserved first, settled on actual usage';
+
+  @override
+  String get aiUserDefaultParams => 'My default parameters';
+
+  @override
+  String get aiUserDefaultParamsDesc =>
+      'Applied automatically in chat; adjustable per chat.';
+
+  @override
+  String get aiSave => 'Save';
+
+  @override
+  String get aiResetDefaults => 'Reset to model defaults';
+
+  @override
+  String get aiParamsSaved => 'Parameters saved';
+
+  @override
+  String get aiKeyEntryHint =>
+      'Create a virtual key below; configs use a placeholder until then.';
+
+  @override
+  String get aiAllModels => 'Full catalog';
+
+  @override
+  String get aiFeaturedModels => 'Featured';
+
+  @override
+  String get aiCapVision => 'Vision';
+
+  @override
+  String get aiCapTools => 'Tools';
+
+  @override
+  String get aiCapReasoning => 'Reasoning';
+
+  @override
+  String get aiCapStreaming => 'Streaming';
+
+  @override
+  String get aiAppCurrentPlatform => 'This device';
+
+  @override
+  String get aiAppOtherPlatforms => 'Other platforms';
+
+  @override
+  String get aiAppDownload => 'Download / Open';
+
+  @override
+  String get aiAppPlatformWeb => 'Web';
+
+  @override
+  String aiAppSceneLinked(String app) {
+    return 'Switched to the $app scene with a verified node';
+  }
+
+  @override
+  String get aiAppSceneFailed =>
+      'Scene pick failed; current connection kept. You can still open the download.';
+
+  @override
+  String get aiAppOpenFailed => 'Could not open the link';
+
+  @override
+  String get aiAppFallbackNote => 'Built-in list; refreshes when online.';
+
+  @override
+  String get aiAppRegion => 'Region availability';
+
+  @override
+  String get aiUsageRange7 => '7 days';
+
+  @override
+  String get aiUsageRange30 => '30 days';
+
+  @override
+  String get aiUsageRangeMonth => 'This month';
+
+  @override
+  String get aiUsageQuotaOverview => 'Quota';
+
+  @override
+  String get aiUsageRemaining => 'Remaining';
+
+  @override
+  String aiUsageUsedPercent(String percent) {
+    return '$percent% used';
+  }
+
+  @override
+  String get aiUsageAddon => 'Add-on pack';
+
+  @override
+  String aiUsageAddonRemaining(String amount) {
+    return 'Add-on left $amount';
+  }
+
+  @override
+  String aiUsageAddonExpires(String date) {
+    return 'Add-on expires $date';
+  }
+
+  @override
+  String get aiUsageDailyTrend => 'Daily spend';
+
+  @override
+  String aiUsageDayDetail(
+    String date,
+    String cost,
+    String requests,
+    String tokens,
+  ) {
+    return '$date: $cost, $requests requests, $tokens tokens';
+  }
+
+  @override
+  String get aiUsageByModelShare => 'By model';
+
+  @override
+  String get aiUsageBySource => 'By source';
+
+  @override
+  String get aiUsageSourceChat => 'In-app chat';
+
+  @override
+  String get aiUsageSourceKey => 'Virtual keys';
+
+  @override
+  String get aiUsageTokenTrend => 'Token trend';
+
+  @override
+  String get aiUsageInputTokens => 'Input';
+
+  @override
+  String get aiUsageOutputTokens => 'Output';
+
+  @override
+  String get aiUsageForecast => 'Runway forecast';
+
+  @override
+  String aiUsageForecastDays(String avg, String days, String date) {
+    return 'At $avg/day (last 7 days), about $days days left (until $date)';
+  }
+
+  @override
+  String get aiUsageForecastNone =>
+      'No spend in the last 7 days; no forecast yet.';
+
+  @override
+  String get aiUsageMonthCompare => 'This month vs last';
+
+  @override
+  String get aiUsageThisMonth => 'This month';
+
+  @override
+  String get aiUsageLastMonthSame => 'Last month, same period';
+
+  @override
+  String get aiUsageLastMonthTotal => 'Last month total';
+
+  @override
+  String aiUsageMonthChange(String percent) {
+    return '$percent% vs last month same period';
+  }
+
+  @override
+  String get aiUsageNoData => 'No usage data yet';
+
+  @override
+  String get aiUsageLoadFailed => 'Failed to load usage. Tap to retry.';
+
+  @override
+  String aiUsagePeriodEnd(String date) {
+    return 'Quota period ends $date';
+  }
+
+  @override
+  String get aiUsageTotalCost => 'Spend in range';
+
+  @override
+  String get aiUsageTotalTokens => 'Tokens in range';
+
+  @override
+  String get aiChatDefaultModelHint => 'Chat default model';
+
+  @override
+  String get brandTagline => 'AI App Accelerator';
+
+  @override
+  String get advancedSettings => 'Advanced settings';
+
+  @override
+  String get authEmailHint => 'Enter your email';
+
+  @override
+  String get authPasswordHint => 'Enter your password';
+
+  @override
+  String get authConfirmPasswordHint => 'Enter your password again';
+
+  @override
+  String get authCodeHint => 'Enter the email code';
+
+  @override
+  String get authEmailInvalid => 'Enter a valid email address';
+
+  @override
+  String get authToRegister => 'No account yet? Register';
+
+  @override
+  String get authToLogin => 'Already have an account? Log in';
+
+  @override
+  String get scenePickTitle => 'Scene quick pick';
+
+  @override
+  String get scenePickAction => 'Pick best node';
+
+  @override
+  String get sceneGeneral => 'General';
+
+  @override
+  String get sceneStreaming => 'Streaming';
+
+  @override
+  String get sceneSocial => 'Social';
+
+  @override
+  String get sceneWork => 'Work';
+
+  @override
+  String get scenePickLoginHint => 'Log in to use scene quick pick';
+
+  @override
+  String get scenePickNotVerified => 'Not verified';
+
+  @override
+  String get scenePickNoNode => 'No node available';
 }

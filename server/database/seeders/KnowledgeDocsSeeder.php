@@ -22,13 +22,13 @@ class KnowledgeDocsSeeder extends Seeder
                 'title' => '使用文档',
                 'body' => <<<'HTML'
 <h3>BestHubs 是什么</h3>
-<p>BestHubs 是一个完整的 AI 大模型加速器，提供两项功能：<strong>VPN 功能</strong>（精选全球最佳线路，一键连接、智能分流）与 <strong>token 功能</strong>（精选全球最佳大模型，统一接口、人民币额度）。一个账号、同一账单，VPN 与 AI 是两项独立权益，可以只买其一，也可以买组合套餐。</p>
-<p>适用系统：Windows、macOS、Linux 桌面，Android 手机与 PAD（安装包在官网首页下载区）。iPhone / iPad 的正式安装包暂未上线，请先在桌面或 Android 设备上使用。</p>
+<p>BestHubs 是一个 AI 应用加速器，提供两种加速：<strong>线路加速</strong>（精选全球最佳线路，一键连接、智能分流，让 ChatGPT、Claude、Gemini 等 AI 应用更快打开、更稳连接）与<strong>模型直达</strong>（精选全球最佳大模型，统一接口、人民币额度，一个账号直达约 20 个主流模型）。一个账号、同一账单，线路与模型是两项独立权益，可以只买其一，也可以买组合套餐。</p>
+<p>适用系统：Windows、macOS、Linux 桌面，Android 手机与 PAD（安装包在官网首页下载区）。iPhone / iPad 版已进入 TestFlight 测试，内部测试进行中，外部测试已提交苹果 Beta 审核，通过后可通过邀请安装；App Store 正式版上架时间待定。</p>
 <h3>教程目录</h3>
 <ol>
 <li><strong>快速上手</strong>：注册、登录、买套餐、充值、连接，五步用起来。</li>
 <li><strong>VPN 使用教程</strong>：下载安装、节点选择、三种代理模式、境外应用选择。</li>
-<li><strong>AI 大模型教程</strong>：模型选择、虚拟密钥、一键配置常用软件、接口调用。</li>
+<li><strong>AI 大模型教程</strong>：模型配置、虚拟密钥、一键配置常用软件、接口调用。</li>
 <li><strong>商店与余额</strong>：买套餐、余额支付、余额不足自动充值、充值记录。</li>
 <li><strong>常见问题与捷径</strong>：连不上、支付失败、充值未到账，先看这里。</li>
 </ol>
@@ -42,10 +42,10 @@ HTML,
 <h3>五步用起来</h3>
 <ol>
 <li><strong>注册账号</strong>：打开官网 <a href="https://aaa.getbesthubs.com/" target="_blank" rel="noopener">aaa.getbesthubs.com</a>，注册只需邮箱与密码，不需要邮箱验证码；已有账号直接登录。</li>
-<li><strong>下载客户端</strong>：官网首页下载区按系统选安装包——Windows（安装版 / 便携版）、macOS（Intel / Apple 芯片）、Linux（AppImage / deb / rpm）、Android（APK，侧载安装，优先 arm64）。iOS 暂未上线。</li>
+<li><strong>下载客户端</strong>：官网首页下载区按系统选安装包——Windows（安装版 / 便携版）、macOS（Intel / Apple 芯片）、Linux（AppImage / deb / rpm）、Android（APK，侧载安装，优先 arm64）。iOS 版在 TestFlight 测试中，通过邀请安装，官网暂不提供直接下载。</li>
 <li><strong>购买套餐</strong>：登录个人中心，左侧订阅栏点“购买订阅”，商店里按需选 VPN 单项、AI 单项或组合套餐；也可以只买 AI 超额包、流量超额包。</li>
 <li><strong>充值</strong>：套餐费用用余额支付。先在“我的充值”充值，支持支付宝电脑网站支付；微信支付暂未配置，暂不可用。</li>
-<li><strong>连接</strong>：打开客户端，点“一键连接VPN”，默认智能分流模式即可上网；要用大模型时，进“精选大模型应用”选模型，或在个人中心“AI大模型”里建虚拟密钥接入其他软件。</li>
+<li><strong>连接</strong>：打开客户端，点“一键连接”，默认智能分流模式即可上网；要用 AI 应用时，在场景里选 ChatGPT、Claude 等，节点会自动配好并验证连通；要用大模型时，进“AI应用”选模型，或在个人中心“AI应用”里建虚拟密钥接入其他软件。</li>
 </ol>
 <p>注意：一个账号最多持有一份 VPN 权益和一份 AI 权益；流量与 AI 额度分别计量、分别封顶，流量用完只停连接，AI 额度用完只停 AI，互不拖累。</p>
 HTML,
@@ -60,14 +60,14 @@ HTML,
 <li><strong>macOS</strong>：按芯片选 Intel（amd64）或 Apple 芯片（arm64）DMG，拖入应用程序后打开登录。</li>
 <li><strong>Linux</strong>：AppImage 直接运行，或装 deb / rpm 包，同样按 amd64 / arm64 选架构。</li>
 <li><strong>Android 手机 / PAD</strong>：下载 APK 侧载安装（允许安装未知应用），优先选 arm64 包；登录后即可连接。</li>
-<li><strong>iPhone / iPad</strong>：正式安装包暂未上线，暂不支持，请先用桌面或 Android 设备。</li>
+<li><strong>iPhone / iPad</strong>：iOS 版已进入 TestFlight 测试，内部测试进行中，外部测试已提交苹果 Beta 审核，通过后可通过邀请在 TestFlight 安装；App Store 正式版上架时间待定。</li>
 </ul>
-<p>客户端登录后，面板地址默认为 <code>https://aaa.getbesthubs.com</code>，可在高级设置里修改。</p>
+<p>客户端登录后，服务地址默认为 <code>https://aaa.getbesthubs.com</code>，可在高级设置里修改。</p>
 <h3>一键连接与节点选择</h3>
 <ol>
-<li>客户端首页点“一键连接VPN”，即按当前模式连接。</li>
+<li>客户端首页点“一键连接”，即按当前模式连接。</li>
 <li>想换线路：进“节点配置”，按地区分组挑节点，可按延迟、倍率排序，常用节点点收藏；节点列表支持批量延迟测试，超时或失败的节点会标出来。</li>
-<li>节点页顶部有“境外应用选择”：选不同应用或场景，自动用合规节点连接。</li>
+<li>节点页顶部有“境外应用选择”：选不同应用或场景，自动用合规节点连接；AI 应用场景选定节点前会先用真实域名验证连通，通了才切换。</li>
 </ol>
 <h3>三种代理模式</h3>
 <ul>
@@ -86,10 +86,11 @@ HTML,
                 'sort' => 4,
                 'title' => 'AI 大模型教程',
                 'body' => <<<'HTML'
+<p>BestHubs 的模型直达，是 AI 应用加速的另一半：不用逐家注册、不用备外币卡，一个账号、人民币额度，直达约 20 个主流大模型。</p>
 <h3>先开通 AI 权益</h3>
 <p>在商店购买 AI 单项套餐或组合套餐后，即可使用大模型。AI 额度以人民币计价：轻量版 39 元/月含 30 元额度，标准版 99 元/月含 80 元额度，专业版 299 元/月含 250 元额度；组合套餐同时含流量与 AI 额度。月额度按月清零，超额包保留到次月底；额度用完只停 AI，不影响 VPN。</p>
-<h3>模型选择</h3>
-<p>个人中心“AI大模型 → 模型选择”里是后端下发的模型目录，按模型公司分类，约 20 个对话模型加 Embeddings 模型，可搜索、复制模型 ID；目录由后端维护，模型上线、下线或调价不用重装客户端。点“选用”会跳到密钥页生成配置。</p>
+<h3>模型配置</h3>
+<p>个人中心“AI应用 → 模型配置”里是后端下发的模型目录，按模型公司分类，约 20 个对话模型加 Embeddings 模型，可搜索、复制模型 ID；目录由后端维护，模型上线、下线或调价不用重装客户端。点“选用”会跳到密钥页生成配置。</p>
 <h3>虚拟密钥：接入其他软件</h3>
 <ol>
 <li>进“我的虚拟密钥”，填应用名称、选模型范围、设月子额度，点创建密钥。</li>
@@ -98,7 +99,7 @@ HTML,
 </ol>
 <p>接口 Base URL：<code>https://aaa.getbesthubs.com/v1</code>，OpenAI 兼容。支持 <code>/v1/chat/completions</code>、<code>/v1/responses</code>、<code>/v1/messages</code>、<code>/v1/embeddings</code>、<code>/v1/models</code>。</p>
 <h3>一键配置常用软件</h3>
-<p>在“我的虚拟密钥”页下方选应用与模型，会生成现成配置，复制后按提示填入即可：Cherry Studio、Cursor、Cline、Continue、Dify、OpenWebUI，以及通用 curl / 环境变量模板。注意：只有支持自定义服务商、Base URL 或 API Key 的软件才能接入，封闭的官方 App 不能替换模型接口。</p>
+<p>在“我的虚拟密钥”页下方选应用与模型，会生成现成配置，复制后按提示填入即可：Cherry Studio、Cursor、Cline、Continue、Dify、OpenWebUI，以及通用 curl / 环境变量模板。注意：只有支持自定义服务商、Base URL 或 API Key 的软件才能接入，封闭的官方 App 不能替换模型接口；官方 AI 应用请用线路加速连接。</p>
 <p>安全提醒：发给软件的是 BestHubs 虚拟密钥，绝不要把 OpenRouter 真实密钥发给任何人；虚拟密钥只在服务器端保管真实密钥，客户端与配置里不会出现。</p>
 <h3>额度、消费与兑换码</h3>
 <ul>
@@ -134,6 +135,8 @@ HTML,
 <ul>
 <li><strong>连不上 VPN？</strong>先看套餐是否到期、流量是否用完；换一个节点；模式切到全局代理试一次；节点配置页手动同步一次订阅。</li>
 <li><strong>节点延迟高？</strong>节点页按延迟排序，挑延迟低的；批量延迟测试会标出超时节点，避开它们。</li>
+<li><strong>AI 应用打不开或很慢？</strong>在场景里选对应的 AI 应用（如 ChatGPT、Claude），系统会自动挑合规节点并验证连通；仍不行，换一个节点或切全局代理试一次。</li>
+<li><strong>iOS 版怎么装？</strong>iOS 版在 TestFlight 测试中：内部测试进行中，外部测试已提交苹果 Beta 审核，通过后可通过邀请在 TestFlight 安装。App Store 正式版上架时间待定，官网暂不提供 iOS 直接下载。</li>
 <li><strong>AI 模型调不通？</strong>先看 AI总览：额度是否用完、密钥是否被停用；再核对 Base URL 与模型 ID 是否与密钥页一键配置一致；模型 ID 复制错一个字符也会失败。</li>
 <li><strong>支付失败？</strong>看订单状态与提示：支付宝走电脑网站支付，付款时不要中途关闭收银台；微信支付暂未配置，选它会提示不可用，请改用支付宝。</li>
 <li><strong>充值成功但余额没变？</strong>先点“我的充值”页上的刷新按钮，等 1 分钟内自动确认到账；充值记录里该笔应为“已支付（已到账）”并有支付时间；仍无变化时，把订单号记下来联系管理员核对。</li>
@@ -141,8 +144,8 @@ HTML,
 <li><strong>密钥丢了怎么办？</strong>密钥只显示一次，丢了无法找回，在“我的虚拟密钥”里删除旧密钥、重新建一把，旧密钥立即失效。</li>
 </ul>
 <h3>捷径：常用入口</h3>
-<p><a href="/dashboard#/plan">购买订阅（商店）</a>、<a href="/dashboard#/recharge">我的充值</a>、<a href="/dashboard#/balance">我的余额</a>、<a href="/dashboard#/ai">AI总览</a>、<a href="/dashboard#/ai/models">模型选择</a>、<a href="/dashboard#/ai/keys">我的虚拟密钥</a>、<a href="/dashboard#/ai/redeem">我的兑换码</a>、<a href="/dashboard#/ai/stats">AI用量统计</a>。</p>
-<p>客户端下载与官网首页：<a href="https://aaa.getbesthubs.com/" target="_blank" rel="noopener">aaa.getbesthubs.com</a>；客户端菜单为“一键连接VPN、节点配置、精选大模型应用、系统设置”。</p>
+<p><a href="/dashboard#/plan">购买订阅（商店）</a>、<a href="/dashboard#/recharge">我的充值</a>、<a href="/dashboard#/balance">我的余额</a>、<a href="/dashboard#/ai">AI总览</a>、<a href="/dashboard#/ai/models">模型配置</a>、<a href="/dashboard#/ai/keys">我的虚拟密钥</a>、<a href="/dashboard#/ai/redeem">我的兑换码</a>、<a href="/dashboard#/ai/stats">AI用量统计</a>。</p>
+<p>客户端下载与官网首页：<a href="https://aaa.getbesthubs.com/" target="_blank" rel="noopener">aaa.getbesthubs.com</a>；客户端菜单为“一键连接、节点配置、AI应用、用户中心、系统设置”。</p>
 HTML,
             ],
         ];

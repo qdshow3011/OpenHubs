@@ -117,6 +117,10 @@ class UserRoute
             $router->post('/ai/keys/{id}/enable', [AiController::class, 'enableKey']);
             $router->post('/ai/keys/{id}/delete', [AiController::class, 'deleteKey']);
             $router->get('/ai/usage', [AiController::class, 'usage']);
+            // AI用量聚合（图表页：按日/按模型/按来源+额度/预测/本月对比）
+            $router->get('/ai/usage-summary', [AiController::class, 'usageSummary']);
+            // 应用推荐清单（只读下发）
+            $router->get('/ai/app-recommendations', [AiController::class, 'appRecommendations']);
             $router->post('/ai/chat', [AiController::class, 'chat']);
             // AI 额度兑换码（个人中心“我的兑换码”页调用；控制器方法已上线，路由此前漏注册）
             $router->post('/ai/redeem', [AiController::class, 'redeem']);

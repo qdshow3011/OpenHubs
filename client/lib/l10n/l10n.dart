@@ -7533,13 +7533,13 @@ abstract class AppLocalizations {
   /// No description provided for @xboard.
   ///
   /// In en, this message translates to:
-  /// **'Xboard'**
+  /// **'Account'**
   String get xboard;
 
   /// No description provided for @xboardPanelUrl.
   ///
   /// In en, this message translates to:
-  /// **'Panel URL'**
+  /// **'Service URL'**
   String get xboardPanelUrl;
 
   /// No description provided for @xboardPanelUrlHint.
@@ -8163,7 +8163,7 @@ abstract class AppLocalizations {
   /// No description provided for @xboardInvalidPanelUrl.
   ///
   /// In en, this message translates to:
-  /// **'Enter a valid panel URL, starting with http:// or https://'**
+  /// **'Enter a valid service URL, starting with http:// or https://'**
   String get xboardInvalidPanelUrl;
 
   /// No description provided for @xboardUnlimited.
@@ -9243,7 +9243,7 @@ abstract class AppLocalizations {
   /// No description provided for @navLinkVpn.
   ///
   /// In en, this message translates to:
-  /// **'One-tap VPN'**
+  /// **'One-tap'**
   String get navLinkVpn;
 
   /// No description provided for @navNodeConfig.
@@ -9255,20 +9255,14 @@ abstract class AppLocalizations {
   /// No description provided for @navSelectModel.
   ///
   /// In en, this message translates to:
-  /// **'Featured AI Apps'**
+  /// **'AI Apps'**
   String get navSelectModel;
 
-  /// No description provided for @navLinkVpnShort.
+  /// No description provided for @appDisplayTitle.
   ///
   /// In en, this message translates to:
-  /// **'One-tap'**
-  String get navLinkVpnShort;
-
-  /// No description provided for @navSelectModelShort.
-  ///
-  /// In en, this message translates to:
-  /// **'AI Apps'**
-  String get navSelectModelShort;
+  /// **'BestHubs-AI App Accelerator'**
+  String get appDisplayTitle;
 
   /// No description provided for @navUserCenter.
   ///
@@ -9761,6 +9755,851 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No key yet; create one under Connect apps before copying a config'**
   String get aiOneClickNoKey;
+
+  /// No description provided for @aiTabChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get aiTabChat;
+
+  /// No description provided for @aiTabModelConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Model setup'**
+  String get aiTabModelConfig;
+
+  /// No description provided for @aiTabAppRecommend.
+  ///
+  /// In en, this message translates to:
+  /// **'App picks'**
+  String get aiTabAppRecommend;
+
+  /// No description provided for @aiTabChatDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A model is auto-configured on open; tap the model name to switch.'**
+  String get aiTabChatDesc;
+
+  /// No description provided for @aiTabModelConfigDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Featured models from seven providers, with setup methods, parameters, keys and one-click configs.'**
+  String get aiTabModelConfigDesc;
+
+  /// No description provided for @aiTabAppRecommendDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Popular AI apps with official per-platform downloads; opening one switches to its scene.'**
+  String get aiTabAppRecommendDesc;
+
+  /// No description provided for @aiChatAutoConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-configured: {model} · {scene}'**
+  String aiChatAutoConfigured(String model, String scene);
+
+  /// No description provided for @aiChatSelectedConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected and auto-configured: {model}'**
+  String aiChatSelectedConfigured(String model);
+
+  /// No description provided for @aiChatAutoOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (pick by scene)'**
+  String get aiChatAutoOption;
+
+  /// No description provided for @aiChatPickModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a model'**
+  String get aiChatPickModel;
+
+  /// No description provided for @aiChatSearchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all models'**
+  String get aiChatSearchAll;
+
+  /// No description provided for @aiChatNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get aiChatNew;
+
+  /// No description provided for @aiChatSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get aiChatSessions;
+
+  /// No description provided for @aiChatNoSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'No chats yet'**
+  String get aiChatNoSessions;
+
+  /// No description provided for @aiChatToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get aiChatToday;
+
+  /// No description provided for @aiChatYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get aiChatYesterday;
+
+  /// No description provided for @aiChatEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get aiChatEarlier;
+
+  /// No description provided for @aiChatDeleteSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete chat'**
+  String get aiChatDeleteSession;
+
+  /// No description provided for @aiChatDeleteSessionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this chat? This cannot be undone.'**
+  String get aiChatDeleteSessionConfirm;
+
+  /// No description provided for @aiChatCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get aiChatCopy;
+
+  /// No description provided for @aiChatRegenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate'**
+  String get aiChatRegenerate;
+
+  /// No description provided for @aiChatParams.
+  ///
+  /// In en, this message translates to:
+  /// **'Parameters'**
+  String get aiChatParams;
+
+  /// No description provided for @aiChatPresetBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get aiChatPresetBalanced;
+
+  /// No description provided for @aiChatPresetCreative.
+  ///
+  /// In en, this message translates to:
+  /// **'Creative'**
+  String get aiChatPresetCreative;
+
+  /// No description provided for @aiChatPresetStrict.
+  ///
+  /// In en, this message translates to:
+  /// **'Precise'**
+  String get aiChatPresetStrict;
+
+  /// No description provided for @aiChatAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get aiChatAdvanced;
+
+  /// No description provided for @aiChatTemperature.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get aiChatTemperature;
+
+  /// No description provided for @aiChatMaxOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Max output'**
+  String get aiChatMaxOutput;
+
+  /// No description provided for @aiChatQuotaLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota left {amount}'**
+  String aiChatQuotaLeft(String amount);
+
+  /// No description provided for @aiChatNoQuotaGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota exhausted or no AI plan yet. Visit the shop to continue.'**
+  String get aiChatNoQuotaGuide;
+
+  /// No description provided for @aiChatGoShop.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop'**
+  String get aiChatGoShop;
+
+  /// No description provided for @aiChatImageAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add image'**
+  String get aiChatImageAdd;
+
+  /// No description provided for @aiChatImageUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This model cannot read images. Switch to a vision model.'**
+  String get aiChatImageUnsupported;
+
+  /// No description provided for @aiChatImageDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Image input is turned off in panel settings.'**
+  String get aiChatImageDisabled;
+
+  /// No description provided for @aiChatImageAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'Image attached'**
+  String get aiChatImageAttached;
+
+  /// No description provided for @aiChatImageRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove image'**
+  String get aiChatImageRemove;
+
+  /// No description provided for @aiChatDowngraded.
+  ///
+  /// In en, this message translates to:
+  /// **'{model} is unavailable; switched to {fallback} from the same provider'**
+  String aiChatDowngraded(String model, String fallback);
+
+  /// No description provided for @aiChatSceneChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene changed; auto-configured {model}'**
+  String aiChatSceneChanged(String model);
+
+  /// No description provided for @aiChatPromptWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Help me write: '**
+  String get aiChatPromptWrite;
+
+  /// No description provided for @aiChatPromptExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Explain: '**
+  String get aiChatPromptExplain;
+
+  /// No description provided for @aiChatPromptTranslate.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate to English: '**
+  String get aiChatPromptTranslate;
+
+  /// No description provided for @aiChatPromptCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Help me code: '**
+  String get aiChatPromptCode;
+
+  /// No description provided for @aiChatThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking…'**
+  String get aiChatThinking;
+
+  /// No description provided for @aiModelFeaturedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Models pending sync'**
+  String get aiModelFeaturedEmpty;
+
+  /// No description provided for @aiPriceTierFlagship.
+  ///
+  /// In en, this message translates to:
+  /// **'Flagship'**
+  String get aiPriceTierFlagship;
+
+  /// No description provided for @aiPriceTierStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get aiPriceTierStandard;
+
+  /// No description provided for @aiPriceTierEconomy.
+  ///
+  /// In en, this message translates to:
+  /// **'Economy'**
+  String get aiPriceTierEconomy;
+
+  /// No description provided for @aiPriceTierFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get aiPriceTierFree;
+
+  /// No description provided for @aiModelMaxOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Max output'**
+  String get aiModelMaxOutput;
+
+  /// No description provided for @aiModelPriceCny.
+  ///
+  /// In en, this message translates to:
+  /// **'In ¥{input} / Out ¥{output} per 1M tokens'**
+  String aiModelPriceCny(String input, String output);
+
+  /// No description provided for @aiUseInChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat in this app'**
+  String get aiUseInChat;
+
+  /// No description provided for @aiUseInChatDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Zero setup: tap Go to chat and it is configured for you.'**
+  String get aiUseInChatDesc;
+
+  /// No description provided for @aiGoChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to chat'**
+  String get aiGoChat;
+
+  /// No description provided for @aiUseThirdParty.
+  ///
+  /// In en, this message translates to:
+  /// **'Use in third-party apps'**
+  String get aiUseThirdParty;
+
+  /// No description provided for @aiUseThirdPartyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Base URL, model ID and a virtual key; copy a ready-made config per app.'**
+  String get aiUseThirdPartyDesc;
+
+  /// No description provided for @aiUseApi.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct API'**
+  String get aiUseApi;
+
+  /// No description provided for @aiUseApiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoints marked per model, with a curl example.'**
+  String get aiUseApiDesc;
+
+  /// No description provided for @aiEndpointSupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported'**
+  String get aiEndpointSupported;
+
+  /// No description provided for @aiEndpointUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not supported'**
+  String get aiEndpointUnsupported;
+
+  /// No description provided for @aiCurlExample.
+  ///
+  /// In en, this message translates to:
+  /// **'curl example'**
+  String get aiCurlExample;
+
+  /// No description provided for @aiCopyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get aiCopyText;
+
+  /// No description provided for @aiSetDefaultModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as chat default'**
+  String get aiSetDefaultModel;
+
+  /// No description provided for @aiDefaultModelSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat default set to {model}'**
+  String aiDefaultModelSet(String model);
+
+  /// No description provided for @aiIsDefaultModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current chat default'**
+  String get aiIsDefaultModel;
+
+  /// No description provided for @aiParamTable.
+  ///
+  /// In en, this message translates to:
+  /// **'Parameters'**
+  String get aiParamTable;
+
+  /// No description provided for @aiParamRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustable range'**
+  String get aiParamRange;
+
+  /// No description provided for @aiParamConcurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Concurrency / RPM'**
+  String get aiParamConcurrency;
+
+  /// No description provided for @aiParamBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing'**
+  String get aiParamBilling;
+
+  /// No description provided for @aiParamBillingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved first, settled on actual usage'**
+  String get aiParamBillingDesc;
+
+  /// No description provided for @aiUserDefaultParams.
+  ///
+  /// In en, this message translates to:
+  /// **'My default parameters'**
+  String get aiUserDefaultParams;
+
+  /// No description provided for @aiUserDefaultParamsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied automatically in chat; adjustable per chat.'**
+  String get aiUserDefaultParamsDesc;
+
+  /// No description provided for @aiSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get aiSave;
+
+  /// No description provided for @aiResetDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to model defaults'**
+  String get aiResetDefaults;
+
+  /// No description provided for @aiParamsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Parameters saved'**
+  String get aiParamsSaved;
+
+  /// No description provided for @aiKeyEntryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a virtual key below; configs use a placeholder until then.'**
+  String get aiKeyEntryHint;
+
+  /// No description provided for @aiAllModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Full catalog'**
+  String get aiAllModels;
+
+  /// No description provided for @aiFeaturedModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Featured'**
+  String get aiFeaturedModels;
+
+  /// No description provided for @aiCapVision.
+  ///
+  /// In en, this message translates to:
+  /// **'Vision'**
+  String get aiCapVision;
+
+  /// No description provided for @aiCapTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get aiCapTools;
+
+  /// No description provided for @aiCapReasoning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning'**
+  String get aiCapReasoning;
+
+  /// No description provided for @aiCapStreaming.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming'**
+  String get aiCapStreaming;
+
+  /// No description provided for @aiAppCurrentPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get aiAppCurrentPlatform;
+
+  /// No description provided for @aiAppOtherPlatforms.
+  ///
+  /// In en, this message translates to:
+  /// **'Other platforms'**
+  String get aiAppOtherPlatforms;
+
+  /// No description provided for @aiAppDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download / Open'**
+  String get aiAppDownload;
+
+  /// No description provided for @aiAppPlatformWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Web'**
+  String get aiAppPlatformWeb;
+
+  /// No description provided for @aiAppSceneLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched to the {app} scene with a verified node'**
+  String aiAppSceneLinked(String app);
+
+  /// No description provided for @aiAppSceneFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene pick failed; current connection kept. You can still open the download.'**
+  String get aiAppSceneFailed;
+
+  /// No description provided for @aiAppOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the link'**
+  String get aiAppOpenFailed;
+
+  /// No description provided for @aiAppFallbackNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in list; refreshes when online.'**
+  String get aiAppFallbackNote;
+
+  /// No description provided for @aiAppRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Region availability'**
+  String get aiAppRegion;
+
+  /// No description provided for @aiUsageRange7.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get aiUsageRange7;
+
+  /// No description provided for @aiUsageRange30.
+  ///
+  /// In en, this message translates to:
+  /// **'30 days'**
+  String get aiUsageRange30;
+
+  /// No description provided for @aiUsageRangeMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get aiUsageRangeMonth;
+
+  /// No description provided for @aiUsageQuotaOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota'**
+  String get aiUsageQuotaOverview;
+
+  /// No description provided for @aiUsageRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get aiUsageRemaining;
+
+  /// No description provided for @aiUsageUsedPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% used'**
+  String aiUsageUsedPercent(String percent);
+
+  /// No description provided for @aiUsageAddon.
+  ///
+  /// In en, this message translates to:
+  /// **'Add-on pack'**
+  String get aiUsageAddon;
+
+  /// No description provided for @aiUsageAddonRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Add-on left {amount}'**
+  String aiUsageAddonRemaining(String amount);
+
+  /// No description provided for @aiUsageAddonExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Add-on expires {date}'**
+  String aiUsageAddonExpires(String date);
+
+  /// No description provided for @aiUsageDailyTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily spend'**
+  String get aiUsageDailyTrend;
+
+  /// No description provided for @aiUsageDayDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{date}: {cost}, {requests} requests, {tokens} tokens'**
+  String aiUsageDayDetail(
+    String date,
+    String cost,
+    String requests,
+    String tokens,
+  );
+
+  /// No description provided for @aiUsageByModelShare.
+  ///
+  /// In en, this message translates to:
+  /// **'By model'**
+  String get aiUsageByModelShare;
+
+  /// No description provided for @aiUsageBySource.
+  ///
+  /// In en, this message translates to:
+  /// **'By source'**
+  String get aiUsageBySource;
+
+  /// No description provided for @aiUsageSourceChat.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app chat'**
+  String get aiUsageSourceChat;
+
+  /// No description provided for @aiUsageSourceKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual keys'**
+  String get aiUsageSourceKey;
+
+  /// No description provided for @aiUsageTokenTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Token trend'**
+  String get aiUsageTokenTrend;
+
+  /// No description provided for @aiUsageInputTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Input'**
+  String get aiUsageInputTokens;
+
+  /// No description provided for @aiUsageOutputTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Output'**
+  String get aiUsageOutputTokens;
+
+  /// No description provided for @aiUsageForecast.
+  ///
+  /// In en, this message translates to:
+  /// **'Runway forecast'**
+  String get aiUsageForecast;
+
+  /// No description provided for @aiUsageForecastDays.
+  ///
+  /// In en, this message translates to:
+  /// **'At {avg}/day (last 7 days), about {days} days left (until {date})'**
+  String aiUsageForecastDays(String avg, String days, String date);
+
+  /// No description provided for @aiUsageForecastNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No spend in the last 7 days; no forecast yet.'**
+  String get aiUsageForecastNone;
+
+  /// No description provided for @aiUsageMonthCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'This month vs last'**
+  String get aiUsageMonthCompare;
+
+  /// No description provided for @aiUsageThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get aiUsageThisMonth;
+
+  /// No description provided for @aiUsageLastMonthSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month, same period'**
+  String get aiUsageLastMonthSame;
+
+  /// No description provided for @aiUsageLastMonthTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month total'**
+  String get aiUsageLastMonthTotal;
+
+  /// No description provided for @aiUsageMonthChange.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% vs last month same period'**
+  String aiUsageMonthChange(String percent);
+
+  /// No description provided for @aiUsageNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'No usage data yet'**
+  String get aiUsageNoData;
+
+  /// No description provided for @aiUsageLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load usage. Tap to retry.'**
+  String get aiUsageLoadFailed;
+
+  /// No description provided for @aiUsagePeriodEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota period ends {date}'**
+  String aiUsagePeriodEnd(String date);
+
+  /// No description provided for @aiUsageTotalCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Spend in range'**
+  String get aiUsageTotalCost;
+
+  /// No description provided for @aiUsageTotalTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Tokens in range'**
+  String get aiUsageTotalTokens;
+
+  /// No description provided for @aiChatDefaultModelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat default model'**
+  String get aiChatDefaultModelHint;
+
+  /// No description provided for @brandTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'AI App Accelerator'**
+  String get brandTagline;
+
+  /// No description provided for @advancedSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings'**
+  String get advancedSettings;
+
+  /// No description provided for @authEmailHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email'**
+  String get authEmailHint;
+
+  /// No description provided for @authPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password'**
+  String get authPasswordHint;
+
+  /// No description provided for @authConfirmPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password again'**
+  String get authConfirmPasswordHint;
+
+  /// No description provided for @authCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the email code'**
+  String get authCodeHint;
+
+  /// No description provided for @authEmailInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address'**
+  String get authEmailInvalid;
+
+  /// No description provided for @authToRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'No account yet? Register'**
+  String get authToRegister;
+
+  /// No description provided for @authToLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Already have an account? Log in'**
+  String get authToLogin;
+
+  /// No description provided for @scenePickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene quick pick'**
+  String get scenePickTitle;
+
+  /// No description provided for @scenePickAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick best node'**
+  String get scenePickAction;
+
+  /// No description provided for @sceneGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get sceneGeneral;
+
+  /// No description provided for @sceneStreaming.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming'**
+  String get sceneStreaming;
+
+  /// No description provided for @sceneSocial.
+  ///
+  /// In en, this message translates to:
+  /// **'Social'**
+  String get sceneSocial;
+
+  /// No description provided for @sceneWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get sceneWork;
+
+  /// No description provided for @scenePickLoginHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Log in to use scene quick pick'**
+  String get scenePickLoginHint;
+
+  /// No description provided for @scenePickNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Not verified'**
+  String get scenePickNotVerified;
+
+  /// No description provided for @scenePickNoNode.
+  ///
+  /// In en, this message translates to:
+  /// **'No node available'**
+  String get scenePickNoNode;
 }
 
 class _AppLocalizationsDelegate

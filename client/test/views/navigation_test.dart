@@ -55,13 +55,13 @@ void main() {
     }
   });
 
-  test('mobile takes the short menu labels, desktop the full ones', () {
+  test('menu labels are unified on mobile and desktop', () {
     loadAppLocalizations(const Locale('zh'));
     addTearDown(() => loadAppLocalizations(const Locale('en')));
     expect(PageLabel.dashboard.labelFor(isMobile: true), '一键连接');
-    expect(PageLabel.dashboard.labelFor(isMobile: false), '一键连接VPN');
+    expect(PageLabel.dashboard.labelFor(isMobile: false), '一键连接');
     expect(PageLabel.ai.labelFor(isMobile: true), 'AI应用');
-    expect(PageLabel.ai.labelFor(isMobile: false), '精选大模型应用');
+    expect(PageLabel.ai.labelFor(isMobile: false), 'AI应用');
     expect(PageLabel.userCenter.labelFor(isMobile: true), '用户中心');
     expect(PageLabel.userCenter.labelFor(isMobile: false), '用户中心');
   });
@@ -76,11 +76,11 @@ void main() {
     }
   });
 
-  test('requests and resources stay reachable from the tools list', () {
-    expect(labelsFor(NavigationItemMode.moreFull), [PageLabel.requests]);
-    expect(
-      labelsFor(NavigationItemMode.more),
-      containsAll([PageLabel.resources, PageLabel.logs]),
-    );
+  test('requests and resources live in node settings, not tools', () {
+    for (final mode in NavigationItemMode.values) {
+      expect(labelsFor(mode), isNot(contains(PageLabel.requests)));
+      expect(labelsFor(mode), isNot(contains(PageLabel.resources)));
+    }
+    expect(labelsFor(NavigationItemMode.more), contains(PageLabel.logs));
   });
 }

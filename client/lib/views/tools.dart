@@ -302,49 +302,11 @@ class _AiSettingsSection extends ConsumerWidget {
     final overview = ref.watch(
       xboardProvider.select((state) => state.aiOverview),
     );
-    void toAi() =>
-        ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.ai);
     final entitlement = overview?.entitlement;
     return generateSection(
       title: l10n.aiSettingsSection,
       items: [
-        DecorationListItem(
-          leading: const GlyphIcon(AppGlyphs.sparkle),
-          title: Text(l10n.aiSettingBaseUrl),
-          subtitle: Text(
-            overview == null || overview.aiBaseUrl.isEmpty
-                ? '-'
-                : overview.aiBaseUrl,
-          ),
-          onPressed: toAi,
-        ),
-        DecorationListItem(
-          leading: const GlyphIcon(AppGlyphs.sparkle),
-          title: Text(l10n.aiSettingDefaultModel),
-          subtitle: Text(
-            overview == null || overview.chatModels.isEmpty
-                ? '-'
-                : overview.chatModels.first.id,
-          ),
-          onPressed: toAi,
-        ),
-        DecorationListItem(
-          leading: const GlyphIcon(AppGlyphs.sparkle),
-          title: Text(l10n.aiSettingCatalog),
-          trailing: Text('${overview?.chatModels.length ?? 0}'),
-          onPressed: toAi,
-        ),
-        DecorationListItem(
-          leading: const GlyphIcon(AppGlyphs.key),
-          title: Text(l10n.aiSettingKeys),
-          trailing: Text(
-            entitlement == null || entitlement.keyLimit <= 0
-                ? '${overview?.keys.length ?? 0}'
-                : '${overview?.keys.length ?? 0} / ${entitlement.keyLimit}',
-          ),
-          onPressed: toAi,
-        ),
-        DecorationListItem(
+        ListItem.open(
           leading: const GlyphIcon(AppGlyphs.sparkle),
           title: Text(l10n.aiSettingUsage),
           subtitle: Text(
@@ -354,12 +316,7 @@ class _AiSettingsSection extends ConsumerWidget {
                       '${formatCnyCents(entitlement.remainingCents)}'
                       ' / ${formatCnyCents(entitlement.totalCents)}',
           ),
-          onPressed: toAi,
-        ),
-        DecorationListItem(
-          leading: const GlyphIcon(AppGlyphs.copy),
-          title: Text(l10n.aiSettingOneClick),
-          onPressed: toAi,
+          widget: const AiUsageView(),
         ),
       ],
     );

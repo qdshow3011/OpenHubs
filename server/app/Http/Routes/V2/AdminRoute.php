@@ -95,6 +95,12 @@ class AdminRoute
                 $router->get('/redeem-codes', [AiController::class, 'redeemCodes']);
                 $router->post('/redeem-codes/generate', [AiController::class, 'generateRedeemCodes']);
                 $router->post('/redeem-codes/void', [AiController::class, 'voidRedeemCode']);
+                // 应用推荐管理（客户端/个人中心下发，保存即生效）
+                $router->get('/app-recommendations', [AiController::class, 'appRecommendations']);
+                $router->post('/app-recommendations/create', [AiController::class, 'createAppRecommendation']);
+                $router->post('/app-recommendations/update', [AiController::class, 'updateAppRecommendation']);
+                $router->post('/app-recommendations/toggle', [AiController::class, 'toggleAppRecommendation']);
+                $router->post('/app-recommendations/delete', [AiController::class, 'deleteAppRecommendation']);
             });
 
             // Balance / recharge
