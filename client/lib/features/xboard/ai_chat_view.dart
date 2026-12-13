@@ -1354,82 +1354,83 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   ) {
     final l10n = context.appLocalizations;
     final isUser = message.role == 'user';
-    return Padding(
-      padding: EdgeInsets.only(bottom: _density == 'compact' ? 10 : 18),
-      child: GestureDetector(
-        onLongPress: () => unawaited(_messageLongPress(message, index)),
-        child: Column(
-          crossAxisAlignment: isUser
-              ? CrossAxisAlignment.end
-              : CrossAxisAlignment.start,
-          children: [
-            Text(
-              isUser ? l10n.aiChatYou : l10n.aiChatAssistant,
-              style: AppTextStyle.caption1
-                  .of(context)
-                  .copyWith(color: context.colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 3),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (message.imageDataUri case final image?)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: ClipRSuperellipse(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.memory(
-                          base64Decode(image.split(',').last),
-                          width: 180,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) =>
-                              Text(l10n.aiChatImageAttached),
-                        ),
-                      ),
-                    ),
-                  if (message.content.isEmpty && _sending)
-                    Text(
-                      _imageGen
-                          ? l10n.aiChatImageGenerating
-                          : _webSearch
-                          ? l10n.aiChatWebSearching
-                          : l10n.aiChatThinking,
-                      style: AppTextStyle.callout
-                          .of(context)
-                          .copyWith(
-                            color: context.colorScheme.onSurfaceVariant,
-                          ),
-                    )
-                  else if (isUser)
-                    SelectableText(
-                      message.content,
-                      textAlign: TextAlign.right,
-                      style: AppTextStyle.callout.of(context),
-                    )
-                  else
-                    AiMarkdown(text: message.content, codeTheme: _codeTheme),
-                  if (message.toolNote case final note?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: GestureDetector(
-                        onTap: () =>
-                            dialogs.showBanner('${l10n.aiToolProcess}: $note'),
-                        child: Text(
-                          '${l10n.aiToolProcess}: $note',
-                          style: AppTextStyle.caption1
-                              .of(context)
-                              .copyWith(
-                                color: context.colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ),
-                    ),
-                ],
+    // 方案四第7项定版：无称谓，用户靠右浅气泡，AI靠左纯文字。
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (message.imageDataUri case final image?)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: ClipRSuperellipse(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.memory(
+                base64Decode(image.split(',').last),
+                width: 180,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Text(l10n.aiChatImageAttached),
               ),
             ),
-          ],
+          ),
+        if (message.content.isEmpty && _sending)
+          Text(
+            _imageGen
+                ? l10n.aiChatImageGenerating
+                : _webSearch
+                ? l10n.aiChatWebSearching
+                : l10n.aiChatThinking,
+            style: aiChatTextStyle(
+              context,
+            ).copyWith(color: context.colorScheme.onSurfaceVariant),
+          )
+        else if (message.content.isEmpty)
+          const SizedBox.shrink()
+        else if (isUser)
+          SelectableText(message.content, style: aiChatTextStyle(context))
+        else
+          AiMarkdown(text: message.content, codeTheme: _codeTheme),
+        if (message.toolNote case final note?)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: GestureDetector(
+              onTap: () => dialogs.showBanner('${l10n.aiToolProcess}: $note'),
+              child: Text(
+                '${l10n.aiToolProcess}: $note',
+                style: AppTextStyle.caption1
+                    .of(context)
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          ),
+      ],
+    );
+    final bubbleMaxWidth = MediaQuery.sizeOf(context).width * 0.82;
+    return Padding(
+      padding: EdgeInsets.only(bottom: _density == 'compact' ? 14 : 28),
+      child: GestureDetector(
+        onLongPress: () => unawaited(_messageLongPress(message, index)),
+        child: Align(
+          alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: isUser
+                  ? (bubbleMaxWidth > 640 ? 640 : bubbleMaxWidth)
+                  : 640,
+            ),
+            child: isUser
+                ? Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 11,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: context.colorScheme.surfaceContainerHigh,
+                      shape: AppShape.all(24),
+                    ),
+                    child: content,
+                  )
+                : content,
+          ),
         ),
       ),
     );
@@ -1442,11 +1443,15 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     final isUser = message.role == 'user';
     final isLastAssistant =
         !isUser && index == session.messages.length - 1 && !_sending;
+    final firstLine = message.content.trim().split('\n').first.trim();
+    final title = firstLine.length > 24
+        ? '${firstLine.substring(0, 24)}…'
+        : firstLine;
     final action = await dialogs.showCommonDialog<String>(
       child: Builder(
         builder: (dialogContext) {
           return AlertDialog(
-            title: isUser ? l10n.aiChatYou : l10n.aiChatAssistant,
+            title: title,
             actions: [
               if (isUser && !_sending)
                 TextButton(
@@ -1597,7 +1602,11 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     final hasContent =
         !isEmpty || _pendingImage != null || _pendingFileText != null;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final resting = 8 + context.bottomInset;
+    // 方案四第13项补充：移动端无键盘时输入框底边贴收缩底栏顶边、不留
+    // 空隙（停靠时 bottomInset 为 0，body 底边即底栏顶边）；桌面保留 8。
+    final resting = context.isMobileView
+        ? context.bottomInset
+        : 8 + context.bottomInset;
     final bottomPad = keyboard + 8 > resting ? keyboard + 8 : resting;
     Widget activeChip(String label, VoidCallback onClose) {
       return GestureDetector(

@@ -102,11 +102,11 @@ class _HomeShell extends ConsumerWidget {
                   child: FocusTraversalGroup(
                     policy: PageTraversalPolicy(),
                     child: BottomInsetScope(
+                      // The inset spans screen bottom to bar top: the
+                      // body's own bottom padding is removed below.
                       inset: isMobile && floating
                           ? compact
-                                ? _CompactNavigationBar.height +
-                                      compactMargin -
-                                      safeBottom
+                                ? _CompactNavigationBar.height + compactMargin
                                 : NavigationDock.insetOf(context)
                           : 0,
                       child: _BodyPadding(isMobile: isMobile, child: child),

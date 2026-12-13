@@ -1,6 +1,11 @@
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
+/// Chat message text as in the reference screenshot (方案四第7项):
+/// 19pt regular on a 27pt line, for user and AI messages alike.
+TextStyle aiChatTextStyle(BuildContext context) =>
+    AppTextStyle.custom(context, size: 19, leading: 27);
+
 /// Minimal Markdown for chat replies: headings, lists, tables, fenced
 /// code, quotes and inline bold/italic/code/links. Deliberately a subset
 /// renderer (no HTML, no images) so model output can never inject layout
@@ -20,7 +25,7 @@ class AiMarkdown extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final (index, block) in blocks.indexed) ...[
-          if (index > 0) const SizedBox(height: 8),
+          if (index > 0) const SizedBox(height: 16),
           _blockWidget(context, block),
         ],
       ],
@@ -28,17 +33,24 @@ class AiMarkdown extends StatelessWidget {
   }
 
   Widget _blockWidget(BuildContext context, _Block block) {
-    final body = AppTextStyle.callout.of(context);
+    final body = aiChatTextStyle(context);
     return switch (block.kind) {
       _BlockKind.heading => Text.rich(
         TextSpan(children: _inline(context, block.text)),
-        style:
-            (block.level <= 1
-                    ? AppTextStyle.title3
-                    : block.level == 2
-                    ? AppTextStyle.headline
-                    : AppTextStyle.callout)
-                .of(context, emphasized: true),
+        style: AppTextStyle.custom(
+          context,
+          size: block.level <= 1
+              ? 22
+              : block.level == 2
+              ? 20
+              : 19,
+          leading: block.level <= 1
+              ? 28
+              : block.level == 2
+              ? 26
+              : 27,
+          weight: FontWeight.w600,
+        ),
       ),
       _BlockKind.code => Container(
         width: double.infinity,
@@ -57,16 +69,14 @@ class AiMarkdown extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: Text(
             block.text,
-            style: AppTextStyle.footnote
-                .of(context)
-                .copyWith(
-                  fontFamily: 'JetBrainsMono',
-                  color: switch (codeTheme) {
-                    'dark' => const Color(0xFFE8E8E8),
-                    'light' => const Color(0xFF1A1A1A),
-                    _ => null,
-                  },
-                ),
+            style: AppTextStyle.custom(context, size: 14, leading: 20).copyWith(
+              fontFamily: 'JetBrainsMono',
+              color: switch (codeTheme) {
+                'dark' => const Color(0xFFE8E8E8),
+                'light' => const Color(0xFF1A1A1A),
+                _ => null,
+              },
+            ),
           ),
         ),
       ),
@@ -75,7 +85,7 @@ class AiMarkdown extends StatelessWidget {
         children: [
           for (final item in block.items)
             Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 2),
+              padding: const EdgeInsets.only(left: 4, bottom: 4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -111,7 +121,7 @@ class AiMarkdown extends StatelessWidget {
                       ),
                       child: Text.rich(
                         TextSpan(children: _inline(context, cell)),
-                        style: AppTextStyle.footnote.of(
+                        style: AppTextStyle.subheadline.of(
                           context,
                           emphasized: rowIndex == 0,
                         ),
