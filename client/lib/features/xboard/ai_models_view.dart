@@ -416,7 +416,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
       unawaited(BaseNavigator.push(context, const XboardBalanceView()));
       return;
     }
-    _showKeyForm(context);
+    unawaited(_showKeyForm(context));
   }
 
   Future<void> _testKey(XboardAiKey key) async {
@@ -563,7 +563,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
               TonalButton(
                 size: TonalButtonSize.bar,
                 label: '编辑',
-                onPressed: () => _showKeyForm(context, editing: key),
+                onPressed: () => unawaited(_showKeyForm(context, editing: key)),
               ),
               TonalButton(
                 size: TonalButtonSize.bar,
@@ -640,7 +640,10 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
 
   /// Add/edit key form: app name auto-filled BH-xxx (editable), allowed
   /// models behind a dropdown field, never tiled out.
-  void _showKeyForm(BuildContext context, {XboardAiKey? editing}) {
+  Future<void> _showKeyForm(
+    BuildContext context, {
+    XboardAiKey? editing,
+  }) async {
     final nameController = TextEditingController(
       text:
           editing?.name ??
@@ -653,7 +656,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     final expiryController = TextEditingController();
     var allowed = [...?editing?.allowedModels];
     var saving = false;
-    showNestedSheet<void>(
+    await showNestedSheet<void>(
       context,
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheetState) {
@@ -783,6 +786,9 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
         },
       ),
     );
+    nameController.dispose();
+    subquotaController.dispose();
+    expiryController.dispose();
   }
 
   /// Allowed-models dropdown menu: 全部模型 or specific models, checked

@@ -34,9 +34,10 @@ void main() {
         sceneProbeUrl(OverseasScenario.streaming, AiApp.general),
         'https://www.youtube.com',
       );
+      // Legacy social collapses onto smart (scheme 4 item 2).
       expect(
         sceneProbeUrl(OverseasScenario.social, AiApp.general),
-        'https://www.telegram.org',
+        'https://www.google.com',
       );
       expect(
         sceneProbeUrl(OverseasScenario.smart, AiApp.general),

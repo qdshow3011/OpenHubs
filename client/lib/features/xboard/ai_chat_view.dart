@@ -1184,8 +1184,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         ),
       );
     }
-    return ListView.builder(
+    return PrismListView(
       padding: const EdgeInsets.fromLTRB(24, 2, 24, 12),
+      estimatedItemExtent: 50,
       itemCount: visible.length,
       itemBuilder: (context, index) {
         final item = visible[index];
