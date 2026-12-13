@@ -32,7 +32,8 @@ dependencies:
   freezed_annotation: ^3.1.0
   image_picker: ^1.2.4
   speech_to_text: ^7.0.0
-  flutter_tts: ^4.2.0
+  flutter_tts:
+    path: plugins/flutter_tts
   ffi: ^2.2.0
 
   dio: ^5.11.1
