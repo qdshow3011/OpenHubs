@@ -12,6 +12,7 @@ import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/views/config/general.dart';
 import 'package:shtong/views/dashboard/dashboard.dart';
+import 'package:shtong/views/main_tabs/startup_gate.dart';
 import 'package:shtong/views/navigation.dart';
 import 'package:shtong/views/tools.dart';
 import 'package:shtong/widgets/widgets.dart';
@@ -31,6 +32,7 @@ import '../helpers/test_profiles.dart';
 Finder _glyph(Glyph glyph) => find.byGlyph(glyph);
 
 void main() {
+  StartupGate.enabled = false;
   setUp(() {
     navigationPort = navigation;
     addTearDown(() => navigationPort = null);

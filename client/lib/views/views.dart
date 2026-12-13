@@ -6,7 +6,6 @@ export 'dashboard/dashboard.dart';
 export 'developer.dart';
 export 'disclaimer.dart';
 export 'logs.dart';
-export 'node_config.dart';
 export 'profiles/profiles.dart';
 export 'proxies/proxies.dart';
 export 'resources.dart';

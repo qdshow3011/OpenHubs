@@ -18,6 +18,10 @@ import 'stats_logic.dart';
 class StartupGate extends ConsumerStatefulWidget {
   const StartupGate({super.key, required this.child});
 
+  /// Widget tests that pump the home shell turn the cold-start routing
+  /// off; the app itself never does.
+  static var enabled = true;
+
   final Widget child;
 
   @override
@@ -31,7 +35,7 @@ class _StartupGateState extends ConsumerState<StartupGate> {
   @override
   void initState() {
     super.initState();
-    unawaited(_check());
+    if (StartupGate.enabled) unawaited(_check());
   }
 
   Future<void> _check() async {
