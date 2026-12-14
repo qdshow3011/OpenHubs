@@ -132,7 +132,7 @@ void main() {
     expect(serviceCalls, contains('status'));
   });
 
-  test('start failure shows plain language, native detail stays in log', () async {
+  test('start failure shows plain language only', () async {
     startError = PlatformException(
       code: 'core_unavailable',
       message: 'Mobile framework is not linked',
