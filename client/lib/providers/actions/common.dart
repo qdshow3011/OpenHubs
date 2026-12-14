@@ -86,19 +86,26 @@ class CommonAction extends _$CommonAction {
     }
   }
 
-  /// One report step on the runtime ticker: snapshot every 30s at most,
-  /// send every 5 minutes at most; silent unless the panel applies.
+  /// One report step on the runtime ticker: snapshot every 10s at most,
+  /// send every 60s at most; silent unless the panel applies.
+  /// Plan 8: the client counter is the single source of truth for VPN
+  /// traffic (panel date/node views and billing all book from it), so
+  /// snapshots are frequent enough that short-lived connections are
+  /// rarely missed entirely, and sends keep the panel near-real-time.
+  /// Totals are cumulative per (node, Shanghai day) and persisted, so
+  /// offline periods backfill on reconnect and retries never double
+  /// count (the panel keeps the per-device high-water mark).
   Future<void> _trafficTick() async {
     final now = DateTime.now();
     final lastSnapshot = _trafficLastSnapshot;
     if (lastSnapshot != null &&
-        now.difference(lastSnapshot) < const Duration(seconds: 30)) {
+        now.difference(lastSnapshot) < const Duration(seconds: 10)) {
       return;
     }
     await _trafficSnapshot(now);
     final lastFlush = _trafficLastFlush;
     if (lastFlush != null &&
-        now.difference(lastFlush) < const Duration(minutes: 5)) {
+        now.difference(lastFlush) < const Duration(seconds: 60)) {
       return;
     }
     await _trafficFlush();
@@ -164,7 +171,7 @@ class CommonAction extends _$CommonAction {
         accumulator: _trafficAccumulator,
         servers: servers.nodes,
       );
-      // Empty (nothing mappable yet) must not start the 5-minute clock,
+      // Empty (nothing mappable yet) must not start the send clock,
       // and a failed send keeps the cumulative totals so the next tick
       // retries them; only a landed send stamps lastFlush.
       if (entries.isEmpty) return;

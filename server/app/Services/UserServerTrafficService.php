@@ -188,4 +188,94 @@ class UserServerTrafficService
             ]])
             ->all();
     }
+
+    /**
+     * 方案八第 1、2 项：VPN 流量单一事实源 = 客户端上报
+     * （v2_stat_user_server，用户×节点×日，Asia/Shanghai 日切分）。
+     * 按日期、按节点、按用户、扣费入账全部从本表聚合，同一区间
+     * 日期合计恒等于节点合计。节点侧上报（v2_stat_user /
+     * v2_stat_server，只有自建节点大阪-01 有）降为审计对照，
+     * 不再进入任何展示与扣费口径，避免两源覆盖节点不同导致
+     * “按日期与按节点相差悬殊”（2026-12-14 实测：同一账号
+     * 近 5 天按日期 2,324,900 B vs 按节点 70,722,196 B）。
+     * 区间一律按自然日对齐：7d = 今日往前共 7 个自然日，
+     * 30d = 今日往前共 30 个自然日，不再用滚动秒数窗口。
+     */
+    public static function rangeStart(string $range): int
+    {
+        $today = strtotime('today');
+        return match ($range) {
+            'today' => $today,
+            '7d' => $today - 6 * 86400,
+            '30d' => $today - 29 * 86400,
+            default => 0,
+        };
+    }
+
+    /** 某用户区间合计（字节，u+d）；$from 为 0 时不限。 */
+    public static function userRangeTotal(int $userId, int $from): int
+    {
+        return (int) StatUserServer::where('user_id', $userId)
+            ->when($from > 0, fn ($q) => $q->where('record_at', '>=', $from))
+            ->sum(DB::raw('u + d'));
+    }
+
+    /** 全站区间合计：['u'=>, 'd'=>, 'total'=>]。 */
+    public static function rangeTotals(int $from): array
+    {
+        $row = StatUserServer::query()
+            ->when($from > 0, fn ($q) => $q->where('record_at', '>=', $from))
+            ->selectRaw('COALESCE(SUM(u),0) as u, COALESCE(SUM(d),0) as d, COALESCE(SUM(u + d),0) as total')
+            ->first();
+        return ['u' => (int) ($row->u ?? 0), 'd' => (int) ($row->d ?? 0), 'total' => (int) ($row->total ?? 0)];
+    }
+
+    /**
+     * 按日序列（缺失日期补 0，旧→新）：[['date','u','d','total'], ...]。
+     * $userId 为 null 时为全站。近 $days 个自然日（含今日）。
+     */
+    public static function dailySeries(?int $userId, int $days): array
+    {
+        $start = strtotime('today') - ($days - 1) * 86400;
+        $rows = StatUserServer::query()
+            ->when($userId !== null, fn ($q) => $q->where('user_id', $userId))
+            ->where('record_at', '>=', $start)
+            ->selectRaw('record_at, SUM(u) as u, SUM(d) as d, SUM(u + d) as total')
+            ->groupBy('record_at')->orderBy('record_at')->get()
+            ->keyBy(fn ($r) => date('Y-m-d', (int) $r->record_at));
+        $list = [];
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $date = date('Y-m-d', strtotime('today') - $i * 86400);
+            $list[] = [
+                'date' => $date,
+                'u' => (int) ($rows[$date]->u ?? 0),
+                'd' => (int) ($rows[$date]->d ?? 0),
+                'total' => (int) ($rows[$date]->total ?? 0),
+            ];
+        }
+        return $list;
+    }
+
+    /** 全站按用户区间合计：[user_id => total]。 */
+    public static function totalsByUser(int $from): array
+    {
+        return StatUserServer::query()
+            ->when($from > 0, fn ($q) => $q->where('record_at', '>=', $from))
+            ->selectRaw('user_id, SUM(u + d) as total')
+            ->groupBy('user_id')
+            ->pluck('total', 'user_id')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+    }
+
+    /** 某日全站按用户合计（扣费入账源）：[user_id => bytes]。 */
+    public static function userTotalsOnDay(int $recordAt): array
+    {
+        return StatUserServer::where('record_at', $recordAt)
+            ->selectRaw('user_id, SUM(u + d) as bytes')
+            ->groupBy('user_id')
+            ->pluck('bytes', 'user_id')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+    }
 }

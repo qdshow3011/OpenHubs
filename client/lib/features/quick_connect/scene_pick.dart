@@ -92,6 +92,9 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
   /// looks node-less; heal through the same restart the connect
   /// toggle uses instead of probing a dead channel (方案七第9项).
   Future<bool> _ensureRunning() async {
+    if (ref.read(coreStatusProvider) == CoreStatus.connecting) {
+      await waitCoreSettled(() => ref.read(coreStatusProvider));
+    }
     if (ref.read(isStartProvider)) {
       if (ref.read(coreStatusProvider) == CoreStatus.connected) {
         return true;
@@ -205,7 +208,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         verifiedAt != null &&
         !sceneVerificationExpired(verifiedAt)) {
       ref.read(overseasScenarioProvider.notifier).select(target);
-      _selectInGroup(group.name, group.type, remembered.name);
+      _selectInGroup(group.name, group.type, remembered.name, startIfOff: true);
       if (stale()) return state;
       return state = ScenePickState(
         phase: ScenePickPhase.done,
@@ -254,7 +257,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       );
     }
     verify.recordSuccess(node.name, at: result.verifiedAt);
-    _selectInGroup(group.name, group.type, node.name);
+    _selectInGroup(group.name, group.type, node.name, startIfOff: true);
     ref
         .read(sceneNodeMemoryProvider.notifier)
         .remember(
@@ -343,6 +346,9 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     AiApp effectiveApp,
     CatalogNode node,
   ) async {
+    // 方案八第5项： a manual pick while disconnected is free and
+    // silent; the background hint must not start the tunnel either.
+    if (!ref.read(isStartProvider)) return;
     if (!await _ensureRunning()) return;
     if (generation != _generation || !ref.mounted) return;
     final result = await verifySceneNodes(
@@ -421,7 +427,20 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     return apply(scenario, forceAuto: true);
   }
 
-  void _selectInGroup(String groupName, GroupType groupType, String proxyName) {
+  /// Commits [proxyName] as the one current node （方案八第4–6项）: the
+  /// focus moves to it, the scene group and GLOBAL (when it is a
+  /// member) both select it, so 首页/列表/场景/手工/配置 never name
+  /// different nodes whatever the routing mode. A manual pick while
+  /// disconnected only moves the focus — it never starts the tunnel
+  /// and never banners （方案八第5项）; the offline selection queue in
+  /// changeProxy hands the switch to the Core once it runs. Only an
+  /// explicit scene pick passes [startIfOff].
+  void _selectInGroup(
+    String groupName,
+    GroupType groupType,
+    String proxyName, {
+    bool startIfOff = false,
+  }) {
     if (groupType.isComputedSelected || groupType == GroupType.Selector) {
       final current = ref.read(proxyNameProvider(groupName));
       final next = groupType.isComputedSelected
@@ -432,10 +451,50 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
           .changeProxyDebounce(groupName, next);
       if (next.isNotEmpty) {
         ref.read(proxyMarksProvider.notifier).recordRecent(next);
+        ref.read(focusedNodeProvider.notifier).focus(next);
+        _syncGlobalSelection(next);
       }
     }
-    if (!ref.read(isStartProvider)) {
+    if (startIfOff && !ref.read(isStartProvider)) {
       unawaited(ref.read(setupActionProvider.notifier).setRunning(true));
+    }
+  }
+
+  /// Re-asserts the focused node into the scene group and GLOBAL
+  /// without starting anything （方案八第4、6项）: called when the
+  /// connection starts （启动读焦点节点） and when the routing rule
+  /// changes, so the group that will carry traffic names the focus.
+  void syncFocusSelection() {
+    final focus = ref.read(focusedNodeProvider);
+    if (focus == null || focus.isEmpty) return;
+    final group = scenarioGroupFor(
+      ref.read(groupsProvider),
+      ref.read(overseasScenarioProvider).canonical,
+      app: ref.read(aiAppProvider),
+    );
+    if (group != null &&
+        group.all.any((proxy) => proxy.name == focus) &&
+        ref.read(proxyNameProvider(group.name)) != focus &&
+        (group.type == GroupType.Selector || group.type.isComputedSelected)) {
+      ref
+          .read(proxiesActionProvider.notifier)
+          .changeProxyDebounce(group.name, focus);
+    }
+    _syncGlobalSelection(focus);
+  }
+
+  void _syncGlobalSelection(String proxyName) {
+    for (final group in ref.read(groupsProvider)) {
+      if (group.name != GroupName.GLOBAL.name) continue;
+      if (group.type != GroupType.Selector && !group.type.isComputedSelected) {
+        return;
+      }
+      if (!group.all.any((proxy) => proxy.name == proxyName)) return;
+      if (ref.read(proxyNameProvider(group.name)) == proxyName) return;
+      ref
+          .read(proxiesActionProvider.notifier)
+          .changeProxyDebounce(group.name, proxyName);
+      return;
     }
   }
 }

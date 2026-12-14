@@ -153,6 +153,21 @@ class TestSetupAction extends SetupAction {
   }
 }
 
+class _TunnelSetupAction extends TestSetupAction {
+  @override
+  bool get coreInTunnel => true;
+}
+
+class _RecordingCoreAction extends CoreAction {
+  int restartCount = 0;
+
+  @override
+  Future<bool> restartCore() async {
+    restartCount++;
+    return true;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() {
@@ -266,6 +281,72 @@ void main() {
 
       expect(action.coreRunningCalls, [true]);
       expect(container.read(runTimeProvider), isNotNull);
+    });
+
+    test(
+      'a tunnel-core connect from disconnected goes through restart',
+      () async {
+        final tunnelAction = _TunnelSetupAction();
+        final coreAction = _RecordingCoreAction();
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(TestProfiles.new),
+            setupActionProvider.overrideWith(() => tunnelAction),
+            commonActionProvider.overrideWith(TestCommonAction.new),
+            coreActionProvider.overrideWith(() => coreAction),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.read(initProvider.notifier).value = true;
+        scoped.read(coreStatusProvider.notifier).value =
+            CoreStatus.disconnected;
+
+        await scoped.read(setupActionProvider.notifier).setRunning(true);
+
+        expect(coreAction.restartCount, 1);
+        expect(tunnelAction.coreRunningCalls, isEmpty);
+      },
+    );
+
+    test('a tunnel-core connect while connected starts directly', () async {
+      final tunnelAction = _TunnelSetupAction();
+      final coreAction = _RecordingCoreAction();
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          setupActionProvider.overrideWith(() => tunnelAction),
+          commonActionProvider.overrideWith(TestCommonAction.new),
+          coreActionProvider.overrideWith(() => coreAction),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      globalState.container = scoped;
+      scoped.read(initProvider.notifier).value = true;
+      scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+
+      await scoped.read(setupActionProvider.notifier).setRunning(true);
+
+      expect(coreAction.restartCount, 0);
+      expect(tunnelAction.coreRunningCalls, [true]);
+
+      await scoped.read(setupActionProvider.notifier).setRunning(false);
+
+      expect(tunnelAction.coreRunningCalls, [true, false]);
+      expect(scoped.read(coreStatusProvider), CoreStatus.disconnected);
+      expect(scoped.read(runTimeProvider), isNull);
+    });
+
+    test('a failed core start clears the optimistic run time', () async {
+      markInitialized();
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      await container.read(setupActionProvider.notifier).setRunning(true);
+      expect(container.read(runTimeProvider), isNotNull);
+
+      container.read(setupActionProvider.notifier).onCoreStartFailed();
+
+      expect(container.read(runTimeProvider), isNull);
+      expect(container.read(isStartProvider), isFalse);
     });
 
     test('a stop request is never gated on initialization', () async {

@@ -5,7 +5,7 @@ namespace Tests\Feature\Billing;
 use App\Models\AnnualFeeOrder;
 use App\Models\BalanceLog;
 use App\Models\InviteCommission;
-use App\Models\StatUser;
+use App\Models\StatUserServer;
 use App\Models\TrafficBillingLog;
 use App\Models\User;
 use App\Services\Billing\AnnualFeeService;
@@ -142,8 +142,9 @@ class AnnualFeeBillingTest extends TestCase
     {
         $user = $this->makeUser(['balance' => 10000]);
         $date = date('Y-m-d', strtotime('-1 day'));
-        StatUser::create(['user_id' => $user->id, 'server_rate' => 1, 'u' => 0,
-            'd' => 2 * 1073741824, 'record_type' => 'd', 'record_at' => strtotime($date),
+        // 方案八：入账源为客户端上报（用户×节点×日）
+        StatUserServer::create(['user_id' => $user->id, 'server_id' => 1, 'u' => 0,
+            'd' => 2 * 1073741824, 'record_at' => strtotime($date),
             'created_at' => time(), 'updated_at' => time()]);
         $summary = TrafficBillingService::settleDay($date);
         $this->assertSame('stats_only', $summary['mode']);

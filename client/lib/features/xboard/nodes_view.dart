@@ -102,9 +102,9 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
       groupType: group.type,
       proxyName: node.name,
     );
-    if (!ref.read(isStartProvider)) {
-      unawaited(ref.read(setupActionProvider.notifier).setRunning(true));
-    }
+    // 方案八第4、5项： the pick moves the one focus; while
+    // disconnected it never starts the tunnel or banners.
+    ref.read(focusedNodeProvider.notifier).focus(node.name);
     if (!silent) {
       dialogs.showBanner(
         '${currentAppLocalizations.nodeSelected}: ${node.name}',
@@ -150,6 +150,10 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
     // over a dead Core session (desync) heals through the same restart
     // the connect toggle uses, instead of failing every probe
     // (方案七第9项).
+    if (ref.read(coreStatusProvider) == CoreStatus.connecting) {
+      await waitCoreSettled(() => ref.read(coreStatusProvider));
+      if (!mounted) return;
+    }
     if (ref.read(isStartProvider) &&
         ref.read(coreStatusProvider) != CoreStatus.connected) {
       ref.read(setupActionProvider.notifier).resumeOnRestart();
@@ -292,9 +296,7 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
       groupType: groupType,
       proxyName: node.name,
     );
-    if (!ref.read(isStartProvider)) {
-      unawaited(ref.read(setupActionProvider.notifier).setRunning(true));
-    }
+    ref.read(focusedNodeProvider.notifier).focus(node.name);
     dialogs.showBanner('${currentAppLocalizations.nodeSelected}: ${node.name}');
   }
 
@@ -412,7 +414,11 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
       scenario,
       demoted: verifyState.demotedNames(),
     );
-    final currentNodeName = scenarioNode == null || scenarioNode.isEmpty
+    final focusedNode = ref.watch(focusedNodeProvider);
+    final currentNodeName =
+        focusedNode != null && catalog.any((node) => node.name == focusedNode)
+        ? focusedNode
+        : scenarioNode == null || scenarioNode.isEmpty
         ? scenarioPick?.name
         : scenarioNode;
     final verifiedAt = currentNodeName == null

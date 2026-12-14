@@ -230,23 +230,26 @@ class UserServerTrafficTest extends TestCase
         $res = $this->withToken($this->tokenFor($admin))->getJson('/api/v2/00000000/stat/vpnUsageNodes?range=7d');
         $res->assertOk();
         $rows = collect($res->json('data'))->keyBy('id');
-        $this->assertEquals(500, $rows[$nodeOnly->id]['range_total']);
+        // 方案八：主口径=客户端上报；节点侧只作审计对照，不计入合计
+        $this->assertEquals(0, $rows[$nodeOnly->id]['range_total']);
         $this->assertEquals(0, $rows[$nodeOnly->id]['client_range_total']);
-        $this->assertEquals('node', $rows[$nodeOnly->id]['source']);
-        $this->assertEquals(0, $rows[$clientOnly->id]['range_total']);
+        $this->assertEquals(500, $rows[$nodeOnly->id]['node_report_range_total']);
+        $this->assertEquals('node_only_legacy', $rows[$nodeOnly->id]['source']);
+        $this->assertEquals(4000, $rows[$clientOnly->id]['range_total']);
         $this->assertEquals(4000, $rows[$clientOnly->id]['client_range_total']);
         $this->assertEquals('client', $rows[$clientOnly->id]['source']);
-        $this->assertEquals(500, $rows[$both->id]['range_total']);
+        $this->assertEquals(30, $rows[$both->id]['range_total']);
         $this->assertEquals(30, $rows[$both->id]['client_range_total']);
-        $this->assertEquals('both', $rows[$both->id]['source']);
+        $this->assertEquals(500, $rows[$both->id]['node_report_range_total']);
+        $this->assertEquals('client', $rows[$both->id]['source']);
         $this->assertEquals('none', $rows[$neither->id]['source']);
-        // 排序按两者之和：Client Only（4000）排第一，Node Only/Both（500/530）随后
+        // 排序按客户端上报区间流量：Client Only（4000）排第一
         $this->assertEquals($clientOnly->id, $res->json('data.0.id'));
     }
 
-    public function test_node_reported_headline_totals_ignore_client_reports(): void
+    public function test_headline_totals_use_client_reports_single_source(): void
     {
-        // 客户端上报不得并入节点侧总览口径（否则大阪-01 会被两边重复计算）
+        // 方案八：总览以客户端上报为单一事实源（节点侧不再入合计）
         $admin = $this->makeUser(['email' => 'admin-' . uniqid() . '@example.com', 'is_admin' => true]);
         $user = $this->makeUser();
         $server = $this->makeServer('Upstream Node A');
@@ -254,7 +257,8 @@ class UserServerTrafficTest extends TestCase
         app('auth')->forgetGuards();
         $res = $this->withToken($this->tokenFor($admin))->getJson('/api/v2/00000000/stat/vpnUsageOverview');
         $res->assertOk();
-        $this->assertEquals(0, $res->json('data.today.total'));
-        $this->assertEquals(0, $res->json('data.total.total'));
+        $this->assertEquals('client_report', $res->json('data.source'));
+        $this->assertEquals(4000, $res->json('data.today.total'));
+        $this->assertEquals(4000, $res->json('data.total.total'));
     }
 }

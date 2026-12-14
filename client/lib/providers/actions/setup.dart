@@ -55,6 +55,12 @@ class SetupAction extends _$SetupAction {
   DateTime? _startTime;
   DateTime? _runTimeMovedAt;
   var _resumeOnRestart = false;
+  var _stopGeneration = 0;
+
+  int get stopGeneration => _stopGeneration;
+
+  @protected
+  bool get coreInTunnel => system.isIOS;
   ({String digest, Set<String> names})? _outboundNames;
   _SetupInputs? _appliedInputs;
   var _lastPushDuration = Duration.zero;
@@ -229,9 +235,27 @@ class SetupAction extends _$SetupAction {
     _resumeOnRestart = true;
   }
 
+  void onCoreStartFailed() {
+    _resumeOnRestart = false;
+    _latestRunRequest = null;
+    _setLocalRunning(false);
+    ref.read(runningVpnOptionsProvider.notifier).value = null;
+  }
+
   Future<bool> setRunning(bool running, {bool initialize = false}) {
     if (running && !initialize && !ref.read(initProvider)) {
       return Future.value(true);
+    }
+    if (!running) {
+      _stopGeneration++;
+    }
+    // Only the restart lifecycle marks the iOS Core connected.
+    if (running &&
+        !initialize &&
+        coreInTunnel &&
+        ref.read(coreStatusProvider) == CoreStatus.disconnected) {
+      resumeOnRestart();
+      return ref.read(coreActionProvider.notifier).restartCore();
     }
     return _run(running, initialize: running && initialize);
   }
@@ -322,6 +346,9 @@ class SetupAction extends _$SetupAction {
     }
     if (!_isCurrent(request)) {
       return true;
+    }
+    if (coreInTunnel) {
+      ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
     }
     resetCoreTraffic();
     ref.read(trafficsProvider.notifier).clear();
@@ -645,6 +672,25 @@ class SetupAction extends _$SetupAction {
     final rules = isCustom ? setupState.rules : <Rule>[];
     if (hasScript) {
       rawConfig = await handleEvaluate(scriptContent!, rawConfig);
+    }
+    // Local node edits （方案八第7项） live outside the profile file, so
+    // a subscription update never overwrites them. With a base, the
+    // proxies stay in the Core and the overlay carries the overrides
+    // for its merge to apply by name; without one, Dart holds the
+    // whole config and applies them here.
+    final nodeOverrides = await ref
+        .read(nodeOverridesProvider.notifier)
+        .ensureLoaded();
+    if (nodeOverrides.isNotEmpty) {
+      if (profileBase != null) {
+        final overlay = nodeOverridesForOverlay(nodeOverrides);
+        if (overlay != null) rawConfig[nodeOverridesOverlayKey] = overlay;
+      } else if (rawConfig['proxies'] is List) {
+        applyNodeOverridesToProxies(
+          rawConfig['proxies'] as List,
+          nodeOverrides,
+        );
+      }
     }
     final directory = await appPath.profilesPath;
     final hasCustomExit =

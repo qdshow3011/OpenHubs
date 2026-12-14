@@ -29,6 +29,18 @@ void selectGroupProxy(
         .changeProxyDebounce(groupName, nextProxyName);
     if (nextProxyName.isNotEmpty) {
       ref.read(proxyMarksProvider.notifier).recordRecent(nextProxyName);
+      // 方案八第4项： a manual pick anywhere moves the one focus, so
+      // home, the list and the scene row name the same node. Built-ins
+      // are not nodes and never take the focus.
+      if (!const {
+        'DIRECT',
+        'REJECT',
+        'REJECT-DROP',
+        'PASS',
+        'COMPATIBLE',
+      }.contains(nextProxyName)) {
+        ref.read(focusedNodeProvider.notifier).focus(nextProxyName);
+      }
     }
     return;
   }
@@ -213,9 +225,8 @@ class ProxyCard extends ConsumerWidget {
     return Consumer(
       builder: (context, ref, _) {
         final inUse = ref.watch(
-          selectedProxyNameProvider(
-            groupName,
-          ).select((name) => name == proxy.name),
+          selectedProxyNameProvider(groupName)
+              .select((name) => name == proxy.name),
         );
         final pinned =
             groupType.isComputedSelected &&
@@ -295,9 +306,8 @@ class _ProxyDesc extends ConsumerWidget {
     final isGroup = GroupType.values.any((type) => type.name == proxy.type);
     final nodeName = isGroup
         ? ref.watch(
-            realSelectedProxyStateProvider(
-              proxy.name,
-            ).select((state) => state.proxyName),
+            realSelectedProxyStateProvider(proxy.name)
+                .select((state) => state.proxyName),
           )
         : proxy.name;
     return EmojiText(

@@ -4,6 +4,7 @@ import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/form/form.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
+import 'package:shtong/features/quick_connect/node_edit_view.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/quick_connect/state.dart';
@@ -33,35 +34,91 @@ class HomeView extends ConsumerStatefulWidget {
 }
 
 class _HomeViewState extends ConsumerState<HomeView> {
+  final _scrollController = ScrollController();
+  final _nodeKeys = <String, GlobalKey>{};
   var _nodeQuery = '';
   var _testing = false;
   var _testGeneration = 0;
   String? _testStep;
   var _testResults = <({String text, bool ok})>[];
 
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// 方案八第6项： when the focus jumps (scene/routing auto pick or a
+  /// manual tap elsewhere), scroll the node list to it and let the
+  /// checked row show where it landed.
+  void _scrollToNode(String name) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final keyContext = _nodeKeys[name]?.currentContext;
+      if (keyContext != null) {
+        unawaited(
+          Scrollable.ensureVisible(
+            keyContext,
+            alignment: 0.35,
+            duration: const Duration(milliseconds: 300),
+          ),
+        );
+        return;
+      }
+      // The row is beyond the built window: jump near it by index,
+      // then ensureVisible once it exists.
+      final index = _visibleNodeNames.indexOf(name);
+      if (index < 0 || !_scrollController.hasClients) return;
+      final target = (index * 57.0).clamp(
+        0.0,
+        _scrollController.position.maxScrollExtent,
+      );
+      _scrollController.jumpTo(target);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final retryContext = _nodeKeys[name]?.currentContext;
+        if (retryContext != null) {
+          unawaited(
+            Scrollable.ensureVisible(
+              retryContext,
+              alignment: 0.35,
+              duration: const Duration(milliseconds: 300),
+            ),
+          );
+        }
+      });
+    });
+  }
+
+  var _visibleNodeNames = <String>[];
+
   void _setRunning(bool value) {
+    if (value) {
+      // 方案八第4项： starting reads the focused node.
+      ref.read(scenePickProvider.notifier).syncFocusSelection();
+    }
     if (system.isAndroid) {
       ref
           .read(vpnSettingProvider.notifier)
           .update((state) => state.copyWith(enable: value));
-    } else {
-      unawaited(
-        ref
-            .read(setupActionProvider.notifier)
-            .setRunning(value)
-            .then<void>(
-              (_) {},
-              onError: (Object error) {
-                if (mounted) {
-                  dialogs.showBanner(
-                    error.toString(),
-                    level: BannerLevel.error,
-                  );
-                }
-              },
-            ),
-      );
+      return;
     }
+    // The restart lifecycle already banners its own failure.
+    final lifecycleReports =
+        value && ref.read(coreStatusProvider) == CoreStatus.disconnected;
+    unawaited(
+      ref
+          .read(setupActionProvider.notifier)
+          .setRunning(value)
+          .then<void>(
+            (_) {},
+            onError: (Object error) {
+              if (mounted && !lifecycleReports) {
+                dialogs.showBanner(error.toString(), level: BannerLevel.error);
+              }
+            },
+          ),
+    );
   }
 
   /// Stepwise test of the selected node only: connectivity/delay, then
@@ -178,6 +235,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
                       Navigator.of(sheetContext).pop();
                       if (mode != current) {
                         ref.read(setupActionProvider.notifier).changeMode(mode);
+                        // 方案八第6项： the routing rule names the
+                        // same focused node as everywhere else.
+                        ref
+                            .read(scenePickProvider.notifier)
+                            .syncFocusSelection();
                       }
                     },
                   ),
@@ -243,20 +305,42 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final sceneNode = sceneGroup?.getCurrentSelectedName(
       selectedMap[sceneGroup.name] ?? '',
     );
-    final nodeName = mode == Mode.global
+    // 方案八第4项： one focused node for the whole system. The focus
+    // wins whenever it still exists; group selections only seed it
+    // before the first pick.
+    final focused = ref.watch(focusedNodeProvider);
+    final focusExists =
+        focused != null &&
+        groups.any((group) => group.all.any((proxy) => proxy.name == focused));
+    final nodeName = focusExists
+        ? focused
+        : mode == Mode.global
         ? selection?.node
         : (sceneNode == null || sceneNode.isEmpty
               ? selection?.node
               : sceneNode);
+    ref.listen(focusedNodeProvider, (previous, next) {
+      if (next != null && next != previous) _scrollToNode(next);
+    });
     final scenePick = ref.watch(scenePickProvider);
-    final status = running
-        ? [
-            l10n.homeConnected,
-            if (mode == Mode.direct) l10n.modeDirectConnection,
-            if (runTime != null) getTimeText(runTime),
-            '↑ ${traffic.up.traffic.show}/s ↓ ${traffic.down.traffic.show}/s',
-          ].join(' · ')
-        : l10n.homeNotConnected;
+    final connection = homeConnectionStateOf(
+      isStart: running,
+      coreStatus: ref.watch(coreStatusProvider),
+    );
+    final stopReason = ref.watch(coreStopReasonProvider);
+    final status = switch (connection) {
+      HomeConnectionState.connected => [
+        l10n.homeConnected,
+        if (mode == Mode.direct) l10n.modeDirectConnection,
+        if (runTime != null) getTimeText(runTime),
+        '↑ ${traffic.up.traffic.show}/s ↓ ${traffic.down.traffic.show}/s',
+      ].join(' · '),
+      HomeConnectionState.connecting => l10n.connecting,
+      HomeConnectionState.disconnected =>
+        stopReason == null || stopReason.isEmpty
+            ? l10n.homeNotConnected
+            : '${l10n.homeNotConnected} · $stopReason',
+    };
     final accountStrip = _accountStrip(context);
     return Scaffold(
       title: l10n.appDisplayTitle,
@@ -286,6 +370,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                 PreviousFocusIntent(),
           },
           child: ListView(
+            controller: _scrollController,
             padding: context.listInsets.page().copyWith(
               top: context.sectionsTopPadding,
               bottom: 20 + context.bottomInset,
@@ -293,7 +378,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
             children: [
               HomeFocusBlock(
                 order: 1,
-                onActivate: () => _setRunning(!running),
+                onActivate: () =>
+                    _setRunning(connection == HomeConnectionState.disconnected),
                 // Scheme 5 section 9: the top block's text runs one
                 // size smaller than the node list below it.
                 child: ListTextScope(
@@ -302,13 +388,32 @@ class _HomeViewState extends ConsumerState<HomeView> {
                     items: [
                       ListItem.toggle(
                         leading: const GlyphIcon(AppGlyphs.vpn),
+                        // 方案八第4项： the first row is connection
+                        // state only — 未连接 with no node stored in
+                        // it; the node, timer and rates appear once
+                        // connected.
                         title: EmojiText(
-                          nodeName ?? l10n.homeNotConnected,
+                          switch (connection) {
+                            HomeConnectionState.connected =>
+                              mode == Mode.direct
+                                  ? l10n.modeDirectConnection
+                                  : nodeName ?? l10n.homeConnected,
+                            HomeConnectionState.connecting => l10n.connecting,
+                            HomeConnectionState.disconnected =>
+                              l10n.homeNotConnected,
+                          },
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        subtitle: Text(status),
-                        value: running,
+                        subtitle: Text(
+                          connection == HomeConnectionState.disconnected &&
+                                  (stopReason == null || stopReason.isEmpty)
+                              ? localizeZh('选好节点后点按开关连接')
+                              : status,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        value: connection != HomeConnectionState.disconnected,
                         onChanged: _setRunning,
                       ),
                       DecorationListItem(
@@ -332,7 +437,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
                               : scenePick.phase == ScenePickPhase.failed
                               ? '${_scenarioLabel(scenario)} · '
                                     '${l10n.homeScenePickFailedKeepNode}'
-                              : _scenarioLabel(scenario),
+                              : nodeName == null
+                              ? _scenarioLabel(scenario)
+                              : '${_scenarioLabel(scenario)} · $nodeName',
                         ),
                         trailing: const GlyphIcon(AppGlyphs.chevronForward),
                         onPressed: _openScenePick,
@@ -466,10 +573,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final query = _nodeQuery.trim();
     if (query.isNotEmpty) nodes = filterCatalog(nodes, query);
     final memory = ref.watch(sceneNodeMemoryProvider).of(scenario);
+    final focused = ref.watch(focusedNodeProvider);
     final checked = effectiveSelectedNodeName(
       nodes,
-      preferred: memory?.nodeName ?? current,
+      preferred: focused ?? memory?.nodeName ?? current,
     );
+    _visibleNodeNames = [for (final node in nodes.take(120)) node.name];
     return generateSection(
       title: l10n.homeAllNodes,
       items: [
@@ -507,7 +616,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final rate = node.rate ?? 1;
     final locked = trial && rate > 1;
     final delay = node.delayMs;
+    final edited = ref.watch(
+      nodeOverridesProvider.select((state) => state.containsKey(node.name)),
+    );
     return DecorationListItem(
+      key: _nodeKeys.putIfAbsent(node.name, GlobalKey.new),
       isSelected: checked,
       horizontalTitleGap: 10,
       minVerticalPadding: 6,
@@ -528,6 +641,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           '${formatProxyRate(rate)} ${localizeZh('倍率')}',
           if (node.online == true) localizeZh('在线'),
           if (manual) localizeZh('已手动指定'),
+          if (edited) localizeZh('已本地编辑'),
           if (locked) localizeZh('充值后可用'),
         ].join(' · '),
         maxLines: 1,
@@ -551,7 +665,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
           ),
           const SizedBox(width: 4),
           GestureDetector(
-            onTap: () => _showDetail(context, scenario, node),
+            // 方案八第7项： ⓘ opens the node edit page.
+            onTap: () => unawaited(
+              BaseNavigator.push(
+                context,
+                NodeEditView(nodeName: node.name, nodeType: node.type),
+              ),
+            ),
             child: const GlyphIcon(AppGlyphs.info),
           ),
         ],
@@ -627,62 +747,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  void _showDetail(
-    BuildContext context,
-    OverseasScenario scenario,
-    CatalogNode node,
-  ) {
-    final l10n = context.appLocalizations;
-    final locked = ref.read(xboardProvider).aiLocked && (node.rate ?? 1) > 1;
-    unawaited(
-      showNestedSheet<void>(
-        context,
-        builder: (sheetContext) => ListView(
-          shrinkWrap: true,
-          padding: context.listInsets.page().copyWith(top: 12, bottom: 20),
-          children: [
-            generateSection(
-              title: l10n.nodeDetail,
-              items: [
-                DecorationListItem(
-                  title: EmojiText(node.name, maxLines: 2),
-                  subtitle: Text(
-                    [
-                      if (node.region.isNotEmpty) node.regionLabel,
-                      if (node.type.isNotEmpty) node.type.toUpperCase(),
-                      '${formatProxyRate(node.rate ?? 1)}x',
-                      if (node.delayMs != null && node.delayMs! > 0)
-                        '${node.delayMs} ms',
-                      if (locked) localizeZh('充值后可用'),
-                    ].join(' · '),
-                  ),
-                ),
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.checkCircle),
-                  title: Text(locked ? l10n.xboardRecharge : l10n.select),
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    if (locked) {
-                      unawaited(
-                        BaseNavigator.push(context, const XboardBalanceView()),
-                      );
-                    } else {
-                      unawaited(
-                        ref
-                            .read(scenePickProvider.notifier)
-                            .applyManual(scenario, node.name),
-                      );
-                    }
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }

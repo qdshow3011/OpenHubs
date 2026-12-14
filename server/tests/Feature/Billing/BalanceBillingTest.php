@@ -10,7 +10,7 @@ use App\Models\InviteReward;
 use App\Models\Notice;
 use App\Models\Plan;
 use App\Models\RechargeOrder;
-use App\Models\StatUser;
+use App\Models\StatUserServer;
 use App\Models\User;
 use App\Services\Ai\AiEntitlementService;
 use App\Services\Ai\ModelRankingService;
@@ -185,9 +185,9 @@ class BalanceBillingTest extends TestCase
         PricingService::update(['traffic_billing_enabled' => 1]);
         $user = $this->makeUser(['balance' => 10000]);
         $date = date('Y-m-d', strtotime('-1 day'));
-        // 2GB 计费字节（已含倍率）→ 70 分
-        StatUser::create(['user_id' => $user->id, 'server_rate' => 2, 'u' => 0,
-            'd' => 2 * 1073741824, 'record_type' => 'd', 'record_at' => strtotime($date),
+        // 方案八：客户端上报 2GB 原始字节（无倍率折算）→ 70 分
+        StatUserServer::create(['user_id' => $user->id, 'server_id' => 1, 'u' => 0,
+            'd' => 2 * 1073741824, 'record_at' => strtotime($date),
             'created_at' => time(), 'updated_at' => time()]);
         $summary = TrafficBillingService::settleDay($date);
         $this->assertSame(70, $summary['charged_cents']);
@@ -196,13 +196,20 @@ class BalanceBillingTest extends TestCase
         $again = TrafficBillingService::settleDay($date);
         $this->assertSame(0, $again['charged_cents']);
         $this->assertSame(10000 - 70, (int) $user->refresh()->balance);
+        // 离线补报：该日上报再增 1GB，重结算只扣增量 35 分，不重复扣已入账部分
+        \App\Models\StatUserServer::where('user_id', $user->id)
+            ->update(['d' => 3 * 1073741824]);
+        $adj = TrafficBillingService::settleDay($date);
+        $this->assertSame(35, $adj['charged_cents']);
+        $this->assertSame(10000 - 105, (int) $user->refresh()->balance);
+        $this->assertSame(0, TrafficBillingService::settleDay($date)['charged_cents']);
 
         // 试用用户先扣试用额度（试用今日开通，结算今日流量）
         $trial = $this->makeUser(['balance' => 0]);
         TrialService::grantOnRegister($trial, 'dev-trial');
         $today = date('Y-m-d');
-        StatUser::create(['user_id' => $trial->id, 'server_rate' => 1, 'u' => 0,
-            'd' => 1073741824, 'record_type' => 'd', 'record_at' => strtotime($today),
+        StatUserServer::create(['user_id' => $trial->id, 'server_id' => 1, 'u' => 0,
+            'd' => 1073741824, 'record_at' => strtotime($today),
             'created_at' => time(), 'updated_at' => time()]);
         TrafficBillingService::settleDay($today);
         $trial->refresh();

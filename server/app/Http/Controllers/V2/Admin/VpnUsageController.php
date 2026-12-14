@@ -5,74 +5,69 @@ namespace App\Http\Controllers\V2\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Server;
 use App\Models\StatServer;
-use App\Models\StatUser;
+use App\Models\StatUserServer;
 use App\Models\User;
 use App\Services\UserServerTrafficService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
- * VPN 用量统计（管理后台“用量统计”页）。
+ * VPN 用量统计（管理后台“用量统计”页，方案八第 1、2 项）。
  * 单独成控制器：不依赖 StatisticalService（其构造器直连 Redis，本地无
  * Redis 时会让整个控制器 500；本页的聚合全部是 SQL，不需要它）。
- * 口径：v2_stat_server / v2_stat_user 日汇总（节点流量上报写入，
- * record_at 为当日 0 点，u/d 为该日上下行字节数）；用户本周期已用取
- * v2_user.u/d，套餐总量取 transfer_enable（0/空 = 不限量）。
- * 与 AI 的 token 用量（v2_ai_usage）完全无关，不在此处出现。
- * 按节点页另并一列客户端上报（v2_stat_user_server，用户×节点×日）：
- * 只有自建节点（大阪-01）有节点侧上报，其余上游订阅节点没有任何节点侧
- * 通道，分摊只能来自客户端上报；两列绝不相加进总览口径，避免大阪-01
- * 被两边重复计算。客户端未上报的节点 client_* 为 0 且 source 标 none，
- * 前端据实显示“暂无上报数据”，不摊派。
+ * 单一事实源：客户端上报 v2_stat_user_server（用户×节点×日，
+ * Asia/Shanghai 日切分，原始字节无倍率折算）。总览、按日、按节点、
+ * 按用户与个人中心（V1 StatController）、扣费入账
+ * （TrafficBillingService）同源同区间（自然日对齐：7d/30d 含今日
+ * 共 7/30 个自然日），日期合计恒等于节点合计恒等于用户合计。
+ * 节点侧上报（v2_stat_server / v2_stat_user，只有自建节点大阪-01
+ * 有节点侧通道）降为审计对照列 node_report_*，不进入任何合计——
+ * 两源覆盖节点完全不同正是 2026-12-14 实测“按日期与按节点相差
+ * 约 30 倍”的根因。客户端未上报的节点/用户为 0，前端据实显示
+ * “暂无上报数据”，不摊派。与 AI token 用量完全无关。
  */
 class VpnUsageController extends Controller
 {
-    /**
-     * VPN 用量统计总览（管理后台“用量统计”页）。
-     * 口径：全部取自节点流量上报写入的 v2_stat_server 日汇总（record_at 为当日
-     * 0 点时间戳，u/d 为该日上下行字节数）；v2_user.u/d 为用户本周期累计用量。
-     * 与 AI 的 token 用量（v2_ai_usage）完全无关，不在此处出现。
-     */
+    /** VPN 用量统计总览（客户端上报口径，与个人中心同源）。 */
     public function vpnUsageOverview()
     {
         $now = time();
-        $todayStart = strtotime('today');
         $monthStart = strtotime(date('Y-m-1'));
         $sumRange = function (int $from) {
-            $row = StatServer::where('record_at', '>=', $from)
-                ->selectRaw('COALESCE(SUM(u),0) as upload, COALESCE(SUM(d),0) as download, COALESCE(SUM(u + d),0) as total')
-                ->first();
-            return ['upload' => (int) ($row->upload ?? 0), 'download' => (int) ($row->download ?? 0), 'total' => (int) ($row->total ?? 0)];
+            $t = UserServerTrafficService::rangeTotals($from);
+            return ['upload' => $t['u'], 'download' => $t['d'], 'total' => $t['total']];
         };
-        $onlineNodes = Server::all()->filter(function ($server) {
-            return !!$server->is_online;
-        })->count();
+        $onlineNodes = Server::all()->filter(fn ($server) => !!$server->is_online)->count();
         return [
             'data' => [
-                'today' => $sumRange($todayStart),
-                'last7d' => $sumRange($now - 7 * 86400),
-                'last30d' => $sumRange($now - 30 * 86400),
+                'source' => 'client_report',
+                'today' => $sumRange(UserServerTrafficService::rangeStart('today')),
+                'last7d' => $sumRange(UserServerTrafficService::rangeStart('7d')),
+                'last30d' => $sumRange(UserServerTrafficService::rangeStart('30d')),
                 'month' => $sumRange($monthStart),
                 'total' => $sumRange(0),
                 'online_nodes' => $onlineNodes,
                 'total_nodes' => Server::count(),
                 'online_users' => User::where('t', '>=', $now - 600)->count(),
                 'total_users' => User::count(),
-                'stat_since' => StatServer::min('record_at'),
+                'stat_since' => StatUserServer::min('record_at'),
+                // 审计对照：节点侧上报累计（仅自建节点），不进入上方口径
+                'legacy_node_side_total' => (int) StatServer::sum(DB::raw('u + d')),
             ],
         ];
     }
 
     private function vpnUsageRangeStart(string $range): int
     {
-        return match ($range) {
-            'today' => strtotime('today'),
-            '7d' => time() - 7 * 86400,
-            '30d' => time() - 30 * 86400,
-            default => 0,
-        };
+        return UserServerTrafficService::rangeStart($range);
     }
 
-    /** 按节点统计：每节点区间流量 + 今日/近7日/近30日 + 累计 + 在线状态/在线用户数。 */
+    /**
+     * 按节点统计：区间/今日/近7日/近30日/累计均取客户端上报；
+     * node_report_range_total 为节点侧审计对照（仅自建节点有值），
+     * client_* 为兼容旧前端的同值字段。source: client=有客户端
+     * 上报，node_only_legacy=仅节点侧有数（未计入合计），none=均无。
+     */
     public function vpnUsageNodes(Request $request)
     {
         $request->validate([
@@ -82,31 +77,19 @@ class VpnUsageController extends Controller
         ]);
         $range = $request->input('range', '7d');
         $from = $this->vpnUsageRangeStart($range);
-        $now = time();
-        $todayStart = strtotime('today');
-        $sums = StatServer::selectRaw('server_id, SUM(u + d) as total')
-            ->when($from > 0, function ($q) use ($from) {
-                $q->where('record_at', '>=', $from);
-            })
-            ->groupBy('server_id')->pluck('total', 'server_id');
         $byDay = function (int $start) {
-            return StatServer::where('record_at', '>=', $start)
-                ->selectRaw('server_id, SUM(u + d) as total')
-                ->groupBy('server_id')->pluck('total', 'server_id');
-        };
-        $todaySums = $byDay($todayStart);
-        $d7Sums = $byDay($now - 7 * 86400);
-        $d30Sums = $byDay($now - 30 * 86400);
-
-        // 客户端上报（用户×节点×日）：与节点侧上报分开列，不相加。
-        $clientByDay = function (int $start) {
             return collect(UserServerTrafficService::totalsByServer($start))
                 ->map(fn ($t) => $t['total'])->all();
         };
-        $clientSums = $clientByDay($from);
-        $clientToday = $clientByDay($todayStart);
-        $clientD7 = $clientByDay($now - 7 * 86400);
-        $clientD30 = $clientByDay($now - 30 * 86400);
+        $sums = $byDay($from);
+        $todaySums = $byDay($this->vpnUsageRangeStart('today'));
+        $d7Sums = $byDay($this->vpnUsageRangeStart('7d'));
+        $d30Sums = $byDay($this->vpnUsageRangeStart('30d'));
+        $cumSums = $byDay(0);
+        // 节点侧审计对照（区间内 v2_stat_server 合计）
+        $nodeReport = StatServer::selectRaw('server_id, SUM(u + d) as total')
+            ->when($from > 0, fn ($q) => $q->where('record_at', '>=', $from))
+            ->groupBy('server_id')->pluck('total', 'server_id');
 
         $query = Server::query();
         if ($request->input('search')) {
@@ -114,13 +97,12 @@ class VpnUsageController extends Controller
         }
         $pageSize = (int) $request->input('pageSize', 20);
         $pageNum = max(1, (int) $request->input('page', 1));
-        $all = $query->orderBy('id')->get()->map(function ($server) use ($sums, $todaySums, $d7Sums, $d30Sums, $clientSums, $clientToday, $clientD7, $clientD30) {
-            $nodeTotal = (int) ($sums[$server->id] ?? 0);
-            $clientTotal = (int) ($clientSums[$server->id] ?? 0);
+        $all = $query->orderBy('id')->get()->map(function ($server) use ($sums, $todaySums, $d7Sums, $d30Sums, $cumSums, $nodeReport) {
+            $clientTotal = (int) ($sums[$server->id] ?? 0);
+            $nodeTotal = (int) ($nodeReport[$server->id] ?? 0);
             $source = match (true) {
-                $nodeTotal > 0 && $clientTotal > 0 => 'both',
-                $nodeTotal > 0 => 'node',
                 $clientTotal > 0 => 'client',
+                $nodeTotal > 0 => 'node_only_legacy',
                 default => 'none',
             };
             return [
@@ -133,28 +115,29 @@ class VpnUsageController extends Controller
                 'is_online' => (int) $server->is_online,
                 'online_users' => (int) $server->online,
                 'online_connections' => (int) $server->online_conn,
-                'range_total' => $nodeTotal,
+                // 主口径：客户端上报（与按日期/按用户/个人中心同源）
+                'range_total' => $clientTotal,
                 'today' => (int) ($todaySums[$server->id] ?? 0),
                 'last7d' => (int) ($d7Sums[$server->id] ?? 0),
                 'last30d' => (int) ($d30Sums[$server->id] ?? 0),
-                'cumulative' => (int) (($server->u ?? 0) + ($server->d ?? 0)),
-                // 客户端上报列（区间内用户×节点×日汇总；未上报为 0）
+                'cumulative' => (int) ($cumSums[$server->id] ?? 0),
+                // 兼容旧前端字段（同值）
                 'client_range_total' => $clientTotal,
-                'client_today' => (int) ($clientToday[$server->id] ?? 0),
-                'client_last7d' => (int) ($clientD7[$server->id] ?? 0),
-                'client_last30d' => (int) ($clientD30[$server->id] ?? 0),
-                // 数据来源：node=仅节点侧上报，client=仅客户端上报，both=两者都有，none=均无
+                'client_today' => (int) ($todaySums[$server->id] ?? 0),
+                'client_last7d' => (int) ($d7Sums[$server->id] ?? 0),
+                'client_last30d' => (int) ($d30Sums[$server->id] ?? 0),
+                // 审计对照：节点侧上报区间合计与节点累计计数，不计入合计
+                'node_report_range_total' => $nodeTotal,
+                'node_cumulative' => (int) (($server->u ?? 0) + ($server->d ?? 0)),
                 'source' => $source,
-                // 排序用两者之和（仅用于排序，总览口径不含此数）
-                'combined_range_total' => $nodeTotal + $clientTotal,
             ];
-        })->sortByDesc('combined_range_total')->values();
+        })->sortByDesc('range_total')->values();
         $total = $all->count();
         $list = $all->slice(($pageNum - 1) * $pageSize, $pageSize)->values();
         return ['data' => $list, 'total' => $total, 'current_page' => $pageNum, 'last_page' => max(1, (int) ceil($total / $pageSize))];
     }
 
-    /** 按用户统计：每用户区间流量 + 本周期已用/套餐总量/剩余 + 套餐名 + 到期时间。 */
+    /** 按用户统计：区间与累计均取客户端上报，与个人中心同源。 */
     public function vpnUsageUsers(Request $request)
     {
         $request->validate([
@@ -164,11 +147,8 @@ class VpnUsageController extends Controller
         ]);
         $range = $request->input('range', '7d');
         $from = $this->vpnUsageRangeStart($range);
-        $sums = StatUser::selectRaw('user_id, SUM(u + d) as total')
-            ->when($from > 0, function ($q) use ($from) {
-                $q->where('record_at', '>=', $from);
-            })
-            ->groupBy('user_id')->pluck('total', 'user_id');
+        $sums = UserServerTrafficService::totalsByUser($from);
+        $cumSums = UserServerTrafficService::totalsByUser(0);
 
         $query = User::query()->with('plan');
         if ($request->input('search')) {
@@ -176,8 +156,8 @@ class VpnUsageController extends Controller
         }
         $pageSize = (int) $request->input('pageSize', 20);
         $pageNum = max(1, (int) $request->input('page', 1));
-        $all = $query->orderBy('id')->get()->map(function ($user) use ($sums) {
-            $used = (int) (($user->u ?? 0) + ($user->d ?? 0));
+        $all = $query->orderBy('id')->get()->map(function ($user) use ($sums, $cumSums) {
+            $used = (int) ($cumSums[$user->id] ?? 0);
             $quota = $user->transfer_enable ? (int) $user->transfer_enable : null;
             return [
                 'id' => $user->id,
@@ -195,28 +175,18 @@ class VpnUsageController extends Controller
         return ['data' => $list, 'total' => $total, 'current_page' => $pageNum, 'last_page' => max(1, (int) ceil($total / $pageSize))];
     }
 
-    /** 全站按日流量序列（近 N 天，缺失日期补 0）。 */
+    /** 全站按日流量序列（客户端上报，近 N 个自然日，缺失补 0）。 */
     public function vpnUsageDaily(Request $request)
     {
         $request->validate(['days' => 'nullable|integer|min:1|max:90']);
         $days = (int) $request->input('days', 30);
-        $start = strtotime(date('Y-m-d', strtotime("-{$days} days") + 86400));
-        $rows = StatServer::where('record_at', '>=', $start)
-            ->selectRaw('record_at, SUM(u) as upload, SUM(d) as download, SUM(u + d) as total')
-            ->groupBy('record_at')->orderBy('record_at')->get()->keyBy(function ($r) {
-                return date('Y-m-d', (int) $r->record_at);
-            });
-        $list = [];
-        for ($i = $days - 1; $i >= 0; $i--) {
-            $date = date('Y-m-d', strtotime("-{$i} days"));
-            $row = $rows[$date] ?? null;
-            $list[] = [
-                'date' => $date,
-                'upload' => (int) ($row->upload ?? 0),
-                'download' => (int) ($row->download ?? 0),
-                'total' => (int) ($row->total ?? 0),
-            ];
-        }
+        $list = collect(UserServerTrafficService::dailySeries(null, $days))
+            ->map(fn ($r) => [
+                'date' => $r['date'],
+                'upload' => $r['u'],
+                'download' => $r['d'],
+                'total' => $r['total'],
+            ])->all();
         return ['data' => $list];
     }
 
@@ -239,12 +209,12 @@ class VpnUsageController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             if ($type === 'node') {
-                fputcsv($out, ['节点ID', '节点', '类型', '主机', '端口', '倍率', '是否在线', '在线用户数', '区间流量(字节)', '今日流量(字节)', '近7日流量(字节)', '近30日流量(字节)', '累计流量(字节)', '客户端上报区间流量(字节)', '客户端上报今日流量(字节)', '数据来源']);
+                fputcsv($out, ['节点ID', '节点', '类型', '主机', '端口', '倍率', '是否在线', '在线用户数', '区间流量(字节,客户端上报)', '今日流量(字节)', '近7日流量(字节)', '近30日流量(字节)', '累计流量(字节,客户端上报)', '节点侧上报区间流量(字节,审计对照不计入合计)', '数据来源']);
                 foreach ($rows as $r) {
-                    fputcsv($out, [$r['id'], $r['name'], $r['type'], $r['host'], $r['port'], $r['rate'], $r['is_online'], $r['online_users'], $r['range_total'], $r['today'], $r['last7d'], $r['last30d'], $r['cumulative'], $r['client_range_total'] ?? 0, $r['client_today'] ?? 0, $r['source'] ?? 'none']);
+                    fputcsv($out, [$r['id'], $r['name'], $r['type'], $r['host'], $r['port'], $r['rate'], $r['is_online'], $r['online_users'], $r['range_total'], $r['today'], $r['last7d'], $r['last30d'], $r['cumulative'], $r['node_report_range_total'] ?? 0, $r['source'] ?? 'none']);
                 }
             } else {
-                fputcsv($out, ['用户ID', '邮箱', '套餐', '区间流量(字节)', '本周期已用(字节)', '套餐总量(字节)', '剩余(字节)', '到期时间']);
+                fputcsv($out, ['用户ID', '邮箱', '套餐', '区间流量(字节,客户端上报)', '累计已用(字节,客户端上报)', '套餐总量(字节)', '剩余(字节)', '到期时间']);
                 foreach ($rows as $r) {
                     fputcsv($out, [$r['id'], $r['email'], $r['plan'] ?? '', $r['range_total'], $r['cycle_used'], $r['quota'] ?? '', $r['remaining'] ?? '', $r['expired_at'] ? date('Y-m-d H:i:s', $r['expired_at']) : '']);
                 }

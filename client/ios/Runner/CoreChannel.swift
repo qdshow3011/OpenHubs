@@ -251,7 +251,9 @@ final class CoreChannel: NSObject {
         completion: @escaping (NETunnelProviderManager?, Error?) -> Void
     ) {
         if let manager = manager {
-            if createIfMissing {
+            let settled = manager.connection.status == .disconnected
+                || manager.connection.status == .invalid
+            if createIfMissing && settled {
                 refresh(manager, completion: completion)
             } else {
                 completion(manager, nil)
@@ -275,7 +277,9 @@ final class CoreChannel: NSObject {
                         == CoreChannel.providerBundleIdentifier
                 }
                 if let existing = existing {
-                    if createIfMissing {
+                    let settled = existing.connection.status == .disconnected
+                        || existing.connection.status == .invalid
+                    if createIfMissing && settled {
                         self.refresh(existing, completion: completion)
                     } else {
                         self.adopt(existing)
@@ -499,15 +503,28 @@ final class CoreChannel: NSObject {
                 self.awaitConnected(result: result)
             }
             if manager.connection.status == .disconnecting {
-                self.waitForStatus([.disconnected, .invalid], timeout: 10) { _ in
-                    begin()
+                self.waitForStatus([.disconnected, .invalid], timeout: 30) {
+                    [weak self] reached in
+                    guard let self = self else { return }
+                    if reached {
+                        begin()
+                    } else {
+                        result(
+                            FlutterError(
+                                code: "core_unavailable",
+                                message:
+                                    "previous VPN tunnel is still "
+                                    + "disconnecting (status "
+                                    + "\(self.statusName))",
+                                details: nil
+                            )
+                        )
+                    }
                 }
             } else if manager.connection.status == .connecting
                 || manager.connection.status == .reasserting
             {
-                self.waitForStatus([.connected], timeout: 60) { reached in
-                    result(reached)
-                }
+                self.awaitConnected(result: result)
             } else {
                 begin()
             }
@@ -522,8 +539,8 @@ final class CoreChannel: NSObject {
             return
         }
         manager.connection.stopVPNTunnel()
-        waitForStatus([.disconnected, .invalid], timeout: 10) { _ in
-            result(true)
+        waitForStatus([.disconnected, .invalid], timeout: 15) { reached in
+            result(reached)
         }
     }
 

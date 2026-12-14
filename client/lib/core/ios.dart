@@ -151,18 +151,22 @@ class CoreIOS extends CoreHandlerInterface {
           false;
     } on PlatformException catch (error) {
       _wantsSession = false;
+      _initForwarded = false;
       throw StateError(
         '${localizeZh('VPN隧道启动失败 ')}${error.message ?? error.code}',
       );
     } on MissingPluginException {
       _wantsSession = false;
+      _initForwarded = false;
       throw StateError('iOS VPN tunnel is not available on this platform');
     } on TimeoutException {
       _wantsSession = false;
+      _initForwarded = false;
       throw StateError('iOS VPN tunnel did not start in time');
     }
     if (!started) {
       _wantsSession = false;
+      _initForwarded = false;
       throw StateError('iOS VPN tunnel did not start');
     }
     if (!_wantsSession) {
@@ -272,16 +276,27 @@ class CoreIOS extends CoreHandlerInterface {
   @override
   Future<void> startListener() async {
     if (!_connectedCompleter.isCompleted) {
-      await start();
+      final result = await start();
+      if (result.outcome == CoreLifecycleOutcome.superseded) {
+        return;
+      }
     }
     await _setCapture(true);
     await _ignoreUnanswered(super.startListener);
   }
 
+  /// Cancelling the connection disconnects the system VPN itself, not
+  /// just capture: a tunnel left up with no routes still shows as a
+  /// connected VPN and keeps DNS/route state the user asked to leave
+  /// (方案八第3项). The next start rebuilds the session from the
+  /// persisted params, as Android's service stop does.
   @override
   Future<void> stopListener() async {
     await _ignoreUnanswered(super.stopListener);
     await _ignoreUnanswered(() => _setCapture(false));
+    if (_connectedCompleter.isCompleted || _wantsSession) {
+      await stop();
+    }
   }
 
   Future<void> _setCapture(bool enabled) async {

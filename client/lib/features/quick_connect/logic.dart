@@ -1,7 +1,36 @@
+import 'dart:async';
+
 import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/models/models.dart';
+
+enum HomeConnectionState { connected, connecting, disconnected }
+
+HomeConnectionState homeConnectionStateOf({
+  required bool isStart,
+  required CoreStatus coreStatus,
+}) {
+  return switch (coreStatus) {
+    CoreStatus.connecting => HomeConnectionState.connecting,
+    CoreStatus.connected when isStart => HomeConnectionState.connected,
+    _ => HomeConnectionState.disconnected,
+  };
+}
+
+Future<CoreStatus> waitCoreSettled(
+  CoreStatus Function() readStatus, {
+  Duration timeout = const Duration(seconds: 90),
+  Duration pollInterval = const Duration(milliseconds: 200),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  var status = readStatus();
+  while (status == CoreStatus.connecting && DateTime.now().isBefore(deadline)) {
+    await Future<void>.delayed(pollInterval);
+    status = readStatus();
+  }
+  return status;
+}
 
 /// The account states the home card can explain without another account
 /// system: it reads the existing Xboard session and subscription only.

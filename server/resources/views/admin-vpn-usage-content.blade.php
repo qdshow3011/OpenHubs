@@ -1,10 +1,10 @@
 {{-- VPN 用量统计界面（共享 partial）：独立页直接渲染，后台框架内由 admin.blade.php
      克隆 <template> 后调用 window.__shtongUsageInit 嵌入右侧内容区。
      样式作用域在 .usage-admin 下并使用后台主题 CSS 变量，与同级页面一致。
-     口径：节点/用户流量均取自节点流量上报写入的 v2_stat_server / v2_stat_user
-     日汇总（record_at 为当日 0 点，u/d 为该日上下行字节数）；本周期已用取
-     v2_user.u/d，套餐总量取 transfer_enable（0/空 = 不限量）。与 AI 的
-     token 用量（v2_ai_usage）完全无关。日汇总自当日开始累计，历史分日不回补。 --}}
+     口径（方案八）：单一事实源=客户端上报 v2_stat_user_server（用户×节点×日，
+     北京时间日切分）；总览/按日/按节点/按用户与个人中心、扣费同源同区间，
+     合计恒等。节点侧上报（仅自建节点）只作审计对照列，不计入合计。套餐总量
+     取 transfer_enable（0/空 = 不限量）。与 AI token 用量完全无关。 --}}
 @unless($script_only ?? false)
 <style>
   .usage-admin { color: hsl(var(--foreground, 222.2 84% 4.9%)); font-family: inherit; }
@@ -40,7 +40,7 @@
   <div class="lat-head">
     <div>
       <h1>用量统计</h1>
-      <div class="muted">节点与用户 VPN 流量统计。数据来自节点流量上报的日汇总（每日 0 点起算），与 AI 的 token 用量无关；在线用户数取自节点心跳缓存，无心跳时为 0。</div>
+      <div class="muted">节点与用户 VPN 流量统计。流量以客户端统计为源（北京时间每日 0 点起算），按日期/按节点/按用户与个人中心同源一致，与 AI 的 token 用量无关；在线用户数取自节点心跳缓存，无心跳时为 0。</div>
     </div>
     @unless($embedded ?? false)
     <a class="back" href="/{{ $secure_path }}">返回后台</a>
@@ -77,7 +77,7 @@
     <div class="note muted" data-role="node-message"></div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>节点</th><th>类型</th><th>状态</th><th>在线用户</th><th>区间流量</th><th>今日</th><th>近 7 日</th><th>近 30 日</th><th>累计</th><th>客户端上报（区间）</th><th>来源</th></tr></thead>
+        <thead><tr><th>节点</th><th>类型</th><th>状态</th><th>在线用户</th><th>区间流量（客户端上报）</th><th>今日</th><th>近 7 日</th><th>近 30 日</th><th>累计</th><th>节点侧上报（审计对照）</th><th>来源</th></tr></thead>
         <tbody data-role="node-rows"><tr><td colspan="11" class="empty">加载中</td></tr></tbody>
       </table>
     </div>
@@ -199,7 +199,7 @@
           statCell(fmtBytes(d.total && d.total.total), '累计流量') +
           statCell(d.online_nodes + ' / ' + d.total_nodes, '在线节点 / 全部节点') +
           statCell(d.online_users + ' / ' + d.total_users, '在线用户 / 全部用户');
-        el('overview-note').textContent = '口径：节点流量上报的日汇总；日汇总自 ' + (d.stat_since ? new Date(d.stat_since * 1000).toLocaleDateString() : '—') + ' 起累计，历史分日不回补。';
+        el('overview-note').textContent = '口径：客户端上报单一事实源，与个人中心同源；自 ' + (d.stat_since ? new Date(d.stat_since * 1000).toLocaleDateString() : '—') + ' 起累计，历史分日不回补。';
       });
     }
     function loadDaily() {
@@ -228,8 +228,8 @@
         el('node-page').textContent = (r.current_page || 1) + ' / ' + nodePages;
         el('node-rows').innerHTML = rows.map(function (row) {
           var badge = row.is_online ? '<span class="badge good">在线</span>' : '<span class="badge bad">离线</span>';
-          var sourceLabel = { node: '节点上报', client: '客户端上报', both: '节点+客户端', none: '暂无数据' }[row.source || 'none'] || '暂无数据';
-          var clientCell = (row.client_range_total > 0) ? fmtBytes(row.client_range_total) : '<span class="muted">暂无上报数据</span>';
+          var sourceLabel = { client: '客户端上报', node_only_legacy: '仅节点侧（未计入）', none: '暂无数据' }[row.source || 'none'] || '暂无数据';
+          var clientCell = (row.node_report_range_total > 0) ? fmtBytes(row.node_report_range_total) : '<span class="muted">无节点侧上报</span>';
           return '<tr><td>' + esc(row.name) + '<div class="muted">' + esc(row.host) + ':' + esc(row.port) + '</div></td>'
             + '<td>' + esc(row.type || '-') + '</td><td>' + badge + '</td><td>' + row.online_users + '</td>'
             + '<td>' + fmtBytes(row.range_total) + '</td><td>' + fmtBytes(row.today) + '</td><td>' + fmtBytes(row.last7d) + '</td><td>' + fmtBytes(row.last30d) + '</td><td>' + fmtBytes(row.cumulative) + '</td><td>' + clientCell + '</td><td>' + esc(sourceLabel) + '</td></tr>';

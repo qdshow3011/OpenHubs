@@ -349,6 +349,28 @@ void main() {
     ]);
   });
 
+  test('stopListener disconnects the tunnel, not just capture', () async {
+    await core.start();
+    await core.startListener();
+    serviceCalls.clear();
+    await core.stopListener();
+    expect(captureCalls, [true, false]);
+    expect(serviceCalls, contains('stop'));
+    await expectLater(
+      core.invokeMethod(method: CoreMethod.proxyList),
+      throwsA(
+        isA<CoreMethodException>().having(
+          (error) => error.code,
+          'code',
+          'core_unavailable',
+        ),
+      ),
+    );
+    // Connecting again rebuilds the session from scratch.
+    await core.startListener();
+    expect(captureCalls, [true, false, true]);
+  });
+
   test('stopListener tolerates a tunnel stopped outside the app', () async {
     messenger.setMockMethodCallHandler(serviceChannel, (call) async {
       switch (call.method) {
