@@ -241,7 +241,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 + "\"congestion-controller\":\"\"}"
         )
         if started {
-            recordError(stageNote("core TUN started"))
+            clearRecordedError()
             finish(nil)
         } else {
             failAndExit("core TUN did not start", finish: finish)

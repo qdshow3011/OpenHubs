@@ -132,7 +132,7 @@ void main() {
     expect(serviceCalls, contains('status'));
   });
 
-  test('start failure surfaces the native message', () async {
+  test('start failure shows plain language, native detail stays in log', () async {
     startError = PlatformException(
       code: 'core_unavailable',
       message: 'Mobile framework is not linked',
@@ -143,7 +143,7 @@ void main() {
         isA<StateError>().having(
           (error) => error.message,
           'message',
-          'VPN隧道启动失败 Mobile framework is not linked',
+          'VPN连接失败，请重试',
         ),
       ),
     );

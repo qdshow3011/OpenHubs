@@ -377,26 +377,40 @@ final class CoreChannel: NSObject {
         ) { [weak self] _ in
             guard let self = self else { return }
             if self.manager?.connection.status == .connected {
+                self.clearTunnelError()
                 result(true)
                 return
             }
-            // Give the provider a moment to leave its failure note.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                let providerError = self.tunnelError()
-                result(
-                    FlutterError(
-                        code: "core_unavailable",
-                        // Provider stage first: it carries the
-                        // memory/config figures, and the banner
-                        // truncates the tail of long messages.
-                        message:
-                            (providerError
-                                ?? "no provider error recorded")
-                            + " | VPN tunnel did not connect (status "
-                            + "\(self.statusName))",
-                        details: nil
+            // A disconnect blip during start (stale session teardown)
+            // can precede the real connected transition; give it a
+            // grace window and re-check before declaring failure, or
+            // a tunnel that did connect is reported as failed with
+            // status connected in the message.
+            self.waitForStatus([.connected], timeout: 5) { reached in
+                if reached || self.manager?.connection.status == .connected {
+                    self.clearTunnelError()
+                    result(true)
+                    return
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    if self.manager?.connection.status == .connected {
+                        self.clearTunnelError()
+                        result(true)
+                        return
+                    }
+                    let providerError = self.tunnelError()
+                    result(
+                        FlutterError(
+                            code: "core_unavailable",
+                            message:
+                                (providerError
+                                    ?? "no provider error recorded")
+                                + " | VPN tunnel did not connect (status "
+                                + "\(self.statusName))",
+                            details: nil
+                        )
                     )
-                )
+                }
             }
         }
     }

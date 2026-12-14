@@ -152,9 +152,10 @@ class CoreIOS extends CoreHandlerInterface {
     } on PlatformException catch (error) {
       _wantsSession = false;
       _initForwarded = false;
-      throw StateError(
-        '${localizeZh('VPN隧道启动失败 ')}${error.message ?? error.code}',
+      commonPrint.log(
+        'VPN tunnel start failed: ${error.message ?? error.code}',
       );
+      throw StateError(localizeZh('VPN连接失败，请重试'));
     } on MissingPluginException {
       _wantsSession = false;
       _initForwarded = false;
