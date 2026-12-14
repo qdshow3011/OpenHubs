@@ -73,7 +73,10 @@ class _NodeEditViewState extends ConsumerState<NodeEditView> {
     final overrides = await ref
         .read(nodeOverridesProvider.notifier)
         .ensureLoaded();
-    var definition = <String, Object?>{'type': widget.nodeType};
+    var definition = <String, Object?>{
+      'name': widget.nodeName,
+      'type': widget.nodeType,
+    };
     final profile = ref.read(currentProfileProvider);
     if (profile != null && profile.type != ProfileType.custom) {
       try {
