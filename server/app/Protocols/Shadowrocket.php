@@ -207,9 +207,9 @@ class Shadowrocket extends AbstractProtocol
                 $config['sni'] = data_get($protocol_settings, 'reality_settings.server_name');
                 $config['pbk'] = data_get($protocol_settings, 'reality_settings.public_key');
                 $config['sid'] = data_get($protocol_settings, 'reality_settings.short_id');
-                if ($fp = Helper::getTlsFingerprint(data_get($protocol_settings, 'utls'))) {
-                    $config['fp'] = $fp;
-                }
+                // Reality 必须带指纹，见 Helper::getRealityFingerprint 说明。
+                $config['fp'] = Helper::getTlsFingerprint(data_get($protocol_settings, 'utls'))
+                    ?? Helper::getRealityFingerprint(data_get($protocol_settings, 'utls'));
                 break;
             default:
                 break;

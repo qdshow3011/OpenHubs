@@ -107,7 +107,9 @@ class ServerService
         $query = User::toBase()->where('banned', 0);
         $trialAllowed = (float) ($node->rate ?? 1) <= 1;
         $query->where(function ($q) use ($trialAllowed) {
-            $q->where('balance', '>', 0);
+            // 管理员账号不因余额为零被节点侧拒连（订阅已下发全部节点，
+            // 名单排除只会让测速恒失败、看不出是鉴权问题）。
+            $q->where('is_admin', 1)->orWhere('balance', '>', 0);
             if ($trialAllowed) {
                 $q->orWhere(function ($t) {
                     $t->where('trial_status', 'active')

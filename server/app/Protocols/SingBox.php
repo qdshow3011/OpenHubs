@@ -911,13 +911,18 @@ class SingBox extends AbstractProtocol
 
     protected function appendUtls(&$tlsConfig, $protocol_settings)
     {
-        if ($utls = data_get($protocol_settings, 'utls')) {
-            if (data_get($utls, 'enabled')) {
-                $tlsConfig['utls'] = [
-                    'enabled' => true,
-                    'fingerprint' => Helper::getTlsFingerprint($utls)
-                ];
-            }
+        $utls = data_get($protocol_settings, 'utls');
+        if (data_get($utls, 'enabled')) {
+            $tlsConfig['utls'] = [
+                'enabled' => true,
+                'fingerprint' => Helper::getTlsFingerprint($utls)
+            ];
+        } elseif ((int) data_get($protocol_settings, 'tls', 0) === 2) {
+            // Reality 必须走 uTLS，见 Helper::getRealityFingerprint 说明。
+            $tlsConfig['utls'] = [
+                'enabled' => true,
+                'fingerprint' => Helper::getRealityFingerprint($utls)
+            ];
         }
     }
 
