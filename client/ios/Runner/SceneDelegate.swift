@@ -12,27 +12,49 @@ import UIKit
 /// and mounting FlutterViewController(engine:) as the scene window root
 /// is the verified fix (0411 green diagnostic page on device).
 ///
-/// Subclassing FlutterSceneDelegate forwards scene lifecycle events
-/// to plugins (plan7 item 10); the engine registers with the scene
-/// when its FlutterView moves into the window. The engine must run
-/// before FlutterViewController(engine:) is created: its initializer
-/// dereferences the shell's platform view, which only run() creates
-/// (mount-then-run crashed build 2026110438 on launch).
-class SceneDelegate: FlutterSceneDelegate {
+/// Crash fix (build 2026110438 crashed on iOS 27.3, which was fine on
+/// 2026110437): plan7 item 10 changed three never-device-verified
+/// things at once for the iOS 27.2.1 black screen -- subclassing
+/// FlutterSceneDelegate with super forwarding, running the engine only
+/// after the window was mounted, and dropping FLTEnableImpeller=false
+/// (Impeller had never run on device; every known-good build used
+/// Skia). Subclassing also makes the engine's scene-connect handling
+/// find a FlutterPluginSceneLifeCycleDelegate via the scene delegate,
+/// so plugins start receiving scene lifecycle/deep-link events they
+/// never received in any working build. All three are reverted here
+/// and in Info.plist, restoring the exact 2026110437 startup sequence
+/// on iOS 27.3 and every other version.
+///
+/// The one retained item-10 idea, mounting the window before running
+/// the engine, is isolated to iOS 27.2.x (the black-screen version)
+/// by a runtime version check, so it cannot affect 27.3. The
+/// systemBackground window colour and the duplicate-connect guard are
+/// inert on the normal single-scene path.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
     private var engine: FlutterEngine?
     private var coreChannel: CoreChannel?
 
-    override func scene(
+    func scene(
         _ scene: UIScene,
         willConnectTo session: UISceneSession,
         options connectionOptions: UIScene.ConnectionOptions
     ) {
-        super.scene(scene, willConnectTo: session, options: connectionOptions)
         guard let windowScene = scene as? UIWindowScene else { return }
         guard engine == nil else { return }
 
+        // iOS 27.2.x only: mount the window before running the engine
+        // so first-frame surface creation happens against a visible
+        // window. Every other version keeps the device-verified
+        // run-first sequence from build 2026110437.
+        let osVersion = ProcessInfo.processInfo.operatingSystemVersion
+        let deferEngineRunUntilWindowMounted =
+            osVersion.majorVersion == 27 && osVersion.minorVersion == 2
+
         let flutterEngine = FlutterEngine(name: "main")
-        flutterEngine.run()
+        if !deferEngineRunUntilWindowMounted {
+            flutterEngine.run()
+        }
         GeneratedPluginRegistrant.register(with: flutterEngine)
         coreChannel = CoreChannel(messenger: flutterEngine.binaryMessenger)
         engine = flutterEngine
@@ -51,13 +73,16 @@ class SceneDelegate: FlutterSceneDelegate {
         sceneWindow.makeKeyAndVisible()
         window = sceneWindow
 
+        if deferEngineRunUntilWindowMounted {
+            flutterEngine.run()
+        }
+
         for context in connectionOptions.urlContexts {
             coreChannel?.handleLink(context.url)
         }
     }
 
-    override func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        super.scene(scene, openURLContexts: URLContexts)
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         for context in URLContexts {
             coreChannel?.handleLink(context.url)
         }
