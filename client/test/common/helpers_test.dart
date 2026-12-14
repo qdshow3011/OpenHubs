@@ -305,17 +305,20 @@ void main() {
     });
 
     test('parses language and country', () {
-      expect(getLocaleForString('zh_CN'), const Locale('zh', 'CN'));
+      // Stored locales normalize onto a supported one: Simplified
+      // Chinese is plain zh, Traditional regions get zh-Hant.
+      expect(getLocaleForString('zh_CN'), const Locale('zh'));
+      expect(
+        getLocaleForString('zh_TW'),
+        const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      );
     });
 
     test('parses language, script and country', () {
+      expect(getLocaleForString('zh_Hans_CN'), const Locale('zh'));
       expect(
-        getLocaleForString('zh_Hans_CN'),
-        const Locale.fromSubtags(
-          languageCode: 'zh',
-          scriptCode: 'Hans',
-          countryCode: 'CN',
-        ),
+        getLocaleForString('zh_Hant_TW'),
+        const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
       );
     });
 

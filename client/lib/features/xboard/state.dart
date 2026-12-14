@@ -667,7 +667,11 @@ class Xboard extends _$Xboard {
       _dropClient();
       state = state.copyWith(
         baseUrl: baseUrl,
-        authed: (_authData ?? '').isNotEmpty,
+        // Adopt a saved session, but never demote an authed state
+        // here: a background reload finding no stored auth is not a
+        // logout, and kicking the chat to the login page over it
+        // loses the conversation view.
+        authed: state.authed || (_authData ?? '').isNotEmpty,
       );
     }
     if ((_authData ?? '').isEmpty) {

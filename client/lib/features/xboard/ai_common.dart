@@ -234,7 +234,9 @@ class AiDrawerOpenNotifier extends Notifier<bool> {
   @override
   bool build() => false;
 
-  void set(bool value) => state = value;
+  void set(bool value) {
+    if (state != value) state = value;
+  }
 }
 
 final aiDrawerOpenProvider = NotifierProvider<AiDrawerOpenNotifier, bool>(

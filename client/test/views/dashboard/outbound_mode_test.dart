@@ -62,7 +62,7 @@ void main() {
     expect(container.read(patchClashConfigProvider).mode, Mode.rule);
   });
 
-  testWidgets('a stale global mode is forced back to smart routing', (
+  testWidgets('a global mode from the routing row is reported, not reset', (
     tester,
   ) async {
     container
@@ -71,8 +71,8 @@ void main() {
     await pump(tester, const OutboundModeCard());
     await tester.pumpAndSettle();
 
-    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
-    expect(find.text(Mode.global.label), findsNothing);
+    expect(container.read(patchClashConfigProvider).mode, Mode.global);
+    expect(find.text(Mode.global.label), findsWidgets);
   });
 
   testWidgets('the desktop bar shows fixed smart routing', (tester) async {

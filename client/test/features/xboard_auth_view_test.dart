@@ -76,7 +76,7 @@ void main() {
     await pumpAuth(tester);
 
     expect(find.text('BestHubs'), findsOneWidget);
-    expect(find.text('AI应用加速器'), findsOneWidget);
+    expect(find.text('AI应用加速器'), findsNothing);
     expect(find.text('账号'), findsWidgets);
     expect(find.text('忘记密码'), findsOneWidget);
     expect(find.text('高级设置'), findsOneWidget);

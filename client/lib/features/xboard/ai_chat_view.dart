@@ -201,7 +201,14 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _inputController.removeListener(_onInputChanged);
-    _drawerNotifier?.set(false);
+    final drawerNotifier = _drawerNotifier;
+    if (drawerNotifier != null) {
+      Future.microtask(() {
+        try {
+          drawerNotifier.set(false);
+        } catch (_) {}
+      });
+    }
     _inputController.dispose();
     _drawerSearchController.dispose();
     _modelSearchController.dispose();

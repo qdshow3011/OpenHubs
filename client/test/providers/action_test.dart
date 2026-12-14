@@ -842,6 +842,8 @@ void main() {
             .update((state) => state.copyWith.tun(enable: true));
         container.read(setupActionProvider);
         container.read(coreActionProvider);
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
 
         await setupAction.updateConfig();
 

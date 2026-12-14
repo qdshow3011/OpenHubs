@@ -7,7 +7,7 @@ import 'package:shtong/common/zh_hant_text.dart';
 
 typedef AiRecommendedFetcher = Future<List<String>> Function();
 
-const aiRecommendedPoolZh = <String>[
+const _aiRecommendedPoolZh = <String>[
   '帮我梳理今天值得关注的时事要点',
   '指导我建立个人知识库',
   '为什么黎曼猜想至今未被证明？',
@@ -26,7 +26,7 @@ const aiRecommendedPoolZh = <String>[
   '帮我写一封得体的商务邮件',
 ];
 
-const aiRecommendedPoolEn = <String>[
+const _aiRecommendedPoolEn = <String>[
   'Summarize today\'s headlines for me',
   'Help me build a personal knowledge base',
   'Explain quantum computing in plain words',
@@ -57,7 +57,7 @@ List<String> aiRecommendedQuestions(
   if (fromRemote.isNotEmpty) {
     return [for (final question in fromRemote) localizeZh(question)];
   }
-  final pool = chinese ? aiRecommendedPoolZh : aiRecommendedPoolEn;
+  final pool = chinese ? _aiRecommendedPoolZh : _aiRecommendedPoolEn;
   final start = (seed.abs() * count) % pool.length;
   return [
     for (var i = 0; i < count; i++) localizeZh(pool[(start + i) % pool.length]),
