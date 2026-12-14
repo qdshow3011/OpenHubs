@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../helpers/test_app.dart';
 
 void main() {
-  testWidgets('plan6 item1: AI replies shrink, gain actions, tap focuses', (
+  testWidgets('plan7 items 5+12: AI replies 16.5pt, actions, no tap focus', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(800, 1600);
@@ -79,9 +79,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // AI 正文 17.5pt，用户气泡保持 17pt。
+    // AI 正文 16.5pt（方案七第12项），用户气泡保持 17pt。
     final reply = tester.widget<Text>(find.textContaining('第一段回答'));
-    expect(reply.style?.fontSize, 17.5);
+    expect(reply.style?.fontSize, 16.5);
     final userText = tester
         .widgetList<SelectableText>(find.byType(SelectableText))
         .firstWhere((widget) => widget.data == '第一个问题');
@@ -92,7 +92,7 @@ void main() {
     expect(find.bySemanticsLabel('朗读'), findsNWidgets(2));
     expect(find.bySemanticsLabel('分享'), findsNWidgets(2));
 
-    // 点击第二段回答：焦点高亮落到该段。
+    // 点击第二段回答：不再聚焦高亮（方案七第5项）。
     await tester.tap(find.textContaining('第二段回答'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -104,11 +104,22 @@ void main() {
               decoration.shape is RoundedSuperellipseBorder &&
               (decoration.shape as RoundedSuperellipseBorder).side.width == 1.5;
         });
-    expect(highlighted, hasLength(1));
+    expect(highlighted, isEmpty);
 
     // 复制图标复制该段全文。
     await tester.tap(find.bySemanticsLabel('复制').last);
     await tester.pump();
     expect(clipboard, ['第二段回答']);
+
+    // 方案七第5项：点输入框唤起键盘，点对话区任意处立即隐藏。
+    await tester.tap(find.byType(EditableText).last);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.hasFocus, isTrue);
+    await tester.tap(find.textContaining('第一段回答'));
+    await tester.pump();
+    expect(
+      FocusManager.instance.primaryFocus?.context?.widget,
+      isNot(isA<EditableText>()),
+    );
   });
 }

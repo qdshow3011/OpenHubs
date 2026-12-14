@@ -116,7 +116,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
       _defaultModelId = model.id;
       _manualDefault = true;
     });
-    dialogs.showBanner('已设为默认模型：${model.name}');
+    dialogs.showBanner('${localizeZh('已设为默认模型：')}${model.name}');
   }
 
   Future<void> _restoreCheapestDefault() async {
@@ -128,7 +128,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
       _defaultModelId = cheapest.id;
       _manualDefault = false;
     });
-    dialogs.showBanner('已恢复最便宜默认模型：${cheapest.name}');
+    dialogs.showBanner('${localizeZh('已恢复最便宜默认模型：')}${cheapest.name}');
   }
 
   void _saveParams(AiChatParams params) {
@@ -213,12 +213,14 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
   }
 
   String _priceLine(XboardAiModel model) {
-    return [
-      if (model.promptPriceCnyPer1m != null)
-        '输入 ¥${model.promptPriceCnyPer1m!.toStringAsFixed(2)}/百万',
-      if (model.completionPriceCnyPer1m != null)
-        '输出 ¥${model.completionPriceCnyPer1m!.toStringAsFixed(2)}/百万',
-    ].join(' · ');
+    return localizeZh(
+      [
+        if (model.promptPriceCnyPer1m != null)
+          '输入 ¥${model.promptPriceCnyPer1m!.toStringAsFixed(2)}/百万',
+        if (model.completionPriceCnyPer1m != null)
+          '输出 ¥${model.completionPriceCnyPer1m!.toStringAsFixed(2)}/百万',
+      ].join(' · '),
+    );
   }
 
   Widget _modelCard(BuildContext context, XboardAiModel model) {
@@ -236,13 +238,13 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
         [
           aiModelSubtitle(l10n, model),
           if (price.isNotEmpty) price,
-          if (isDefault) '默认模型',
+          if (isDefault) localizeZh('默认模型'),
         ].where((part) => part.isNotEmpty).join(' · '),
       ),
       trailing: widget.section == AiModelsSection.trial
           ? Text(l10n.aiGoChat)
           : isDefault
-          ? const Text('默认')
+          ? Text(localizeZh('默认'))
           : null,
       onPressed: () => _pickTrialModel(context, model),
     );
@@ -263,16 +265,18 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
         [
           if (row.vendor.isNotEmpty) row.vendor,
           if (row.index != null)
-            '智能指数 ${row.index! == row.index!.roundToDouble() ? row.index!.toInt() : row.index}',
+            localizeZh(
+              '智能指数 ${row.index! == row.index!.roundToDouble() ? row.index!.toInt() : row.index}',
+            ),
           if (model.tagline.isNotEmpty) model.tagline,
           if (price.isNotEmpty) price,
-          if (isDefault) '默认模型',
+          if (isDefault) localizeZh('默认模型'),
         ].join(' · '),
       ),
       trailing: widget.section == AiModelsSection.trial
           ? Text(context.appLocalizations.aiGoChat)
           : isDefault
-          ? const Text('默认')
+          ? Text(localizeZh('默认'))
           : null,
       onPressed: () => _pickTrialModel(context, model),
     );
@@ -285,7 +289,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     }
     final balance = ref.read(xboardProvider).balanceCents;
     if (balance != null && balance <= 0) {
-      dialogs.showBanner('余额为零，充值后可试用模型');
+      dialogs.showBanner(localizeZh('余额为零，充值后可试用模型'));
       unawaited(BaseNavigator.push(context, const XboardBalanceView()));
       return;
     }
@@ -412,7 +416,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
   void _onNewKey(BuildContext context) {
     final balance = ref.read(xboardProvider).balanceCents;
     if (balance != null && balance <= 0) {
-      dialogs.showBanner('余额为零，充值后可新增密钥');
+      dialogs.showBanner(localizeZh('余额为零，充值后可新增密钥'));
       unawaited(BaseNavigator.push(context, const XboardBalanceView()));
       return;
     }
@@ -459,7 +463,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
   }
 
   String _allowedModelsLabel(List<String> ids) {
-    if (ids.isEmpty) return '全部模型';
+    if (ids.isEmpty) return localizeZh('全部模型');
     return ids.map((id) => _overview.modelById(id)?.name ?? id).join('、');
   }
 
@@ -476,37 +480,37 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
         DecorationListItem(
           title: Text(l10n.aiBaseUrl),
           subtitle: Text(_overview.aiBaseUrl),
-          trailing: const Text('复制'),
+          trailing: Text(localizeZh('复制')),
           onPressed: () => unawaited(dialogs.copy(_overview.aiBaseUrl)),
         ),
         DecorationListItem(
           leading: const GlyphIcon(AppGlyphs.check),
-          title: const Text('默认模型'),
+          title: Text(localizeZh('默认模型')),
           subtitle: Text(
             defaultModel == null
-                ? '暂无可用模型'
+                ? localizeZh('暂无可用模型')
                 : [
                     defaultModel.name,
                     if (_priceLine(defaultModel).isNotEmpty)
                       _priceLine(defaultModel),
-                    _manualDefault ? '手工指定' : '最便宜自动默认',
+                    _manualDefault ? localizeZh('手工指定') : localizeZh('最便宜自动默认'),
                   ].join(' · '),
           ),
-          trailing: const Text('选择'),
+          trailing: Text(localizeZh('选择')),
           onPressed: () => _showDefaultModelPicker(context),
         ),
         if (_manualDefault)
           DecorationListItem(
             leading: const GlyphIcon(AppGlyphs.refresh),
-            title: const Text('恢复最便宜'),
+            title: Text(localizeZh('恢复最便宜')),
             subtitle: _cheapest == null
                 ? null
-                : Text('回到最便宜模型：${_cheapest!.name}'),
+                : Text('${localizeZh('回到最便宜模型：')}${_cheapest!.name}'),
             onPressed: () => unawaited(_restoreCheapestDefault()),
           ),
         DecorationListItem(
           leading: const GlyphIcon(AppGlyphs.add),
-          title: const Text('新增密钥'),
+          title: Text(localizeZh('新增密钥')),
           onPressed: () => _onNewKey(context),
         ),
         if (_keys.isEmpty) DecorationListItem(title: Text(l10n.aiKeysEmpty)),
@@ -526,10 +530,10 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
           Text(
             [
               if (secret.isNotEmpty) secret,
-              '可用模型：${_allowedModelsLabel(key.allowedModels)}',
+              '${localizeZh('可用模型：')}${_allowedModelsLabel(key.allowedModels)}',
               if (key.createdAt > 0)
-                '创建于 ${DateTime.fromMillisecondsSinceEpoch(key.createdAt * 1000).show}',
-              if (key.secret.isEmpty) '完整密钥待服务端返回',
+                '${localizeZh('创建于 ')}${DateTime.fromMillisecondsSinceEpoch(key.createdAt * 1000).show}',
+              if (key.secret.isEmpty) localizeZh('完整密钥待服务端返回'),
             ].join('\n'),
           ),
           const SizedBox(height: 6),
@@ -539,21 +543,21 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
               TonalButton(
                 size: TonalButtonSize.bar,
                 glyph: AppGlyphs.copy,
-                label: '复制',
+                label: localizeZh('复制'),
                 onPressed: secret.isEmpty
                     ? null
                     : () => unawaited(dialogs.copy(secret)),
               ),
               TonalButton(
                 size: TonalButtonSize.bar,
-                label: '测试',
+                label: localizeZh('测试'),
                 onPressed: key.secret.isEmpty
                     ? null
                     : () => unawaited(_testKey(key)),
               ),
               TonalButton(
                 size: TonalButtonSize.bar,
-                label: key.enabled ? '停用' : '启用',
+                label: key.enabled ? localizeZh('停用') : localizeZh('启用'),
                 onPressed: () => _keyAction(
                   () => ref
                       .read(xboardProvider.notifier)
@@ -562,13 +566,13 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
               ),
               TonalButton(
                 size: TonalButtonSize.bar,
-                label: '编辑',
+                label: localizeZh('编辑'),
                 onPressed: () => unawaited(_showKeyForm(context, editing: key)),
               ),
               TonalButton(
                 size: TonalButtonSize.bar,
                 glyph: AppGlyphs.delete,
-                label: '删除',
+                label: localizeZh('删除'),
                 onPressed: () => unawaited(_confirmDeleteKey(key.id)),
               ),
             ],
@@ -591,8 +595,8 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
           padding: sheetContext.listInsets.page().copyWith(top: 12, bottom: 20),
           children: [
             for (final (title, rows) in [
-              ('闭源精选', board.closed),
-              ('开源精选', board.open),
+              (localizeZh('闭源精选'), board.closed),
+              (localizeZh('开源精选'), board.open),
             ])
               generateSection(
                 title: title,
@@ -624,7 +628,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
               items: [
                 DecorationListItem(
                   leading: const GlyphIcon(AppGlyphs.refresh),
-                  title: const Text('恢复最便宜'),
+                  title: Text(localizeZh('恢复最便宜')),
                   onPressed: () {
                     Navigator.of(sheetContext).pop();
                     unawaited(_restoreCheapestDefault());
@@ -667,7 +671,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
             final expiry = parseAiKeyExpiryDays(expiryController.text);
             if (editing == null && (subquota.invalid || expiry.invalid)) {
               dialogs.showBanner(
-                subquota.invalid ? '子额度无效' : '有效期天数无效',
+                localizeZh(subquota.invalid ? '子额度无效' : '有效期天数无效'),
                 level: BannerLevel.warning,
               );
               return;
@@ -695,7 +699,9 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
                 );
               }
               if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-              dialogs.showBanner(editing == null ? '密钥已新增' : '密钥已保存');
+              dialogs.showBanner(
+                localizeZh(editing == null ? '密钥已新增' : '密钥已保存'),
+              );
             } catch (e) {
               if (sheetContext.mounted) {
                 await dialogs.showAlert(
@@ -725,10 +731,10 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
               ),
               children: [
                 generateSection(
-                  title: editing == null ? '新增密钥' : '编辑密钥',
+                  title: localizeZh(editing == null ? '新增密钥' : '编辑密钥'),
                   items: [
                     FormRow(
-                      title: '应用名称',
+                      title: localizeZh('应用名称'),
                       trailing: FormRowTextField(
                         controller: nameController,
                         hintText: 'BH-001',
@@ -736,7 +742,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
                       ),
                     ),
                     DecorationListItem(
-                      title: const Text('可用模型'),
+                      title: Text(localizeZh('可用模型')),
                       subtitle: Text(_allowedModelsLabel(allowed)),
                       trailing: const GlyphIcon(AppGlyphs.chevronDown),
                       onPressed: () => _showAllowedModelsPicker(
@@ -747,10 +753,10 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
                     ),
                     if (editing == null) ...[
                       FormRow(
-                        title: '月子额度（元，可选）',
+                        title: localizeZh('月子额度（元，可选）'),
                         trailing: FormRowTextField(
                           controller: subquotaController,
-                          hintText: '不限',
+                          hintText: localizeZh('不限'),
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
@@ -762,10 +768,10 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
                         ),
                       ),
                       FormRow(
-                        title: '有效期天数（可选）',
+                        title: localizeZh('有效期天数（可选）'),
                         trailing: FormRowTextField(
                           controller: expiryController,
-                          hintText: '永久',
+                          hintText: localizeZh('永久'),
                           keyboardType: const TextInputType.numberWithOptions(),
                           inputFormatters: [
                             FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
@@ -775,7 +781,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
                     ],
                     DecorationListItem(
                       leading: const GlyphIcon(AppGlyphs.check),
-                      title: Text(editing == null ? '新增密钥' : '保存'),
+                      title: Text(localizeZh(editing == null ? '新增密钥' : '保存')),
                       onPressed: saving ? null : () => unawaited(save()),
                     ),
                   ],
@@ -812,14 +818,14 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
             ),
             children: [
               generateSection(
-                title: '可用模型',
+                title: localizeZh('可用模型'),
                 items: [
                   DecorationListItem(
                     isSelected: selected.isEmpty,
                     leading: GlyphIcon(
                       selected.isEmpty ? AppGlyphs.check : AppGlyphs.sparkle,
                     ),
-                    title: const Text('全部模型'),
+                    title: Text(localizeZh('全部模型')),
                     onPressed: () => setSheetState(() => selected = {}),
                   ),
                   for (final model in _overview.chatModels)
@@ -844,7 +850,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
                     ),
                   DecorationListItem(
                     leading: const GlyphIcon(AppGlyphs.check),
-                    title: const Text('确定'),
+                    title: Text(localizeZh('确定')),
                     onPressed: () {
                       onChanged(selected.toList());
                       Navigator.of(sheetContext).pop();

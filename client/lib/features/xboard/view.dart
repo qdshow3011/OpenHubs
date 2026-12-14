@@ -303,7 +303,7 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
             inviteCode: _inviteController.text.trim(),
           );
           if (inviteDropped && mounted) {
-            dialogs.showBanner('邀请码无效，已按无邀请完成注册');
+            dialogs.showBanner(localizeZh('邀请码无效，已按无邀请完成注册'));
           }
           _goHome();
         case _XboardAuthMode.forget:
@@ -633,14 +633,12 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   }
 }
 
-/// Brand head for the auth page: graphic logo (hub-nodes mark), app name
-/// and tagline.
+/// Brand head for the auth page: graphic logo (hub-nodes mark) and app name.
 class _BrandHeader extends StatelessWidget {
   const _BrandHeader();
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
     return Column(
       spacing: 8,
       children: [
@@ -649,12 +647,6 @@ class _BrandHeader extends StatelessWidget {
         Text(
           'BestHubs',
           style: AppTextStyle.title1.of(context, emphasized: true),
-        ),
-        Text(
-          context.appLocalizations.brandTagline,
-          style: AppTextStyle.subheadline
-              .of(context)
-              .copyWith(color: colorScheme.onSurfaceVariant),
         ),
       ],
     );

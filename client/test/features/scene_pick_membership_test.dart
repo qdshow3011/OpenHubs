@@ -88,10 +88,9 @@ void main() {
           'https://example.com': {'CH 01': 10, 'US 01': 100},
         }),
         profilesProvider.overrideWith(
-          () =>
-              TestProfiles([
-                const Profile(id: 1, autoUpdateDuration: Duration.zero),
-              ]),
+          () => TestProfiles([
+            const Profile(id: 1, autoUpdateDuration: Duration.zero),
+          ]),
         ),
         currentProfileIdProvider.overrideWithBuild((_, _) => 1),
       ],
@@ -150,9 +149,31 @@ void main() {
 
       expect(result.phase, ScenePickPhase.failed);
       expect(result.detail, contains('不在「AI应用」组内'));
-      expect(result.pendingManualNode, isNull);
       verifyNever(() => core.testDelay(any()));
       verifyNever(() => core.changeProxy(any()));
     },
   );
+
+  test('manual pick commits at once even when its probe fails', () async {
+    final container = buildContainer();
+    when(() => core.testDelay(any())).thenAnswer(
+      (invocation) async => Delay(
+        name: (invocation.positionalArguments[0] as TestDelayParams).proxyName,
+        url: 'https://example.com',
+      ),
+    );
+
+    final result = await container
+        .read(scenePickProvider.notifier)
+        .applyManual(OverseasScenario.ai, 'US 01');
+
+    // 方案七第11项: verification is a background hint, never a gate;
+    // no 仍要使用 confirmation parks the pick.
+    expect(result.phase, ScenePickPhase.done);
+    expect(result.nodeName, 'US 01');
+    expect(result.manual, isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(scenePickProvider).phase, ScenePickPhase.done);
+    expect(container.read(scenePickProvider).nodeName, 'US 01');
+  });
 }

@@ -85,7 +85,14 @@ Map<String, Object?>? xboardAsMap(Object? value) {
 /// The panel's PlanResource multiplies the stored yuan price by 100, so the
 /// API value is fen, not li: display it divided by 100.
 String formatCents(int cents, {String symbol = '¥'}) {
-  return '$symbol${(cents / 100).toStringAsFixed(2)}';
+  final value = (cents / 100).abs().toStringAsFixed(2);
+  final dot = value.indexOf('.');
+  final whole = value.substring(0, dot);
+  final grouped = whole.replaceAllMapped(
+    RegExp(r'(\d)(?=(\d{3})+$)'),
+    (match) => '${match[1]},',
+  );
+  return '$symbol${cents < 0 ? '-' : ''}$grouped${value.substring(dot)}';
 }
 
 String formatSignedCents(int cents) {

@@ -73,16 +73,16 @@ $dashboard = function (Request $request) {
     }
 };
 
-// 落地页登录后查阅（2026-12-14 口径，取代方案四第 17 项公开介绍页）：
-// 根路径只下发登录入口壳，不展示介绍内容/下载/价格；登录态在
-// localStorage，壳页 JS 检测到令牌后才向带鉴权的 /user/landing
-// 加载落地内容（含下载入口），无令牌不请求不展示。
+// 落地页公开（方案七第4项，取消登录隐藏）：繁体为主简体可切换，
+// AI 应用加速+按量计费，境外主体信息与协议链接齐备。
 Route::get('/', [\App\Http\Controllers\LandingController::class, 'index']);
+Route::get('/legal/{doc}', [\App\Http\Controllers\LegalController::class, 'show'])
+    ->where('doc', 'terms|privacy|refund');
 
 // 客户端下载改登录后定向（方案四第 17 项）：发行文件移出 public，
 // 存 storage/app/downloads/{version}/。登录用户先列文件/换短期签名链接，
 // 再凭签名链接下载；旧公开直链 /downloads/... 一律 404。
-// 落地内容片段同在此鉴权组内，未登录直链 /user/landing 一律 403。
+// /user/landing 兼容旧入口（同公开落地页）；下载文件仍须登录签名。
 Route::middleware(['user', 'throttle:60,1'])->group(function () {
     Route::get('/user/landing', [\App\Http\Controllers\LandingController::class, 'content']);
     Route::get('/user/downloads', [\App\Http\Controllers\DownloadController::class, 'index']);

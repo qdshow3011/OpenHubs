@@ -14,10 +14,33 @@ var _currentLocale = const Locale('en');
 AppLocalizations get currentAppLocalizations =>
     lookupAppLocalizations(_currentLocale);
 
-AppLocalizations loadAppLocalizations(Locale locale) {
-  _currentLocale = AppLocalizations.delegate.isSupported(locale)
-      ? locale
+Locale get currentLocale => _currentLocale;
+
+bool get isTraditionalChinese => _currentLocale.scriptCode == 'Hant';
+
+/// Maps a system or stored locale onto a supported one. Traditional
+/// Chinese systems (zh-Hant, zh-HK, zh-TW, zh-MO) get zh-Hant; other
+/// Chinese systems get Simplified; unsupported languages get English.
+Locale normalizeAppLocale(Locale locale) {
+  if (locale.languageCode == 'zh') {
+    final traditional =
+        locale.scriptCode == 'Hant' ||
+        const {'HK', 'TW', 'MO'}.contains(locale.countryCode);
+    return traditional
+        ? const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
+        : const Locale('zh');
+  }
+  return AppLocalizations.delegate.isSupported(locale)
+      ? Locale(locale.languageCode)
       : const Locale('en');
+}
+
+Locale resolveAppLocale(Locale? locale, Iterable<Locale> supportedLocales) {
+  return locale == null ? const Locale('en') : normalizeAppLocale(locale);
+}
+
+AppLocalizations loadAppLocalizations(Locale locale) {
+  _currentLocale = normalizeAppLocale(locale);
   Intl.defaultLocale = Intl.canonicalizedLocale(_currentLocale.toString());
   return lookupAppLocalizations(_currentLocale);
 }
@@ -155,6 +178,10 @@ String userFacingErrorMessage(Object error, AppLocalizations appLocalizations) {
           appLocalizations.ruleSetMixedTip,
         CoreMethodException(code: 'rule_set_invalid') =>
           appLocalizations.ruleSetInvalidTip,
+        // Internal transport detail (wire method names, extension
+        // stage text) never reaches the user (方案七第8项).
+        CoreMethodException(code: 'core_unavailable') =>
+          appLocalizations.coreNotStartedTip,
         CoreMethodException(:final message) => message,
         _ => error.toString(),
       };
@@ -181,18 +208,20 @@ String delayFailureText(int delay, AppLocalizations appLocalizations) {
 Locale? getLocaleForString(String? localString) {
   if (localString == null) return null;
   final localSplit = localString.split('_');
-  if (localSplit.length == 1) {
-    return Locale(localSplit[0]);
-  }
-  if (localSplit.length == 2) {
-    return Locale(localSplit[0], localSplit[1]);
-  }
-  if (localSplit.length == 3) {
-    return Locale.fromSubtags(
+  final locale = switch (localSplit.length) {
+    1 => Locale(localSplit[0]),
+    // A four-letter second part is a script code (zh_Hant), not a country.
+    2 when localSplit[1].length == 4 => Locale.fromSubtags(
+      languageCode: localSplit[0],
+      scriptCode: localSplit[1],
+    ),
+    2 => Locale(localSplit[0], localSplit[1]),
+    3 => Locale.fromSubtags(
       languageCode: localSplit[0],
       scriptCode: localSplit[1],
       countryCode: localSplit[2],
-    );
-  }
-  return null;
+    ),
+    _ => null,
+  };
+  return locale == null ? null : normalizeAppLocale(locale);
 }

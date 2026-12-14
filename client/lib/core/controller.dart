@@ -106,7 +106,7 @@ extension type CoreController._(CoreHandlerInterface _interface)
         if (!isUnansweredCoreError(error)) {
           rethrow;
         }
-        return '订阅配置已加密，连接核心未启动时无法解密，请先连接后再同步';
+        return localizeZh('订阅配置已加密，连接核心未启动时无法解密，请先连接后再同步');
       }
     }
     final String? issue;
@@ -147,10 +147,10 @@ extension type CoreController._(CoreHandlerInterface _interface)
     try {
       decoded = loadPlainYaml(await File(path).readAsString());
     } catch (_) {
-      return '订阅配置无法解析，请检查订阅链接后重试';
+      return localizeZh('订阅配置无法解析，请检查订阅链接后重试');
     }
     if (decoded is! Map) {
-      return '订阅配置格式不正确，请检查订阅链接后重试';
+      return localizeZh('订阅配置格式不正确，请检查订阅链接后重试');
     }
     final config = decoded;
     final hasContent =
@@ -165,7 +165,7 @@ extension type CoreController._(CoreHandlerInterface _interface)
           return value is List && value.isNotEmpty ||
               value is Map && value.isNotEmpty;
         });
-    return hasContent ? null : '订阅配置为空，没有可用的节点或规则';
+    return hasContent ? null : localizeZh('订阅配置为空，没有可用的节点或规则');
   }
 
   Future<Map<int, String>> validateProxies(List<Map<String, dynamic>> proxies) {

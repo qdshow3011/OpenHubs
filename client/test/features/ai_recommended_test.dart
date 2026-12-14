@@ -1,4 +1,6 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shtong/common/app_localizations.dart';
 import 'package:shtong/features/xboard/ai_recommended.dart';
 
 void main() {
@@ -38,6 +40,15 @@ void main() {
         fetcher: () async => ['时事问题'],
       );
       expect(remote, ['时事问题']);
+    });
+
+    test('zh-Hant 下内置与远程问题转繁体', () {
+      loadAppLocalizations(
+        const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      );
+      addTearDown(() => loadAppLocalizations(const Locale('zh')));
+      expect(aiRecommendedQuestions(0, count: 1), ['幫我梳理今天值得關注的時事要點']);
+      expect(aiRecommendedQuestions(0, remote: ['时事问题']), ['時事問題']);
     });
   });
 }

@@ -189,6 +189,7 @@ class ApplicationState extends ConsumerState<Application> {
           },
           title: currentAppLocalizations.appDisplayTitle,
           locale: getLocaleForString(locale),
+          localeResolutionCallback: resolveAppLocale,
           supportedLocales: AppLocalizations.supportedLocales,
           themeMode: themeProps.themeMode,
           theme: watchAppTheme(ref, Brightness.light),

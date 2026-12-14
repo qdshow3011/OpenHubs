@@ -60,6 +60,10 @@ class SetupAction extends _$SetupAction {
   var _lastPushDuration = Duration.zero;
   var _pendingForceApply = false;
 
+  /// A routing/config change made while the Core was down: saved in
+  /// settings already, owed to the Core once it answers again.
+  var _pendingConfigUpdate = false;
+
   @override
   void build() {
     ref.onDispose(_stopRuntimeTicker);
@@ -68,6 +72,12 @@ class SetupAction extends _$SetupAction {
       appSettingProvider.select((state) => state.showTrayTitle),
       (_, _) => _syncRuntimeTicker(),
     );
+    ref.listen(coreStatusProvider, (_, next) {
+      if (next == CoreStatus.connected && _pendingConfigUpdate) {
+        _pendingConfigUpdate = false;
+        updateConfigDebounce();
+      }
+    });
   }
 
   bool get _isTrafficShown =>
@@ -403,8 +413,17 @@ class SetupAction extends _$SetupAction {
     _core.resetTraffic();
   }
 
+  /// Pushes routing/config changes to the Core. While the Core is
+  /// down the change is only saved (settings already hold it) and
+  /// owed to the next connection — never a red 「核心未启动」 banner
+  /// for a routing switch (方案七第8项). Connected, it applies at
+  /// once; a Core that stops answering mid-push is owed the same way.
   @visibleForTesting
   Future<void> updateConfig() async {
+    if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+      _pendingConfigUpdate = true;
+      return;
+    }
     await globalState.safeRun(() async {
       final patchConfig = ref.read(patchClashConfigProvider);
       final shouldContinueSetup = await requestAdmin(patchConfig.tun.enable);
@@ -413,12 +432,23 @@ class SetupAction extends _$SetupAction {
         return;
       }
       final networkSetting = ref.read(networkSettingProvider);
-      await _core.updateConfig(
-        _effectivePatchConfig(patchConfig).toUpdateParams(
-          authentication: networkSetting.authentication.credentials,
-          options: ref.read(coreOptionsProvider),
-        ),
-      );
+      try {
+        await _core.updateConfig(
+          _effectivePatchConfig(patchConfig).toUpdateParams(
+            authentication: networkSetting.authentication.credentials,
+            options: ref.read(coreOptionsProvider),
+          ),
+        );
+      } catch (error) {
+        if (!isUnansweredCoreError(error)) {
+          rethrow;
+        }
+        _pendingConfigUpdate = true;
+        commonPrint.log(
+          'updateConfig owed to the next Core connection: $error',
+          logLevel: coreFailureLogLevel(error),
+        );
+      }
     });
   }
 

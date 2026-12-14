@@ -671,7 +671,7 @@ class Xboard extends _$Xboard {
       );
     }
     if ((_authData ?? '').isEmpty) {
-      throw const XboardException('请先登录后再使用 AI 对话');
+      throw XboardException(localizeZh('请先登录后再使用 AI 对话'));
     }
   }
 

@@ -44,6 +44,7 @@ void main() {
   late List<Map<String, Object?>> coreCalls;
   late Object? Function(Map<String, Object?> call) coreResponder;
   late Exception? startError;
+  late String tunnelStatus;
 
   Uint8List encodeResponse(Map<String, Object?> call, Object? result) {
     return Uint8List.fromList(
@@ -60,9 +61,12 @@ void main() {
     coreCalls = [];
     startError = null;
     coreResponder = (call) => encodeResponse(call, null);
+    tunnelStatus = 'disconnected';
     messenger.setMockMethodCallHandler(serviceChannel, (call) async {
       serviceCalls.add(call.method);
       switch (call.method) {
+        case 'status':
+          return tunnelStatus;
         case 'appGroupPath':
           return group.path;
         case 'start':
@@ -102,14 +106,30 @@ void main() {
     await expectLater(
       core.invokeMethod(method: CoreMethod.proxyList),
       throwsA(
-        isA<CoreMethodException>().having(
-          (error) => error.code,
-          'code',
-          'core_unavailable',
-        ),
+        isA<CoreMethodException>()
+            .having((error) => error.code, 'code', 'core_unavailable')
+            // No internal wire name in the user-facing message.
+            .having(
+              (error) => error.message,
+              'message',
+              isNot(contains('proxy.list')),
+            ),
       ),
     );
     expect(coreCalls, isEmpty);
+  });
+
+  test('invokeMethod adopts a tunnel that is already running', () async {
+    // App relaunched over a live VPN (or a missed stop event): the
+    // Dart session never started, but the tunnel is up and traffic
+    // flows, so calls must go through instead of reporting the core
+    // as unstarted (方案七第8、9项).
+    tunnelStatus = 'connected';
+    coreResponder = (call) => encodeResponse(call, {'ok': true});
+    final result = await core.invokeMethod(method: CoreMethod.configUpdate);
+    expect(result, {'ok': true});
+    expect(coreCalls.single['method'], 'config.update');
+    expect(serviceCalls, contains('status'));
   });
 
   test('start failure surfaces the native message', () async {

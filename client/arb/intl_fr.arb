@@ -45,6 +45,7 @@
   "ko": "Coréen",
   "ru": "Russe",
   "zhCN": "Chinois simplifié",
+  "zhHant": "Chinois traditionnel",
   "theme": "Thème",
   "extend": "Extension",
   "runtimeConfig": "Configuration d’exécution",
@@ -1540,7 +1541,7 @@
   "navLinkVpn": "Connexion",
   "navNodeConfig": "Réglages des nœuds",
   "navSelectModel": "Apps IA",
-  "appDisplayTitle": "BestHubs-AI App Accelerator",
+  "appDisplayTitle": "BestHubs",
   "navUserCenter": "User Center",
   "navSystemSettings": "Réglages système",
   "aiSectionModelSelect": "Choose a model",
@@ -1617,13 +1618,10 @@
       }
     }
   },
-  "sceneVerifyAllFailed": "Aucun nœud utilisable pour {scenario} : {nodes} essayés, tous injoignables ; connexion actuelle conservée",
+  "sceneVerifyAllFailed": "Aucun nœud utilisable pour {scenario} ; connexion actuelle conservée",
   "@sceneVerifyAllFailed": {
     "placeholders": {
       "scenario": {
-        "type": "String"
-      },
-      "nodes": {
         "type": "String"
       }
     }
@@ -1661,6 +1659,7 @@
   "sceneVerifiedExpired": "Vérification expirée",
   "sceneManualNode": "Nœud modifié manuellement",
   "sceneStartFailed": "Échec du démarrage du VPN ; scène et nœud précédents conservés",
+  "coreNotStartedTip": "Le cœur de connexion n'est pas encore démarré ; connectez-vous d'abord, puis réessayez",
   "aiKeySubquotaInvalid": "Sous-quota invalide ; saisissez un montant supérieur à 0 (vide = illimité)",
   "aiKeyExpiryInvalid": "Validité invalide ; saisissez 1 à 3650 jours (vide = sans expiration)",
   "aiKeyDeleteConfirm": "Supprimer cette clé ? Action irréversible.",
@@ -1789,7 +1788,6 @@
   "aiUsageTotalCost": "Spend in range",
   "aiUsageTotalTokens": "Tokens in range",
   "aiChatDefaultModelHint": "Chat default model",
-  "brandTagline": "AI App Accelerator",
   "advancedSettings": "Advanced settings",
   "authEmailHint": "Enter your email",
   "authPasswordHint": "Enter your password",
@@ -1904,7 +1902,7 @@
   "aiMemoryEnabled": "Mémoire entre discussions",
   "aiMemoryDesc": "Si activée, les entrées de mémoire sont fournies au modèle à chaque discussion ; les discussions temporaires les ignorent.",
   "aiMemoryAdd": "Ajouter un souvenir",
-  "aiMemoryHint": "ex. J'habite à Qingdao et je préfère des réponses concises",
+  "aiMemoryHint": "ex. J'habite à Hong Kong et je préfère des réponses concises",
   "aiMemoryEmpty": "Aucune entrée de mémoire pour le moment",
   "aiMemoryClear": "Effacer toute la mémoire",
   "aiMemoryClearConfirm": "Effacer toutes les entrées de mémoire ?",

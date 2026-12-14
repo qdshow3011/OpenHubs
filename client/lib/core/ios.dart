@@ -151,7 +151,9 @@ class CoreIOS extends CoreHandlerInterface {
           false;
     } on PlatformException catch (error) {
       _wantsSession = false;
-      throw StateError('VPN隧道启动失败 ${error.message ?? error.code}');
+      throw StateError(
+        '${localizeZh('VPN隧道启动失败 ')}${error.message ?? error.code}',
+      );
     } on MissingPluginException {
       _wantsSession = false;
       throw StateError('iOS VPN tunnel is not available on this platform');
@@ -329,15 +331,51 @@ class CoreIOS extends CoreHandlerInterface {
     );
   }
 
+  /// Plain-language core-down message; the wire method name is an
+  /// internal code and never reaches the user (方案七第8项).
+  static String get _coreDownMessage => localizeZh('连接核心未启动，请先一键连接后再操作');
+
+  /// Adopts a tunnel that is already up while this Dart session
+  /// believes otherwise: the app relaunched over a live VPN, or a
+  /// stop event was missed and the tunnel came back. Session belief
+  /// alone must not declare the core unstarted while traffic flows;
+  /// that desync was the false 「连接核心未启动」 banner and the
+  /// all-candidates-fail scene probes (方案七第8、9项).
+  Future<bool> _adoptRunningTunnel() async {
+    final String? status;
+    try {
+      status = await _serviceChannel.invokeMethod<String>('status');
+    } catch (_) {
+      return false;
+    }
+    if (status != 'connected' || _closed) {
+      return false;
+    }
+    _wantsSession = true;
+    _expectedStop = false;
+    if (!_connectedCompleter.isCompleted) {
+      _connectedCompleter.complete(true);
+    }
+    return true;
+  }
+
   Future<Object?> _send({
     required CoreMethod method,
     Object? arguments,
     CoreResultModel? model,
   }) async {
-    if (_closed || !_connectedCompleter.isCompleted && !_wantsSession) {
+    if (_closed) {
       throw CoreMethodException(
         code: 'core_unavailable',
-        message: '连接核心未启动，请先一键连接后再操作（${method.wireName}）',
+        message: _coreDownMessage,
+      );
+    }
+    if (!_connectedCompleter.isCompleted &&
+        !_wantsSession &&
+        !await _adoptRunningTunnel()) {
+      throw CoreMethodException(
+        code: 'core_unavailable',
+        message: _coreDownMessage,
       );
     }
     try {
@@ -345,7 +383,7 @@ class CoreIOS extends CoreHandlerInterface {
     } on TimeoutException {
       throw CoreMethodException(
         code: 'core_unavailable',
-        message: '连接核心未启动，请先一键连接后再操作（${method.wireName}）',
+        message: _coreDownMessage,
       );
     }
     if (_pathMethods.contains(method)) {
@@ -364,16 +402,26 @@ class CoreIOS extends CoreHandlerInterface {
         json.encode(call),
       );
     } on PlatformException catch (error) {
+      if (error.code == 'core_unavailable') {
+        // The native side says the tunnel is down while this session
+        // believed it up: drop the stale belief so the next call
+        // re-checks the native status and adopts a revived tunnel.
+        if (_connectedCompleter.isCompleted) {
+          _connectedCompleter = Completer<bool>();
+        }
+        _wantsSession = false;
+        _initForwarded = false;
+      }
       throw CoreMethodException(
         code: error.code == 'core_unavailable'
             ? 'core_unavailable'
             : 'transport_error',
-        message: error.message ?? 'Core did not answer ${method.wireName}',
+        message: error.message ?? _coreDownMessage,
       );
     } on MissingPluginException {
       throw CoreMethodException(
         code: 'core_unavailable',
-        message: '连接核心未启动，请先一键连接后再操作（${method.wireName}）',
+        message: _coreDownMessage,
       );
     }
     if (data == null) {

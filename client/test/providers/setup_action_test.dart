@@ -1013,6 +1013,7 @@ void main() {
       );
       addTearDown(scoped.dispose);
       scoped.read(setupActionProvider.notifier);
+      scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
       scoped
           .read(patchClashConfigProvider.notifier)
           .update(
@@ -1044,6 +1045,7 @@ void main() {
       );
       addTearDown(scoped.dispose);
       scoped.read(setupActionProvider.notifier);
+      scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
       scoped
           .read(patchClashConfigProvider.notifier)
           .update(
@@ -1077,6 +1079,7 @@ void main() {
       );
       addTearDown(scoped.dispose);
       scoped.read(setupActionProvider.notifier);
+      scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
       scoped.read(patchClashConfigProvider.notifier).value = patchConfig;
 
       await scopedAction.updateConfig();
@@ -1105,6 +1108,30 @@ void main() {
       );
 
       expect(params.externalController, ExternalControllerStatus.close);
+    });
+
+    test('while the core is down the change is saved, not pushed', () async {
+      final core = _MockCoreHandlerInterface();
+      when(() => core.updateConfig(any())).thenAnswer((_) async {});
+      final scopedAction = TestSetupAction();
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          setupActionProvider.overrideWith(() => scopedAction),
+          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      scoped.read(setupActionProvider.notifier);
+      // 方案七第8项: routing switch with the core down saves only —
+      // no push, no failure — and applies on the next connection.
+      await scopedAction.updateConfig();
+      verifyNever(() => core.updateConfig(any()));
+
+      scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      debouncer.flush(FunctionTag.updateConfig);
+      await Future<void>.delayed(Duration.zero);
+      verify(() => core.updateConfig(any())).called(1);
     });
   });
 

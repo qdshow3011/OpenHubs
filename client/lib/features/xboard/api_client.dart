@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:riverpod/riverpod.dart';
 import 'package:shtong/common/exception.dart';
+import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/models/profile.dart';
 
 import 'latency_report.dart';
@@ -76,7 +77,7 @@ XboardException xboardExceptionFromBody(Object? body, {int? statusCode}) {
         (message.isEmpty ||
             message.toLowerCase().contains('unauthenticated'))) {
       return XboardException(
-        '登录已过期，请重新登录 (HTTP 401)',
+        localizeZh('登录已过期，请重新登录 (HTTP 401)'),
         reason: reason.isEmpty ? 'unauthorized' : reason,
         statusCode: statusCode,
       );
@@ -98,8 +99,8 @@ XboardException xboardExceptionFromBody(Object? body, {int? statusCode}) {
     }
   }
   if (statusCode == 401) {
-    return const XboardException(
-      '登录已过期，请重新登录 (HTTP 401)',
+    return XboardException(
+      localizeZh('登录已过期，请重新登录 (HTTP 401)'),
       reason: 'unauthorized',
       statusCode: 401,
     );
@@ -980,7 +981,7 @@ class XboardApiClient {
     } on DioException catch (error) {
       throw _aiChatDioError(error);
     } catch (_) {
-      throw const XboardException('AI 连接失败，请重试');
+      throw XboardException(localizeZh('AI 连接失败，请重试'));
     }
   }
 
@@ -1160,7 +1161,7 @@ class XboardApiClient {
     } on DioException catch (error) {
       throw _aiChatDioError(error);
     } catch (_) {
-      throw const XboardException('AI 连接失败，请重试');
+      throw XboardException(localizeZh('AI 连接失败，请重试'));
     }
   }
 
@@ -1172,11 +1173,11 @@ class XboardApiClient {
         return xboardExceptionFromBody(null, statusCode: statusCode);
       }
       return XboardException(
-        'AI 请求失败 (HTTP $statusCode)，请重试',
+        localizeZh('AI 请求失败 (HTTP $statusCode)，请重试'),
         statusCode: statusCode,
       );
     }
-    return const XboardException('AI 连接失败，请检查网络后重试');
+    return XboardException(localizeZh('AI 连接失败，请检查网络后重试'));
   }
 
   /// Fetches the Mihomo YAML subscription at [subscribeUrl] with the

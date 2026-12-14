@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -146,6 +145,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get zhCN => '簡体字中国語';
+
+  @override
+  String get zhHant => '中国語（繁体字）';
 
   @override
   String get theme => 'テーマ';
@@ -5007,7 +5009,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navSelectModel => 'AIアプリ';
 
   @override
-  String get appDisplayTitle => 'BestHubs-AIアプリアクセラレーター';
+  String get appDisplayTitle => 'BestHubs';
 
   @override
   String get navUserCenter => 'User Center';
@@ -5170,8 +5172,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String sceneVerifyAllFailed(String scenario, String nodes) {
-    return '$scenario に使えるノードがありません：$nodes を試しましたが全て接続不可。現在の接続を維持';
+  String sceneVerifyAllFailed(String scenario) {
+    return '$scenario に使えるノードがありません。現在の接続を維持';
   }
 
   @override
@@ -5253,6 +5255,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sceneStartFailed => 'VPNを起動できませんでした。以前のシーンとノードを維持';
+
+  @override
+  String get coreNotStartedTip => '接続コアがまだ起動していません。先に接続してからもう一度お試しください';
 
   @override
   String get aiKeySubquotaInvalid => 'サブクォータが無効です。0より大きい金額を入力（空欄で無制限）';
@@ -5687,9 +5692,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiChatDefaultModelHint => 'Chat default model';
 
   @override
-  String get brandTagline => 'AI App Accelerator';
-
-  @override
   String get advancedSettings => 'Advanced settings';
 
   @override
@@ -6033,7 +6035,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiMemoryAdd => 'メモリを追加';
 
   @override
-  String get aiMemoryHint => '例：青島在住、簡潔な回答を好む';
+  String get aiMemoryHint => '例：香港在住、簡潔な回答を好む';
 
   @override
   String get aiMemoryEmpty => 'メモリ項目はまだありません';

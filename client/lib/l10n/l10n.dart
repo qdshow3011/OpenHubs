@@ -106,6 +106,7 @@ abstract class AppLocalizations {
     Locale('ko'),
     Locale('ru'),
     Locale('zh'),
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
   /// No description provided for @rule.
@@ -383,6 +384,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Simplified Chinese'**
   String get zhCN;
+
+  /// No description provided for @zhHant.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese (Traditional)'**
+  String get zhHant;
 
   /// No description provided for @theme.
   ///
@@ -9273,7 +9280,7 @@ abstract class AppLocalizations {
   /// No description provided for @appDisplayTitle.
   ///
   /// In en, this message translates to:
-  /// **'BestHubs-AI App Accelerator'**
+  /// **'BestHubs'**
   String get appDisplayTitle;
 
   /// No description provided for @navUserCenter.
@@ -9573,8 +9580,8 @@ abstract class AppLocalizations {
   /// No description provided for @sceneVerifyAllFailed.
   ///
   /// In en, this message translates to:
-  /// **'No usable node for {scenario}: tried {nodes}, all unreachable; kept current connection'**
-  String sceneVerifyAllFailed(String scenario, String nodes);
+  /// **'No usable node for {scenario}; kept current connection'**
+  String sceneVerifyAllFailed(String scenario);
 
   /// No description provided for @aiAppSelection.
   ///
@@ -9731,6 +9738,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'VPN failed to start; kept the previous scene and node'**
   String get sceneStartFailed;
+
+  /// No description provided for @coreNotStartedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection core is not running yet; connect first, then try again'**
+  String get coreNotStartedTip;
 
   /// No description provided for @aiKeySubquotaInvalid.
   ///
@@ -10505,12 +10518,6 @@ abstract class AppLocalizations {
   /// **'Chat default model'**
   String get aiChatDefaultModelHint;
 
-  /// No description provided for @brandTagline.
-  ///
-  /// In en, this message translates to:
-  /// **'AI App Accelerator'**
-  String get brandTagline;
-
   /// No description provided for @advancedSettings.
   ///
   /// In en, this message translates to:
@@ -11174,7 +11181,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiMemoryHint.
   ///
   /// In en, this message translates to:
-  /// **'e.g. I live in Qingdao and prefer concise answers'**
+  /// **'e.g. I live in Hong Kong and prefer concise answers'**
   String get aiMemoryHint;
 
   /// No description provided for @aiMemoryEmpty.
@@ -11647,6 +11654,18 @@ class _AppLocalizationsDelegate
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when language+script codes are specified.
+  switch (locale.languageCode) {
+    case 'zh':
+      {
+        switch (locale.scriptCode) {
+          case 'Hant':
+            return AppLocalizationsZhHant();
+        }
+        break;
+      }
+  }
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
     case 'en':

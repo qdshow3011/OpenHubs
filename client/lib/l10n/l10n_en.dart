@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -146,6 +145,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get zhCN => 'Simplified Chinese';
+
+  @override
+  String get zhHant => 'Chinese (Traditional)';
 
   @override
   String get theme => 'Theme';
@@ -3464,7 +3466,8 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           '$label SUB-RULE rules were dropped, since custom profiles do not support sub-rules',
-      one: '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
+      one:
+          '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
     );
     return '$_temp0';
   }
@@ -5220,7 +5223,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navSelectModel => 'AI Apps';
 
   @override
-  String get appDisplayTitle => 'BestHubs-AI App Accelerator';
+  String get appDisplayTitle => 'BestHubs';
 
   @override
   String get navUserCenter => 'User Center';
@@ -5384,8 +5387,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String sceneVerifyAllFailed(String scenario, String nodes) {
-    return 'No usable node for $scenario: tried $nodes, all unreachable; kept current connection';
+  String sceneVerifyAllFailed(String scenario) {
+    return 'No usable node for $scenario; kept current connection';
   }
 
   @override
@@ -5470,6 +5473,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sceneStartFailed =>
       'VPN failed to start; kept the previous scene and node';
+
+  @override
+  String get coreNotStartedTip =>
+      'The connection core is not running yet; connect first, then try again';
 
   @override
   String get aiKeySubquotaInvalid =>
@@ -5907,9 +5914,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatDefaultModelHint => 'Chat default model';
 
   @override
-  String get brandTagline => 'AI App Accelerator';
-
-  @override
   String get advancedSettings => 'Advanced settings';
 
   @override
@@ -6263,7 +6267,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiMemoryHint =>
-      'e.g. I live in Qingdao and prefer concise answers';
+      'e.g. I live in Hong Kong and prefer concise answers';
 
   @override
   String get aiMemoryEmpty => 'No memory entries yet';

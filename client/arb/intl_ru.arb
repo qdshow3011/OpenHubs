@@ -45,6 +45,7 @@
   "ko": "Корейский",
   "ru": "Русский",
   "zhCN": "Упрощённый китайский",
+  "zhHant": "Китайский (традиционный)",
   "theme": "Тема",
   "extend": "Расширение",
   "runtimeConfig": "Конфигурация выполнения",
@@ -1540,7 +1541,7 @@
   "navLinkVpn": "Подключение",
   "navNodeConfig": "Настройки узлов",
   "navSelectModel": "ИИ-приложения",
-  "appDisplayTitle": "BestHubs-AI App Accelerator",
+  "appDisplayTitle": "BestHubs",
   "navUserCenter": "User Center",
   "navSystemSettings": "Системные настройки",
   "aiSectionModelSelect": "Choose a model",
@@ -1617,13 +1618,10 @@
       }
     }
   },
-  "sceneVerifyAllFailed": "Нет доступного узла для {scenario}: испробованы {nodes}, все недоступны; текущее подключение сохранено",
+  "sceneVerifyAllFailed": "Нет доступного узла для {scenario}; текущее подключение сохранено",
   "@sceneVerifyAllFailed": {
     "placeholders": {
       "scenario": {
-        "type": "String"
-      },
-      "nodes": {
         "type": "String"
       }
     }
@@ -1661,6 +1659,7 @@
   "sceneVerifiedExpired": "Проверка устарела",
   "sceneManualNode": "Узел изменён вручную",
   "sceneStartFailed": "VPN не запустился; сохранены прежние сцена и узел",
+  "coreNotStartedTip": "Ядро подключения ещё не запущено; сначала подключитесь, затем повторите",
   "aiKeySubquotaInvalid": "Неверная под-квота; введите сумму больше 0 (пусто = без лимита)",
   "aiKeyExpiryInvalid": "Неверный срок; введите 1–3650 дней (пусто = без срока)",
   "aiKeyDeleteConfirm": "Удалить этот ключ? Действие необратимо.",
@@ -1789,7 +1788,6 @@
   "aiUsageTotalCost": "Spend in range",
   "aiUsageTotalTokens": "Tokens in range",
   "aiChatDefaultModelHint": "Chat default model",
-  "brandTagline": "AI App Accelerator",
   "advancedSettings": "Advanced settings",
   "authEmailHint": "Enter your email",
   "authPasswordHint": "Enter your password",
@@ -1904,7 +1902,7 @@
   "aiMemoryEnabled": "Память между чатами",
   "aiMemoryDesc": "Если включено, записи памяти передаются модели в каждом чате; временные чаты их пропускают.",
   "aiMemoryAdd": "Добавить запись памяти",
-  "aiMemoryHint": "напр. Я живу в Циндао и предпочитаю краткие ответы",
+  "aiMemoryHint": "напр. Я живу в Гонконге и предпочитаю краткие ответы",
   "aiMemoryEmpty": "Записей памяти пока нет",
   "aiMemoryClear": "Очистить всю память",
   "aiMemoryClearConfirm": "Очистить все записи памяти?",

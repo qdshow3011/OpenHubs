@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * 统一人民币余额账本：充值 / 软件年费 / Token 用量 / 邀请返佣（连接流量只统计不进账单，历史流量账单保留）
+ * 统一人民币余额账本（方案七余额充值制）：充值 / 流量 / Token 用量 / 邀请返佣
  * 同一余额、同一流水表 v2_balance_log，按 type 筛选即统一账单。
  * 金额一律人民币分。扣费允许记负额（宽限流量、邀请奖励扣回），
  * 后续充值先抵负额——余额字段本身即净额，无需另设欠额字段。
@@ -25,6 +25,7 @@ class WalletService
     public const TYPE_REDEEM = 'redeem';
     public const TYPE_REFUND = 'refund';
     public const TYPE_ANNUAL_FEE = 'annual_fee';
+    public const TYPE_ANNUAL_CONVERSION = 'annual_conversion';
 
     /** 账单来源文案（方案3第12项：邀请返佣来源明示） */
     public const TYPE_LABELS = [
@@ -37,7 +38,8 @@ class WalletService
         self::TYPE_ADMIN_ADJUST => '后台调整',
         self::TYPE_REDEEM => '兑换码',
         self::TYPE_REFUND => '充值退款',
-        self::TYPE_ANNUAL_FEE => '软件年费',
+        self::TYPE_ANNUAL_FEE => '历史年费',
+        self::TYPE_ANNUAL_CONVERSION => '年费权益折算',
     ];
 
     public static function typeLabel(?string $type): string

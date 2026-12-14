@@ -148,6 +148,66 @@ class BillingController extends Controller
         ]);
     }
 
+    /** 方案七支付通道：开关/排序/测试模式 + 密钥自填（加密不回显） */
+    public function paymentChannels()
+    {
+        return $this->success([
+            'channels' => \App\Services\Payment\PaymentChannelService::adminChannels(),
+            'entity' => \App\Services\EntityService::info(),
+            'notice' => '香港主体与真实密钥未就绪前保持测试模式；模拟结账/回调未实付。',
+        ]);
+    }
+
+    public function savePaymentChannels(Request $request)
+    {
+        $channels = $request->input('channels', []);
+        if (!is_array($channels)) return $this->fail([422, 'channels 须为对象']);
+        \App\Services\Payment\PaymentChannelService::saveSettings($channels);
+        foreach ($channels as $code => $row) {
+            if (is_array($row) && !empty($row['secrets']) && is_array($row['secrets'])) {
+                try {
+                    \App\Services\Payment\PaymentChannelService::saveSecrets((string) $code, $row['secrets']);
+                } catch (\InvalidArgumentException $e) {
+                    return $this->fail([422, $e->getMessage()]);
+                }
+            }
+        }
+        // 境外主体信息位（协议/落地页/收据抬头，未填只露品牌）
+        $entity = $request->input('entity', []);
+        if (is_array($entity)) {
+            $save = [];
+            foreach (['legal_name', 'registration_no', 'address', 'jurisdiction', 'support_email'] as $key) {
+                if (array_key_exists($key, $entity)) $save['entity_' . $key] = trim((string) $entity[$key]);
+            }
+            if ($save) admin_setting($save);
+        }
+        return $this->success(['channels' => \App\Services\Payment\PaymentChannelService::adminChannels(),
+            'entity' => \App\Services\EntityService::info()]);
+    }
+
+    /** 模拟回调验证（验签+状态机，未实付、不入账） */
+    public function simulatePaymentWebhook(Request $request)
+    {
+        $request->validate(['channel' => 'required|string', 'trade_no' => 'required|string',
+            'event' => 'nullable|in:paid,refund,dispute']);
+        $order = \App\Models\RechargeOrder::where('trade_no', $request->input('trade_no'))->first();
+        if (!$order) return $this->fail([404, '充值单不存在']);
+        $code = (string) $request->input('channel');
+        $sim = \App\Services\Payment\PaymentChannelService::simulateWebhook($code, $order, (string) $request->input('event', 'paid'));
+        $secret = \App\Services\Payment\PaymentChannelService::secrets($code)['webhook_secret'] ?? 'simulated-test-secret';
+        $verified = \App\Services\Payment\PaymentChannelService::verifyWebhook($code, $sim['raw_body'], $sim['headers'], $secret);
+        return $this->success(['simulated' => true, 'notice' => '模拟回调，未实付，未入账',
+            'verified' => $verified !== null, 'result' => $verified]);
+    }
+
+    /** 通道对账汇总（按通道/币种） */
+    public function paymentReconciliation(Request $request)
+    {
+        $to = (int) $request->input('to', time());
+        $from = (int) $request->input('from', $to - 30 * 86400);
+        return $this->success(\App\Services\Payment\PaymentChannelService::reconciliation($from, $to));
+    }
+
     /** 软件年费订单流水（方案四第17项） */
     public function annualFeeOrders(Request $request)
     {

@@ -5,11 +5,13 @@ use App\Models\User;
 use App\Services\Billing\AnnualFeeService;
 use Illuminate\Http\Request;
 
-/** 软件年费（方案四第17项）：状态/价格/订单查询，余额支付开通续费（一口价单一档位）。 */
+/** 历史年费（方案七第4项已停售）：仅状态/订单查询，存量权益走折算命令平移余额。 */
 class AnnualFeeController extends Controller {
     public function info(Request $request) {
         $user = User::findOrFail($request->user()->id);
         return $this->success([
+            'deprecated' => true,
+            'notice' => '收费已返回余额充值制：VPN 流量 ¥0.35/GB×倍率、Token 按量扣余额；存量年费权益将折算余额。',
             'annual_fee' => AnnualFeeService::statusArray($user),
             'balance_cents' => (int) $user->balance,
             'orders' => AnnualFeeService::ordersFor($user->id,
@@ -23,6 +25,8 @@ class AnnualFeeController extends Controller {
      * years=1-10；余额不足明确报错、不透支。
      */
     public function purchase(Request $request) {
+        // 方案七第4项：年费停售，不再接受新购/续费
+        return $this->fail([410, '软件年费已停售，收费已返回余额充值制（流量 ¥0.35/GB×倍率、Token 按量扣余额）']);
         $request->validate([
             'plan' => 'nullable|string',
             'years' => 'nullable|integer|min:1|max:10',

@@ -4,11 +4,12 @@ import 'logic.dart';
 import 'scenario.dart';
 
 /// Per-node probe timeout, candidates tried, and total budget for one
-/// scene pick. A first candidate usually answers in under a second; the
-/// budget keeps the worst case under ten seconds.
+/// scene pick. A first candidate usually answers in under a second;
+/// five candidates keep a few dead top-ranked nodes from failing the
+/// whole scene (方案七第9项) while the budget bounds the worst case.
 const sceneVerifyTimeout = Duration(seconds: 3);
-const sceneVerifyMaxCandidates = 3;
-const sceneVerifyTotalBudget = Duration(seconds: 9);
+const sceneVerifyMaxCandidates = 5;
+const sceneVerifyTotalBudget = Duration(seconds: 12);
 
 /// A node that failed a live probe stays demoted this long.
 const sceneVerifyDemoteDuration = Duration(minutes: 10);

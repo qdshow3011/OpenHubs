@@ -119,7 +119,7 @@ void main() {
       expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
     });
 
-    test('at most three candidates are tried', () async {
+    test('at most five candidates are tried', () async {
       var calls = 0;
       final result = await verifySceneNodes(
         candidates: [
@@ -128,6 +128,8 @@ void main() {
           _node('C'),
           _node('D'),
           _node('E'),
+          _node('F'),
+          _node('G'),
         ],
         probeUrl: 'https://chatgpt.com',
         probe: (node, url) async {
@@ -135,8 +137,8 @@ void main() {
           return null;
         },
       );
-      expect(calls, 3);
-      expect(result.tried.length, 3);
+      expect(calls, 5);
+      expect(result.tried.length, 5);
     });
   });
 

@@ -102,7 +102,7 @@ class _MineViewState extends ConsumerState<MineView> {
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
                 title: Text(l10n.mineHelp),
-                subtitle: const Text('客户端使用手册与客服'),
+                subtitle: Text(localizeZh('客户端使用手册与客服')),
                 widget: const HelpView(),
               ),
               ListItem.open(

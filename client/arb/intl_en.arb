@@ -45,6 +45,7 @@
   "ko": "Korean",
   "ru": "Russian",
   "zhCN": "Simplified Chinese",
+  "zhHant": "Chinese (Traditional)",
   "theme": "Theme",
   "extend": "Extend",
   "runtimeConfig": "Runtime config",
@@ -1799,7 +1800,7 @@
   "navLinkVpn": "One-tap",
   "navNodeConfig": "Node settings",
   "navSelectModel": "AI Apps",
-  "appDisplayTitle": "BestHubs-AI App Accelerator",
+  "appDisplayTitle": "BestHubs",
   "navUserCenter": "User Center",
   "navSystemSettings": "System settings",
   "aiSectionModelSelect": "Choose a model",
@@ -1876,13 +1877,10 @@
       }
     }
   },
-  "sceneVerifyAllFailed": "No usable node for {scenario}: tried {nodes}, all unreachable; kept current connection",
+  "sceneVerifyAllFailed": "No usable node for {scenario}; kept current connection",
   "@sceneVerifyAllFailed": {
     "placeholders": {
       "scenario": {
-        "type": "String"
-      },
-      "nodes": {
         "type": "String"
       }
     }
@@ -1920,6 +1918,7 @@
   "sceneVerifiedExpired": "Verification expired",
   "sceneManualNode": "Node changed manually",
   "sceneStartFailed": "VPN failed to start; kept the previous scene and node",
+  "coreNotStartedTip": "The connection core is not running yet; connect first, then try again",
   "aiKeySubquotaInvalid": "Invalid sub-quota; enter an amount above 0 (blank = unlimited)",
   "aiKeyExpiryInvalid": "Invalid validity; enter 1–3650 days (blank = no expiry)",
   "aiKeyDeleteConfirm": "Delete this key? This cannot be undone.",
@@ -2177,7 +2176,6 @@
   "aiUsageTotalCost": "Spend in range",
   "aiUsageTotalTokens": "Tokens in range",
   "aiChatDefaultModelHint": "Chat default model",
-  "brandTagline": "AI App Accelerator",
   "advancedSettings": "Advanced settings",
   "authEmailHint": "Enter your email",
   "authPasswordHint": "Enter your password",
@@ -2292,7 +2290,7 @@
   "aiMemoryEnabled": "Cross-chat memory",
   "aiMemoryDesc": "When on, memory entries are provided to the model each chat; temporary chats skip them.",
   "aiMemoryAdd": "Add memory",
-  "aiMemoryHint": "e.g. I live in Qingdao and prefer concise answers",
+  "aiMemoryHint": "e.g. I live in Hong Kong and prefer concise answers",
   "aiMemoryEmpty": "No memory entries yet",
   "aiMemoryClear": "Clear all memory",
   "aiMemoryClearConfirm": "Clear all memory entries?",

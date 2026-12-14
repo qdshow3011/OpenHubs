@@ -28,12 +28,17 @@ class BalanceController extends Controller {
         }
         return response($payload);
     }
-    /** 充值支付方式（原 order/getPaymentMethod 迁至余额口径） */
+    /** 充值支付方式：既有支付方式 + 方案七多通道（Stripe 主/Paddle 备选等，后台开关排序） */
     public function paymentMethods() {
         $methods = Payment::select([
             'id', 'name', 'payment', 'icon', 'handling_fee_fixed', 'handling_fee_percent'
         ])->where('enable', 1)->orderBy('sort', 'ASC')->get();
-        return $this->success($methods);
+        return $this->success([
+            'methods' => $methods,
+            'channels' => \App\Services\Payment\PaymentChannelService::publicChannels(),
+            'entity' => \App\Services\EntityService::info(),
+            'pricing' => \App\Services\Billing\PricingService::all(),
+        ]);
     }
     public function info(Request $request) {
         $user = User::findOrFail($request->user()->id);
@@ -56,6 +61,8 @@ class BalanceController extends Controller {
         return $this->success(['balance' => (int)$user->balance, 'logs' => $logs, 'logs_total' => $total,
             'page' => $page, 'per_page' => $perPage, 'stats' => $stats,
             'billing_mode' => \App\Services\Billing\PricingService::get('billing_mode'),
+            'entity' => \App\Services\EntityService::info(),
+            'channels' => \App\Services\Payment\PaymentChannelService::publicChannels(),
             'pricing' => \App\Services\Billing\PricingService::all(),
             'trial' => \App\Services\Billing\TrialService::statusArray($user),
             'annual_fee' => \App\Services\Billing\AnnualFeeService::statusArray($user),
@@ -68,8 +75,13 @@ class BalanceController extends Controller {
         $query = RechargeOrder::where('user_id', $request->user()->id);
         $total = (clone $query)->count();
         $payments = Payment::pluck('name', 'id');
+        $entity = \App\Services\EntityService::info();
         $orders = $query->orderByDesc('id')->forPage($page, $perPage)->get()->map(fn($o) => [
             'trade_no' => $o->trade_no, 'amount' => (int)$o->amount, 'status' => (int)$o->status,
+            // 收据抬头（方案七第2项）：境外主体，未就绪只露品牌
+            'receipt_issuer' => $entity['display_name'],
+            'channel' => $o->channel ?? null, 'currency' => $o->currency ?? 'CNY',
+            'pay_amount_cents' => $o->pay_amount_cents ?? null, 'fx_rate' => $o->fx_rate ?? null,
             'payment_id' => $o->payment_id, 'payment_name' => $payments[$o->payment_id] ?? null,
             'paid_at' => $o->paid_at ? (int)$o->paid_at : null,
             'created_at' => $o->created_at ? (is_numeric($o->created_at) ? (int)$o->created_at : $o->created_at->timestamp) : null,
@@ -105,8 +117,35 @@ class BalanceController extends Controller {
             ? (int) \App\Services\Billing\PricingService::get('recharge_min_cents') : 100;
         $request->validate([
             'amount' => 'required|integer|min:' . $minCents . '|max:10000000',
-            'method' => 'required|integer',
+            'method' => 'nullable|integer',
+            'channel' => 'nullable|string|max:24',
+            'currency' => 'nullable|string|max:8',
         ]);
+        // 方案七多通道下单：channel=stripe/paddle/airwallex/qfpay/asiapay，币种 HKD/USD，
+        // 入账折算人民币余额；测试模式模拟结账明示未实付。
+        if ($request->input('channel')) {
+            $order = RechargeOrder::create([
+                'user_id' => $request->user()->id,
+                'trade_no' => Helper::generateOrderNo(),
+                'amount' => (int)$request->input('amount'),
+                'payment_id' => null,
+                'status' => RechargeOrder::STATUS_PENDING,
+            ]);
+            try {
+                $result = \App\Services\Payment\PaymentChannelService::createCheckout(
+                    $order, (string)$request->input('channel'),
+                    strtoupper((string)$request->input('currency', 'HKD')),
+                    source_base_url('/dashboard#/recharge'));
+            } catch (\InvalidArgumentException | \RuntimeException $e) {
+                $order->status = RechargeOrder::STATUS_CANCELLED; $order->save();
+                return $this->fail([400, $e->getMessage()]);
+            }
+            return response(['type' => $result['type'], 'data' => $result['data'],
+                'trade_no' => $order->trade_no, 'channel' => $result['channel'],
+                'currency' => $result['currency'], 'pay_amount_cents' => $result['pay_amount_cents'],
+                'fx_rate' => $result['fx_rate'], 'simulated' => $result['simulated'],
+                'notice' => $result['notice']]);
+        }
         $payment = Payment::find($request->input('method'));
         if (!$payment || !$payment->enable) return $this->fail([400, __('Payment method is not available')]);
         $order = RechargeOrder::create([
@@ -138,7 +177,11 @@ class BalanceController extends Controller {
         // 始终不入账（根因为 KEpay 存的“支付宝公钥”是应用公钥，验签永败）。
         // KEpay 侧查单成功会直接回调入账；这里 60 秒内同一单只触发一次，避免轮询打爆支付宝。
         if ((int)$order->status === RechargeOrder::STATUS_PENDING) {
-            $this->syncRechargeFromKepay($order);
+            if (!empty($order->channel) && $order->channel !== 'kepay') {
+                \App\Services\Payment\PaymentChannelService::query($order->channel, $order);
+            } else {
+                $this->syncRechargeFromKepay($order);
+            }
             $order->refresh();
         }
         return $this->success((int)$order->status);

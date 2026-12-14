@@ -45,6 +45,7 @@
   "ko": "韩语",
   "ru": "俄语",
   "zhCN": "中文简体",
+  "zhHant": "中文繁体",
   "theme": "主题",
   "extend": "扩展",
   "runtimeConfig": "运行时配置",
@@ -1540,7 +1541,7 @@
   "navLinkVpn": "一键连接",
   "navNodeConfig": "节点配置",
   "navSelectModel": "AI应用",
-  "appDisplayTitle": "BestHubs-AI应用加速器",
+  "appDisplayTitle": "BestHubs",
   "navUserCenter": "用户中心",
   "navSystemSettings": "系统设置",
   "aiSectionModelSelect": "模型选择",
@@ -1617,13 +1618,10 @@
       }
     }
   },
-  "sceneVerifyAllFailed": "「{scenario}」暂无可用节点：已试 {nodes}，均连通失败，已保留当前连接",
+  "sceneVerifyAllFailed": "「{scenario}」暂无可用节点，已保留当前连接",
   "@sceneVerifyAllFailed": {
     "placeholders": {
       "scenario": {
-        "type": "String"
-      },
-      "nodes": {
         "type": "String"
       }
     }
@@ -1661,6 +1659,7 @@
   "sceneVerifiedExpired": "验证已过期",
   "sceneManualNode": "已手动更改节点",
   "sceneStartFailed": "VPN 未能启动，已保留原场景与节点",
+  "coreNotStartedTip": "连接核心未启动，请先一键连接后再操作",
   "aiKeySubquotaInvalid": "子额度输入无效，请输入大于 0 的金额（留空为不限额）",
   "aiKeyExpiryInvalid": "有效期输入无效，请输入 1–3650 天（留空为长期）",
   "aiKeyDeleteConfirm": "确定删除这个密钥吗？删除后无法恢复。",
@@ -1789,7 +1788,6 @@
   "aiUsageTotalCost": "区间消费",
   "aiUsageTotalTokens": "区间 Token",
   "aiChatDefaultModelHint": "对话默认模型",
-  "brandTagline": "AI应用加速器",
   "advancedSettings": "高级设置",
   "authEmailHint": "请输入邮箱",
   "authPasswordHint": "请输入密码",
@@ -1904,7 +1902,7 @@
   "aiMemoryEnabled": "跨会话记忆",
   "aiMemoryDesc": "开启后记忆条目会在每次对话时提供给模型；临时对话不使用。",
   "aiMemoryAdd": "添加记忆",
-  "aiMemoryHint": "例如：我住在青岛，偏好简洁回答",
+  "aiMemoryHint": "例如：我住在香港，偏好简洁回答",
   "aiMemoryEmpty": "还没有记忆条目",
   "aiMemoryClear": "清除全部记忆",
   "aiMemoryClearConfirm": "确定清除全部记忆吗？",

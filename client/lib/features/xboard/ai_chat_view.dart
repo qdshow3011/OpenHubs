@@ -120,11 +120,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   String? _queuedPickModel;
   var _hasQueuedPick = false;
 
-  /// 方案六第1项：点选聚焦的 AI 回答（会话 id + 消息下标，会话
-  /// 切换后自动失效）与正在朗读的下标。
-  ({String sessionId, int index})? _focusedMessage;
+  /// 正在朗读的 AI 回答下标（复制/朗读/分享小图标，方案六第1项；
+  /// 点选聚焦已按方案七第5项取消）。
   int? _speakingIndex;
-  final _messageKeys = <int, GlobalKey>{};
 
   @override
   void initState() {
@@ -640,9 +638,12 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
 
   /// 朗读助手回复（设备 TTS），Markdown 标记先剥掉再读。
   Future<void> _readAloud(String text) async {
-    final language = Localizations.localeOf(context).languageCode == 'zh'
-        ? 'zh-CN'
-        : 'en-US';
+    final locale = Localizations.localeOf(context);
+    final language = locale.languageCode != 'zh'
+        ? 'en-US'
+        : locale.scriptCode == 'Hant'
+        ? 'zh-HK'
+        : 'zh-CN';
     await _tts.stop();
     await _tts.setLanguage(language);
     await _tts.speak(_plainTextForSpeech(text));
@@ -683,24 +684,18 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     }
   }
 
-  /// 点击 AI 回答（方案六第1项）：该段成为当前焦点并滚动定位
-  /// 到它，高亮与定位同步。
-  void _focusMessage(int index) {
-    final session = _session;
-    if (session == null) return;
-    setState(() => _focusedMessage = (sessionId: session.id, index: index));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _messageKeys[index]?.currentContext;
-      if (target == null || !mounted) return;
-      unawaited(
-        Scrollable.ensureVisible(
-          target,
-          alignment: 0.08,
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOut,
-        ),
-      );
-    });
+  /// 方案七第5项：除文本输入框外点任意处立即隐藏键盘。挂在
+  /// 页面最外层监听按下，命中当前聚焦的输入框本身才保留键盘，
+  /// 其余位置（对话区、空白、标题、按钮）一律收起。
+  void _dismissKeyboardOnTapOutside(PointerDownEvent event) {
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus == null || !focus.hasFocus) return;
+    final renderObject = focus.context?.findRenderObject();
+    if (renderObject is RenderBox && renderObject.hasSize) {
+      final local = renderObject.globalToLocal(event.position);
+      if ((Offset.zero & renderObject.size).contains(local)) return;
+    }
+    focus.unfocus();
   }
 
   void _finishReply(
@@ -784,57 +779,62 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     final effective = _effectiveModel();
     final model = effective.model;
     final session = _session;
-    return Stack(
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _statusHeader(context, effective),
-            Expanded(
-              child: session == null || session.messages.isEmpty
-                  ? _emptyState(context)
-                  : ListView(
-                      controller: _scrollController,
-                      padding: context.listInsets.page().copyWith(
-                        top: 8,
-                        bottom: 12,
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _dismissKeyboardOnTapOutside,
+      child: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _statusHeader(context, effective),
+              Expanded(
+                child: session == null || session.messages.isEmpty
+                    ? _emptyState(context)
+                    : ListView(
+                        controller: _scrollController,
+                        padding: context.listInsets.page().copyWith(
+                          top: 8,
+                          bottom: 12,
+                        ),
+                        children: [
+                          for (final (index, message)
+                              in session.messages.indexed)
+                            _messageBubble(context, message, index),
+                          if (_notice != null)
+                            _inlineNote(context, _notice!, warning: false),
+                          if (_error != null)
+                            _inlineNote(context, _error!, warning: true),
+                        ],
                       ),
-                      children: [
-                        for (final (index, message) in session.messages.indexed)
-                          _messageBubble(context, message, index),
-                        if (_notice != null)
-                          _inlineNote(context, _notice!, warning: false),
-                        if (_error != null)
-                          _inlineNote(context, _error!, warning: true),
-                      ],
-                    ),
-            ),
-            if (_balanceBlocked)
-              generateSection(
-                items: [
-                  ListItem.open(
-                    leading: const GlyphIcon(AppGlyphs.warning),
-                    title: Text(l10n.accountStatusInsufficient),
-                    subtitle: Text(l10n.authInsufficientBalance),
-                    widget: const XboardBalanceView(),
-                  ),
-                ],
               ),
-            if (_showParams && model != null) _paramsPanel(context, model),
-            _inputBar(context, model),
-          ],
-        ),
-        if (_modelPickerOpen) _modelPickerPanel(context),
-        if (_drawerOpen) _drawer(context),
-        // 方案五第12项：更多/设置全屏，顶部不留空间、不露底层。
-        if (_settingsMode != null)
-          Positioned.fill(
-            child: ColoredBox(
-              color: context.colorScheme.surface,
-              child: _settings(context),
-            ),
+              if (_balanceBlocked)
+                generateSection(
+                  items: [
+                    ListItem.open(
+                      leading: const GlyphIcon(AppGlyphs.warning),
+                      title: Text(l10n.accountStatusInsufficient),
+                      subtitle: Text(l10n.authInsufficientBalance),
+                      widget: const XboardBalanceView(),
+                    ),
+                  ],
+                ),
+              if (_showParams && model != null) _paramsPanel(context, model),
+              _inputBar(context, model),
+            ],
           ),
-      ],
+          if (_modelPickerOpen) _modelPickerPanel(context),
+          if (_drawerOpen) _drawer(context),
+          // 方案五第12项：更多/设置全屏，顶部不留空间、不露底层。
+          if (_settingsMode != null)
+            Positioned.fill(
+              child: ColoredBox(
+                color: context.colorScheme.surface,
+                child: _settings(context),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1408,7 +1408,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           if (_error != null) _inlineNote(context, _error!, warning: true),
           if (!keyboardOpen) ...[
             Text(
-              chinese ? '为你推荐' : 'Recommended for you',
+              chinese ? localizeZh('为你推荐') : 'Recommended for you',
               style: AppTextStyle.custom(
                 context,
                 size: 14,
@@ -1561,11 +1561,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     final screenWidth = MediaQuery.sizeOf(context).width;
     final bubbleMaxWidth = screenWidth * (isUser ? 0.80 : 0.88);
     final colorScheme = context.colorScheme;
-    // 方案六第1项：被点选的 AI 回答高亮为当前焦点。
-    final focused =
-        !isUser &&
-        _focusedMessage?.sessionId == _session?.id &&
-        _focusedMessage?.index == index;
     final bubble = AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOut,
@@ -1581,12 +1576,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
             : colorScheme.surfaceContainerHighest,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(isUser ? 26 : 28),
-          side: focused
-              ? BorderSide(
-                  color: colorScheme.primary.withValues(alpha: 0.55),
-                  width: 1.5,
-                )
-              : BorderSide.none,
         ),
       ),
       child: content,
@@ -1597,10 +1586,8 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     final showActions =
         !isUser && message.content.trim().isNotEmpty && !streamingLast;
     return Padding(
-      key: isUser ? null : _messageKeys.putIfAbsent(index, GlobalKey.new),
       padding: EdgeInsets.only(bottom: _density == 'compact' ? 14 : 28),
       child: GestureDetector(
-        onTap: isUser ? null : () => _focusMessage(index),
         onLongPress: () => unawaited(_messageLongPress(message, index)),
         child: Align(
           alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
@@ -1684,7 +1671,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           ),
           action(
             AppGlyphs.export,
-            chinese ? '分享' : 'Share',
+            chinese ? localizeZh('分享') : 'Share',
             (actionContext) => unawaited(_shareMessage(actionContext, message)),
           ),
         ],

@@ -1,3 +1,4 @@
+import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/models/models.dart';
@@ -403,6 +404,10 @@ class CatalogNode {
   /// reporting it, so a false/absent flag must not make every node
   /// ineligible (the one-click pick then reports no eligible node).
   bool get usable => inSubscription && !maintenance;
+
+  /// Region as shown; [region] itself stays the canonical matching key
+  /// for region codes, grouping and search.
+  String get regionLabel => localizeZh(region);
 }
 
 const _regionKeywords = <String, List<String>>{
@@ -672,6 +677,7 @@ List<CatalogNode> filterCatalog(List<CatalogNode> nodes, String query) {
     for (final node in nodes)
       if (node.name.toLowerCase().contains(needle) ||
           node.region.toLowerCase().contains(needle) ||
+          localizeZh(node.region).toLowerCase().contains(needle) ||
           node.type.toLowerCase().contains(needle) ||
           node.tags.any((tag) => tag.toLowerCase().contains(needle)))
         node,

@@ -140,7 +140,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
     if (amount == null || amount < minCents) {
       await dialogs.showAlert(
         title: context.appLocalizations.tip,
-        message: TextSpan(text: '最低充值 ${formatCents(minCents)}'),
+        message: TextSpan(text: localizeZh('最低充值 ${formatCents(minCents)}')),
       );
       return;
     }

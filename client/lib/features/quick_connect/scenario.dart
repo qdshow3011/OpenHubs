@@ -1,3 +1,4 @@
+import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/models/models.dart';
 
@@ -342,9 +343,10 @@ class SceneEligibilityBreakdown {
   final int unknownRegion;
   final int unusable;
 
-  String describe() =>
-      '共 $total 个节点：合格 $eligible 个、港澳/大陆排除 $excludedRegion 个、'
-      '地区未知 $unknownRegion 个、不可用 $unusable 个';
+  String describe() => localizeZh(
+    '共 $total 个节点：合格 $eligible 个、港澳/大陆排除 $excludedRegion 个、'
+    '地区未知 $unknownRegion 个、不可用 $unusable 个',
+  );
 }
 
 SceneEligibilityBreakdown sceneEligibilityBreakdown(
@@ -444,8 +446,9 @@ List<CatalogNode> rankScenarioNodes(
       if (recent != 0) return recent;
       final delay = delayRank(a.$2).compareTo(delayRank(b.$2));
       if (delay != 0) return delay;
-      final region = _regionPreference(regionCodeOfNode(a.$2))
-          .compareTo(_regionPreference(regionCodeOfNode(b.$2)));
+      final region = _regionPreference(
+        regionCodeOfNode(a.$2),
+      ).compareTo(_regionPreference(regionCodeOfNode(b.$2)));
       if (region != 0) return region;
       final rate = (a.$2.rate ?? double.infinity).compareTo(
         b.$2.rate ?? double.infinity,

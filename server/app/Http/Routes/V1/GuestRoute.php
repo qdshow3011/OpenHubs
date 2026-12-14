@@ -21,6 +21,8 @@ class GuestRoute
             $router->post('/telegram/webhook', [TelegramController::class, 'webhook']);
             // Payment
             $router->match(['get', 'post'], '/payment/notify/{method}/{uuid}', [PaymentController::class, 'notify']);
+            // 方案七多通道 Webhook（Stripe/Paddle/Airwallex/QFPay/AsiaPay 验签入账）
+            $router->post('/payment/webhook/{channel}', [PaymentController::class, 'channelWebhook']);
             // Comm
             $router->get('/comm/config', [CommController::class, 'config']);
             // 未登录同步：价格参数 + 模型榜单

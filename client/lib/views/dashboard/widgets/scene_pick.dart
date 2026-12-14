@@ -220,7 +220,7 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
                   children: [
                     Expanded(
                       child: Text(
-                        '已手动指定：${memory!.nodeName}',
+                        '${localizeZh('已手动指定：')}${memory!.nodeName}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: DashboardText.label(context),
@@ -234,25 +234,7 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
                                   .read(scenePickProvider.notifier)
                                   .restoreAuto(scenario),
                             ),
-                      child: const Text('恢复自动'),
-                    ),
-                  ],
-                ),
-              if (pick.pendingManualNode != null)
-                Row(
-                  spacing: 8,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '仍要使用 ${pick.pendingManualNode} 吗？',
-                        style: DashboardText.label(context),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => unawaited(
-                        ref.read(scenePickProvider.notifier).confirmManual(),
-                      ),
-                      child: const Text('仍要使用'),
+                      child: Text(localizeZh('恢复自动')),
                     ),
                   ],
                 ),
@@ -352,10 +334,7 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
           ScenePickFailure.startFailed => l10n.sceneStartFailed,
           ScenePickFailure.verifyFailed => l10n.sceneVerifyAllFailed(
             _scenarioLabel(pick.scenario ?? OverseasScenario.general),
-            pick.triedNodes.join('、'),
           ),
-          ScenePickFailure.manualFailed =>
-            pick.detail ?? l10n.overseasScenarioNoEligible,
           _ =>
             pick.detail == null
                 ? l10n.overseasScenarioNoEligible
@@ -431,7 +410,7 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
         ),
       ),
       NodeEmptyReason.none => (
-        '取消优选',
+        localizeZh('取消优选'),
         () => ref.read(scenePickProvider.notifier).cancel(),
       ),
     };

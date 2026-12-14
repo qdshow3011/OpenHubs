@@ -412,7 +412,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final trial = state.trial;
     final days = state.aiLocked ? trial?.daysLeft() : null;
     final title = switch (status) {
-      'trial' => '免费试用中 · 试用期仅 VPN，充值后开通 AI',
+      'trial' => localizeZh('免费试用中 · 试用期仅 VPN，充值后开通 AI'),
       'banned' => l10n.accountStatusBanned,
       _ => l10n.accountStatusInsufficient,
     };
@@ -420,9 +420,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
       if (state.balanceCents != null)
         '${l10n.xboardBalance} ${formatCents(state.balanceCents!)}',
       if (state.aiLocked && trial != null && trial.trafficTotalBytes > 0)
-        '试用流量剩余 ${formatBytes(trial.remainingBytes)}'
-            ' / ${formatBytes(trial.trafficTotalBytes)}',
-      if (days != null) '剩余 $days 天',
+        '${localizeZh('试用流量剩余 ')}${formatBytes(trial.remainingBytes)} / ${formatBytes(trial.trafficTotalBytes)}',
+      if (days != null) localizeZh('剩余 $days 天'),
     ].join(' · ');
     return generateSection(
       items: [
@@ -477,7 +476,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
         FormRow(
           title: l10n.search,
           trailing: FormRowTextField(
-            hintText: '名称 / 地区',
+            hintText: localizeZh('名称 / 地区'),
             autocorrect: false,
             onChanged: (value) => setState(() => _nodeQuery = value),
           ),
@@ -524,12 +523,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
       ),
       subtitle: Text(
         [
-          if (node.region.isNotEmpty) node.region,
+          if (node.region.isNotEmpty) node.regionLabel,
           if (node.type.isNotEmpty) node.type.toUpperCase(),
-          '${formatProxyRate(rate)} 倍率',
-          if (node.online == true) '在线',
-          if (manual) '已手动指定',
-          if (locked) '充值后可用',
+          '${formatProxyRate(rate)} ${localizeZh('倍率')}',
+          if (node.online == true) localizeZh('在线'),
+          if (manual) localizeZh('已手动指定'),
+          if (locked) localizeZh('充值后可用'),
         ].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -653,12 +652,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
                   title: EmojiText(node.name, maxLines: 2),
                   subtitle: Text(
                     [
-                      if (node.region.isNotEmpty) node.region,
+                      if (node.region.isNotEmpty) node.regionLabel,
                       if (node.type.isNotEmpty) node.type.toUpperCase(),
                       '${formatProxyRate(node.rate ?? 1)}x',
                       if (node.delayMs != null && node.delayMs! > 0)
                         '${node.delayMs} ms',
-                      if (locked) '充值后可用',
+                      if (locked) localizeZh('充值后可用'),
                     ].join(' · '),
                   ),
                 ),

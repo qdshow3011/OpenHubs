@@ -28,7 +28,7 @@ class HelpView extends StatelessWidget {
             items: [
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
-                title: const Text('客户端使用手册'),
+                title: Text(localizeZh('客户端使用手册')),
                 widget: const ClientManualView(),
               ),
             ],
@@ -106,7 +106,7 @@ class ClientManualView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      title: '客户端使用手册',
+      title: localizeZh('客户端使用手册'),
       body: ListView(
         padding: context.listInsets.page().copyWith(
           top: context.sectionsTopPadding,
@@ -115,8 +115,8 @@ class ClientManualView extends StatelessWidget {
         children: [
           for (final (title, body) in _sections)
             generateSection(
-              title: title,
-              items: [DecorationListItem(title: Text(body))],
+              title: localizeZh(title),
+              items: [DecorationListItem(title: Text(localizeZh(body)))],
             ),
         ],
       ),

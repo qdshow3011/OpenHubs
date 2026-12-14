@@ -3,6 +3,7 @@ import 'package:shtong/models/models.dart';
 import 'dart:async';
 
 import 'package:shtong/common/common.dart';
+import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
 import 'package:shtong/features/quick_connect/scene_verify.dart';
@@ -145,7 +146,26 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
     }
     // Probing needs a running core; without one every candidate fails.
     // Start it first, and roll the scene back if it will not start so a
-    // persisted scene never points at the old node.
+    // persisted scene never points at the old node. A UI timer running
+    // over a dead Core session (desync) heals through the same restart
+    // the connect toggle uses, instead of failing every probe
+    // (方案七第9项).
+    if (ref.read(isStartProvider) &&
+        ref.read(coreStatusProvider) != CoreStatus.connected) {
+      ref.read(setupActionProvider.notifier).resumeOnRestart();
+      try {
+        await ref.read(coreActionProvider.notifier).restartCore();
+      } catch (_) {}
+      if (!mounted) return;
+      if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+        ref.read(overseasScenarioProvider.notifier).select(previousScenario);
+        dialogs.showBanner(
+          currentAppLocalizations.sceneStartFailed,
+          level: BannerLevel.warning,
+        );
+        return;
+      }
+    }
     if (!ref.read(isStartProvider)) {
       var started = false;
       try {
@@ -188,10 +208,7 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
       // stored scene and the live node stay in agreement.
       ref.read(overseasScenarioProvider.notifier).select(previousScenario);
       dialogs.showBanner(
-        l10n.sceneVerifyAllFailed(
-          _sceneDisplayName(scenario, app, task),
-          result.tried.map((attempt) => attempt.nodeName).join('、'),
-        ),
+        l10n.sceneVerifyAllFailed(_sceneDisplayName(scenario, app, task)),
         level: BannerLevel.warning,
       );
       return;
@@ -569,7 +586,7 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
                 ),
               for (final entry in grouped.entries)
                 generateSection(
-                  title: entry.key,
+                  title: localizeZh(entry.key),
                   items: [
                     for (final node in entry.value)
                       DecorationListItem(

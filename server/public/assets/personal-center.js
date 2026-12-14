@@ -362,11 +362,15 @@
       api('/api/v1/user/balance/info?page=1&per_page=10').then(dataOf),
       api('/api/v1/user/balance/payment-methods').then(dataOf).catch(function () { return []; })
     ]).then(function (res) {
-      var info = res[0] || {}, methods = res[1] || [];
+      var info = res[0] || {}, pm = res[1] || {};
+      var methods = Array.isArray(pm) ? pm : (pm.methods || []);
+      var channels = (pm.channels || info.channels || []).filter(function (c) { return c.code !== 'kepay'; });
+      var pricing = pm.pricing || info.pricing || {};
+      var hkdPerGb = pricing.traffic_price_hkd_per_gb || 0.38;
       state.balance = info;
       var ov = state.overview || {};
       var amounts = [100, 200, 500, 1000];
-      setView(panelShell('余额与充值', '全系统取消套餐与商店，统一按量扣费：VPN 流量 0.35 元/G、AI Token 按量计费，同一余额结算；最低充值 100 元。',
+      setView(panelShell('余额与充值', '余额充值制，按量扣费：VPN 每 GB 流量只需人民币 0.35 元（约港币 ' + hkdPerGb + ' 元）×节点倍率，AI Token 按量扣余额；最低充值 100 元，港币/美元经境外通道结算入账。',
         '<div class="cards">'
         + '<div class="card"><div class="muted">当前余额</div><div class="big">' + yuan(info.balance) + '</div>'
         + '<div class="muted">累计充值 ' + yuan(info.stats && info.stats.total_recharge) + ' · 累计消费 ' + yuan(info.stats && info.stats.total_spend) + '</div></div>'
@@ -376,7 +380,9 @@
         + amounts.map(function (a) { return '<button class="chip' + (a === 100 ? ' on' : '') + '" data-amount="' + a + '">¥' + a + '</button>'; }).join('')
         + '</div><div class="field"><label>自定义金额（元，最低 100 元）</label><input id="pc-amount" type="number" min="100" step="1" value="100"></div>'
         + '<div class="field"><label>支付方式</label><select id="pc-method">'
-        + (methods.length ? methods.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>'; }).join('') : '<option value="">暂无可用支付方式</option>')
+        + channels.map(function (c) { return c.currencies.map(function (cur) { return '<option value="channel:' + esc(c.code) + ':' + esc(cur) + '">' + esc(c.name) + '（' + esc(cur) + (c.live ? '' : '，测试模式未实付') + '）</option>'; }).join(''); }).join('')
+        + methods.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>'; }).join('')
+        + ((!channels.length && !methods.length) ? '<option value="">暂无可用支付方式</option>' : '')
         + '</select></div><button class="btn primary" id="pc-recharge">立即充值</button>'
         + '<div id="pc-pay-result" style="margin-top:14px"></div></div>'
         + '<div class="card"><h3>最近余额流水</h3>' + balanceLogsTable(info.logs || [])
@@ -396,7 +402,10 @@
         if (!cents || cents < 10000) { toast('最低充值 100 元'); return; }
         if (!method) { toast('暂无可用支付方式'); return; }
         var btn = this; btn.disabled = true;
-        api('/api/v1/user/balance/recharge', { method: 'POST', body: JSON.stringify({ amount: cents, method: Number(method) }) })
+        var payload = { amount: cents };
+        if (String(method).indexOf('channel:') === 0) { var parts = String(method).split(':'); payload.channel = parts[1]; payload.currency = parts[2]; }
+        else payload.method = Number(method);
+        api('/api/v1/user/balance/recharge', { method: 'POST', body: JSON.stringify(payload) })
           .then(function (j) { showPayResult(j); pollRecharge(j && j.trade_no); })
           .catch(function (e) { toast(e.message || '充值下单失败'); })
           .then(function () { btn.disabled = false; });
@@ -408,7 +417,8 @@
     if (j.qr_svg) {
       box.innerHTML = '<p class="muted">请扫码支付，支付后本页自动确认到账。</p><img alt="支付二维码" style="width:220px;height:220px" src="data:image/svg+xml;base64,' + esc(j.qr_svg) + '">';
     } else if (j.type === 1 && typeof j.data === 'string') {
-      box.innerHTML = '<a class="btn primary" href="' + esc(j.data) + '">前往收银台支付</a><p class="muted">支付完成后返回本页，余额自动刷新。</p>';
+      box.innerHTML = '<a class="btn primary" href="' + esc(j.data) + '">前往收银台支付</a><p class="muted">'
+        + (j.simulated ? esc(j.notice || '测试模式，未实付') : '支付完成后返回本页，余额自动刷新。') + '</p>';
     } else if (typeof j.data === 'string') {
       box.innerHTML = '<p class="muted">支付链接：</p><a href="' + esc(j.data) + '" target="_blank" rel="noopener">' + esc(j.data) + '</a>';
     }

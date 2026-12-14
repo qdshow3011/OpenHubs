@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'app_localizations.dart';
 import 'context.dart';
 
 extension DateTimeExtension on DateTime {
@@ -64,7 +65,13 @@ extension DateTimeExtension on DateTime {
   }
 
   String get showFull {
-    return toLocal().toString().substring(0, 19);
+    final local = toLocal();
+    if (!isTraditionalChinese) {
+      return local.toString().substring(0, 19);
+    }
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(local.day)}/${two(local.month)}/${local.year} '
+        '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
   }
 
   String get showTime {

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -146,6 +145,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get zhCN => '중국어 간체';
+
+  @override
+  String get zhHant => '중국어(번체)';
 
   @override
   String get theme => '테마';
@@ -5084,7 +5086,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get navSelectModel => 'AI 앱';
 
   @override
-  String get appDisplayTitle => 'BestHubs-AI 앱 가속기';
+  String get appDisplayTitle => 'BestHubs';
 
   @override
   String get navUserCenter => 'User Center';
@@ -5247,8 +5249,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String sceneVerifyAllFailed(String scenario, String nodes) {
-    return '$scenario에 사용 가능한 노드 없음: $nodes 시도, 모두 연결 불가; 현재 연결 유지';
+  String sceneVerifyAllFailed(String scenario) {
+    return '$scenario에 사용 가능한 노드 없음; 현재 연결 유지';
   }
 
   @override
@@ -5330,6 +5332,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sceneStartFailed => 'VPN 시작 실패; 이전 장면과 노드 유지';
+
+  @override
+  String get coreNotStartedTip => '연결 코어가 아직 실행되지 않았습니다. 먼저 연결한 뒤 다시 시도하세요';
 
   @override
   String get aiKeySubquotaInvalid => '하위 할당량이 잘못됨; 0보다 큰 금액 입력(비우면 무제한)';
@@ -5764,9 +5769,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiChatDefaultModelHint => 'Chat default model';
 
   @override
-  String get brandTagline => 'AI App Accelerator';
-
-  @override
   String get advancedSettings => 'Advanced settings';
 
   @override
@@ -6112,7 +6114,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiMemoryAdd => '메모리 추가';
 
   @override
-  String get aiMemoryHint => '예: 칭다오 거주, 간결한 답변 선호';
+  String get aiMemoryHint => '예: 홍콩 거주, 간결한 답변 선호';
 
   @override
   String get aiMemoryEmpty => '아직 메모리 항목이 없습니다';

@@ -45,6 +45,7 @@
   "ko": "Coreano",
   "ru": "Ruso",
   "zhCN": "Chino simplificado",
+  "zhHant": "Chino tradicional",
   "theme": "Tema",
   "extend": "Extensión",
   "runtimeConfig": "Configuración de ejecución",
@@ -1540,7 +1541,7 @@
   "navLinkVpn": "Conectar",
   "navNodeConfig": "Ajustes de nodos",
   "navSelectModel": "Apps de IA",
-  "appDisplayTitle": "BestHubs-AI App Accelerator",
+  "appDisplayTitle": "BestHubs",
   "navUserCenter": "User Center",
   "navSystemSettings": "Ajustes del sistema",
   "aiSectionModelSelect": "Choose a model",
@@ -1617,13 +1618,10 @@
       }
     }
   },
-  "sceneVerifyAllFailed": "Sin nodo utilizable para {scenario}: se probaron {nodes}, todos inalcanzables; se mantuvo la conexión actual",
+  "sceneVerifyAllFailed": "Sin nodo utilizable para {scenario}; se mantuvo la conexión actual",
   "@sceneVerifyAllFailed": {
     "placeholders": {
       "scenario": {
-        "type": "String"
-      },
-      "nodes": {
         "type": "String"
       }
     }
@@ -1661,6 +1659,7 @@
   "sceneVerifiedExpired": "Verificación caducada",
   "sceneManualNode": "Nodo cambiado manualmente",
   "sceneStartFailed": "La VPN no se pudo iniciar; se mantuvo la escena y el nodo anteriores",
+  "coreNotStartedTip": "El núcleo de conexión aún no está en marcha; conéctate primero e inténtalo de nuevo",
   "aiKeySubquotaInvalid": "Subcuota no válida; introduce un importe mayor que 0 (vacío = ilimitado)",
   "aiKeyExpiryInvalid": "Validez no válida; introduce 1–3650 días (vacío = sin caducidad)",
   "aiKeyDeleteConfirm": "¿Eliminar esta clave? No se puede deshacer.",
@@ -1789,7 +1788,6 @@
   "aiUsageTotalCost": "Spend in range",
   "aiUsageTotalTokens": "Tokens in range",
   "aiChatDefaultModelHint": "Chat default model",
-  "brandTagline": "AI App Accelerator",
   "advancedSettings": "Advanced settings",
   "authEmailHint": "Enter your email",
   "authPasswordHint": "Enter your password",
@@ -1904,7 +1902,7 @@
   "aiMemoryEnabled": "Memoria entre chats",
   "aiMemoryDesc": "Si está activada, las entradas de memoria se proporcionan al modelo en cada chat; los chats temporales las omiten.",
   "aiMemoryAdd": "Añadir memoria",
-  "aiMemoryHint": "p. ej. Vivo en Qingdao y prefiero respuestas concisas",
+  "aiMemoryHint": "p. ej. Vivo en Hong Kong y prefiero respuestas concisas",
   "aiMemoryEmpty": "Aún no hay entradas de memoria",
   "aiMemoryClear": "Borrar toda la memoria",
   "aiMemoryClearConfirm": "¿Borrar todas las entradas de memoria?",

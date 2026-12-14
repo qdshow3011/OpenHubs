@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/models/models.dart';
@@ -14,7 +15,7 @@ import 'state.dart';
 
 enum ScenePickPhase { idle, verifying, done, failed }
 
-enum ScenePickFailure { noEligible, startFailed, verifyFailed, manualFailed }
+enum ScenePickFailure { noEligible, startFailed, verifyFailed }
 
 /// The last scene pick run, shared by the dashboard card, the home node
 /// list and any other surface that starts one, so every entry shows the
@@ -30,7 +31,6 @@ class ScenePickState {
     this.triedNodes = const [],
     this.detail,
     this.manual = false,
-    this.pendingManualNode,
   });
 
   final ScenePickPhase phase;
@@ -47,10 +47,6 @@ class ScenePickState {
 
   /// The winning node was the scene's manually specified one.
   final bool manual;
-
-  /// A manually tapped node whose probe failed; the UI asks whether to
-  /// use it anyway instead of switching silently.
-  final String? pendingManualNode;
 
   bool get verifying => phase == ScenePickPhase.verifying;
 }
@@ -89,8 +85,25 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     );
   }
 
+  /// The probe channel is the Core itself, so a pick needs the Core
+  /// answering, not just the UI timer running. When the UI says
+  /// connected but the Core status is down (session desync after a
+  /// tunnel drop the app missed), every probe fails and the scene
+  /// looks node-less; heal through the same restart the connect
+  /// toggle uses instead of probing a dead channel (方案七第9项).
   Future<bool> _ensureRunning() async {
-    if (ref.read(isStartProvider)) return true;
+    if (ref.read(isStartProvider)) {
+      if (ref.read(coreStatusProvider) == CoreStatus.connected) {
+        return true;
+      }
+      ref.read(setupActionProvider.notifier).resumeOnRestart();
+      try {
+        await ref.read(coreActionProvider.notifier).restartCore();
+      } catch (_) {
+        return false;
+      }
+      return ref.read(coreStatusProvider) == CoreStatus.connected;
+    }
     var started = false;
     try {
       started = await ref.read(setupActionProvider.notifier).setRunning(true);
@@ -182,7 +195,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       return fail(
         ScenePickFailure.noEligible,
         const [],
-        '${breakdown.describe()}。可手工选节点或同步订阅后重试。',
+        '${breakdown.describe()}${localizeZh('。可手工选节点或同步订阅后重试。')}',
       );
     }
     // Fresh verification on the remembered node: switch straight to it
@@ -234,8 +247,10 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       return fail(
         ScenePickFailure.verifyFailed,
         [for (final attempt in result.tried) attempt.nodeName],
-        '${breakdown.describe()}；已试 ${result.tried.length} 个节点均连通失败。'
-        '可手工选节点或同步订阅后重试。',
+        localizeZh(
+          '已试 ${result.tried.length} 个节点均连通失败，已保留当前连接。'
+          '可手工选节点或同步订阅后重试。',
+        ),
       );
     }
     verify.recordSuccess(node.name, at: result.verifiedAt);
@@ -261,9 +276,10 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     );
   }
 
-  /// 手工调整： the user tapped [nodeName] for [scenario]. The node is
-  /// probed first; a failed probe parks it as [ScenePickState
-  /// .pendingManualNode] for the UI to confirm, never a silent switch.
+  /// 手工调整： the user tapped [nodeName] for [scenario]. The switch
+  /// commits at once; connectivity verification is a hint refreshed
+  /// in the background, never a gate on the user's own pick
+  /// (方案七第11项: no 仍要使用 confirmation).
   Future<ScenePickState> applyManual(
     OverseasScenario scenario,
     String nodeName,
@@ -271,13 +287,6 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     final generation = ++_generation;
     final target = scenario.canonical;
     final effectiveApp = ref.read(aiAppProvider);
-    state = ScenePickState(
-      phase: ScenePickPhase.verifying,
-      scenario: target,
-      app: effectiveApp,
-      manual: true,
-    );
-    bool stale() => generation != _generation || !ref.mounted;
     final catalog = _catalog();
     CatalogNode? node;
     for (final item in catalog) {
@@ -294,7 +303,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         scenario: target,
         app: effectiveApp,
         failure: ScenePickFailure.noEligible,
-        detail: '该节点已不在订阅中，请同步订阅后重试。',
+        detail: localizeZh('该节点已不在订阅中，请同步订阅后重试。'),
       );
     }
     if (!group.all.any((proxy) => proxy.name == nodeName)) {
@@ -306,22 +315,36 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         app: effectiveApp,
         failure: ScenePickFailure.noEligible,
         detail:
-            '节点「$nodeName」不在「${group.name}」组内，当前场景下不能切换到它。'
-            '请换一个节点，或切换场景后再选。',
+            '${localizeZh('节点「')}$nodeName${localizeZh('」不在「')}'
+            '${group.name}'
+            '${localizeZh('」组内，当前场景下不能切换到它。请换一个节点，或切换场景后再选。')}',
         manual: true,
       );
     }
-    if (!await _ensureRunning()) {
-      if (stale()) return state;
-      return state = ScenePickState(
-        phase: ScenePickPhase.failed,
-        scenario: target,
-        app: effectiveApp,
-        failure: ScenePickFailure.startFailed,
-        pendingManualNode: nodeName,
-      );
-    }
-    if (stale()) return state;
+    final committed = await _commitManual(
+      target,
+      group,
+      nodeName,
+      ref.read(sceneVerifyProvider).verifiedAtFor(nodeName),
+    );
+    unawaited(
+      _refreshManualVerification(generation, target, effectiveApp, node),
+    );
+    return committed;
+  }
+
+  /// Background hint only: heals a desynced Core session if needed,
+  /// then probes the manually picked node so an expired verification
+  /// refreshes itself. A failed probe changes nothing the user sees;
+  /// the pick already stands.
+  Future<void> _refreshManualVerification(
+    int generation,
+    OverseasScenario target,
+    AiApp effectiveApp,
+    CatalogNode node,
+  ) async {
+    if (!await _ensureRunning()) return;
+    if (generation != _generation || !ref.mounted) return;
     final result = await verifySceneNodes(
       candidates: [node],
       probeUrl: sceneProbeUrl(target, effectiveApp),
@@ -329,36 +352,33 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
           .read(proxiesActionProvider.notifier)
           .probeProxy(proxyName: candidate.name, testUrl: url),
     );
-    if (stale()) return state;
-    if (result.node == null) {
-      ref.read(sceneVerifyProvider.notifier).recordFailure(nodeName);
-      return state = ScenePickState(
-        phase: ScenePickPhase.failed,
-        scenario: target,
-        app: effectiveApp,
-        failure: ScenePickFailure.manualFailed,
-        triedNodes: [nodeName],
-        detail: '手工指定的节点连通验证失败，未切换。仍要使用它吗？',
-        manual: true,
-        pendingManualNode: nodeName,
-      );
+    if (result.node == null ||
+        generation != _generation ||
+        !ref.mounted ||
+        state.nodeName != node.name) {
+      return;
     }
-    return _commitManual(target, group, nodeName, result.verifiedAt);
-  }
-
-  /// The user confirmed using a manually tapped node despite its failed
-  /// probe.
-  Future<ScenePickState> confirmManual() async {
-    final pending = state.pendingManualNode;
-    final target = state.scenario;
-    if (pending == null || target == null) return state;
-    final group = scenarioGroupFor(
-      ref.read(groupsProvider),
-      target,
-      app: ref.read(aiAppProvider),
+    ref
+        .read(sceneVerifyProvider.notifier)
+        .recordSuccess(node.name, at: result.verifiedAt);
+    ref
+        .read(sceneNodeMemoryProvider.notifier)
+        .remember(
+          target,
+          SceneNodeMemory(
+            nodeName: node.name,
+            manual: true,
+            verifiedAt: result.verifiedAt,
+          ),
+        );
+    state = ScenePickState(
+      phase: ScenePickPhase.done,
+      scenario: target,
+      app: effectiveApp,
+      nodeName: node.name,
+      verifiedAt: result.verifiedAt,
+      manual: true,
     );
-    if (group == null) return state;
-    return _commitManual(target, group, pending, null);
   }
 
   Future<ScenePickState> _commitManual(

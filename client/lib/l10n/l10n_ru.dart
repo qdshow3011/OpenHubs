@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -146,6 +145,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get zhCN => 'Упрощённый китайский';
+
+  @override
+  String get zhHant => 'Китайский (традиционный)';
 
   @override
   String get theme => 'Тема';
@@ -5218,7 +5220,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get navSelectModel => 'ИИ-приложения';
 
   @override
-  String get appDisplayTitle => 'BestHubs-AI App Accelerator';
+  String get appDisplayTitle => 'BestHubs';
 
   @override
   String get navUserCenter => 'User Center';
@@ -5382,8 +5384,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String sceneVerifyAllFailed(String scenario, String nodes) {
-    return 'Нет доступного узла для $scenario: испробованы $nodes, все недоступны; текущее подключение сохранено';
+  String sceneVerifyAllFailed(String scenario) {
+    return 'Нет доступного узла для $scenario; текущее подключение сохранено';
   }
 
   @override
@@ -5469,6 +5471,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get sceneStartFailed =>
       'VPN не запустился; сохранены прежние сцена и узел';
+
+  @override
+  String get coreNotStartedTip =>
+      'Ядро подключения ещё не запущено; сначала подключитесь, затем повторите';
 
   @override
   String get aiKeySubquotaInvalid =>
@@ -5906,9 +5912,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiChatDefaultModelHint => 'Chat default model';
 
   @override
-  String get brandTagline => 'AI App Accelerator';
-
-  @override
   String get advancedSettings => 'Advanced settings';
 
   @override
@@ -6263,7 +6266,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiMemoryHint =>
-      'напр. Я живу в Циндао и предпочитаю краткие ответы';
+      'напр. Я живу в Гонконге и предпочитаю краткие ответы';
 
   @override
   String get aiMemoryEmpty => 'Записей памяти пока нет';

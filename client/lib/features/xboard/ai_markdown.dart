@@ -1,11 +1,11 @@
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
-/// AI reply text (方案六第1项): 17.5pt on a 24.9pt line, 1.5pt
-/// smaller than the former 19/27 with the leading tightened in
+/// AI reply text (方案七第12项): 16.5pt on a 23.5pt line, one
+/// point below the 方案六 17.5/24.9 with the leading tightened in
 /// proportion. User bubbles keep their own 17/24.
 TextStyle aiChatTextStyle(BuildContext context) =>
-    AppTextStyle.custom(context, size: 17.5, leading: 24.9);
+    AppTextStyle.custom(context, size: 16.5, leading: 23.5);
 
 /// Minimal Markdown for chat replies: headings, lists, tables, fenced
 /// code, quotes and inline bold/italic/code/links. Deliberately a subset
@@ -41,15 +41,15 @@ class AiMarkdown extends StatelessWidget {
         style: AppTextStyle.custom(
           context,
           size: block.level <= 1
-              ? 20.5
+              ? 19.5
               : block.level == 2
-              ? 18.5
-              : 17.5,
+              ? 17.5
+              : 16.5,
           leading: block.level <= 1
-              ? 25.9
+              ? 24.5
               : block.level == 2
-              ? 23.9
-              : 24.9,
+              ? 22.5
+              : 23.5,
           weight: FontWeight.w600,
         ),
       ),

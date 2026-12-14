@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -146,6 +145,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get zhCN => 'Chinois simplifié';
+
+  @override
+  String get zhHant => 'Chinois traditionnel';
 
   @override
   String get theme => 'Thème';
@@ -604,7 +606,8 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Fermer les $count connexions actives ? Les applications qui les utilisent se reconnectent d\'elles-mêmes, mais les téléchargements et appels en cours peuvent être coupés.',
-      one: 'Fermer la connexion active ? L\'application qui l\'utilise se reconnecte d\'elle-même, mais un téléchargement ou un appel en cours peut être coupé.',
+      one:
+          'Fermer la connexion active ? L\'application qui l\'utilise se reconnecte d\'elle-même, mais un téléchargement ou un appel en cours peut être coupé.',
     );
     return '$_temp0';
   }
@@ -3499,7 +3502,8 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           '$label règles SUB-RULE ont été abandonnées, car les profils personnalisés ne prennent pas en charge les sous-règles',
-      one: '1 règle SUB-RULE a été abandonnée, car les profils personnalisés ne prennent pas en charge les sous-règles',
+      one:
+          '1 règle SUB-RULE a été abandonnée, car les profils personnalisés ne prennent pas en charge les sous-règles',
     );
     return '$_temp0';
   }
@@ -5271,7 +5275,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get navSelectModel => 'Apps IA';
 
   @override
-  String get appDisplayTitle => 'BestHubs-AI App Accelerator';
+  String get appDisplayTitle => 'BestHubs';
 
   @override
   String get navUserCenter => 'User Center';
@@ -5435,8 +5439,8 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String sceneVerifyAllFailed(String scenario, String nodes) {
-    return 'Aucun nœud utilisable pour $scenario : $nodes essayés, tous injoignables ; connexion actuelle conservée';
+  String sceneVerifyAllFailed(String scenario) {
+    return 'Aucun nœud utilisable pour $scenario ; connexion actuelle conservée';
   }
 
   @override
@@ -5521,6 +5525,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get sceneStartFailed =>
       'Échec du démarrage du VPN ; scène et nœud précédents conservés';
+
+  @override
+  String get coreNotStartedTip =>
+      'Le cœur de connexion n\'est pas encore démarré ; connectez-vous d\'abord, puis réessayez';
 
   @override
   String get aiKeySubquotaInvalid =>
@@ -5958,9 +5966,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get aiChatDefaultModelHint => 'Chat default model';
 
   @override
-  String get brandTagline => 'AI App Accelerator';
-
-  @override
   String get advancedSettings => 'Advanced settings';
 
   @override
@@ -6320,7 +6325,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aiMemoryHint =>
-      'ex. J\'habite à Qingdao et je préfère des réponses concises';
+      'ex. J\'habite à Hong Kong et je préfère des réponses concises';
 
   @override
   String get aiMemoryEmpty => 'Aucune entrée de mémoire pour le moment';

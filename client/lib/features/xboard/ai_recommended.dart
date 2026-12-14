@@ -3,6 +3,8 @@
 // 服务端接口由另一路提供，接入时把拉取函数传给
 // [aiLoadRecommendedQuestions] 即可，本文件不依赖 api_client。
 
+import 'package:shtong/common/zh_hant_text.dart';
+
 typedef AiRecommendedFetcher = Future<List<String>> Function();
 
 const aiRecommendedPoolZh = <String>[
@@ -52,10 +54,14 @@ List<String> aiRecommendedQuestions(
   bool chinese = true,
 }) {
   final fromRemote = _clean(remote ?? const [], count);
-  if (fromRemote.isNotEmpty) return fromRemote;
+  if (fromRemote.isNotEmpty) {
+    return [for (final question in fromRemote) localizeZh(question)];
+  }
   final pool = chinese ? aiRecommendedPoolZh : aiRecommendedPoolEn;
   final start = (seed.abs() * count) % pool.length;
-  return [for (var i = 0; i < count; i++) pool[(start + i) % pool.length]];
+  return [
+    for (var i = 0; i < count; i++) localizeZh(pool[(start + i) % pool.length]),
+  ];
 }
 
 /// 拉取服务端推荐问题；无拉取函数、拉取失败或返回为空时

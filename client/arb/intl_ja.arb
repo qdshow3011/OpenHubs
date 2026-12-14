@@ -45,6 +45,7 @@
   "ko": "韓国語",
   "ru": "ロシア語",
   "zhCN": "簡体字中国語",
+  "zhHant": "中国語（繁体字）",
   "theme": "テーマ",
   "extend": "拡張",
   "runtimeConfig": "ランタイム設定",
@@ -1540,7 +1541,7 @@
   "navLinkVpn": "ワンタップ接続",
   "navNodeConfig": "ノード設定",
   "navSelectModel": "AIアプリ",
-  "appDisplayTitle": "BestHubs-AIアプリアクセラレーター",
+  "appDisplayTitle": "BestHubs",
   "navUserCenter": "User Center",
   "navSystemSettings": "システム設定",
   "aiSectionModelSelect": "Choose a model",
@@ -1617,13 +1618,10 @@
       }
     }
   },
-  "sceneVerifyAllFailed": "{scenario} に使えるノードがありません：{nodes} を試しましたが全て接続不可。現在の接続を維持",
+  "sceneVerifyAllFailed": "{scenario} に使えるノードがありません。現在の接続を維持",
   "@sceneVerifyAllFailed": {
     "placeholders": {
       "scenario": {
-        "type": "String"
-      },
-      "nodes": {
         "type": "String"
       }
     }
@@ -1661,6 +1659,7 @@
   "sceneVerifiedExpired": "確認は期限切れ",
   "sceneManualNode": "ノードは手動変更済み",
   "sceneStartFailed": "VPNを起動できませんでした。以前のシーンとノードを維持",
+  "coreNotStartedTip": "接続コアがまだ起動していません。先に接続してからもう一度お試しください",
   "aiKeySubquotaInvalid": "サブクォータが無効です。0より大きい金額を入力（空欄で無制限）",
   "aiKeyExpiryInvalid": "有効期間が無効です。1〜3650日を入力（空欄で無期限）",
   "aiKeyDeleteConfirm": "このキーを削除しますか？元に戻せません。",
@@ -1789,7 +1788,6 @@
   "aiUsageTotalCost": "Spend in range",
   "aiUsageTotalTokens": "Tokens in range",
   "aiChatDefaultModelHint": "Chat default model",
-  "brandTagline": "AI App Accelerator",
   "advancedSettings": "Advanced settings",
   "authEmailHint": "Enter your email",
   "authPasswordHint": "Enter your password",
@@ -1904,7 +1902,7 @@
   "aiMemoryEnabled": "チャット間メモリ",
   "aiMemoryDesc": "オンにするとメモリ項目が毎回のチャットでモデルに提供されます。一時チャットでは使用しません。",
   "aiMemoryAdd": "メモリを追加",
-  "aiMemoryHint": "例：青島在住、簡潔な回答を好む",
+  "aiMemoryHint": "例：香港在住、簡潔な回答を好む",
   "aiMemoryEmpty": "メモリ項目はまだありません",
   "aiMemoryClear": "メモリをすべて消去",
   "aiMemoryClearConfirm": "メモリ項目をすべて消去しますか？",

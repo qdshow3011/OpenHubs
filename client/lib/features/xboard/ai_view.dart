@@ -184,15 +184,15 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
       children: [
         generateSection(
           items: [
-            const DecorationListItem(
-              leading: GlyphIcon(AppGlyphs.lock),
-              title: const Text('试用期 Token 功能锁定，充值后开通'),
-              subtitle: const Text('试用期仅 VPN；充值到账后 AI 对话与模型全部开通'),
+            DecorationListItem(
+              leading: const GlyphIcon(AppGlyphs.lock),
+              title: Text(localizeZh('试用期 Token 功能锁定，充值后开通')),
+              subtitle: Text(localizeZh('试用期仅 VPN；充值到账后 AI 对话与模型全部开通')),
             ),
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.addCircle),
-              title: const Text('充值开通'),
-              subtitle: const Text('最低充值 ¥100，到账后 VPN 与 AI 全部开通'),
+              title: Text(localizeZh('充值开通')),
+              subtitle: Text(localizeZh('最低充值 ¥100，到账后 VPN 与 AI 全部开通')),
               onPressed: () async {
                 await BaseNavigator.push(context, const XboardBalanceView());
                 if (mounted) await _refresh();
