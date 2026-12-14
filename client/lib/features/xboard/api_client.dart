@@ -513,7 +513,10 @@ class XboardApiClient {
   /// Recommended questions for a new chat (plan5 item 14); the panel
   /// rotates its configurable pool by [seed]. Empty on any shape drift:
   /// the caller falls back to the built-in pool.
-  Future<List<String>> aiSuggestedQuestions({required int seed, int count = 4}) async {
+  Future<List<String>> aiSuggestedQuestions({
+    required int seed,
+    int count = 4,
+  }) async {
     final data = await _get('/api/v1/user/ai/suggested-questions', {
       'seed': seed,
       'count': count,
@@ -522,8 +525,10 @@ class XboardApiClient {
     if (questions is! List) return const [];
     return [
       for (final item in questions)
-        if (item is Map && item['text'] is String) item['text'] as String
-        else if (item is String) item,
+        if (item is Map && item['text'] is String)
+          item['text'] as String
+        else if (item is String)
+          item,
     ];
   }
 
