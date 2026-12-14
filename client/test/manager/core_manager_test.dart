@@ -312,7 +312,7 @@ void main() {
     final coreInterface = _coreInterface();
     final container = await _pumpCoreManager(tester, coreInterface);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    container.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
+    container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
     final transitions = <CoreStatus>[];
     final subscription = container.listen<CoreStatus>(
       coreStatusProvider,
@@ -323,7 +323,7 @@ void main() {
     coreEventManager.sendEvent(_crash);
     await tester.pump();
 
-    expect(container.read(coreStatusProvider), CoreStatus.connecting);
+    expect(container.read(coreStatusProvider), CoreStatus.disconnected);
     expect(transitions, isEmpty);
     expect(find.text('boom'), findsNothing);
 

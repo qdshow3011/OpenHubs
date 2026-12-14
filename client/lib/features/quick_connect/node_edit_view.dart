@@ -55,19 +55,15 @@ class _NodeEditViewState extends ConsumerState<NodeEditView> {
 
   @override
   void dispose() {
-    for (final controller in [
-      _type,
-      _server,
-      _port,
-      _password,
-      _network,
-      _flow,
-      _plugin,
-      _dialerProxy,
-      _remark,
-    ]) {
-      controller.dispose();
-    }
+    _type.dispose();
+    _server.dispose();
+    _port.dispose();
+    _password.dispose();
+    _network.dispose();
+    _flow.dispose();
+    _plugin.dispose();
+    _dialerProxy.dispose();
+    _remark.dispose();
     super.dispose();
   }
 
@@ -215,7 +211,6 @@ class _NodeEditViewState extends ConsumerState<NodeEditView> {
         hintText: hint == null ? null : localizeZh(hint),
         keyboardType: keyboardType,
         autocorrect: false,
-        enableSuggestions: false,
       ),
     );
   }

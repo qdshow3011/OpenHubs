@@ -34,13 +34,19 @@ class HomeView extends ConsumerStatefulWidget {
 }
 
 class _HomeViewState extends ConsumerState<HomeView> {
-  final _scrollController = ScrollController();
+  late final ScrollController _scrollController;
   final _nodeKeys = <String, GlobalKey>{};
   var _nodeQuery = '';
   var _testing = false;
   var _testGeneration = 0;
   String? _testStep;
   var _testResults = <({String text, bool ok})>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = sheetScrollController(context);
+  }
 
   @override
   void dispose() {
