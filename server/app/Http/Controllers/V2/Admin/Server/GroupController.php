@@ -58,7 +58,8 @@ class GroupController extends Controller
         if (Plan::where('group_id', $groupId)->exists()) {
             return $this->fail([400, '该组已被订阅所使用，无法删除']);
         }
-        if (User::where('group_id', $groupId)->exists()) {
+        if (User::where('group_id', $groupId)->exists()
+            || User::whereJsonContains('group_ids', (int) $groupId)->exists()) {
             return $this->fail([400, '该组已被用户所使用，无法删除']);
         }
         return $this->success($serverGroup->delete());

@@ -72,6 +72,7 @@ class Server extends Model
     public const TYPE_NAIVE = 'naive';
     public const TYPE_HTTP = 'http';
     public const TYPE_MIERU = 'mieru';
+    public const TYPE_OPENVPN = 'openvpn';
     public const STATUS_OFFLINE = 0;
     public const STATUS_ONLINE_NO_PUSH = 1;
     public const STATUS_ONLINE = 2;
@@ -110,6 +111,7 @@ class Server extends Model
         self::TYPE_NAIVE,
         self::TYPE_HTTP,
         self::TYPE_MIERU,
+        self::TYPE_OPENVPN,
     ];
 
     protected $table = 'v2_server';
@@ -327,6 +329,12 @@ class Server extends Model
             'transport' => ['type' => 'string', 'default' => 'TCP'],
             'traffic_pattern' => ['type' => 'string', 'default' => ''],
             ...self::MULTIPLEX_CONFIGURATION,
+        ],
+        // OpenVPN（Family 节点）：protocol_settings.openvpn 为 mihomo openvpn
+        // 出站的完整配置（ca/cert/key 等证书材料），整体透传、不做字段裁剪；
+        // 缺此条目时 accessor 会把 protocol_settings 剥成 []，订阅下发无证书连不上。
+        self::TYPE_OPENVPN => [
+            'openvpn' => ['type' => 'array', 'default' => null],
         ]
     ];
 

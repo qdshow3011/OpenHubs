@@ -100,6 +100,7 @@
   </template>
   @include('admin-latency-content', ['secure_path' => $secure_path, 'embedded' => true, 'script_only' => true])
   @include('admin-manage-latency')
+  @include('admin-user-groups')
   <template id="shtong-usage-template">
     @include('admin-vpn-usage-content', ['secure_path' => $secure_path, 'embedded' => true, 'markup_only' => true])
   </template>

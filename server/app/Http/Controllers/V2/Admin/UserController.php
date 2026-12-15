@@ -111,7 +111,20 @@ class UserController extends Controller
             $values = $field === 'email'
                 ? array_map(static fn ($value) => User::normalizeEmail((string) $value), $value)
                 : $value;
-            $query->whereIn($field === 'group_ids' ? 'group_id' : $field, $values);
+            if ($field === 'group_ids') {
+                // 多选并集过滤：group_ids JSON 含任一所选组；null 旧数据按 group_id 兜底
+                $ids = User::normalizeGroupIds($values);
+                $query->where(function ($q) use ($ids) {
+                    foreach ($ids as $id) {
+                        $q->orWhereJsonContains('group_ids', $id);
+                    }
+                    $q->orWhere(function ($qq) use ($ids) {
+                        $qq->whereNull('group_ids')->whereIn('group_id', $ids);
+                    });
+                });
+            } else {
+                $query->whereIn($field, $values);
+            }
             return;
         }
 
@@ -224,6 +237,9 @@ class UserController extends Controller
         $user['balance'] = $user['balance'] / 100;
         $user['commission_balance'] = $user['commission_balance'] / 100;
         $user['subscribe_url'] = Helper::getSubscribeUrl($user['token']);
+        // 多选：group_ids 归一化（null 旧数据回退 [group_id]）+ groups 名称列表供列表显示
+        $user['group_ids'] = $model->groupIds();
+        $user['groups'] = $model->groups()->map(fn ($g) => ['id' => (int) $g->id, 'name' => $g->name])->values()->all();
         return HookManager::filter('admin.user.transform', $user, $model);
     }
 
@@ -236,7 +252,10 @@ class UserController extends Controller
         ]);
         $user = User::find($request->input('id'))->load('invite_user');
         $user = HookManager::filter('admin.user.detail', $user, $request);
-        return $this->success($user);
+        $data = $user->toArray();
+        $data['group_ids'] = $user->groupIds();
+        $data['groups'] = $user->groups()->map(fn ($g) => ['id' => (int) $g->id, 'name' => $g->name])->values()->all();
+        return $this->success($data);
     }
 
     public function setInviteUser(Request $request)
@@ -278,13 +297,28 @@ class UserController extends Controller
         } else {
             unset($params['password']);
         }
-        // 处理订阅计划
+        // 处理订阅计划：套餐组并入选择（不覆盖已选其他组）；显式传 group_ids 时以多选为准
         if (isset($params['plan_id'])) {
             $plan = Plan::find($params['plan_id']);
             if (!$plan) {
                 return $this->fail([400202, '订阅计划不存在']);
             }
-            $params['group_id'] = $plan->group_id;
+            if (!array_key_exists('group_ids', $params) || $params['group_ids'] === null) {
+                $ids = $user->groupIds();
+                if ($plan->group_id && !in_array((int) $plan->group_id, $ids, true)) {
+                    $ids[] = (int) $plan->group_id;
+                }
+                $params['group_ids'] = $ids;
+                $params['group_id'] = $plan->group_id ? (int) $plan->group_id : ($ids[0] ?? null);
+            }
+        }
+        if (array_key_exists('group_ids', $params) && $params['group_ids'] !== null) {
+            $params['group_ids'] = User::normalizeGroupIds($params['group_ids']);
+            if (!isset($params['group_id'])) {
+                $params['group_id'] = $params['group_ids'][0] ?? null;
+            }
+        } else {
+            unset($params['group_ids']);
         }
         // 处理邀请用户
         if ($request->input('invite_user_email') && $inviteUser = User::byEmail($request->input('invite_user_email'))->first()) {
