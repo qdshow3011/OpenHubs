@@ -160,8 +160,20 @@ String _validationMessage(Object? errors) {
   return errors is String ? errors.trim() : '';
 }
 
+/// Human-readable tail of a non-JSON panel body (an HTML error page
+/// from Laravel or a proxy). Style/script blocks go first:
+/// stripping tags alone leaves their CSS/JS text behind, which is
+/// how a 404 once surfaced as "Not Found normalize.css …" in chat.
 String _panelBodySnippet(String body) {
   final text = body
+      .replaceAll(
+        RegExp(
+          r'<(style|script)\b[^>]*>.*?</\1>',
+          caseSensitive: false,
+          dotAll: true,
+        ),
+        ' ',
+      )
       .replaceAll(RegExp(r'<[^>]*>'), ' ')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();

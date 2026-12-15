@@ -776,6 +776,18 @@ void main() {
         ).message,
         contains('Bad Gateway'),
       );
+      // Laravel's HTML 404 page: title text only, never the inline
+      // normalize.css from its <style> block.
+      final notFound = xboardExceptionFromBody(
+        '<!DOCTYPE html><html><head><title>Not Found</title>'
+        '<style>/*! normalize.css v8.0.1 */html{line-height:1.15}</style>'
+        '</head><body><h1>404</h1></body></html>',
+        statusCode: 404,
+      ).message;
+      expect(notFound, contains('HTTP 404'));
+      expect(notFound, contains('Not Found'));
+      expect(notFound, isNot(contains('normalize.css')));
+      expect(notFound, isNot(contains('<')));
     });
 
     test(

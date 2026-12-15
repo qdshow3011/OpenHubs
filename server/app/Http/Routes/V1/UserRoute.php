@@ -130,6 +130,9 @@ class UserRoute
             $router->get('/stat/vpnUsageByNode', [StatController::class, 'vpnUsageByNode']);
             // AI 大模型
             $router->get('/ai/overview', [AiController::class, 'overview']);
+            // 方案九：大模型三分类（每类前3）与应用仓库同步
+            $router->get('/ai/model-categories', [AiController::class, 'modelCategories']);
+            $router->get('/ai/app-store', [AiController::class, 'appStore']);
             // 方案3：本人密钥清单返回完整密钥（listKeys/toOwnerArray）
             $router->get('/ai/keys', [AiController::class, 'listKeys']);
             $router->post('/ai/keys', [AiController::class, 'createKey']);
