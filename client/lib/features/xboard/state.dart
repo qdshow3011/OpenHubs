@@ -368,11 +368,6 @@ class Xboard extends _$Xboard {
     return (selected: result.selected, refreshed: refreshed);
   }
 
-  Future<void> refreshOrders() async {
-    final orders = await _guarded(() => _api().orderFetch());
-    state = state.copyWith(orders: orders);
-  }
-
   Future<void> refreshPaymentMethods() async {
     final methods = await _guarded(() => _api().getPaymentMethods());
     state = state.copyWith(paymentMethods: methods);
