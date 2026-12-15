@@ -657,12 +657,15 @@ class XboardApiClient {
     return XboardServerGroups.fromJson(_serverGroupsData(response));
   }
 
-  /// Saves the picked group ids (empty means no nodes) and returns the
-  /// payload the panel echoes back, in the same shape as the fetch.
-  Future<XboardServerGroups> saveServerGroups(List<int> groupIds) async {
+  /// Saves the pick; a null [nodeIds] means every node of the
+  /// picked groups.
+  Future<XboardServerGroups> saveServerGroups(
+    List<int> groupIds, {
+    List<int>? nodeIds,
+  }) async {
     final response = await _dio.postUri(
       _uri('/api/v1/user/client/groups'),
-      data: {'group_ids': groupIds},
+      data: {'group_ids': groupIds, 'node_ids': nodeIds},
       options: Options(
         headers: {..._authHeaders, 'Content-Type': 'application/json'},
         validateStatus: (status) => status != null && status < 500,

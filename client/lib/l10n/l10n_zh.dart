@@ -4260,7 +4260,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xboardServerGroups => '配置节点组';
 
   @override
-  String get xboardServerGroupsHint => '勾选要使用的节点组，可多选；不勾选则无节点。保存后自动刷新订阅生效。';
+  String get xboardServerGroupsHint =>
+      '展开节点组，勾选要使用的节点，可多选；不勾选则无节点。保存后自动刷新订阅生效。';
 
   @override
   String get xboardServerGroupsEmpty => '暂无可选节点组';
@@ -4276,6 +4277,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get xboardServerGroupsSaveFailed => '保存失败，请稍后重试';
+
+  @override
+  String get xboardServerGroupsNoNodes => '该组暂无节点';
+
+  @override
+  String get xboardLoginNodeSyncFailed => '节点同步未完成，已保留原有节点，请稍后重试。';
 
   @override
   String get xboardNodeOnline => '在线';
@@ -10444,6 +10451,34 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get xboardNodes => '節點';
 
   @override
+  String get xboardServerGroups => '配置節點組';
+
+  @override
+  String get xboardServerGroupsHint =>
+      '展開節點組，勾選要使用的節點，可多選；不勾選則無節點。儲存後自動重新整理訂閱生效。';
+
+  @override
+  String get xboardServerGroupsEmpty => '暫無可選節點組';
+
+  @override
+  String get xboardServerGroupsLoadFailed => '節點組載入失敗，請稍後再試';
+
+  @override
+  String get xboardServerGroupsSaved => '已儲存，訂閱已重新整理';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed => '已儲存，但訂閱重新整理失敗，請手動重新整理訂閱';
+
+  @override
+  String get xboardServerGroupsSaveFailed => '儲存失敗，請稍後再試';
+
+  @override
+  String get xboardServerGroupsNoNodes => '該組暫無節點';
+
+  @override
+  String get xboardLoginNodeSyncFailed => '節點同步未完成，已保留原有節點，請稍後重試。';
+
+  @override
   String get xboardNodeOnline => '線上';
 
   @override
@@ -12355,25 +12390,4 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aiDrawerHome => '主頁';
-
-  @override
-  String get xboardServerGroups => '配置節點組';
-
-  @override
-  String get xboardServerGroupsHint => '勾選要使用的節點組，可多選；不勾選則無節點。儲存後自動重新整理訂閱生效。';
-
-  @override
-  String get xboardServerGroupsEmpty => '暫無可選節點組';
-
-  @override
-  String get xboardServerGroupsLoadFailed => '節點組載入失敗，請稍後再試';
-
-  @override
-  String get xboardServerGroupsSaved => '已儲存，訂閱已重新整理';
-
-  @override
-  String get xboardServerGroupsSavedRefreshFailed => '已儲存，但訂閱重新整理失敗，請手動重新整理訂閱';
-
-  @override
-  String get xboardServerGroupsSaveFailed => '儲存失敗，請稍後再試';
 }

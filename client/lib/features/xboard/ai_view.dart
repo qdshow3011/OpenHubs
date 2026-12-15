@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'ai_chat_view.dart';
+import 'ai_common.dart';
 import 'models.dart';
 import 'balance_view.dart';
 import 'state.dart';
@@ -76,11 +77,16 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
     final state = ref.watch(xboardProvider);
     // No title bar text (ChatGPT-style); the chat header carries the
     // drawer button, model name and voice entry.
-    return SafeArea(
-      bottom: false,
-      child: NullStatusSwitcher(
-        isLoading: !state.initialized,
-        child: !state.authed ? _loginFirst(context) : _content(context, state),
+    return aiSmallerText(
+      context,
+      SafeArea(
+        bottom: false,
+        child: NullStatusSwitcher(
+          isLoading: !state.initialized,
+          child: !state.authed
+              ? _loginFirst(context)
+              : _content(context, state),
+        ),
       ),
     );
   }

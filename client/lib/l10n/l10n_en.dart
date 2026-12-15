@@ -4514,7 +4514,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get xboardServerGroupsHint =>
-      'Pick the node groups to use; more than one is allowed, and none means no nodes. Saving refreshes the subscription.';
+      'Expand a group and tick the nodes to use; more than one group is allowed, and none means no nodes. Saving refreshes the subscription.';
 
   @override
   String get xboardServerGroupsEmpty => 'No node groups available';
@@ -4532,6 +4532,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get xboardServerGroupsSaveFailed => 'Save failed. Try again later.';
+
+  @override
+  String get xboardServerGroupsNoNodes => 'No nodes in this group';
+
+  @override
+  String get xboardLoginNodeSyncFailed =>
+      'Node sync did not finish. Your existing nodes are kept; try again later.';
 
   @override
   String get xboardNodeOnline => 'Online';

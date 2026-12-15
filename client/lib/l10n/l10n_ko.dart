@@ -4386,7 +4386,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get xboardServerGroupsHint =>
-      '사용할 노드 그룹을 선택하세요(복수 선택 가능, 선택하지 않으면 노드 없음). 저장하면 구독이 새로고침됩니다.';
+      '그룹을 펼쳐 사용할 노드를 선택하세요(복수 선택 가능, 선택하지 않으면 노드 없음). 저장하면 구독이 새로고침됩니다.';
 
   @override
   String get xboardServerGroupsEmpty => '선택할 수 있는 노드 그룹이 없습니다';
@@ -4403,6 +4403,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get xboardServerGroupsSaveFailed => '저장에 실패했습니다. 나중에 다시 시도하세요.';
+
+  @override
+  String get xboardServerGroupsNoNodes => '이 그룹에는 노드가 없습니다';
+
+  @override
+  String get xboardLoginNodeSyncFailed =>
+      '노드 동기화가 완료되지 않았습니다. 기존 노드를 유지했으니 나중에 다시 시도하세요.';
 
   @override
   String get xboardNodeOnline => 'Online';

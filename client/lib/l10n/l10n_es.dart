@@ -4560,7 +4560,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get xboardServerGroupsHint =>
-      'Elige los grupos de nodos que quieres usar (puedes elegir varios; ninguno significa sin nodos). Al guardar se actualiza la suscripción.';
+      'Despliega un grupo y marca los nodos que quieres usar (puedes elegir varios grupos; ninguno significa sin nodos). Al guardar se actualiza la suscripción.';
 
   @override
   String get xboardServerGroupsEmpty => 'No hay grupos de nodos disponibles';
@@ -4579,6 +4579,13 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get xboardServerGroupsSaveFailed =>
       'No se pudo guardar. Inténtalo más tarde.';
+
+  @override
+  String get xboardServerGroupsNoNodes => 'Este grupo no tiene nodos';
+
+  @override
+  String get xboardLoginNodeSyncFailed =>
+      'La sincronización de nodos no terminó. Se conservaron tus nodos actuales; inténtalo más tarde.';
 
   @override
   String get xboardNodeOnline => 'Online';

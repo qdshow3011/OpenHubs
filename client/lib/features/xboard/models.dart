@@ -541,40 +541,78 @@ class XboardNode {
   final int lastCheckAt;
 }
 
-/// One permission group the account may draw nodes from, as the panel
-/// lists it for the node-group picker.
-class XboardServerGroup {
-  const XboardServerGroup({
+class XboardServerGroupNode {
+  const XboardServerGroupNode({
     required this.id,
     this.name = '',
-    this.serverCount = 0,
     this.selected = false,
   });
 
-  factory XboardServerGroup.fromJson(Map<String, Object?> json) {
-    return XboardServerGroup(
+  factory XboardServerGroupNode.fromJson(
+    Map<String, Object?> json, {
+    bool groupSelected = false,
+  }) {
+    return XboardServerGroupNode(
       id: xboardAsInt(json['id']),
       name: xboardAsString(json['name']),
-      serverCount: xboardAsInt(json['server_count']),
-      selected: xboardAsBool(json['selected']),
+      selected: json.containsKey('selected')
+          ? xboardAsBool(json['selected'])
+          : groupSelected,
     );
   }
 
   final int id;
   final String name;
-  final int serverCount;
   final bool selected;
 }
 
-/// The picker's payload: every group on offer and the ids currently
-/// selected. An empty selection is a real state (no nodes); [groupId]
-/// is the legacy single group the panel falls back to only while the
-/// multi-selection was never saved. Selected ids the panel no longer
-/// offers are dropped, so a save never sends back a group that is gone.
+class XboardServerGroup {
+  const XboardServerGroup({
+    required this.id,
+    this.name = '',
+    this.nodeCount = 0,
+    this.selected = false,
+    this.nodes = const [],
+  });
+
+  factory XboardServerGroup.fromJson(Map<String, Object?> json) {
+    final selected = xboardAsBool(json['selected']);
+    final rawNodes = json['nodes'];
+    final nodes = <XboardServerGroupNode>[
+      if (rawNodes is List)
+        for (final item in rawNodes)
+          if (xboardAsMap(item) case final map?)
+            if (xboardAsInt(map['id']) != 0)
+              XboardServerGroupNode.fromJson(map, groupSelected: selected),
+    ];
+    final declared = json.containsKey('node_count')
+        ? xboardAsInt(json['node_count'])
+        : xboardAsInt(json['server_count']);
+    return XboardServerGroup(
+      id: xboardAsInt(json['id']),
+      name: xboardAsString(json['name']),
+      nodeCount: declared > 0 ? declared : nodes.length,
+      selected: selected,
+      nodes: nodes,
+    );
+  }
+
+  final int id;
+  final String name;
+  final int nodeCount;
+  final bool selected;
+  final List<XboardServerGroupNode> nodes;
+
+  int get serverCount => nodeCount;
+}
+
+/// The picker's payload. Selected ids the panel no longer offers are
+/// dropped, so a save never sends back a group or node that is gone.
 class XboardServerGroups {
   const XboardServerGroups({
     this.groups = const [],
     this.selected = const [],
+    this.selectedNodeIds = const [],
     this.groupId,
   });
 
@@ -587,18 +625,55 @@ class XboardServerGroups {
             if (xboardAsInt(map['id']) != 0) XboardServerGroup.fromJson(map),
     ];
     final offered = {for (final group in groups) group.id};
+    final offeredNodes = {
+      for (final group in groups)
+        for (final node in group.nodes) node.id,
+    };
     final rawSelected = json['selected_group_ids'] ?? json['selected'];
+    final selected = <int>{};
+    if (rawSelected is List) {
+      for (final item in rawSelected) {
+        final id = xboardAsInt(item);
+        if (offered.contains(id)) selected.add(id);
+      }
+    } else {
+      for (final group in groups) {
+        if (group.selected) selected.add(group.id);
+      }
+    }
+    final hasNodeIdsKey =
+        json.containsKey('selected_node_ids') || json.containsKey('node_ids');
+    final rawNodeIds = json.containsKey('selected_node_ids')
+        ? json['selected_node_ids']
+        : json['node_ids'];
+    final selectedNodeIds = <int>{};
+    if (hasNodeIdsKey && rawNodeIds is List) {
+      for (final item in rawNodeIds) {
+        final id = xboardAsInt(item);
+        if (offeredNodes.contains(id)) selectedNodeIds.add(id);
+      }
+    } else if (hasNodeIdsKey && rawNodeIds == null) {
+      for (final group in groups) {
+        if (!selected.contains(group.id)) continue;
+        for (final node in group.nodes) {
+          selectedNodeIds.add(node.id);
+        }
+      }
+    } else {
+      for (final group in groups) {
+        if (!selected.contains(group.id)) continue;
+        for (final node in group.nodes) {
+          if (node.selected) selectedNodeIds.add(node.id);
+        }
+      }
+    }
     return XboardServerGroups(
       groups: groups,
-      selected: rawSelected is List
-          ? [
-              for (final item in rawSelected)
-                if (offered.contains(xboardAsInt(item))) xboardAsInt(item),
-            ]
-          : [
-              for (final group in groups)
-                if (group.selected) group.id,
-            ],
+      selected: [
+        for (final group in groups)
+          if (selected.contains(group.id)) group.id,
+      ],
+      selectedNodeIds: selectedNodeIds.toList(),
       groupId: xboardAsNullableInt(json['group_id']),
     );
   }
@@ -614,8 +689,33 @@ class XboardServerGroups {
     return null;
   }
 
+  /// The `node_ids` to save: null for a full pick (later additions
+  /// join on their own), explicit ids otherwise, never null when no
+  /// group is picked.
+  static List<int>? nodeIdsForSave({
+    required List<XboardServerGroup> groups,
+    required Set<int> selectedGroupIds,
+    required Set<int> selectedNodeIds,
+  }) {
+    if (selectedGroupIds.isEmpty) return const [];
+    var allPicked = true;
+    final picked = <int>[];
+    for (final group in groups) {
+      if (!selectedGroupIds.contains(group.id)) continue;
+      for (final node in group.nodes) {
+        if (selectedNodeIds.contains(node.id)) {
+          if (!picked.contains(node.id)) picked.add(node.id);
+        } else {
+          allPicked = false;
+        }
+      }
+    }
+    return allPicked ? null : picked;
+  }
+
   final List<XboardServerGroup> groups;
   final List<int> selected;
+  final List<int> selectedNodeIds;
   final int? groupId;
 }
 

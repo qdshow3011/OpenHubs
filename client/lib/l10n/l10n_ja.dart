@@ -4309,7 +4309,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get xboardServerGroupsHint =>
-      '使用するノードグループを選択してください（複数可、未選択ではノードなし）。保存すると購読が更新されます。';
+      'グループを展開して使うノードにチェックしてください（複数可、未選択ではノードなし）。保存すると購読が更新されます。';
 
   @override
   String get xboardServerGroupsEmpty => '選択できるノードグループがありません';
@@ -4327,6 +4327,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get xboardServerGroupsSaveFailed => '保存に失敗しました。後でもう一度お試しください。';
+
+  @override
+  String get xboardServerGroupsNoNodes => 'このグループにノードはありません';
+
+  @override
+  String get xboardLoginNodeSyncFailed =>
+      'ノードの同期が完了しませんでした。既存のノードを保持しています。後でもう一度お試しください。';
 
   @override
   String get xboardNodeOnline => 'Online';

@@ -4510,7 +4510,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get xboardServerGroupsHint =>
-      'Выберите группы узлов (можно несколько; ни одной — нет узлов). После сохранения подписка обновится.';
+      'Раскройте группу и отметьте нужные узлы (можно несколько групп; ни одной — нет узлов). После сохранения подписка обновится.';
 
   @override
   String get xboardServerGroupsEmpty => 'Нет доступных групп узлов';
@@ -4529,6 +4529,13 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get xboardServerGroupsSaveFailed =>
       'Не удалось сохранить. Повторите позже.';
+
+  @override
+  String get xboardServerGroupsNoNodes => 'В этой группе нет узлов';
+
+  @override
+  String get xboardLoginNodeSyncFailed =>
+      'Синхронизация узлов не завершилась. Существующие узлы сохранены; попробуйте позже.';
 
   @override
   String get xboardNodeOnline => 'Online';

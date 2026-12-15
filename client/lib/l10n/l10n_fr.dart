@@ -4563,7 +4563,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get xboardServerGroupsHint =>
-      'Choisissez les groupes de nœuds à utiliser (plusieurs possibles ; aucun signifie aucun nœud). L’enregistrement actualise l’abonnement.';
+      'Dépliez un groupe et cochez les nœuds à utiliser (plusieurs groupes possibles ; aucun signifie aucun nœud). L’enregistrement actualise l’abonnement.';
 
   @override
   String get xboardServerGroupsEmpty => 'Aucun groupe de nœuds disponible';
@@ -4582,6 +4582,13 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get xboardServerGroupsSaveFailed =>
       'Échec de l’enregistrement. Réessayez plus tard.';
+
+  @override
+  String get xboardServerGroupsNoNodes => 'Aucun nœud dans ce groupe';
+
+  @override
+  String get xboardLoginNodeSyncFailed =>
+      'La synchronisation des nœuds n’a pas abouti. Vos nœuds actuels sont conservés ; réessayez plus tard.';
 
   @override
   String get xboardNodeOnline => 'Online';

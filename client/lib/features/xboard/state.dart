@@ -7,6 +7,7 @@ import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
+import 'package:shtong/ui/ui.dart' show BannerLevel;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'api_client.dart';
@@ -244,7 +245,7 @@ class Xboard extends _$Xboard {
       aiOverview: cachedOverview,
     );
     if (state.authed) {
-      await syncAccount().catchError((Object _) {});
+      await syncSelectedNodesAfterLogin(announce: false);
     }
   }
 
@@ -277,7 +278,26 @@ class Xboard extends _$Xboard {
   Future<void> login(String email, String password) async {
     final result = await _guarded(() => _api().login(email, password));
     await _saveSession(email, result.token, result.authData);
-    await syncAccount().catchError((Object _) {});
+    await syncSelectedNodesAfterLogin();
+  }
+
+  /// Sign-in syncs the picked nodes at once, not on the 10-minute cycle.
+  Future<void> syncSelectedNodesAfterLogin({bool announce = true}) async {
+    try {
+      await fetchServerGroups();
+    } catch (_) {}
+    var refreshed = true;
+    try {
+      await syncAccount();
+    } catch (_) {
+      refreshed = false;
+    }
+    if (refreshed) return;
+    final message = currentAppLocalizations.xboardLoginNodeSyncFailed;
+    state = state.copyWith(syncError: message);
+    if (announce) {
+      dialogs.showBanner(message, level: BannerLevel.warning);
+    }
   }
 
   /// Returns true when an invite code was supplied but rejected and
@@ -302,7 +322,7 @@ class Xboard extends _$Xboard {
       result = await _guarded(() => _api().register(email, password));
     }
     await _saveSession(email, result.token, result.authData);
-    await syncAccount().catchError((Object _) {});
+    await syncSelectedNodesAfterLogin();
     return inviteDropped;
   }
 
@@ -350,14 +370,12 @@ class Xboard extends _$Xboard {
     return result;
   }
 
-  /// Saves the picked node groups, then refreshes the subscription so
-  /// the new selection takes effect. A failed refresh still reports
-  /// the save as landed, with [refreshed] false, so the caller can ask
-  /// for a manual refresh instead of a re-pick.
-  Future<({List<int> selected, bool refreshed})> saveServerGroups(
-    List<int> groupIds,
-  ) async {
-    final result = await _guarded(() => _api().saveServerGroups(groupIds));
+  /// Saves the pick, then refreshes the subscription.
+  Future<({List<int> selected, List<int> selectedNodeIds, bool refreshed})>
+  saveServerGroups(List<int> groupIds, {List<int>? nodeIds}) async {
+    final result = await _guarded(
+      () => _api().saveServerGroups(groupIds, nodeIds: nodeIds),
+    );
     state = state.copyWith(serverGroups: result);
     var refreshed = true;
     try {
@@ -365,7 +383,11 @@ class Xboard extends _$Xboard {
     } catch (_) {
       refreshed = false;
     }
-    return (selected: result.selected, refreshed: refreshed);
+    return (
+      selected: result.selected,
+      selectedNodeIds: result.selectedNodeIds,
+      refreshed: refreshed,
+    );
   }
 
   Future<void> refreshPaymentMethods() async {
@@ -562,6 +584,13 @@ class Xboard extends _$Xboard {
   void _applyBootstrap(XboardBootstrap bootstrap) {
     final current = state.subscribe;
     final planName = bootstrap.planName;
+    final cachedGroups = state.serverGroups;
+    final bootstrapGroups = bootstrap.serverGroups;
+    final keepCachedGroups =
+        cachedGroups != null &&
+        cachedGroups.groups.any((group) => group.nodes.isNotEmpty) &&
+        (bootstrapGroups == null ||
+            bootstrapGroups.groups.every((group) => group.nodes.isEmpty));
     state = state.copyWith(
       bootstrap: bootstrap,
       email: bootstrap.email.isNotEmpty ? bootstrap.email : state.email,
@@ -570,7 +599,9 @@ class Xboard extends _$Xboard {
       servers: bootstrap.nodes,
       announcements: bootstrap.announcements,
       devices: bootstrap.devices.isNotEmpty ? bootstrap.devices : state.devices,
-      serverGroups: bootstrap.serverGroups ?? state.serverGroups,
+      serverGroups: keepCachedGroups
+          ? cachedGroups
+          : (bootstrapGroups ?? cachedGroups),
       subscribe: XboardSubscribe(
         planId: current?.planId,
         token: current?.token ?? '',

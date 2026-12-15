@@ -7966,7 +7966,7 @@ abstract class AppLocalizations {
   /// No description provided for @xboardServerGroupsHint.
   ///
   /// In en, this message translates to:
-  /// **'Pick the node groups to use; more than one is allowed, and none means no nodes. Saving refreshes the subscription.'**
+  /// **'Expand a group and tick the nodes to use; more than one group is allowed, and none means no nodes. Saving refreshes the subscription.'**
   String get xboardServerGroupsHint;
 
   /// No description provided for @xboardServerGroupsEmpty.
@@ -7998,6 +7998,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save failed. Try again later.'**
   String get xboardServerGroupsSaveFailed;
+
+  /// No description provided for @xboardServerGroupsNoNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'No nodes in this group'**
+  String get xboardServerGroupsNoNodes;
+
+  /// No description provided for @xboardLoginNodeSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Node sync did not finish. Your existing nodes are kept; try again later.'**
+  String get xboardLoginNodeSyncFailed;
 
   /// No description provided for @xboardNodeOnline.
   ///

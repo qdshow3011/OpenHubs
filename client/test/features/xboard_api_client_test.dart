@@ -976,6 +976,7 @@ void main() {
       expect(request.method, 'POST');
       expect(request.data, {
         'group_ids': [2, 4],
+        'node_ids': null,
       });
       expect(request.headers['Authorization'], 'Bearer tok');
     });
@@ -997,7 +998,161 @@ void main() {
       });
       final result = await client.saveServerGroups([]);
       expect(result.selected, isEmpty);
-      expect(adapter.requests.single.data, {'group_ids': <int>[]});
+      expect(adapter.requests.single.data, {
+        'group_ids': <int>[],
+        'node_ids': null,
+      });
+    });
+
+    test('fetch reads nodes, node_count and selected_node_ids', () async {
+      final (:client, adapter: _) = _client({
+        '/api/v1/user/client/groups': _ok({
+          'groups': [
+            {
+              'id': 2,
+              'name': 'kaisheng',
+              'node_count': 2,
+              'selected': true,
+              'nodes': [
+                {'id': 11, 'name': 'Tokyo 01', 'selected': true},
+                {'id': 12, 'name': 'HK 01', 'selected': false},
+              ],
+            },
+            {
+              'id': 4,
+              'name': 'Family',
+              'node_count': 1,
+              'selected': false,
+              'nodes': [
+                {'id': 21, 'name': 'Osaka 01', 'selected': true},
+              ],
+            },
+          ],
+          'selected_group_ids': [2],
+          'selected_node_ids': [11, 99],
+          'group_id': 2,
+        }),
+      });
+      final result = await client.serverGroups();
+      expect(result.groups.first.nodeCount, 2);
+      expect(result.groups.first.nodes.map((node) => node.name), [
+        'Tokyo 01',
+        'HK 01',
+      ]);
+      expect(result.selected, [2]);
+      expect(result.selectedNodeIds, [11]);
+    });
+
+    test('a null selected_node_ids means every picked-group node', () async {
+      final (:client, adapter: _) = _client({
+        '/api/v1/user/client/groups': _ok({
+          'groups': [
+            {
+              'id': 2,
+              'name': 'kaisheng',
+              'node_count': 2,
+              'selected': true,
+              'nodes': [
+                {'id': 11, 'name': 'Tokyo 01', 'selected': true},
+                {'id': 12, 'name': 'HK 01', 'selected': true},
+              ],
+            },
+            {
+              'id': 4,
+              'name': 'Family',
+              'node_count': 1,
+              'selected': false,
+              'nodes': [
+                {'id': 21, 'name': 'Osaka 01', 'selected': true},
+              ],
+            },
+          ],
+          'selected_group_ids': [2],
+          'selected_node_ids': null,
+          'group_id': 2,
+        }),
+      });
+      final result = await client.serverGroups();
+      expect(result.selected, [2]);
+      expect(result.selectedNodeIds, [11, 12]);
+    });
+
+    test('save posts explicit node_ids for a partial pick', () async {
+      final (:adapter, :client) = _client({
+        '/api/v1/user/client/groups': _ok({
+          'groups': [
+            {
+              'id': 2,
+              'name': 'kaisheng',
+              'node_count': 2,
+              'selected': true,
+              'nodes': [
+                {'id': 11, 'name': 'Tokyo 01', 'selected': true},
+                {'id': 12, 'name': 'HK 01', 'selected': false},
+              ],
+            },
+          ],
+          'selected_group_ids': [2],
+          'selected_node_ids': [11],
+          'group_id': 2,
+        }),
+      });
+      final result = await client.saveServerGroups([2], nodeIds: [11]);
+      expect(result.selectedNodeIds, [11]);
+      expect(adapter.requests.single.data, {
+        'group_ids': [2],
+        'node_ids': [11],
+      });
+    });
+
+    test('nodeIdsForSave is null only for a full pick', () {
+      const groups = [
+        XboardServerGroup(
+          id: 2,
+          nodes: [XboardServerGroupNode(id: 11), XboardServerGroupNode(id: 12)],
+        ),
+        XboardServerGroup(id: 4, nodes: [XboardServerGroupNode(id: 21)]),
+      ];
+      expect(
+        XboardServerGroups.nodeIdsForSave(
+          groups: groups,
+          selectedGroupIds: {2},
+          selectedNodeIds: {11, 12},
+        ),
+        isNull,
+      );
+      expect(
+        XboardServerGroups.nodeIdsForSave(
+          groups: groups,
+          selectedGroupIds: {2, 4},
+          selectedNodeIds: {11, 12, 21},
+        ),
+        isNull,
+      );
+      expect(
+        XboardServerGroups.nodeIdsForSave(
+          groups: groups,
+          selectedGroupIds: {2},
+          selectedNodeIds: {11},
+        ),
+        [11],
+      );
+      expect(
+        XboardServerGroups.nodeIdsForSave(
+          groups: groups,
+          selectedGroupIds: {2},
+          selectedNodeIds: {},
+        ),
+        isEmpty,
+      );
+      expect(
+        XboardServerGroups.nodeIdsForSave(
+          groups: groups,
+          selectedGroupIds: {},
+          selectedNodeIds: {11, 12},
+        ),
+        isEmpty,
+      );
     });
 
     test('a 422 answer throws the panel message', () async {

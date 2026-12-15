@@ -2010,10 +2010,12 @@
   "nodeDetail": "節點詳情",
   "aiDrawerHome": "主頁",
   "xboardServerGroups": "配置節點組",
-  "xboardServerGroupsHint": "勾選要使用的節點組，可多選；不勾選則無節點。儲存後自動重新整理訂閱生效。",
+  "xboardServerGroupsHint": "展開節點組，勾選要使用的節點，可多選；不勾選則無節點。儲存後自動重新整理訂閱生效。",
   "xboardServerGroupsEmpty": "暫無可選節點組",
   "xboardServerGroupsLoadFailed": "節點組載入失敗，請稍後再試",
   "xboardServerGroupsSaved": "已儲存，訂閱已重新整理",
   "xboardServerGroupsSavedRefreshFailed": "已儲存，但訂閱重新整理失敗，請手動重新整理訂閱",
-  "xboardServerGroupsSaveFailed": "儲存失敗，請稍後再試"
+  "xboardServerGroupsSaveFailed": "儲存失敗，請稍後再試",
+  "xboardServerGroupsNoNodes": "該組暫無節點",
+  "xboardLoginNodeSyncFailed": "節點同步未完成，已保留原有節點，請稍後重試。"
 }

@@ -1,7 +1,22 @@
 import 'package:shtong/l10n/l10n.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'models.dart';
+
+/// AI应用文字再缩小一号: 17pt body lands on 16pt, the 16.5pt reply
+/// on about 15.5pt, system text size still respected.
+const aiTextScaleFactor = 16 / 17;
+
+Widget aiSmallerText(BuildContext context, Widget child) {
+  final scaler = MediaQuery.textScalerOf(context);
+  return MediaQuery(
+    data: MediaQuery.of(context).copyWith(
+      textScaler: TextScaler.linear(scaler.scale(1) * aiTextScaleFactor),
+    ),
+    child: child,
+  );
+}
 
 String aiCapabilityLabel(AppLocalizations l10n, String capability) {
   return switch (capability) {
