@@ -440,6 +440,65 @@ void main() {
     );
   });
 
+  test('a caches path is staged into the app group for the core', () async {
+    // A subscription download lands in Library/Caches, outside both
+    // the sandbox home the sync covers and the app group the tunnel
+    // reads: while connected, validate/decrypt/convert must receive
+    // a copy inside the group, not the caches path the extension
+    // cannot open (operation not permitted).
+    await core.start();
+    await core.init(InitParams(homeDir: sandbox.path, version: 17));
+    final caches = await Directory.systemTemp.createTemp('shtong-ios-caches');
+    addTearDown(() => caches.delete(recursive: true));
+    final tempFile = File(join(caches.path, 'temp123'));
+    await tempFile.writeAsString('proxies: []');
+    final seen = <String, (String, bool, String)>{};
+    coreResponder = (call) {
+      final path = (call['arguments'] as Map)['path'] as String;
+      seen[call['method'] as String] = (
+        path,
+        File(path).existsSync(),
+        File(path).readAsStringSync(),
+      );
+      return encodeResponse(
+        call,
+        call['method'] == 'config.decrypt'
+            ? 'proxies: []'
+            : call['method'] == 'proxy.convert'
+            ? const []
+            : null,
+      );
+    };
+    await core.validateConfig(tempFile.path);
+    await core.decryptConfig(tempFile.path, 'key');
+    await core.convertProxies(tempFile.path);
+    expect(seen.keys, ['config.validate', 'config.decrypt', 'proxy.convert']);
+    for (final (path, exists, content) in seen.values) {
+      expect(path, startsWith(join(group.path, 'temp')));
+      expect(exists, isTrue);
+      expect(content, 'proxies: []');
+      // The staged copy is cleaned up once the call answers.
+      expect(await File(path).exists(), isFalse);
+    }
+    expect(await tempFile.exists(), isTrue);
+  });
+
+  test('a sandbox path outside the synced dirs is ensured in group', () async {
+    await core.start();
+    await core.init(InitParams(homeDir: sandbox.path, version: 17));
+    final source = File(join(sandbox.path, 'other', 'x.yaml'));
+    await source.parent.create(recursive: true);
+    await source.writeAsString('proxies: []');
+    String? seenPath;
+    coreResponder = (call) {
+      seenPath = (call['arguments'] as Map)['path'] as String;
+      return encodeResponse(call, null);
+    };
+    await core.validateConfig(source.path);
+    expect(seenPath, join(group.path, 'other', 'x.yaml'));
+    expect(await File(seenPath!).readAsString(), 'proxies: []');
+  });
+
   test('close is terminal and idempotent', () async {
     await core.start();
     await core.close();

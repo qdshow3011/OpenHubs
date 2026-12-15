@@ -72,6 +72,7 @@ class CoreIOS extends CoreHandlerInterface {
   Future<void> _lastOperation = Future<void>.value();
   int _lifecycleRevision = 0;
   int _methodCallId = 0;
+  int _stagedPathId = 0;
   bool _wantsSession = false;
   bool _expectedStop = false;
   bool _initForwarded = false;
@@ -400,57 +401,142 @@ class CoreIOS extends CoreHandlerInterface {
         message: _coreDownMessage,
       );
     }
-    if (_pathMethods.contains(method)) {
-      await _syncHomeFiles();
-    }
-    final id = '${++_methodCallId}';
-    final call = CoreMethodCall(
-      id: id,
-      method: method,
-      arguments: _normalizeArguments(arguments),
-    );
-    final Uint8List? data;
+    final staged = <File>[];
     try {
-      data = await _coreChannel.invokeMethod<Uint8List>(
-        'invokeMethod',
-        json.encode(call),
-      );
-    } on PlatformException catch (error) {
-      if (error.code == 'core_unavailable') {
-        // The native side says the tunnel is down while this session
-        // believed it up: drop the stale belief so the next call
-        // re-checks the native status and adopts a revived tunnel.
-        if (_connectedCompleter.isCompleted) {
-          _connectedCompleter = Completer<bool>();
-        }
-        _wantsSession = false;
-        _initForwarded = false;
+      var effectiveArguments = arguments;
+      if (_pathMethods.contains(method)) {
+        await _prepareGroupHome();
+        await _syncHomeFiles();
+        effectiveArguments = await _stagePathArguments(arguments, staged);
       }
-      throw CoreMethodException(
-        code: error.code == 'core_unavailable'
-            ? 'core_unavailable'
-            : 'transport_error',
-        message: error.message ?? _coreDownMessage,
+      final id = '${++_methodCallId}';
+      final call = CoreMethodCall(
+        id: id,
+        method: method,
+        arguments: _normalizeArguments(effectiveArguments),
       );
-    } on MissingPluginException {
-      throw CoreMethodException(
-        code: 'core_unavailable',
-        message: _coreDownMessage,
+      final Uint8List? data;
+      try {
+        data = await _coreChannel.invokeMethod<Uint8List>(
+          'invokeMethod',
+          json.encode(call),
+        );
+      } on PlatformException catch (error) {
+        if (error.code == 'core_unavailable') {
+          // The native side says the tunnel is down while this session
+          // believed it up: drop the stale belief so the next call
+          // re-checks the native status and adopts a revived tunnel.
+          if (_connectedCompleter.isCompleted) {
+            _connectedCompleter = Completer<bool>();
+          }
+          _wantsSession = false;
+          _initForwarded = false;
+        }
+        throw CoreMethodException(
+          code: error.code == 'core_unavailable'
+              ? 'core_unavailable'
+              : 'transport_error',
+          message: error.message ?? _coreDownMessage,
+        );
+      } on MissingPluginException {
+        throw CoreMethodException(
+          code: 'core_unavailable',
+          message: _coreDownMessage,
+        );
+      }
+      if (data == null) {
+        throw CoreMethodException(
+          code: 'no_response',
+          message: 'Core did not answer ${method.wireName}',
+        );
+      }
+      final response = await resolveSpilledResponse(
+        CoreMethodResponse.fromJson(
+          await _decodeResponse(data, model ?? coreResultModelOf(method)),
+        ),
+        model: model ?? coreResultModelOf(method),
       );
+      return response.unwrap<Object?>();
+    } finally {
+      for (final file in staged) {
+        await file.safeDelete().then((_) {}, onError: (_) {});
+      }
     }
-    if (data == null) {
-      throw CoreMethodException(
-        code: 'no_response',
-        message: 'Core did not answer ${method.wireName}',
-      );
+  }
+
+  /// The extension reads only the app group, so a `path` argument
+  /// outside it (a download staged in Library/Caches, say) is copied
+  /// into the group first and the argument rewritten to the copy;
+  /// [_send] deletes the copies once the call answers. A sandbox-home
+  /// path maps to its synced group counterpart, ensured present here
+  /// in case the home sync does not cover its directory.
+  Future<Object?> _stagePathArguments(Object? value, List<File> staged) async {
+    return switch (value) {
+      final Map map => {
+        for (final entry in map.entries)
+          entry.key: entry.key == 'path' && entry.value is String
+              ? await _stagePath(entry.value as String, staged)
+              : await _stagePathArguments(entry.value, staged),
+      },
+      final List list => [
+        for (final item in list) await _stagePathArguments(item, staged),
+      ],
+      _ => value,
+    };
+  }
+
+  Future<String> _stagePath(String path, List<File> staged) async {
+    final groupHome = _groupHome;
+    if (groupHome == null || !path.startsWith('/')) {
+      return path;
     }
-    final response = await resolveSpilledResponse(
-      CoreMethodResponse.fromJson(
-        await _decodeResponse(data, model ?? coreResultModelOf(method)),
-      ),
-      model: model ?? coreResultModelOf(method),
+    if (_isWithin(path, groupHome)) {
+      return path;
+    }
+    final sandboxHome = _sandboxHome;
+    if (sandboxHome != null && _isWithin(path, sandboxHome)) {
+      final relative = _canonicalPath(
+        path,
+      ).substring(_canonicalPath(sandboxHome).length);
+      final target = File('$groupHome$relative');
+      final source = File(path);
+      if (await source.exists()) {
+        await _syncFile(source, target);
+      }
+      return target.path;
+    }
+    final source = File(path);
+    if (!await source.exists()) {
+      return path;
+    }
+    final directory = Directory(join(groupHome, 'temp'));
+    await directory.create(recursive: true);
+    final target = File(
+      join(directory.path, 'core-${++_stagedPathId}-${basename(path)}'),
     );
-    return response.unwrap<Object?>();
+    try {
+      final content = await source.readAsString();
+      final rewritten = _rewritePathText(content);
+      if (rewritten != content) {
+        await target.safeWriteAsString(rewritten);
+      } else {
+        await source.copy(target.path);
+      }
+    } on FormatException {
+      await source.copy(target.path);
+    }
+    staged.add(target);
+    return target.path;
+  }
+
+  static String _canonicalPath(String path) =>
+      path.startsWith('/private/') ? path.substring('/private'.length) : path;
+
+  static bool _isWithin(String path, String home) {
+    final canonicalPath = _canonicalPath(path);
+    final canonicalHome = _canonicalPath(home);
+    return canonicalPath == canonicalHome ||
+        canonicalPath.startsWith('$canonicalHome/');
   }
 
   Future<Object?> _handleServiceCall(MethodCall call) async {

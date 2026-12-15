@@ -47,18 +47,30 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
     _isUpdating = true;
     final appLocalizations = context.appLocalizations;
     final profilesAction = ref.read(profilesActionProvider.notifier);
+    final currentProfileId = ref.read(currentProfileIdProvider);
     final List<UpdatingMessage> messages = [];
     final updateProfiles = profiles.map<Future>((profile) async {
       if (profile.type != ProfileType.url) return;
       try {
         await profilesAction.updateProfile(profile, showLoading: true);
       } catch (e) {
-        messages.add(
-          UpdatingMessage(
-            label: profile.realLabel,
-            message: userFacingErrorMessage(e, appLocalizations),
-          ),
-        );
+        // A non-current copy failing (a rotated-out panel token 403s
+        // on every refresh) is logged, not shown; the panel sync
+        // removes such copies, and only the current profile's
+        // failure is the user's to act on.
+        if (profile.id == currentProfileId) {
+          messages.add(
+            UpdatingMessage(
+              label: profile.realLabel,
+              message: userFacingErrorMessage(e, appLocalizations),
+            ),
+          );
+        } else {
+          commonPrint.log(
+            'Updating profile ${profile.id} failed: ${compactError(e)}',
+            logLevel: LogLevel.warning,
+          );
+        }
       }
     });
     await Future.wait(updateProfiles);

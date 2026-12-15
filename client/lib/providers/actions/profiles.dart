@@ -1,5 +1,16 @@
 part of '../action.dart';
 
+/// The subscription token a panel URL carries (`/s/<token>` or
+/// `?token=`), or null for a URL that carries none.
+String? subscribeTokenOf(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null) return null;
+  final query = uri.queryParameters['token'];
+  if (query != null && query.isNotEmpty) return query;
+  final segments = uri.pathSegments.where((part) => part.isNotEmpty).toList();
+  return segments.length == 2 && segments.first == 's' ? segments.last : null;
+}
+
 /// Same subscription when the URLs agree ignoring fragment and trailing
 /// slash, or carry the same token (`/s/<token>` or `?token=`). A
 /// different token is a different subscription even on the same path;
@@ -9,15 +20,8 @@ bool sameSubscribeUrl(String a, String b) {
   final uriA = Uri.tryParse(a);
   final uriB = Uri.tryParse(b);
   if (uriA == null || uriB == null) return false;
-  String? token(Uri uri) {
-    final query = uri.queryParameters['token'];
-    if (query != null && query.isNotEmpty) return query;
-    final segments = uri.pathSegments.where((part) => part.isNotEmpty).toList();
-    return segments.length == 2 && segments.first == 's' ? segments.last : null;
-  }
-
-  final tokenA = token(uriA);
-  final tokenB = token(uriB);
+  final tokenA = subscribeTokenOf(a);
+  final tokenB = subscribeTokenOf(b);
   if (tokenA != null && tokenB != null) return tokenA == tokenB;
   String trimSlash(String path) => path.length > 1 && path.endsWith('/')
       ? path.substring(0, path.length - 1)
@@ -32,6 +36,26 @@ bool sameHost(String a, String b) {
   final hostA = Uri.tryParse(a)?.host;
   final hostB = Uri.tryParse(b)?.host;
   return hostA != null && hostA.isNotEmpty && hostA == hostB;
+}
+
+/// Panel profiles a sync of [subscribeUrl] supersedes: every other
+/// token-carrying URL profile on the same host, whether its token is
+/// the rotated-out one (its updates 403 forever) or a duplicate copy
+/// of the current subscription. Third-party hosts and token-less
+/// same-host profiles are the user's own and stay.
+List<Profile> stalePanelProfiles({
+  required List<Profile> profiles,
+  required String subscribeUrl,
+  required int keepId,
+}) {
+  return [
+    for (final profile in profiles)
+      if (profile.id != keepId &&
+          profile.type == ProfileType.url &&
+          sameHost(profile.url, subscribeUrl) &&
+          subscribeTokenOf(profile.url) != null)
+        profile,
+  ];
 }
 
 /// Whether a fresh panel subscription may replace the current profile.
@@ -263,13 +287,32 @@ class ProfilesAction extends _$ProfilesAction {
     );
   }
 
+  /// A non-current profile failing (a rotated-out panel token 403s on
+  /// every refresh) is logged, never surfaced, and never stops the
+  /// rest; only the current profile's failure reaches the caller.
   Future<void> updateProfiles() async {
+    Object? currentError;
+    StackTrace? currentStackTrace;
     for (final id in [
       for (final profile in ref.read(profilesProvider)) profile.id,
     ]) {
       final profile = ref.read(profilesProvider).getProfile(id);
       if (profile == null || profile.type != ProfileType.url) continue;
-      await updateProfile(profile, showLoading: true);
+      try {
+        await updateProfile(profile, showLoading: true);
+      } catch (error, stackTrace) {
+        commonPrint.log(
+          'Updating profile ${profile.id} failed: ${compactError(error)}',
+          logLevel: LogLevel.warning,
+        );
+        if (profile.id == ref.read(currentProfileIdProvider)) {
+          currentError = error;
+          currentStackTrace = stackTrace;
+        }
+      }
+    }
+    if (currentError != null) {
+      Error.throwWithStackTrace(currentError, currentStackTrace!);
     }
   }
 
@@ -507,6 +550,42 @@ class ProfilesAction extends _$ProfilesAction {
     String ageSecretKey = '',
   }) async {
     _showProfiles();
+    if (!link.isShareLink) {
+      final duplicates = [
+        for (final profile in ref.read(profilesProvider))
+          if (profile.type == ProfileType.url &&
+              sameSubscribeUrl(profile.url, link))
+            profile,
+      ];
+      final existing =
+          duplicates
+              .where(
+                (profile) => profile.id == ref.read(currentProfileIdProvider),
+              )
+              .firstOrNull ??
+          duplicates.firstOrNull;
+      if (existing != null) {
+        await globalState.loadingRun(tag: LoadingTag.profiles, () async {
+          await updateProfile(
+            existing.copyWith(
+              url: link,
+              label: (label != null && label.isNotEmpty)
+                  ? label
+                  : existing.label,
+              ageSecretKey: ageSecretKey.isNotEmpty
+                  ? ageSecretKey
+                  : existing.ageSecretKey,
+            ),
+          );
+          for (final duplicate in duplicates) {
+            if (duplicate.id != existing.id) {
+              await _deleteSuperseded(duplicate.id, keepId: existing.id);
+            }
+          }
+        }, title: currentAppLocalizations.addProfile);
+        return;
+      }
+    }
     final profile = await globalState.loadingRun(
       tag: LoadingTag.profiles,
       () => link.isShareLink
@@ -528,23 +607,39 @@ class ProfilesAction extends _$ProfilesAction {
   /// Imports or updates the profile for [link] without navigating away:
   /// an existing profile with the same URL (or [previousLink] after a
   /// subscription reset) is updated in place instead of duplicated.
+  /// A panel link also governs its host: with no exact match a
+  /// same-host panel profile is adopted and rewritten to [link] (its
+  /// token rotated), and after a successful sync every other
+  /// same-host panel profile is removed, so exactly one panel
+  /// profile survives and no rotated-out copy 403s on each refresh.
   Future<Profile?> upsertProfileFromLink(
     String link, {
     String? label,
     String? previousLink,
     bool makeCurrent = false,
   }) async {
-    final existing = ref
-        .read(profilesProvider)
-        .where(
-          (profile) =>
-              profile.type == ProfileType.url &&
-              (sameSubscribeUrl(profile.url, link) ||
-                  (previousLink != null &&
-                      previousLink.isNotEmpty &&
-                      sameSubscribeUrl(profile.url, previousLink))),
-        )
-        .firstOrNull;
+    final profiles = ref.read(profilesProvider);
+    final currentId = ref.read(currentProfileIdProvider);
+    Profile? pick(List<Profile> candidates) =>
+        candidates.where((profile) => profile.id == currentId).firstOrNull ??
+        candidates.firstOrNull;
+    final matched = [
+      for (final profile in profiles)
+        if (profile.type == ProfileType.url &&
+            (sameSubscribeUrl(profile.url, link) ||
+                (previousLink != null &&
+                    previousLink.isNotEmpty &&
+                    sameSubscribeUrl(profile.url, previousLink))))
+          profile,
+    ];
+    final adoptable = subscribeTokenOf(link) == null
+        ? const <Profile>[]
+        : stalePanelProfiles(
+            profiles: profiles,
+            subscribeUrl: link,
+            keepId: -1,
+          );
+    final existing = pick(matched) ?? pick(adoptable);
     if (existing != null) {
       final target = existing.copyWith(
         url: link,
@@ -555,6 +650,7 @@ class ProfilesAction extends _$ProfilesAction {
         autoUpdateDuration: xboardSubscriptionAutoUpdate,
       );
       await updateProfile(target);
+      await _deleteStalePanelProfiles(link, keepId: existing.id);
       final updated = ref.read(profilesProvider).getProfile(existing.id);
       if (makeCurrent && updated != null) {
         _adoptAsCurrent(updated, link);
@@ -569,10 +665,43 @@ class ProfilesAction extends _$ProfilesAction {
       _download,
     );
     putProfile(profile);
+    await _deleteStalePanelProfiles(link, keepId: profile.id);
     if (makeCurrent) {
       _adoptAsCurrent(profile, link);
     }
     return profile;
+  }
+
+  Future<void> _deleteStalePanelProfiles(
+    String link, {
+    required int keepId,
+  }) async {
+    if (subscribeTokenOf(link) == null) return;
+    for (final stale in stalePanelProfiles(
+      profiles: ref.read(profilesProvider),
+      subscribeUrl: link,
+      keepId: keepId,
+    )) {
+      await _deleteSuperseded(stale.id, keepId: keepId);
+    }
+  }
+
+  /// Deletes a superseded copy; if it was current, the keeper (the
+  /// same subscription, refreshed) takes its place instead of
+  /// whatever profile happens to be first.
+  Future<void> _deleteSuperseded(int id, {required int keepId}) async {
+    final wasCurrent = ref.read(currentProfileIdProvider) == id;
+    commonPrint.log(
+      'Removing superseded profile $id, keeping $keepId',
+      logLevel: LogLevel.info,
+    );
+    await deleteProfile(id);
+    if (wasCurrent && ref.read(profilesProvider).getProfile(keepId) != null) {
+      ref.read(currentProfileIdProvider.notifier).value = keepId;
+      ref
+          .read(setupActionProvider.notifier)
+          .applyProfileDebounce(force: true, silence: true);
+    }
   }
 
   /// Switches the current profile to a panel subscription when the
