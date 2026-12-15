@@ -968,26 +968,80 @@ class XboardApiClient {
     bool temporary = false,
     String? assistantId,
   }) async* {
-    try {
-      await for (final delta in _aiChatStream(
-        model: model,
-        messages: messages,
-        temperature: temperature,
-        topP: topP,
-        maxTokens: maxTokens,
-        webSearch: webSearch,
-        temporary: temporary,
-        assistantId: assistantId,
-      )) {
-        yield delta;
+    // 方案九第7项： a connection that fails before the first token
+    // retries once, immediately; once content has streamed, or the
+    // panel itself answered with an error, there is no retry (it
+    // would double-bill or repeat a verdict).
+    var yielded = false;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await for (final delta in _aiChatStream(
+          model: model,
+          messages: messages,
+          temperature: temperature,
+          topP: topP,
+          maxTokens: maxTokens,
+          webSearch: webSearch,
+          temporary: temporary,
+          assistantId: assistantId,
+        )) {
+          yielded = true;
+          yield delta;
+        }
+        return;
+      } on XboardException {
+        rethrow;
+      } on DioException catch (error) {
+        final connectFailure =
+            error.type == DioExceptionType.connectionError ||
+            error.type == DioExceptionType.connectionTimeout ||
+            error.type == DioExceptionType.sendTimeout;
+        if (!yielded && connectFailure && attempt == 0) continue;
+        throw _aiChatDioError(error);
+      } catch (_) {
+        if (!yielded && attempt == 0) continue;
+        throw XboardException(localizeZh('AI 连接失败，请检查网络后重试'));
       }
-    } on XboardException {
-      rethrow;
-    } on DioException catch (error) {
-      throw _aiChatDioError(error);
-    } catch (_) {
-      throw XboardException(localizeZh('AI 连接失败，请重试'));
     }
+  }
+
+  /// 方案九第7项 prewarm: entering the AI page opens the panel
+  /// connection (DNS, TLS, HTTP keep-alive in the shared client) so
+  /// the first send reuses it instead of paying the handshake. Any
+  /// answer counts; failures are silent because the real request
+  /// will surface them in plain language. Panel hosts already route
+  /// direct-first with proxy fallback (ShtongHttpOverrides).
+  Future<void> prewarm() async {
+    try {
+      await _dio.getUri(
+        Uri.parse('$_baseUrl/'),
+        options: Options(
+          connectTimeout: const Duration(seconds: 5),
+          receiveTimeout: const Duration(seconds: 5),
+          responseType: ResponseType.plain,
+          validateStatus: (_) => true,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  /// 方案九第5项： the AI 应用仓库 as published from the admin panel.
+  /// Tolerant of envelope shapes (`data.apps`, `data.items`, a bare
+  /// list); throws on transport/panel errors so the caller can fall
+  /// back to its cache or the built-in tools.
+  Future<List<XboardAiStoreApp>> aiAppStore() async {
+    final data = await _get('/api/v1/user/ai/app-store');
+    final raw = data['apps'] ?? data['items'] ?? data['list'];
+    if (raw is! List) return const [];
+    final apps = [
+      for (final item in raw)
+        if (xboardAsMap(item) case final map?) XboardAiStoreApp.fromJson(map),
+    ];
+    apps.sort((a, b) => a.sort.compareTo(b.sort));
+    return [
+      for (final app in apps)
+        if (app.enabled && app.name.isNotEmpty) app,
+    ];
   }
 
   Stream<String> _aiChatStream({
@@ -1015,6 +1069,9 @@ class XboardApiClient {
       ),
       options: Options(
         headers: {..._authHeaders, 'Content-Type': 'application/json'},
+        // Short connect timeout so a dead route fails fast into the
+        // one retry; generation itself keeps the long receive window.
+        connectTimeout: const Duration(seconds: 8),
         receiveTimeout: aiGenerationReceiveTimeout,
         responseType: ResponseType.stream,
         validateStatus: (status) => status != null && status < 500,

@@ -154,14 +154,16 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
     final query = _searchController.text.trim();
-    final board = aiTrialBoardOf(_overview);
-    Widget featured(String title, List<AiTrialRow> rows) {
+    // 方案九第6项： categories, not companies — 顶级 / 开源 / 免费，
+    // each showing only the synced top 3.
+    final board = aiCategorizedModels(_overview);
+    Widget featured(String title, List<XboardAiModel> models) {
       return generateSection(
         title: title,
         items: [
-          if (rows.isEmpty)
+          if (models.isEmpty)
             DecorationListItem(title: Text(l10n.aiModelFeaturedEmpty)),
-          for (final row in rows) _trialCard(context, row),
+          for (final model in models) _modelCard(context, model),
         ],
       );
     }
@@ -190,8 +192,9 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
               ],
             ),
             if (query.isEmpty) ...[
-              featured(l10n.aiClosedFeatured, board.closed),
-              featured(l10n.aiOpenFeatured, board.open),
+              featured(localizeZh('顶级模型组'), board.top),
+              featured(localizeZh('开源模型组'), board.open),
+              featured(localizeZh('免费模型组'), board.free),
             ] else
               generateSection(
                 title: l10n.aiAllModels,
@@ -237,44 +240,17 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
       subtitle: Text(
         [
           aiModelSubtitle(l10n, model),
+          if (model.firstTokenMs != null)
+            localizeZh(
+              '首字 ${(model.firstTokenMs! / 1000).toStringAsFixed(1)}s'
+              '${aiModelIsSlow(model) ? ' · 较慢' : ''}',
+            ),
           if (price.isNotEmpty) price,
           if (isDefault) localizeZh('默认模型'),
         ].where((part) => part.isNotEmpty).join(' · '),
       ),
       trailing: widget.section == AiModelsSection.trial
           ? Text(l10n.aiGoChat)
-          : isDefault
-          ? Text(localizeZh('默认'))
-          : null,
-      onPressed: () => _pickTrialModel(context, model),
-    );
-  }
-
-  Widget _trialCard(BuildContext context, AiTrialRow row) {
-    final model = row.model;
-    final isDefault = _defaultModelId == model.id;
-    final price = _priceLine(model);
-    return DecorationListItem(
-      isSelected: isDefault,
-      leading: GlyphIcon(
-        isDefault ? AppGlyphs.check : AppGlyphs.sparkle,
-        color: isDefault ? context.colorScheme.primary : null,
-      ),
-      title: Text(model.name),
-      subtitle: Text(
-        [
-          if (row.vendor.isNotEmpty) row.vendor,
-          if (row.index != null)
-            localizeZh(
-              '智能指数 ${row.index! == row.index!.roundToDouble() ? row.index!.toInt() : row.index}',
-            ),
-          if (model.tagline.isNotEmpty) model.tagline,
-          if (price.isNotEmpty) price,
-          if (isDefault) localizeZh('默认模型'),
-        ].join(' · '),
-      ),
-      trailing: widget.section == AiModelsSection.trial
-          ? Text(context.appLocalizations.aiGoChat)
           : isDefault
           ? Text(localizeZh('默认'))
           : null,

@@ -364,7 +364,7 @@ void main() {
       expect(find.text('查看AI与组合套餐'), findsNothing);
     });
 
-    testWidgets('chat with drawer, more and settings split, model go-chat', (
+    testWidgets('chat with drawer, app store and settings split, model go-chat', (
       tester,
     ) async {
       await pumpAi(
@@ -382,12 +382,12 @@ void main() {
       expect(find.textContaining('已自动配置'), findsNothing);
       expect(find.textContaining('已选择并自动配置'), findsNothing);
       expect(find.text('有问题，随便问'), findsOneWidget);
-      // Drawer: 首页/图像/更多 + 聊天 history + bottom capsules.
+      // Drawer: 首页/图像/应用仓库 + 聊天 history + bottom capsules.
       await tester.tap(find.bySemanticsLabel('会话'));
       await tester.pump();
       expect(find.text('首页'), findsWidgets);
       expect(find.text('图像'), findsOneWidget);
-      expect(find.text('更多'), findsOneWidget);
+      expect(find.text('应用仓库'), findsOneWidget);
       expect(find.text('聊天'), findsOneWidget);
       expect(find.text('新建'), findsWidgets);
       expect(find.text('查询会话'), findsNothing);
@@ -401,10 +401,10 @@ void main() {
       expect(find.text('模型试用'), findsNothing);
       await tester.tap(find.text('关闭'));
       await tester.pump();
-      // 更多 carries 模型试用/应用助手/工具调用/联网搜索.
+      // 应用仓库 carries the AI tool cards (方案九第5项).
       await tester.tap(find.bySemanticsLabel('会话'));
       await tester.pump();
-      await tester.tap(find.text('更多'));
+      await tester.tap(find.text('应用仓库'));
       await tester.pump();
       for (final group in ['模型试用', '应用助手', '工具调用', '联网搜索']) {
         expect(find.text(group), findsWidgets, reason: group);
@@ -422,7 +422,7 @@ void main() {
     });
 
     testWidgets(
-      'entitlement opens single chat, drawer groups split more/settings',
+      'entitlement opens single chat, drawer groups split store/settings',
       (tester) async {
         await pumpAi(
           tester,
@@ -445,7 +445,7 @@ void main() {
         expect(find.textContaining('已自动配置'), findsNothing);
         expect(find.textContaining('已选择并自动配置'), findsNothing);
         expect(find.text('GPT X'), findsWidgets);
-        // 左上抽屉：聊天历史 + 更多/设置分开承载七组。
+        // 左上抽屉：聊天历史 + 应用仓库（AI工具）/设置（非AI工具）分开承载。
         await tester.tap(find.bySemanticsLabel('会话'));
         await tester.pump();
         expect(find.text('聊天'), findsOneWidget);
@@ -460,7 +460,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.bySemanticsLabel('会话'));
         await tester.pump();
-        await tester.tap(find.text('更多'));
+        await tester.tap(find.text('应用仓库'));
         await tester.pump();
         for (final group in ['模型试用', '应用助手', '工具调用', '联网搜索']) {
           expect(find.text(group), findsWidgets, reason: group);
@@ -535,7 +535,7 @@ void main() {
       );
       await tester.tap(find.bySemanticsLabel('会话'));
       await tester.pump();
-      await tester.tap(find.text('更多'));
+      await tester.tap(find.text('应用仓库'));
       await tester.pump();
       await tester.tap(find.text('模型试用').first);
       await tester.pump();

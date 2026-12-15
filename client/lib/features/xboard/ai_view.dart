@@ -41,6 +41,9 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
   }
 
   Future<void> _init() async {
+    // 方案九第7项： cached overview paints first and input is usable
+    // at once; connection prewarm and config sync run behind it.
+    ref.read(xboardProvider.notifier).prewarmAiConnection();
     await ref.read(xboardProvider.notifier).init();
     if (!mounted || !ref.read(xboardProvider).authed) return;
     await _refresh();
@@ -57,7 +60,9 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
       await ref.read(xboardProvider.notifier).refreshAiOverview();
       if (mounted) setState(() => _loadError = null);
     } catch (e) {
-      if (mounted) {
+      // With a cached overview the chat already works; a failed
+      // background refresh must not banner over it.
+      if (mounted && ref.read(xboardProvider).aiOverview == null) {
         setState(
           () =>
               _loadError = userFacingErrorMessage(e, context.appLocalizations),

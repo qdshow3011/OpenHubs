@@ -1,0 +1,176 @@
+import 'package:shtong/features/quick_connect/logic.dart';
+import 'package:shtong/features/xboard/ai_app_store_view.dart';
+import 'package:shtong/features/xboard/ai_common.dart';
+import 'package:shtong/features/xboard/models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+CatalogNode _node(String name, int? delay) =>
+    CatalogNode(name: name, groupName: 'g', delayMs: delay);
+
+XboardAiModel _model(
+  String id, {
+  String group = '',
+  int groupRank = 0,
+  int? firstTokenMs,
+  bool? open,
+  String tier = '',
+  double? prompt,
+  double? completion,
+}) => XboardAiModel(
+  id: id,
+  name: id,
+  modelGroup: group,
+  groupRank: groupRank,
+  firstTokenMs: firstTokenMs,
+  openSource: open,
+  priceTier: tier,
+  promptPrice: prompt,
+  completionPrice: completion,
+);
+
+void main() {
+  group('pinSelectedHomeNode （方案九第1项）', () {
+    test('selected node keeps its position after a delay re-sort', () {
+      final before = sortHomeNodes([
+        _node('a', 100),
+        _node('b', 200),
+        _node('picked', 300),
+        _node('c', 400),
+      ]);
+      expect(before.map((n) => n.name), ['a', 'b', 'picked', 'c']);
+      // Connectivity test: picked is now fastest, others reshuffle.
+      final after = pinSelectedHomeNode(
+        sortHomeNodes([
+          _node('a', 500),
+          _node('b', 50),
+          _node('picked', 10),
+          _node('c', 60),
+        ]),
+        selectedName: 'picked',
+        pinnedIndex: 2,
+      );
+      expect(after.map((n) => n.name), ['b', 'c', 'picked', 'a']);
+      expect(after.indexWhere((n) => n.name == 'picked'), 2);
+    });
+
+    test('clamps the pinned index and no-ops without a selection', () {
+      final nodes = [_node('a', 1), _node('b', 2)];
+      expect(
+        pinSelectedHomeNode(
+          nodes,
+          selectedName: 'a',
+          pinnedIndex: 99,
+        ).map((n) => n.name),
+        ['b', 'a'],
+      );
+      expect(
+        pinSelectedHomeNode(nodes, selectedName: null, pinnedIndex: 0),
+        nodes,
+      );
+      expect(
+        pinSelectedHomeNode(nodes, selectedName: 'gone', pinnedIndex: 0),
+        nodes,
+      );
+    });
+  });
+
+  group('aiCategorizedModels （方案九第6项）', () {
+    test('three categories, synced top 3 each, by group rank', () {
+      final overview = XboardAiOverview(
+        models: [
+          for (var i = 1; i <= 5; i++)
+            _model('top$i', group: 'top', groupRank: 6 - i),
+          for (var i = 1; i <= 4; i++)
+            _model('open$i', group: 'open', groupRank: i),
+          _model('free1', group: 'free', groupRank: 1),
+          _model('free2', group: 'free', groupRank: 2),
+        ],
+      );
+      final board = aiCategorizedModels(overview);
+      expect(board.top.map((m) => m.id), ['top5', 'top4', 'top3']);
+      expect(board.open.map((m) => m.id), ['open1', 'open2', 'open3']);
+      expect(board.free.map((m) => m.id), ['free1', 'free2']);
+    });
+
+    test('classifies locally when the panel sends no group', () {
+      expect(aiModelGroupOf(_model('a', open: true)), AiModelGroup.open);
+      expect(
+        aiModelGroupOf(_model('b', prompt: 0, completion: 0)),
+        AiModelGroup.free,
+      );
+      expect(aiModelGroupOf(_model('c', tier: 'free')), AiModelGroup.free);
+      expect(aiModelGroupOf(_model('d', open: false)), AiModelGroup.top);
+      expect(aiModelGroupOf(_model('e', group: '开源模型组')), AiModelGroup.open);
+    });
+
+    test('a probed-slow model sinks behind its category', () {
+      final overview = XboardAiOverview(
+        models: [
+          _model('slow', group: 'top', groupRank: 1, firstTokenMs: 20000),
+          _model('fast', group: 'top', groupRank: 2, firstTokenMs: 900),
+          _model('mid', group: 'top', groupRank: 3, firstTokenMs: 3000),
+        ],
+      );
+      final board = aiCategorizedModels(overview);
+      expect(board.top.map((m) => m.id), ['fast', 'mid', 'slow']);
+      expect(aiModelIsSlow(board.top.last), isTrue);
+      expect(aiModelIsSlow(board.top.first), isFalse);
+    });
+  });
+
+  group('model category fields', () {
+    test('parses group, group rank and first-token latency spellings', () {
+      final model = XboardAiModel.fromJson({
+        'id': 'x/y',
+        'name': 'Y',
+        'model_group': 'open',
+        'group_rank': 2,
+        'first_token_ms': 1234.6,
+      });
+      expect(model.modelGroup, 'open');
+      expect(model.groupRank, 2);
+      expect(model.firstTokenMs, 1235);
+      final alt = XboardAiModel.fromJson({
+        'id': 'x/z',
+        'group': 'free',
+        'ttft_ms': 500,
+      });
+      expect(alt.modelGroup, 'free');
+      expect(alt.firstTokenMs, 500);
+    });
+  });
+
+  group('mergeAiStoreApps （方案九第5项）', () {
+    const builtIn = [
+      XboardAiStoreApp(id: 'tools', name: '工具调用', action: 'tools'),
+      XboardAiStoreApp(id: 'voice', name: '语音', action: 'voice'),
+    ];
+
+    test('synced app replaces the built-in with the same action', () {
+      final merged = mergeAiStoreApps(builtIn, const [
+        XboardAiStoreApp(id: 'admin-tools', name: '工具箱', action: 'tools'),
+        XboardAiStoreApp(id: 'new-app', name: '新应用', url: 'https://x.dev'),
+      ]);
+      expect(merged.map((a) => a.id), ['admin-tools', 'voice', 'new-app']);
+      expect(merged.first.name, '工具箱');
+    });
+
+    test('empty sync keeps the built-in tools', () {
+      expect(mergeAiStoreApps(builtIn, const []), builtIn);
+    });
+
+    test('store app json round-trips and tolerates title/key spellings', () {
+      final app = XboardAiStoreApp.fromJson({
+        'key': 'k1',
+        'title': '标题',
+        'desc': '说明',
+        'target': 'tools',
+        'sort': 3,
+      });
+      expect(app.id, 'k1');
+      expect(app.name, '标题');
+      expect(app.action, 'tools');
+      expect(XboardAiStoreApp.fromJson(app.toJson()).name, '标题');
+    });
+  });
+}

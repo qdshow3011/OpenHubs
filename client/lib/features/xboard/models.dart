@@ -1418,6 +1418,9 @@ class XboardAiModel {
     this.intelligenceIndex,
     this.openSource,
     this.boardRank = 0,
+    this.modelGroup = '',
+    this.groupRank = 0,
+    this.firstTokenMs,
   });
 
   factory XboardAiModel.fromJson(Map<String, Object?> json) {
@@ -1465,6 +1468,25 @@ class XboardAiModel {
                   json['open_weights'],
             ),
       boardRank: xboardAsInt(json['board_rank'] ?? json['rank']),
+      // 方案九第4/6项： category group from the panel's 12-hour model
+      // sync (top / open / free), its rank inside the group, and the
+      // probed first-token latency. Several key spellings are read so
+      // the client works whichever the panel ships.
+      modelGroup: xboardAsString(
+        json['model_group'] ??
+            json['group'] ??
+            json['category_group'] ??
+            json['model_category'],
+      ),
+      groupRank: xboardAsInt(
+        json['group_rank'] ?? json['category_rank'] ?? json['group_sort'],
+      ),
+      firstTokenMs: xboardAsNullableDouble(
+        json['first_token_ms'] ??
+            json['ttft_ms'] ??
+            json['first_token_latency_ms'] ??
+            json['latency_ms'],
+      )?.round(),
     );
   }
 
@@ -1512,6 +1534,18 @@ class XboardAiModel {
   /// API endpoints this model answers on (`chat/completions`, …).
   final List<String> endpoints;
 
+  /// 方案九 category group as synced by the panel: `top` （顶级）,
+  /// `open` （开源） or `free` （免费）; empty on older panels, where
+  /// the client classifies locally.
+  final String modelGroup;
+
+  /// Rank inside [modelGroup] (1 = best); 0 when unreported.
+  final int groupRank;
+
+  /// Probed first-token latency in milliseconds from the panel's
+  /// model sync; null when unprobed.
+  final int? firstTokenMs;
+
   bool get isEmbedding =>
       category.toLowerCase().contains('embed') ||
       capabilities.any((item) => item.toLowerCase().contains('embed'));
@@ -1533,6 +1567,67 @@ class XboardAiModel {
         company.toLowerCase().contains(needle) ||
         aliases.any((alias) => alias.toLowerCase().contains(needle));
   }
+}
+
+/// One entry of the AI 应用仓库 (方案九第5项), as published from the
+/// admin panel. [action] names a built-in tool page (`model_trial`,
+/// `assistants`, `tools`, `web_search`, `image_gen`, `file_parse`,
+/// `voice`, `vision`) or is empty for a plain listing; [url] opens
+/// externally when set. Unknown actions render as cards that only
+/// explain themselves, never as dead buttons pretending to work.
+class XboardAiStoreApp {
+  const XboardAiStoreApp({
+    required this.id,
+    this.name = '',
+    this.description = '',
+    this.icon = '',
+    this.color = '',
+    this.action = '',
+    this.url = '',
+    this.sort = 0,
+    this.enabled = true,
+  });
+
+  factory XboardAiStoreApp.fromJson(Map<String, Object?> json) {
+    final id = xboardAsString(json['id'] ?? json['key'] ?? json['slug']);
+    return XboardAiStoreApp(
+      id: id.isEmpty ? xboardAsString(json['name'] ?? json['title']) : id,
+      name: xboardAsString(json['name'] ?? json['title']),
+      description: xboardAsString(
+        json['description'] ?? json['desc'] ?? json['subtitle'],
+      ),
+      icon: xboardAsString(json['icon']),
+      color: xboardAsString(json['color']),
+      action: xboardAsString(json['action'] ?? json['target']),
+      url: xboardAsString(json['url'] ?? json['link']),
+      sort: xboardAsInt(json['sort'] ?? json['order']),
+      enabled: json['enabled'] == null
+          ? true
+          : xboardAsBool(json['enabled'], true),
+    );
+  }
+
+  final String id;
+  final String name;
+  final String description;
+  final String icon;
+  final String color;
+  final String action;
+  final String url;
+  final int sort;
+  final bool enabled;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'description': description,
+    'icon': icon,
+    'color': color,
+    'action': action,
+    'url': url,
+    'sort': sort,
+    'enabled': enabled,
+  };
 }
 
 /// One company group of featured models (`featured_models`); an empty

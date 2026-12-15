@@ -15,9 +15,10 @@ import 'ai_usage_view.dart';
 import 'models.dart';
 import 'state.dart';
 
-/// Which drawer entry opened this sheet: 更多 carries 模型试用/
-/// 应用助手/工具调用/联网搜索，设置 carries 记忆/数据/接入/外观.
-/// One function lives in exactly one place (v0.2.2 scheme 9/12).
+/// Which drawer entry opened this sheet: 更多 is now the 应用仓库
+/// (方案九第5项， ai_app_store_view.dart) whose AI-tool cards open
+/// these group pages directly; 设置 carries the non-AI-tool groups
+/// 记忆/数据/接入/外观. One function lives in exactly one place.
 enum AiSettingsMode { more, settings }
 
 class AiSettingsView extends ConsumerStatefulWidget {
@@ -40,7 +41,12 @@ class AiSettingsView extends ConsumerStatefulWidget {
     required this.onExportHistory,
     required this.onImportHistory,
     required this.onClearHistory,
+    this.initialGroup,
   });
+
+  /// Group page to open directly (from an 应用仓库 card); back then
+  /// returns to the store instead of this sheet's group list.
+  final int? initialGroup;
 
   final AiSettingsMode mode;
   final XboardAiOverview overview;
@@ -71,7 +77,7 @@ class AiSettingsView extends ConsumerStatefulWidget {
 }
 
 class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
-  var _group = -1;
+  late var _group = widget.initialGroup ?? -1;
   final _memoryController = TextEditingController();
   final _instructionController = TextEditingController();
   var _instructionLoaded = false;
@@ -139,9 +145,13 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
               children: [
                 TonalButton(
                   size: TonalButtonSize.bar,
-                  glyph: _group < 0 ? AppGlyphs.close : AppGlyphs.chevronBack,
-                  label: _group < 0 ? l10n.close : l10n.settings,
-                  onPressed: () => _group < 0
+                  glyph: _group < 0 || widget.initialGroup != null
+                      ? AppGlyphs.close
+                      : AppGlyphs.chevronBack,
+                  label: _group < 0 || widget.initialGroup != null
+                      ? l10n.close
+                      : l10n.settings,
+                  onPressed: () => _group < 0 || widget.initialGroup != null
                       ? widget.onClose()
                       : setState(() => _group = -1),
                 ),
@@ -235,64 +245,48 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
   }
 
   // ---- 1. 模型试用 ----
+  // 自定义指令 is not an AI tool; it moved to 设置/记忆 (方案九第5项).
   Widget _modelTrialPage(BuildContext context) {
+    return AiModelsTab(
+      overview: _overview,
+      section: AiModelsSection.trial,
+      onGoChat: widget.onPickModel,
+    );
+  }
+
+  Widget _customInstructionSection(BuildContext context) {
     final l10n = context.appLocalizations;
     if (!_instructionLoaded) {
       _instructionLoaded = true;
       _instructionController.text =
           _overview.chatSetting.customInstruction ?? '';
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: AiModelsTab(
-            overview: _overview,
-            section: AiModelsSection.trial,
-            onGoChat: widget.onPickModel,
+    return generateSection(
+      title: l10n.aiCustomInstruction,
+      items: [
+        FormRow(
+          title: l10n.aiCustomInstruction,
+          trailing: FormRowTextField(
+            controller: _instructionController,
+            hintText: l10n.aiCustomInstructionHint,
+            keyboardType: TextInputType.multiline,
           ),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            context.listInsets.margin,
-            4,
-            context.listInsets.margin,
-            12 + context.bottomInset,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                l10n.aiCustomInstruction,
-                style: AppTextStyle.headline.of(context),
-              ),
-              const SizedBox(height: 6),
-              FormRowTextField(
-                controller: _instructionController,
-                hintText: l10n.aiCustomInstructionHint,
-                keyboardType: TextInputType.multiline,
-              ),
-              const SizedBox(height: 6),
-              TonalButton(
-                size: TonalButtonSize.bar,
-                glyph: AppGlyphs.check,
-                label: l10n.save,
-                onPressed: _busy
-                    ? null
-                    : () => unawaited(
-                        _run(() async {
-                          await ref
-                              .read(xboardProvider.notifier)
-                              .aiUpdateChatSettings(
-                                customInstruction: _instructionController.text
-                                    .trim(),
-                              );
-                          if (mounted) dialogs.showBanner(l10n.aiSaved);
-                        }),
-                      ),
-              ),
-            ],
-          ),
+        DecorationListItem(
+          leading: const GlyphIcon(AppGlyphs.check),
+          title: Text(l10n.save),
+          onPressed: _busy
+              ? null
+              : () => unawaited(
+                  _run(() async {
+                    await ref
+                        .read(xboardProvider.notifier)
+                        .aiUpdateChatSettings(
+                          customInstruction: _instructionController.text.trim(),
+                        );
+                    if (mounted) dialogs.showBanner(l10n.aiSaved);
+                  }),
+                ),
         ),
       ],
     );
@@ -628,6 +622,7 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
             ),
         ],
       ),
+      _customInstructionSection(context),
     ]);
   }
 

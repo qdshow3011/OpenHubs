@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
@@ -437,6 +438,42 @@ class Xboard extends _$Xboard {
     return true;
   }
 
+  /// 方案九第2项： the 10-minute silent node sync. Refreshes the
+  /// selected permission group's nodes (bootstrap node list plus the
+  /// subscription profile, applied in place with the existing silent
+  /// debounce so the tunnel is never restarted) and nothing else: no
+  /// banner, no busy state, and a failure keeps the current nodes.
+  /// Skipped while a full account sync is already running.
+  Future<bool> syncNodesSilently() async {
+    if (!state.authed || _syncing != null) return false;
+    try {
+      try {
+        _applyBootstrap(await _guarded(() => _api().bootstrap()));
+      } catch (_) {
+        await refreshServers().catchError((Object _) {});
+      }
+      await refreshSubscribe();
+      final subscribe = state.subscribe;
+      final health = subscriptionHealth(
+        authed: true,
+        subscribe: subscribe,
+        bootstrap: state.bootstrap,
+        deviceCount: state.devices.isEmpty ? null : state.devices.length,
+        banned: state.userInfo?.banned ?? false,
+      );
+      if (subscribe == null ||
+          subscribe.subscribeUrl.isEmpty ||
+          !health.canSyncNodes) {
+        return false;
+      }
+      await importSubscription();
+      state = state.copyWith(clearSyncError: true, lastSyncAt: DateTime.now());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _syncAccount({required bool importProfile}) async {
     if (!state.authed) return;
     try {
@@ -811,6 +848,57 @@ class Xboard extends _$Xboard {
       ),
     );
     await refreshAiOverview().catchError((Object _) {});
+  }
+
+  DateTime? _lastAiPrewarmAt;
+
+  /// 方案九第7项： entering the AI page prewarms the panel connection
+  /// in the background; throttled so tab switches do not hammer it.
+  /// Never blocks input and never throws.
+  void prewarmAiConnection() {
+    final now = DateTime.now();
+    final last = _lastAiPrewarmAt;
+    if (last != null && now.difference(last) < const Duration(seconds: 60)) {
+      return;
+    }
+    _lastAiPrewarmAt = now;
+    unawaited(() async {
+      try {
+        await _ensureAiSession();
+        await _api().prewarm();
+      } catch (_) {}
+    }());
+  }
+
+  /// 方案九第5项： sync the AI 应用仓库 from the panel, caching the
+  /// result; on any failure the cached list (possibly empty) is the
+  /// answer, so the store still opens with its built-in tools.
+  Future<List<XboardAiStoreApp>> aiAppStore() async {
+    try {
+      await _ensureAiSession();
+      final apps = await _api().aiAppStore();
+      try {
+        await Preferences().saveAiAppStoreCache(
+          jsonEncode([for (final app in apps) app.toJson()]),
+        );
+      } catch (_) {}
+      return apps;
+    } catch (_) {
+      try {
+        final cached = await Preferences().getAiAppStoreCache();
+        if (cached != null && cached.isNotEmpty) {
+          final decoded = jsonDecode(cached);
+          if (decoded is List) {
+            return [
+              for (final item in decoded)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiStoreApp.fromJson(map),
+            ];
+          }
+        }
+      } catch (_) {}
+      return const [];
+    }
   }
 
   Future<List<XboardAiAppRecommendation>> aiAppRecommendations() {

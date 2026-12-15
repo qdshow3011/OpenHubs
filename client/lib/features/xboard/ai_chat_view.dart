@@ -13,6 +13,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import 'ai_app_store_view.dart';
 import 'ai_chat_store.dart';
 import 'ai_common.dart';
 import 'ai_markdown.dart';
@@ -100,6 +101,12 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   List<String>? _remoteQuestions;
   int? _remoteSeed;
   AiSettingsMode? _settingsMode;
+
+  /// 方案九第5项： the 应用仓库 replaces the old 更多 list; tool
+  /// cards open their group page over it and back returns here.
+  var _storeOpen = false;
+  int? _settingsGroup;
+  var _settingsFromStore = false;
   var _showParams = false;
   var _temporary = false;
   var _webSearch = false;
@@ -133,6 +140,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     _tts.setCompletionHandler(_onSpeechDone);
     _tts.setCancelHandler(_onSpeechDone);
     WidgetsBinding.instance.addObserver(this);
+    // 方案九第7项： prewarm the panel connection and let the cached
+    // overview carry the page; input never waits on sync.
+    ref.read(xboardProvider.notifier).prewarmAiConnection();
     unawaited(_load());
   }
 
@@ -190,6 +200,45 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   void _setSettingsMode(AiSettingsMode? mode) {
     setState(() => _settingsMode = mode);
     _drawerNotifier?.set(mode != null || _drawerOpen);
+  }
+
+  void _setStore(bool open) {
+    setState(() => _storeOpen = open);
+    _drawerNotifier?.set(open || _drawerOpen || _settingsMode != null);
+  }
+
+  /// 应用仓库 card actions: group pages open over the store, the
+  /// in-chat tools close it and run in the conversation.
+  void _openStoreTool(String action) {
+    switch (action) {
+      case 'model_trial' || 'assistants' || 'tools' || 'web_search':
+        setState(() {
+          _settingsGroup = switch (action) {
+            'model_trial' => 0,
+            'assistants' => 1,
+            'tools' => 2,
+            _ => 7,
+          };
+          _settingsFromStore = true;
+          _settingsMode = AiSettingsMode.more;
+        });
+        _drawerNotifier?.set(true);
+      case 'image_gen':
+        _setStore(false);
+        setState(() => _imageGen = true);
+        unawaited(_store.savePrefs({'imageGen': true}));
+      case 'vision':
+        _setStore(false);
+        unawaited(_pickImage(_effectiveModel().model));
+      case 'file_parse':
+        _setStore(false);
+        unawaited(_pickFile());
+      case 'voice':
+        _setStore(false);
+        unawaited(_toggleVoice());
+      default:
+        dialogs.showBanner(localizeZh('该应用即将上线'));
+    }
   }
 
   @override
@@ -810,8 +859,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                             _messageBubble(context, message, index),
                           if (_notice != null)
                             _inlineNote(context, _notice!, warning: false),
-                          if (_error != null)
-                            _inlineNote(context, _error!, warning: true),
+                          if (_error != null) _errorNote(context, _error!),
                         ],
                       ),
               ),
@@ -832,6 +880,32 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           ),
           if (_modelPickerOpen) _modelPickerPanel(context),
           if (_drawerOpen) _drawer(context),
+          // 方案九第5项：应用仓库全屏，工具页在其上打开。
+          if (_storeOpen)
+            Positioned.fill(
+              child: AiAppStoreView(
+                onClose: () => _setStore(false),
+                onOpenSettings: () {
+                  setState(() {
+                    _settingsGroup = null;
+                    _settingsFromStore = true;
+                    _settingsMode = AiSettingsMode.settings;
+                  });
+                  _drawerNotifier?.set(true);
+                },
+                onOpenTool: _openStoreTool,
+                onGoHome: () => _setStore(false),
+                onOpenImages: () {
+                  _setStore(false);
+                  setState(() => _imageGen = true);
+                  unawaited(_store.savePrefs({'imageGen': true}));
+                },
+                onVoiceSearch: () {
+                  _setStore(false);
+                  unawaited(_toggleVoice());
+                },
+              ),
+            ),
           // 方案五第12项：更多/设置全屏，顶部不留空间、不露底层。
           if (_settingsMode != null)
             Positioned.fill(
@@ -944,9 +1018,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                       setState(() => _imageGen = true);
                       unawaited(_store.savePrefs({'imageGen': true}));
                     }),
-                    topRow(AppGlyphs.grid, l10n.more, () {
+                    topRow(AppGlyphs.grid, localizeZh('应用仓库'), () {
                       _setDrawer(false);
-                      _setSettingsMode(AiSettingsMode.more);
+                      _setStore(true);
                     }),
                   ],
                 ),
@@ -1100,11 +1174,27 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   Widget _settings(BuildContext context) {
     return AiSettingsView(
       mode: _settingsMode ?? AiSettingsMode.settings,
+      initialGroup: _settingsGroup,
       overview: _overview,
-      onClose: () => _setSettingsMode(null),
+      onClose: () {
+        // Back from a store-opened page returns to the 应用仓库.
+        final fromStore = _settingsFromStore;
+        setState(() {
+          _settingsMode = null;
+          _settingsGroup = null;
+          _settingsFromStore = false;
+        });
+        _drawerNotifier?.set(fromStore && _storeOpen);
+      },
       onPickModel: (modelId) {
         _pickModel(modelId);
-        _setSettingsMode(null);
+        setState(() {
+          _settingsMode = null;
+          _settingsGroup = null;
+          _settingsFromStore = false;
+          _storeOpen = false;
+        });
+        _drawerNotifier?.set(false);
       },
       currentAssistantId: _session?.assistantId,
       onUseAssistant: (assistantId) {
@@ -1117,7 +1207,13 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
             ),
           );
         }
-        _setSettingsMode(null);
+        setState(() {
+          _settingsMode = null;
+          _settingsGroup = null;
+          _settingsFromStore = false;
+          _storeOpen = false;
+        });
+        _drawerNotifier?.set(false);
       },
       webSearch: _webSearch,
       imageGen: _imageGen,
@@ -1173,6 +1269,13 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       if (_overview.assistantById(_session?.assistantId) case final assistant?)
         '${l10n.aiAssistantCurrent}: ${assistant.name}',
       if (_temporary) l10n.aiChatTemporary,
+      // 方案九第7项： a probed-slow model says so up front; switching
+      // stays the user's call, nothing downgrades silently.
+      if (model != null && aiModelIsSlow(model))
+        localizeZh(
+          '当前模型首字较慢（约 ${(model.firstTokenMs! / 1000).toStringAsFixed(0)}s），'
+          '可在模型列表换一个更快的',
+        ),
     ];
     Widget circle(Glyph glyph, VoidCallback onTap, String label) {
       return Semantics(
@@ -1412,7 +1515,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
               ),
             ),
           ),
-          if (_error != null) _inlineNote(context, _error!, warning: true),
+          if (_error != null) _errorNote(context, _error!),
           if (!keyboardOpen) ...[
             Text(
               chinese ? localizeZh('为你推荐') : 'Recommended for you',
@@ -1469,6 +1572,40 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
               const SizedBox(height: 10),
             ],
           ],
+        ],
+      ),
+    );
+  }
+
+  /// Plain-language failure with a one-tap retry （方案九第7项）:
+  /// regenerates from the last user message, keeping the context.
+  Widget _errorNote(BuildContext context, String text) {
+    final canRetry =
+        !_sending &&
+        (_session?.messages.any((message) => message.role == 'user') ?? false);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .copyWith(color: context.colorScheme.warning),
+            ),
+          ),
+          if (canRetry)
+            TonalButton(
+              size: TonalButtonSize.bar,
+              glyph: AppGlyphs.refresh,
+              label: localizeZh('重试'),
+              onPressed: () {
+                setState(() => _error = null);
+                unawaited(_send(regenerate: true));
+              },
+            ),
         ],
       ),
     );
@@ -2175,11 +2312,19 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   Widget _modelPickerPanel(BuildContext context) {
     final l10n = context.appLocalizations;
     final query = _modelSearchController.text.trim();
-    final groups = aiFeaturedGroupsOf(_overview);
+    // 方案九第4/6项： model selection syncs only the top 3 of each
+    // category （顶级 / 开源 / 免费）, search included.
+    final board = aiCategorizedModels(_overview);
+    final groups = [
+      (localizeZh('顶级模型组'), board.top),
+      (localizeZh('开源模型组'), board.open),
+      (localizeZh('免费模型组'), board.free),
+    ];
     final searching = query.isNotEmpty;
     final matches = [
-      for (final model in _overview.chatModels)
-        if (model.matches(query)) model,
+      for (final (_, models) in groups)
+        for (final model in models)
+          if (model.matches(query)) model,
     ];
 
     final effectiveId = _effectiveModel().model?.id;
@@ -2206,7 +2351,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                 ),
                 Expanded(
                   child: Text(
-                    model.name,
+                    aiModelIsSlow(model)
+                        ? '${model.name} · ${localizeZh('较慢')}'
+                        : model.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyle.custom(
@@ -2336,11 +2483,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                               ),
                             for (final model in matches) modelRow(model),
                           ] else
-                            for (final group in groups)
-                              if (group.models.isNotEmpty) ...[
-                                groupTitle(group.company),
-                                for (final model in group.models)
-                                  modelRow(model),
+                            for (final (title, models) in groups)
+                              if (models.isNotEmpty) ...[
+                                groupTitle(title),
+                                for (final model in models) modelRow(model),
                               ],
                         ],
                       ),

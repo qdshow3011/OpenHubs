@@ -767,6 +767,28 @@ List<CatalogNode> sortHomeNodes(List<CatalogNode> nodes) {
   return [for (final (_, node) in indexed) node];
 }
 
+/// 方案九第1项： the selected node is pinned at the position it held
+/// when it was selected. [sorted] is the delay-ascending list; the
+/// pinned node is lifted out and re-inserted at [pinnedIndex]
+/// (clamped), and every other node keeps its delay order around it,
+/// so a connectivity test or a node sync never moves the selection.
+List<CatalogNode> pinSelectedHomeNode(
+  List<CatalogNode> sorted, {
+  required String? selectedName,
+  required int? pinnedIndex,
+}) {
+  if (selectedName == null || pinnedIndex == null || sorted.length < 2) {
+    return sorted;
+  }
+  final current = sorted.indexWhere((node) => node.name == selectedName);
+  if (current < 0) return sorted;
+  final target = pinnedIndex.clamp(0, sorted.length - 1);
+  if (current == target) return sorted;
+  final rest = [...sorted]..removeAt(current);
+  rest.insert(target, sorted[current]);
+  return rest;
+}
+
 /// The single checked node on home (plan3 item 1): the preferred name
 /// (scene memory / current selection) when it is in the list, else the
 /// first catalog-selected node; never more than one name.

@@ -316,3 +316,93 @@ String nextBhKeyName(Iterable<String> existingNames) {
   }
   return 'BH-${(highest + 1).toString().padLeft(3, '0')}';
 }
+
+/// 方案九第4/6项 model categories: 顶级 / 开源 / 免费， managed by
+/// category, never by company.
+enum AiModelGroup { top, open, free }
+
+/// The synced category wins; on a panel that does not send one yet
+/// the model is classified locally: free-priced first, then
+/// open-weights (synced flag or trial-board snapshot), else top.
+AiModelGroup aiModelGroupOf(XboardAiModel model) {
+  switch (model.modelGroup.trim().toLowerCase()) {
+    case 'top' || 'flagship' || 'premium' || 'closed' || '顶级' || '顶级模型组':
+      return AiModelGroup.top;
+    case 'open' || 'open_source' || 'opensource' || '开源' || '开源模型组':
+      return AiModelGroup.open;
+    case 'free' || '免费' || '免费模型组':
+      return AiModelGroup.free;
+  }
+  final prompt = model.promptPrice;
+  final completion = model.completionPrice;
+  final freePriced =
+      model.priceTier == 'free' ||
+      ((prompt ?? -1) == 0 && (completion ?? -1) == 0) ||
+      (model.promptPriceCnyPer1m == 0 &&
+          model.completionPriceCnyPer1m == 0 &&
+          model.promptPriceCnyPer1m != null);
+  if (freePriced) return AiModelGroup.free;
+  if (model.openSource == true) return AiModelGroup.open;
+  if (model.openSource == null) {
+    for (final entry in aiBoardSnapshot) {
+      if (entry.openSource &&
+          (_boardKey(entry.name) == _boardKey(model.name) ||
+              _boardKey(model.id).contains(_boardKey(entry.name)))) {
+        return AiModelGroup.open;
+      }
+    }
+  }
+  return AiModelGroup.top;
+}
+
+/// A model is slow when its probed first-token latency passes this;
+/// slow models sort behind faster peers in the same category and are
+/// labelled, never silently dropped （方案九第7项）.
+const aiSlowFirstTokenMs = 8000;
+
+bool aiModelIsSlow(XboardAiModel model) =>
+    (model.firstTokenMs ?? 0) > aiSlowFirstTokenMs;
+
+/// The client model board （方案九第6项）: the three categories, each
+/// showing only the synced top 3. Order inside a category is the
+/// synced group rank, then board rank / intelligence; a probed-slow
+/// model sinks behind the rest of its category.
+({List<XboardAiModel> top, List<XboardAiModel> open, List<XboardAiModel> free})
+aiCategorizedModels(XboardAiOverview overview) {
+  final byGroup = <AiModelGroup, List<XboardAiModel>>{
+    for (final group in AiModelGroup.values) group: [],
+  };
+  for (final model in overview.chatModels) {
+    byGroup[aiModelGroupOf(model)]!.add(model);
+  }
+  int rankOf(XboardAiModel model) {
+    if (model.groupRank > 0) return model.groupRank;
+    if (model.boardRank > 0) return model.boardRank;
+    return 1 << 30;
+  }
+
+  for (final models in byGroup.values) {
+    final indexed = models.indexed.toList();
+    indexed.sort((a, b) {
+      final slow = (aiModelIsSlow(a.$2) ? 1 : 0).compareTo(
+        aiModelIsSlow(b.$2) ? 1 : 0,
+      );
+      if (slow != 0) return slow;
+      final rank = rankOf(a.$2).compareTo(rankOf(b.$2));
+      if (rank != 0) return rank;
+      final index = (b.$2.intelligenceIndex ?? -1).compareTo(
+        a.$2.intelligenceIndex ?? -1,
+      );
+      if (index != 0) return index;
+      return a.$1.compareTo(b.$1);
+    });
+    models
+      ..clear()
+      ..addAll([for (final (_, model) in indexed) model]);
+  }
+  return (
+    top: byGroup[AiModelGroup.top]!.take(3).toList(),
+    open: byGroup[AiModelGroup.open]!.take(3).toList(),
+    free: byGroup[AiModelGroup.free]!.take(3).toList(),
+  );
+}

@@ -42,6 +42,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
   String? _testStep;
   var _testResults = <({String text, bool ok})>[];
 
+  /// 方案九第1项： the selected node's pinned list position, captured
+  /// when the selection lands on it and held across delay re-sorts
+  /// (connectivity test, 10-minute node sync) until another node is
+  /// selected.
+  String? _pinnedNodeName;
+  int? _pinnedNodeIndex;
+
   @override
   void initState() {
     super.initState();
@@ -570,20 +577,36 @@ class _HomeViewState extends ConsumerState<HomeView> {
       delays: {for (final byName in delayMap.values) ...byName},
       marks: ref.watch(proxyMarksProvider),
     );
-    // Pure delay order (plan6 item 5): no scene or region banding, so a
-    // connectivity test reorders the whole list by measured delay.
+    // Pure delay order (plan6 item 5) for every unselected node; the
+    // selected node is pinned at the position it held when selected
+    // (方案九第1项), so a connectivity test or node sync reorders the
+    // rest around it without moving it.
     var nodes = sortHomeNodes([
       for (final node in catalog)
         if (node.inSubscription) node,
     ]);
-    final query = _nodeQuery.trim();
-    if (query.isNotEmpty) nodes = filterCatalog(nodes, query);
     final memory = ref.watch(sceneNodeMemoryProvider).of(scenario);
     final focused = ref.watch(focusedNodeProvider);
     final checked = effectiveSelectedNodeName(
       nodes,
       preferred: focused ?? memory?.nodeName ?? current,
     );
+    if (checked != _pinnedNodeName) {
+      _pinnedNodeName = checked;
+      _pinnedNodeIndex = checked == null
+          ? null
+          : nodes.indexWhere((node) => node.name == checked);
+      if (_pinnedNodeIndex != null && _pinnedNodeIndex! < 0) {
+        _pinnedNodeIndex = null;
+      }
+    }
+    nodes = pinSelectedHomeNode(
+      nodes,
+      selectedName: _pinnedNodeName,
+      pinnedIndex: _pinnedNodeIndex,
+    );
+    final query = _nodeQuery.trim();
+    if (query.isNotEmpty) nodes = filterCatalog(nodes, query);
     _visibleNodeNames = [for (final node in nodes.take(120)) node.name];
     return generateSection(
       title: l10n.homeAllNodes,
