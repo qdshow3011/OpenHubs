@@ -541,6 +541,84 @@ class XboardNode {
   final int lastCheckAt;
 }
 
+/// One permission group the account may draw nodes from, as the panel
+/// lists it for the node-group picker.
+class XboardServerGroup {
+  const XboardServerGroup({
+    required this.id,
+    this.name = '',
+    this.serverCount = 0,
+    this.selected = false,
+  });
+
+  factory XboardServerGroup.fromJson(Map<String, Object?> json) {
+    return XboardServerGroup(
+      id: xboardAsInt(json['id']),
+      name: xboardAsString(json['name']),
+      serverCount: xboardAsInt(json['server_count']),
+      selected: xboardAsBool(json['selected']),
+    );
+  }
+
+  final int id;
+  final String name;
+  final int serverCount;
+  final bool selected;
+}
+
+/// The picker's payload: every group on offer and the ids currently
+/// selected. An empty selection is a real state (no nodes); [groupId]
+/// is the legacy single group the panel falls back to only while the
+/// multi-selection was never saved. Selected ids the panel no longer
+/// offers are dropped, so a save never sends back a group that is gone.
+class XboardServerGroups {
+  const XboardServerGroups({
+    this.groups = const [],
+    this.selected = const [],
+    this.groupId,
+  });
+
+  factory XboardServerGroups.fromJson(Map<String, Object?> json) {
+    final rawGroups = json['groups'];
+    final groups = <XboardServerGroup>[
+      if (rawGroups is List)
+        for (final item in rawGroups)
+          if (xboardAsMap(item) case final map?)
+            if (xboardAsInt(map['id']) != 0) XboardServerGroup.fromJson(map),
+    ];
+    final offered = {for (final group in groups) group.id};
+    final rawSelected = json['selected_group_ids'] ?? json['selected'];
+    return XboardServerGroups(
+      groups: groups,
+      selected: rawSelected is List
+          ? [
+              for (final item in rawSelected)
+                if (offered.contains(xboardAsInt(item))) xboardAsInt(item),
+            ]
+          : [
+              for (final group in groups)
+                if (group.selected) group.id,
+            ],
+      groupId: xboardAsNullableInt(json['group_id']),
+    );
+  }
+
+  /// The bootstrap carries the same payload under `groups`, either as
+  /// the payload object itself or as the bare group list.
+  static XboardServerGroups? fromBootstrapValue(Object? value) {
+    final map = xboardAsMap(value);
+    if (map != null) return XboardServerGroups.fromJson(map);
+    if (value is List) {
+      return XboardServerGroups.fromJson({'groups': value});
+    }
+    return null;
+  }
+
+  final List<XboardServerGroup> groups;
+  final List<int> selected;
+  final int? groupId;
+}
+
 class XboardPaymentMethod {
   const XboardPaymentMethod({
     required this.id,
@@ -1147,6 +1225,7 @@ class XboardBootstrap {
     this.scenarios = const [],
     this.announcements = const [],
     this.devices = const [],
+    this.serverGroups,
     this.service = const {},
     this.trial,
     this.balanceCents,
@@ -1201,6 +1280,7 @@ class XboardBootstrap {
         for (final item in mapsOf(json['devices'] ?? service['devices']))
           XboardDevice.fromJson(item),
       ],
+      serverGroups: XboardServerGroups.fromBootstrapValue(json['groups']),
       service: service,
       trial:
           XboardTrialInfo.fromJson(account) ??
@@ -1240,6 +1320,7 @@ class XboardBootstrap {
   final List<XboardScenario> scenarios;
   final List<XboardAnnouncement> announcements;
   final List<XboardDevice> devices;
+  final XboardServerGroups? serverGroups;
   final Map<String, Object?> service;
   final XboardTrialInfo? trial;
   final int? balanceCents;

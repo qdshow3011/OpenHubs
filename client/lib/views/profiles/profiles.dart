@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/xboard/server_groups_view.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/state.dart';
@@ -115,27 +116,52 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
                     ),
                   ),
                 ],
-          body: NullStatusSwitcher(
-            isEmpty: state.profiles.isEmpty,
-            nullStatus: NullStatus(
-              label: appLocalizations.nullTip(appLocalizations.profiles),
-              description: appLocalizations.nullProfileDesc,
-              illustration: NullStatusIllustration.profile,
-              action: AddProfileMenu(
-                builder: (open) => TonalButton(
-                  size: TonalButtonSize.bar,
-                  glyph: AppGlyphs.addCircle,
-                  label: appLocalizations.addProfile,
-                  onPressed: open,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!picker)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    context.listInsets.margin,
+                    context.sectionsTopPadding,
+                    context.listInsets.margin,
+                    0,
+                  ),
+                  child: generateSection(
+                    items: [
+                      ListItem.open(
+                        leading: const GlyphIcon(AppGlyphs.proxies),
+                        title: Text(appLocalizations.xboardServerGroups),
+                        widget: const XboardServerGroupsView(),
+                      ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: NullStatusSwitcher(
+                  isEmpty: state.profiles.isEmpty,
+                  nullStatus: NullStatus(
+                    label: appLocalizations.nullTip(appLocalizations.profiles),
+                    description: appLocalizations.nullProfileDesc,
+                    illustration: NullStatusIllustration.profile,
+                    action: AddProfileMenu(
+                      builder: (open) => TonalButton(
+                        size: TonalButtonSize.bar,
+                        glyph: AppGlyphs.addCircle,
+                        label: appLocalizations.addProfile,
+                        onPressed: open,
+                      ),
+                    ),
+                  ),
+                  child: _ProfilesGrid(
+                    profiles: state.profiles,
+                    currentProfileId: state.currentProfileId,
+                    spacing: spacing,
+                    revealsSelected: !picker,
+                  ),
                 ),
               ),
-            ),
-            child: _ProfilesGrid(
-              profiles: state.profiles,
-              currentProfileId: state.currentProfileId,
-              spacing: spacing,
-              revealsSelected: !picker,
-            ),
+            ],
           ),
         );
       },

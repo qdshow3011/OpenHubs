@@ -4559,6 +4559,31 @@ class AppLocalizationsFr extends AppLocalizations {
   String get xboardNodes => 'Nodes';
 
   @override
+  String get xboardServerGroups => 'Configurer les groupes de nœuds';
+
+  @override
+  String get xboardServerGroupsHint =>
+      'Choisissez les groupes de nœuds à utiliser (plusieurs possibles ; aucun signifie aucun nœud). L’enregistrement actualise l’abonnement.';
+
+  @override
+  String get xboardServerGroupsEmpty => 'Aucun groupe de nœuds disponible';
+
+  @override
+  String get xboardServerGroupsLoadFailed =>
+      'Impossible de charger les groupes de nœuds. Réessayez plus tard.';
+
+  @override
+  String get xboardServerGroupsSaved => 'Enregistré ; abonnement actualisé';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed =>
+      'Enregistré, mais l’actualisation de l’abonnement a échoué. Actualisez-le manuellement.';
+
+  @override
+  String get xboardServerGroupsSaveFailed =>
+      'Échec de l’enregistrement. Réessayez plus tard.';
+
+  @override
   String get xboardNodeOnline => 'Online';
 
   @override
@@ -6403,6 +6428,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aiChatImageGenerating => 'Génération de l\'image…';
+
+  @override
+  String get aiChatImageConnectionFailed =>
+      'Impossible de joindre le panneau (délai de connexion dépassé ou échec). Vérifiez le nœud actuel et les règles de routage, puis réessayez.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      'La génération de l\'image a dépassé le délai. Elle est peut-être déjà terminée et facturée ; vérifiez l\'utilisation avant de réessayer.';
 
   @override
   String get aiChatWebSearching => 'Recherche sur le web…';

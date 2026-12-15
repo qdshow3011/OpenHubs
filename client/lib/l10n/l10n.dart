@@ -7957,6 +7957,48 @@ abstract class AppLocalizations {
   /// **'Nodes'**
   String get xboardNodes;
 
+  /// No description provided for @xboardServerGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure node groups'**
+  String get xboardServerGroups;
+
+  /// No description provided for @xboardServerGroupsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the node groups to use; more than one is allowed, and none means no nodes. Saving refreshes the subscription.'**
+  String get xboardServerGroupsHint;
+
+  /// No description provided for @xboardServerGroupsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No node groups available'**
+  String get xboardServerGroupsEmpty;
+
+  /// No description provided for @xboardServerGroupsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load node groups. Try again later.'**
+  String get xboardServerGroupsLoadFailed;
+
+  /// No description provided for @xboardServerGroupsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved; subscription refreshed'**
+  String get xboardServerGroupsSaved;
+
+  /// No description provided for @xboardServerGroupsSavedRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved, but the subscription refresh failed. Refresh it manually.'**
+  String get xboardServerGroupsSavedRefreshFailed;
+
+  /// No description provided for @xboardServerGroupsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed. Try again later.'**
+  String get xboardServerGroupsSaveFailed;
+
   /// No description provided for @xboardNodeOnline.
   ///
   /// In en, this message translates to:
@@ -11327,6 +11369,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Generating image…'**
   String get aiChatImageGenerating;
+
+  /// No description provided for @aiChatImageConnectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the panel (connection timed out or failed). Check the current node and routing rules, then retry.'**
+  String get aiChatImageConnectionFailed;
+
+  /// No description provided for @aiChatImageReceiveTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Image generation timed out. It may already have finished and been charged; check Usage before retrying.'**
+  String get aiChatImageReceiveTimeout;
 
   /// No description provided for @aiChatWebSearching.
   ///

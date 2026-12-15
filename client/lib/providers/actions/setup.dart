@@ -701,8 +701,10 @@ class SetupAction extends _$SetupAction {
       proxyGroups: proxyGroups,
       rules: rules,
     );
+    final panelBaseUrl = await Preferences().getXboardBaseUrl();
     final res = await makeRealProfileTask(
       MakeRealProfileState(
+        panelHost: Uri.tryParse(panelBaseUrl ?? '')?.host,
         rules: rules,
         proxyGroups: proxyGroups,
         injectedProxyProviders: injected.proxies,

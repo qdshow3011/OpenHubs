@@ -22,7 +22,7 @@ class ClientBootstrapService
     public function build(User $user): array
     {
         $now = time();
-        // v0.2.2 取消订阅/套餐：状态只看余额/试用/停用，节点全量下发。
+        // v0.2.2 取消订阅/套餐：状态只看余额/试用/停用，节点按所选权限组并集下发。
         $account = (new UserService())->accountStatus($user);
         // 方案3第5/15项：配置命名显示权限组名，不显示套餐名（如「测试2026」）
         $groupName = $user->group_id ? ServerGroup::whereKey($user->group_id)->value('name') : null;
@@ -53,6 +53,7 @@ class ClientBootstrapService
                 'message' => $account['message'],
             ],
             'nodes' => $this->nodesFor($user),
+            'groups' => self::groupsPayload($user),
             'scenarios' => ScenarioRoutingService::bootstrapMetadata(),
             'announcements' => $this->announcements(),
             'service' => $this->serviceStatus($now),
@@ -80,12 +81,41 @@ class ClientBootstrapService
     }
 
     /**
-     * Display metadata for all visible nodes (v0.2.2: no permission-group
-     * filtering); account.status gates actual use.
+     * Display metadata for nodes in the user's selected permission
+     * groups (union); account.status gates actual use.
      */
+    /**
+     * 可选权限组 + 当前选择（供客户端「配置节点组」勾选）。
+     * 与 GET /api/v1/user/client/groups 同一结构。
+     */
+    public static function groupsPayload(User $user): array
+    {
+        $selected = $user->groupIds();
+        $groups = \App\Models\ServerGroup::query()->orderBy('id')->get()
+            ->map(function ($group) use ($selected) {
+                return [
+                    'id' => (int) $group->id,
+                    'name' => $group->name,
+                    'server_count' => Server::whereJsonContains('group_ids', (string) $group->id)
+                        ->where('show', true)->count(),
+                    'selected' => in_array((int) $group->id, $selected, true),
+                ];
+            })->values()->all();
+        return [
+            'groups' => $groups,
+            'selected_group_ids' => $selected,
+            'group_id' => $user->group_id !== null ? (int) $user->group_id : null,
+        ];
+    }
+
     private function nodesFor(User $user): array
     {
-        // 全部展示节点，不再按权限组过滤（登录即给予全部节点）。
+        // 按用户所选权限组并集展示节点（2026-12-15 权限组多选；
+        // 未选任何组=无节点）。余额/试用把关在 account.status 与节点侧。
+        $groupIds = array_map('strval', $user->groupIds());
+        if (!$groupIds) {
+            return [];
+        }
         $hasRegion = Schema::hasColumn('v2_server', 'region');
         $hasMaintenance = Schema::hasColumn('v2_server', 'maintenance');
         $columns = ['id', 'name', 'type', 'rate', 'rate_time_enable', 'rate_time_ranges',
@@ -103,6 +133,14 @@ class ClientBootstrapService
             ->orderBy('sort', 'ASC')
             ->orderBy('id', 'ASC')
             ->get($columns)
+            ->filter(function (Server $server) use ($groupIds) {
+                foreach ($server->group_ids ?? [] as $groupId) {
+                    if (in_array((string) $groupId, $groupIds, true)) {
+                        return true;
+                    }
+                }
+                return false;
+            })
             ->map(function (Server $server) {
                 $tags = array_values(array_filter($server->tags ?? [], 'is_string'));
                 $maintenance = (bool) ($server->maintenance ?? false) || $server->enabled === false;

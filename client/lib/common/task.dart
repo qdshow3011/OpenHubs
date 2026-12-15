@@ -154,6 +154,43 @@ Map<String, dynamic> inboundConfigOf(
   'skip-auth-prefixes': const <String>[],
 };
 
+/// The panel/AI control plane must reach its own server without the
+/// selected node: findProxy DIRECT only bypasses the mixed port, not
+/// the TUN, so the assembled rules carry the panel direct rule first
+/// instead of relying on the subscription's own first DOMAIN rule.
+const _panelDirectRule = 'DOMAIN-SUFFIX,getbesthubs.com,DIRECT';
+
+@visibleForTesting
+List<String> withPanelDirectRules(List<String> rules, {String? panelHost}) {
+  final wanted = [_panelDirectRule, ?_panelHostRule(panelHost)];
+  final wantedKeys = {for (final rule in wanted) rule.toLowerCase()};
+  return [
+    ...wanted,
+    for (final rule in rules)
+      if (!wantedKeys.contains(rule.trim().toLowerCase())) rule,
+  ];
+}
+
+String? _panelHostRule(String? panelHost) {
+  final host = panelHost?.trim().toLowerCase() ?? '';
+  if (host.isEmpty ||
+      host == 'getbesthubs.com' ||
+      host.endsWith('.getbesthubs.com')) {
+    return null;
+  }
+  if (RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host)) {
+    return 'IP-CIDR,$host/32,DIRECT,no-resolve';
+  }
+  if (host.contains(':')) {
+    return RegExp(r'^[0-9a-f:]+$').hasMatch(host)
+        ? 'IP-CIDR6,$host/128,DIRECT,no-resolve'
+        : null;
+  }
+  return RegExp(r'^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$').hasMatch(host)
+      ? 'DOMAIN,$host,DIRECT'
+      : null;
+}
+
 Future<RealProfile> makeRealProfileTask(MakeRealProfileState data) async {
   return compute<MakeRealProfileState, RealProfile>(_makeRealProfileTask, data);
 }
@@ -428,7 +465,10 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
             fallback: data.defaultExitTarget ?? lastMatchTarget(rules),
           ),
         );
-  rawConfig['rules'] = [...mitmRules, ...rules];
+  rawConfig['rules'] = withPanelDirectRules([
+    ...mitmRules,
+    ...rules,
+  ], panelHost: data.panelHost);
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));
   return (yaml: yaml, md5: yaml.toMd5(), counts: configCountsOf(rawConfig));
 }

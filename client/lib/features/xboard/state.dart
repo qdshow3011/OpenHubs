@@ -34,6 +34,7 @@ class XboardState {
     this.bootstrap,
     this.announcements = const [],
     this.devices = const [],
+    this.serverGroups,
     this.aiOverview,
     this.aiKeys = const [],
     this.balanceInfo,
@@ -62,6 +63,7 @@ class XboardState {
   final XboardBootstrap? bootstrap;
   final List<XboardAnnouncement> announcements;
   final List<XboardDevice> devices;
+  final XboardServerGroups? serverGroups;
   final XboardAiOverview? aiOverview;
   final List<XboardAiKey> aiKeys;
   final XboardBalanceInfo? balanceInfo;
@@ -121,6 +123,7 @@ class XboardState {
     XboardBootstrap? bootstrap,
     List<XboardAnnouncement>? announcements,
     List<XboardDevice>? devices,
+    XboardServerGroups? serverGroups,
     XboardAiOverview? aiOverview,
     List<XboardAiKey>? aiKeys,
     bool clearAiOverview = false,
@@ -155,6 +158,7 @@ class XboardState {
       bootstrap: bootstrap ?? this.bootstrap,
       announcements: announcements ?? this.announcements,
       devices: devices ?? this.devices,
+      serverGroups: serverGroups ?? this.serverGroups,
       aiOverview: clearAiOverview ? null : (aiOverview ?? this.aiOverview),
       aiKeys: aiKeys ?? this.aiKeys,
       balanceInfo: balanceInfo ?? this.balanceInfo,
@@ -338,6 +342,35 @@ class Xboard extends _$Xboard {
     );
     if (result.notModified) return;
     state = state.copyWith(servers: result.nodes, serversEtag: result.etag);
+  }
+
+  Future<XboardServerGroups> fetchServerGroups() async {
+    final result = await _guarded(() => _api().serverGroups());
+    state = state.copyWith(serverGroups: result);
+    return result;
+  }
+
+  /// Saves the picked node groups, then refreshes the subscription so
+  /// the new selection takes effect. A failed refresh still reports
+  /// the save as landed, with [refreshed] false, so the caller can ask
+  /// for a manual refresh instead of a re-pick.
+  Future<({List<int> selected, bool refreshed})> saveServerGroups(
+    List<int> groupIds,
+  ) async {
+    final result = await _guarded(() => _api().saveServerGroups(groupIds));
+    state = state.copyWith(serverGroups: result);
+    var refreshed = true;
+    try {
+      await syncAccount();
+    } catch (_) {
+      refreshed = false;
+    }
+    return (selected: result.selected, refreshed: refreshed);
+  }
+
+  Future<void> refreshOrders() async {
+    final orders = await _guarded(() => _api().orderFetch());
+    state = state.copyWith(orders: orders);
   }
 
   Future<void> refreshPaymentMethods() async {
@@ -542,6 +575,7 @@ class Xboard extends _$Xboard {
       servers: bootstrap.nodes,
       announcements: bootstrap.announcements,
       devices: bootstrap.devices.isNotEmpty ? bootstrap.devices : state.devices,
+      serverGroups: bootstrap.serverGroups ?? state.serverGroups,
       subscribe: XboardSubscribe(
         planId: current?.planId,
         token: current?.token ?? '',

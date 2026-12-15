@@ -4510,6 +4510,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get xboardNodes => 'Nodes';
 
   @override
+  String get xboardServerGroups => 'Configure node groups';
+
+  @override
+  String get xboardServerGroupsHint =>
+      'Pick the node groups to use; more than one is allowed, and none means no nodes. Saving refreshes the subscription.';
+
+  @override
+  String get xboardServerGroupsEmpty => 'No node groups available';
+
+  @override
+  String get xboardServerGroupsLoadFailed =>
+      'Could not load node groups. Try again later.';
+
+  @override
+  String get xboardServerGroupsSaved => 'Saved; subscription refreshed';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed =>
+      'Saved, but the subscription refresh failed. Refresh it manually.';
+
+  @override
+  String get xboardServerGroupsSaveFailed => 'Save failed. Try again later.';
+
+  @override
   String get xboardNodeOnline => 'Online';
 
   @override
@@ -6344,6 +6368,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatImageGenerating => 'Generating image…';
+
+  @override
+  String get aiChatImageConnectionFailed =>
+      'Could not reach the panel (connection timed out or failed). Check the current node and routing rules, then retry.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      'Image generation timed out. It may already have finished and been charged; check Usage before retrying.';
 
   @override
   String get aiChatWebSearching => 'Searching the web…';

@@ -4506,6 +4506,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String get xboardNodes => 'Nodes';
 
   @override
+  String get xboardServerGroups => 'Настроить группы узлов';
+
+  @override
+  String get xboardServerGroupsHint =>
+      'Выберите группы узлов (можно несколько; ни одной — нет узлов). После сохранения подписка обновится.';
+
+  @override
+  String get xboardServerGroupsEmpty => 'Нет доступных групп узлов';
+
+  @override
+  String get xboardServerGroupsLoadFailed =>
+      'Не удалось загрузить группы узлов. Повторите позже.';
+
+  @override
+  String get xboardServerGroupsSaved => 'Сохранено; подписка обновлена';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed =>
+      'Сохранено, но подписку обновить не удалось. Обновите её вручную.';
+
+  @override
+  String get xboardServerGroupsSaveFailed =>
+      'Не удалось сохранить. Повторите позже.';
+
+  @override
   String get xboardNodeOnline => 'Online';
 
   @override
@@ -6344,6 +6369,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiChatImageGenerating => 'Генерация изображения…';
+
+  @override
+  String get aiChatImageConnectionFailed =>
+      'Не удалось подключиться к панели (истекло время ожидания или ошибка соединения). Проверьте текущий узел и правила маршрутизации и повторите попытку.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      'Время генерации изображения истекло. Возможно, она уже завершена и оплачена; проверьте использование перед повторной попыткой.';
 
   @override
   String get aiChatWebSearching => 'Поиск в вебе…';

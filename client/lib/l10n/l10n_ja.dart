@@ -4305,6 +4305,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get xboardNodes => 'Nodes';
 
   @override
+  String get xboardServerGroups => 'ノードグループを設定';
+
+  @override
+  String get xboardServerGroupsHint =>
+      '使用するノードグループを選択してください（複数可、未選択ではノードなし）。保存すると購読が更新されます。';
+
+  @override
+  String get xboardServerGroupsEmpty => '選択できるノードグループがありません';
+
+  @override
+  String get xboardServerGroupsLoadFailed =>
+      'ノードグループを読み込めませんでした。後でもう一度お試しください。';
+
+  @override
+  String get xboardServerGroupsSaved => '保存しました。購読を更新しました。';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed =>
+      '保存しましたが、購読の更新に失敗しました。手動で更新してください。';
+
+  @override
+  String get xboardServerGroupsSaveFailed => '保存に失敗しました。後でもう一度お試しください。';
+
+  @override
   String get xboardNodeOnline => 'Online';
 
   @override
@@ -6108,6 +6132,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aiChatImageGenerating => '画像を生成中…';
+
+  @override
+  String get aiChatImageConnectionFailed =>
+      'パネルに接続できませんでした（接続タイムアウトまたは失敗）。現在のノードとルーティングルールを確認して再試行してください。';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      '画像生成がタイムアウトしました。すでに完了して課金されている可能性があります。再試行する前に使用量を確認してください。';
 
   @override
   String get aiChatWebSearching => 'ウェブを検索中…';

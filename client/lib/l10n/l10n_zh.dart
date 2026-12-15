@@ -4257,6 +4257,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xboardNodes => '节点';
 
   @override
+  String get xboardServerGroups => '配置节点组';
+
+  @override
+  String get xboardServerGroupsHint => '勾选要使用的节点组，可多选；不勾选则无节点。保存后自动刷新订阅生效。';
+
+  @override
+  String get xboardServerGroupsEmpty => '暂无可选节点组';
+
+  @override
+  String get xboardServerGroupsLoadFailed => '节点组加载失败，请稍后重试';
+
+  @override
+  String get xboardServerGroupsSaved => '已保存，订阅已刷新';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed => '已保存，但订阅刷新失败，请手动刷新订阅';
+
+  @override
+  String get xboardServerGroupsSaveFailed => '保存失败，请稍后重试';
+
+  @override
   String get xboardNodeOnline => '在线';
 
   @override
@@ -6012,6 +6033,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiChatImageGenerating => '正在生成图片…';
+
+  @override
+  String get aiChatImageConnectionFailed => '连不上面板（连接超时或失败）：请检查当前节点与路由规则后重试。';
+
+  @override
+  String get aiChatImageReceiveTimeout => '生成超时：图片可能已生成并扣费，请先到用量页确认，再决定是否重试。';
 
   @override
   String get aiChatWebSearching => '正在联网搜索…';
@@ -12174,6 +12201,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aiChatImageGenerating => '正在生成圖片…';
 
   @override
+  String get aiChatImageConnectionFailed => '連不上面板（連線逾時或失敗）：請檢查目前節點與路由規則後重試。';
+
+  @override
+  String get aiChatImageReceiveTimeout => '生成逾時：圖片可能已生成並扣費，請先到用量頁確認，再決定是否重試。';
+
+  @override
   String get aiChatWebSearching => '正在聯網搜尋…';
 
   @override
@@ -12322,4 +12355,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aiDrawerHome => '主頁';
+
+  @override
+  String get xboardServerGroups => '配置節點組';
+
+  @override
+  String get xboardServerGroupsHint => '勾選要使用的節點組，可多選；不勾選則無節點。儲存後自動重新整理訂閱生效。';
+
+  @override
+  String get xboardServerGroupsEmpty => '暫無可選節點組';
+
+  @override
+  String get xboardServerGroupsLoadFailed => '節點組載入失敗，請稍後再試';
+
+  @override
+  String get xboardServerGroupsSaved => '已儲存，訂閱已重新整理';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed => '已儲存，但訂閱重新整理失敗，請手動重新整理訂閱';
+
+  @override
+  String get xboardServerGroupsSaveFailed => '儲存失敗，請稍後再試';
 }

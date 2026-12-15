@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:riverpod/riverpod.dart';
@@ -33,6 +34,26 @@ const defaultPanelBaseUrl = 'https://aaa.getbesthubs.com';
 /// reasoning model or an image routinely needs over the 30s the panel
 /// calls get, which read as "cannot connect to the server".
 const aiGenerationReceiveTimeout = Duration(minutes: 5);
+
+/// Why an image generation failed, split where the user's next step
+/// differs: never reached the panel, reached it but no answer came
+/// back in time (it may still have generated and charged), or the
+/// panel answered with an error of its own.
+enum AiImageFailure { connection, receiveTimeout, other }
+
+AiImageFailure aiImageFailureOf(Object error) {
+  if (error is! DioException) return AiImageFailure.other;
+  return switch (error.type) {
+    DioExceptionType.connectionTimeout ||
+    DioExceptionType.sendTimeout ||
+    DioExceptionType.connectionError => AiImageFailure.connection,
+    DioExceptionType.receiveTimeout ||
+    DioExceptionType.transformTimeout => AiImageFailure.receiveTimeout,
+    DioExceptionType.unknown when error.error is SocketException =>
+      AiImageFailure.connection,
+    _ => AiImageFailure.other,
+  };
+}
 
 class XboardException implements ReasonedException {
   const XboardException(this.message, {this.reason, this.statusCode});
@@ -598,6 +619,56 @@ class XboardApiClient {
         );
       },
     );
+  }
+
+  /// The node-group picker answers `{data: {groups, selected_group_ids,
+  /// group_id}}`, with or without the usual status envelope; accept
+  /// both, and a bare payload.
+  Map<String, Object?> _serverGroupsData(Response response) {
+    final body = xboardAsMap(response.data);
+    if (body == null) {
+      throw const XboardException('Unexpected panel response');
+    }
+    final statusCode = response.statusCode ?? 0;
+    if (body['status'] == 'fail' || statusCode >= 400) {
+      throw XboardException(
+        xboardAsString(body['message'], 'Panel request failed'),
+      );
+    }
+    final data = xboardAsMap(body['data']);
+    if (data != null) return data;
+    if (body.containsKey('groups') || body.containsKey('selected_group_ids')) {
+      return body;
+    }
+    if (body['status'] == 'success') return const {};
+    throw XboardException(
+      xboardAsString(body['message'], 'Panel request failed'),
+    );
+  }
+
+  Future<XboardServerGroups> serverGroups() async {
+    final response = await _dio.getUri(
+      _uri('/api/v1/user/client/groups'),
+      options: Options(
+        headers: _authHeaders,
+        validateStatus: (status) => status != null && status < 500,
+      ),
+    );
+    return XboardServerGroups.fromJson(_serverGroupsData(response));
+  }
+
+  /// Saves the picked group ids (empty means no nodes) and returns the
+  /// payload the panel echoes back, in the same shape as the fetch.
+  Future<XboardServerGroups> saveServerGroups(List<int> groupIds) async {
+    final response = await _dio.postUri(
+      _uri('/api/v1/user/client/groups'),
+      data: {'group_ids': groupIds},
+      options: Options(
+        headers: {..._authHeaders, 'Content-Type': 'application/json'},
+        validateStatus: (status) => status != null && status < 500,
+      ),
+    );
+    return XboardServerGroups.fromJson(_serverGroupsData(response));
   }
 
   /// Own VPN usage. Same endpoint and numbers as the personal center's

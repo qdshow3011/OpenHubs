@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:shtong/common/common.dart';
+import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/form/form.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
@@ -19,6 +20,7 @@ import 'ai_common.dart';
 import 'ai_markdown.dart';
 import 'ai_recommended.dart';
 import 'ai_settings_view.dart';
+import 'api_client.dart';
 import 'models.dart';
 import 'balance_view.dart';
 import 'state.dart';
@@ -117,6 +119,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   var _listening = false;
   String? _error;
   String? _notice;
+  ({String sessionId, List<XboardAiChatMessage> history})? _imageRetry;
   String? _pendingImage;
   String? _pendingFileName;
   String? _pendingFileText;
@@ -494,6 +497,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       _sending = true;
       _stopRequested = false;
       _error = null;
+      _imageRetry = null;
       _pendingImage = null;
       _pendingFileName = null;
       _pendingFileText = null;
@@ -603,6 +607,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   /// 图片生成工具：走服务端 /ai/images，图片与工具过程折叠说明入消息。
   Future<void> _sendImageGen(List<XboardAiChatMessage> history) async {
     final l10n = context.appLocalizations;
+    final stopwatch = Stopwatch()..start();
     try {
       final prompt = history.last.content;
       final result = await ref
@@ -617,12 +622,59 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
             '${l10n.aiToolImageGen} · ${formatCnyCents(result.costCents)}',
       );
     } catch (e) {
+      final failure = aiImageFailureOf(e);
+      // Kind and timing only: never the prompt or any credential.
+      commonPrint.log(
+        'AI image generation failed: kind=${failure.name} '
+        'elapsedMs=${stopwatch.elapsedMilliseconds} '
+        'errorType=${e.runtimeType}'
+        '${e is XboardException && e.statusCode != null ? ' status=${e.statusCode}' : ''}',
+        logLevel: LogLevel.warning,
+      );
       if (!mounted) return;
-      _failReply(history, e);
+      final session = _session;
+      _imageRetry = session == null
+          ? null
+          : (sessionId: session.id, history: history);
+      _failReply(
+        history,
+        e,
+        message: switch (failure) {
+          AiImageFailure.connection => l10n.aiChatImageConnectionFailed,
+          AiImageFailure.receiveTimeout => l10n.aiChatImageReceiveTimeout,
+          AiImageFailure.other => null,
+        },
+      );
     } finally {
       if (mounted) setState(() => _sending = false);
       unawaited(widget.onRefresh());
     }
+  }
+
+  Future<void> _retryImageGen() async {
+    final retry = _imageRetry;
+    final session = _session;
+    if (retry == null ||
+        session == null ||
+        session.id != retry.sessionId ||
+        _sending) {
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _error = null;
+      _imageRetry = null;
+      _session = session.copyWith(
+        messages: [
+          ...retry.history,
+          const XboardAiChatMessage(role: 'assistant', content: ''),
+        ],
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+    });
+    _persist();
+    _scrollToBottom();
+    await _sendImageGen(retry.history);
   }
 
   /// 文件附件（文件解析工具）：文本文件读入随消息发送，上限 200KB。
@@ -785,13 +837,18 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     _scrollToBottom();
   }
 
-  void _failReply(List<XboardAiChatMessage> history, Object error) {
+  void _failReply(
+    List<XboardAiChatMessage> history,
+    Object error, {
+    String? message,
+  }) {
     final session = _session;
     if (session != null) {
       _updateSession(session.copyWith(messages: history));
     }
     setState(
-      () => _error = userFacingErrorMessage(error, context.appLocalizations),
+      () => _error =
+          message ?? userFacingErrorMessage(error, context.appLocalizations),
     );
   }
 
@@ -860,6 +917,17 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                           if (_notice != null)
                             _inlineNote(context, _notice!, warning: false),
                           if (_error != null) _errorNote(context, _error!),
+                          if (_error != null &&
+                              _imageRetry != null &&
+                              _imageRetry!.sessionId == session.id &&
+                              !_sending)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                onPressed: () => unawaited(_retryImageGen()),
+                                child: Text(l10n.retry),
+                              ),
+                            ),
                         ],
                       ),
               ),
@@ -1582,6 +1650,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   Widget _errorNote(BuildContext context, String text) {
     final canRetry =
         !_sending &&
+        _imageRetry == null &&
         (_session?.messages.any((message) => message.role == 'user') ?? false);
     return Padding(
       padding: const EdgeInsets.only(top: 8),

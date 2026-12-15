@@ -1907,6 +1907,7 @@ void main() {
       expect(await setupAction.applyProfile(force: true), isTrue);
       final overlay = loadYaml(pushed.last.base!.overlay) as YamlMap;
       expect(overlay['rules'], [
+        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
         'DOMAIN,a.example,Final',
         'DOMAIN,b.example,HK',
       ]);
@@ -1969,10 +1970,13 @@ void main() {
       final base = pushed.single.base!;
       expect(base.path, await appPath.getProfilePath(profile.id.toString()));
       final overlay = loadYaml(base.overlay) as YamlMap;
-      expect(overlay['rules'], ['DOMAIN,added.test,Proxy']);
+      expect(overlay['rules'], [
+        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+        'DOMAIN,added.test,Proxy',
+      ]);
       expect(overlay['mixed-port'], isNot(1));
       expect(await configFile.readAsString(), 'previous');
-      expect(globalState.lastConfigCounts, (groups: 2, proxies: 3, rules: 6));
+      expect(globalState.lastConfigCounts, (groups: 2, proxies: 3, rules: 7));
 
       await setupAction.applyProfile();
       expect(pushed, hasLength(1));
@@ -2199,6 +2203,7 @@ void main() {
       expect(proxyProviders['sub']['path'], await appPath.getProfilePath('42'));
       expect((config['proxy-groups'] as YamlList).single['name'], 'g');
       expect(config['rules'], [
+        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
         'RULE-SET,appRules,DIRECT',
         'RULE-SET,localRules,DIRECT',
         'AND,((RULE-SET,nestedRules),(NETWORK,UDP)),REJECT',
@@ -2438,6 +2443,7 @@ void main() {
           );
 
       expect((loadYaml(res.yaml) as YamlMap)['rules'], [
+        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
         'DOMAIN,added.com,REJECT',
         'DOMAIN,placeholder.com,FromScript',
         'DOMAIN,script.com,DIRECT',

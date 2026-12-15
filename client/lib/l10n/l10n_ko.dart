@@ -4382,6 +4382,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get xboardNodes => 'Nodes';
 
   @override
+  String get xboardServerGroups => '노드 그룹 설정';
+
+  @override
+  String get xboardServerGroupsHint =>
+      '사용할 노드 그룹을 선택하세요(복수 선택 가능, 선택하지 않으면 노드 없음). 저장하면 구독이 새로고침됩니다.';
+
+  @override
+  String get xboardServerGroupsEmpty => '선택할 수 있는 노드 그룹이 없습니다';
+
+  @override
+  String get xboardServerGroupsLoadFailed => '노드 그룹을 불러오지 못했습니다. 나중에 다시 시도하세요.';
+
+  @override
+  String get xboardServerGroupsSaved => '저장됨, 구독이 새로고침되었습니다';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed =>
+      '저장되었지만 구독 새로고침에 실패했습니다. 수동으로 새로고침하세요.';
+
+  @override
+  String get xboardServerGroupsSaveFailed => '저장에 실패했습니다. 나중에 다시 시도하세요.';
+
+  @override
   String get xboardNodeOnline => 'Online';
 
   @override
@@ -6187,6 +6210,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get aiChatImageGenerating => '이미지 생성 중…';
+
+  @override
+  String get aiChatImageConnectionFailed =>
+      '패널에 연결할 수 없습니다(연결 시간 초과 또는 실패). 현재 노드와 라우팅 규칙을 확인한 후 다시 시도하세요.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      '이미지 생성 시간이 초과되었습니다. 이미 완료되어 요금이 부과되었을 수 있으니 다시 시도하기 전에 사용량을 확인하세요.';
 
   @override
   String get aiChatWebSearching => '웹 검색 중…';

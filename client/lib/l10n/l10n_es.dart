@@ -4556,6 +4556,31 @@ class AppLocalizationsEs extends AppLocalizations {
   String get xboardNodes => 'Nodes';
 
   @override
+  String get xboardServerGroups => 'Configurar grupos de nodos';
+
+  @override
+  String get xboardServerGroupsHint =>
+      'Elige los grupos de nodos que quieres usar (puedes elegir varios; ninguno significa sin nodos). Al guardar se actualiza la suscripción.';
+
+  @override
+  String get xboardServerGroupsEmpty => 'No hay grupos de nodos disponibles';
+
+  @override
+  String get xboardServerGroupsLoadFailed =>
+      'No se pudieron cargar los grupos de nodos. Inténtalo más tarde.';
+
+  @override
+  String get xboardServerGroupsSaved => 'Guardado; suscripción actualizada';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed =>
+      'Guardado, pero no se pudo actualizar la suscripción. Actualízala manualmente.';
+
+  @override
+  String get xboardServerGroupsSaveFailed =>
+      'No se pudo guardar. Inténtalo más tarde.';
+
+  @override
   String get xboardNodeOnline => 'Online';
 
   @override
@@ -6399,6 +6424,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get aiChatImageGenerating => 'Generando imagen…';
+
+  @override
+  String get aiChatImageConnectionFailed =>
+      'No se pudo conectar con el panel (tiempo de espera agotado o error de conexión). Comprueba el nodo actual y las reglas de enrutamiento e inténtalo de nuevo.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      'La generación de la imagen agotó el tiempo de espera. Puede que ya haya terminado y se haya cobrado; comprueba el uso antes de reintentar.';
 
   @override
   String get aiChatWebSearching => 'Buscando en la web…';

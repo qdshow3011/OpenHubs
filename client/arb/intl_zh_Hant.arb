@@ -1957,6 +1957,8 @@
   "aiAppearanceCodeLight": "淺色程式碼",
   "aiAppearanceLanguageDesc": "語言在系統設定中切換，全域生效。",
   "aiChatImageGenerating": "正在生成圖片…",
+  "aiChatImageConnectionFailed": "連不上面板（連線逾時或失敗）：請檢查目前節點與路由規則後重試。",
+  "aiChatImageReceiveTimeout": "生成逾時：圖片可能已生成並扣費，請先到用量頁確認，再決定是否重試。",
   "aiChatWebSearching": "正在聯網搜尋…",
   "aiSaved": "已儲存",
   "authInvalidCredentials": "賬戶或密碼不正確",
@@ -2006,5 +2008,12 @@
   "settingsDataManagement": "數據管理",
   "settingsAbout": "關於與私隱聲明",
   "nodeDetail": "節點詳情",
-  "aiDrawerHome": "主頁"
+  "aiDrawerHome": "主頁",
+  "xboardServerGroups": "配置節點組",
+  "xboardServerGroupsHint": "勾選要使用的節點組，可多選；不勾選則無節點。儲存後自動重新整理訂閱生效。",
+  "xboardServerGroupsEmpty": "暫無可選節點組",
+  "xboardServerGroupsLoadFailed": "節點組載入失敗，請稍後再試",
+  "xboardServerGroupsSaved": "已儲存，訂閱已重新整理",
+  "xboardServerGroupsSavedRefreshFailed": "已儲存，但訂閱重新整理失敗，請手動重新整理訂閱",
+  "xboardServerGroupsSaveFailed": "儲存失敗，請稍後再試"
 }

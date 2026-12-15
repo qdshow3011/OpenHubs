@@ -879,4 +879,154 @@ void main() {
       );
     });
   });
+
+  group('aiImageFailureOf', () {
+    DioException dio(DioExceptionType type, {Object? error}) => DioException(
+      requestOptions: RequestOptions(path: '/api/v1/user/ai/images'),
+      type: type,
+      error: error,
+    );
+
+    test('connection failures split from receive timeouts', () {
+      expect(
+        aiImageFailureOf(dio(DioExceptionType.connectionTimeout)),
+        AiImageFailure.connection,
+      );
+      expect(
+        aiImageFailureOf(dio(DioExceptionType.connectionError)),
+        AiImageFailure.connection,
+      );
+      expect(
+        aiImageFailureOf(dio(DioExceptionType.receiveTimeout)),
+        AiImageFailure.receiveTimeout,
+      );
+    });
+
+    test('panel answers and other errors stay other', () {
+      expect(
+        aiImageFailureOf(dio(DioExceptionType.badResponse)),
+        AiImageFailure.other,
+      );
+      expect(
+        aiImageFailureOf(const XboardException('insufficient balance')),
+        AiImageFailure.other,
+      );
+    });
+  });
+
+  group('server groups', () {
+    test('fetch reads groups and selected_group_ids', () async {
+      final (:adapter, :client) = _client({
+        '/api/v1/user/client/groups': _raw(200, {
+          'data': {
+            'groups': [
+              {
+                'id': 2,
+                'name': 'kaisheng',
+                'server_count': 12,
+                'selected': false,
+              },
+              {'id': 4, 'name': 'Family', 'server_count': 3, 'selected': true},
+            ],
+            'selected_group_ids': [4, 99],
+            'group_id': 2,
+          },
+        }),
+      }, authData: 'Bearer tok');
+      final result = await client.serverGroups();
+      expect(result.groups.map((group) => group.name), ['kaisheng', 'Family']);
+      expect(result.groups.first.serverCount, 12);
+      expect(result.selected, [4]);
+      expect(result.groupId, 2);
+      final request = adapter.requests.single;
+      expect(request.method, 'GET');
+      expect(request.headers['Authorization'], 'Bearer tok');
+    });
+
+    test('fetch falls back to per-group selected flags', () async {
+      final (:adapter, :client) = _client({
+        '/api/v1/user/client/groups': _ok({
+          'groups': [
+            {'id': '3', 'name': 'kaisheng', 'selected': true},
+            {'id': 5, 'name': 'Family', 'selected': false},
+          ],
+          'group_id': null,
+        }),
+      });
+      final result = await client.serverGroups();
+      expect(result.selected, [3]);
+      expect(result.groupId, isNull);
+      expect(adapter.requests.single.method, 'GET');
+    });
+
+    test('save posts group_ids and returns the echoed payload', () async {
+      final (:adapter, :client) = _client({
+        '/api/v1/user/client/groups': _ok({
+          'groups': [
+            {'id': 2, 'name': 'kaisheng', 'server_count': 12, 'selected': true},
+            {'id': 4, 'name': 'Family', 'server_count': 3, 'selected': true},
+          ],
+          'selected_group_ids': [2, 4],
+          'group_id': 2,
+        }),
+      }, authData: 'Bearer tok');
+      final result = await client.saveServerGroups([2, 4]);
+      expect(result.selected, [2, 4]);
+      final request = adapter.requests.single;
+      expect(request.method, 'POST');
+      expect(request.data, {
+        'group_ids': [2, 4],
+      });
+      expect(request.headers['Authorization'], 'Bearer tok');
+    });
+
+    test('save accepts an empty selection', () async {
+      final (:adapter, :client) = _client({
+        '/api/v1/user/client/groups': _ok({
+          'groups': [
+            {
+              'id': 2,
+              'name': 'kaisheng',
+              'server_count': 12,
+              'selected': false,
+            },
+          ],
+          'selected_group_ids': <int>[],
+          'group_id': 2,
+        }),
+      });
+      final result = await client.saveServerGroups([]);
+      expect(result.selected, isEmpty);
+      expect(adapter.requests.single.data, {'group_ids': <int>[]});
+    });
+
+    test('a 422 answer throws the panel message', () async {
+      final (:client, adapter: _) = _client({
+        '/api/v1/user/client/groups': _raw(422, {
+          'status': 'fail',
+          'message': 'group does not exist',
+        }),
+      });
+      await expectLater(
+        client.saveServerGroups([99]),
+        throwsA(
+          isA<XboardException>().having(
+            (error) => error.message,
+            'message',
+            'group does not exist',
+          ),
+        ),
+      );
+    });
+
+    test('a 403 answer throws instead of returning empty groups', () async {
+      final (:client, adapter: _) = _client({
+        '/api/v1/user/client/groups': _raw(403, {
+          'status': 'fail',
+          'message': 'unauthenticated',
+        }),
+      });
+      await expectLater(client.serverGroups(), throwsA(isA<XboardException>()));
+    });
+  });
 }
