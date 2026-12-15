@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:riverpod/riverpod.dart';
@@ -33,6 +34,26 @@ const defaultPanelBaseUrl = 'https://aaa.getbesthubs.com';
 /// reasoning model or an image routinely needs over the 30s the panel
 /// calls get, which read as "cannot connect to the server".
 const aiGenerationReceiveTimeout = Duration(minutes: 5);
+
+/// Why an image generation failed, split where the user's next step
+/// differs: never reached the panel, reached it but no answer came
+/// back in time (it may still have generated and charged), or the
+/// panel answered with an error of its own.
+enum AiImageFailure { connection, receiveTimeout, other }
+
+AiImageFailure aiImageFailureOf(Object error) {
+  if (error is! DioException) return AiImageFailure.other;
+  return switch (error.type) {
+    DioExceptionType.connectionTimeout ||
+    DioExceptionType.sendTimeout ||
+    DioExceptionType.connectionError => AiImageFailure.connection,
+    DioExceptionType.receiveTimeout ||
+    DioExceptionType.transformTimeout => AiImageFailure.receiveTimeout,
+    DioExceptionType.unknown when error.error is SocketException =>
+      AiImageFailure.connection,
+    _ => AiImageFailure.other,
+  };
+}
 
 class XboardException implements ReasonedException {
   const XboardException(this.message, {this.reason, this.statusCode});

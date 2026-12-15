@@ -6346,6 +6346,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatImageGenerating => 'Generating image…';
 
   @override
+  String get aiChatImageConnectionFailed =>
+      'Could not reach the panel (connection timed out or failed). Check the current node and routing rules, then retry.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      'Image generation timed out. It may already have finished and been charged; check Usage before retrying.';
+
+  @override
   String get aiChatWebSearching => 'Searching the web…';
 
   @override

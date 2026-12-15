@@ -6401,6 +6401,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get aiChatImageGenerating => 'Generando imagen…';
 
   @override
+  String get aiChatImageConnectionFailed =>
+      'No se pudo conectar con el panel (tiempo de espera agotado o error de conexión). Comprueba el nodo actual y las reglas de enrutamiento e inténtalo de nuevo.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      'La generación de la imagen agotó el tiempo de espera. Puede que ya haya terminado y se haya cobrado; comprueba el uso antes de reintentar.';
+
+  @override
   String get aiChatWebSearching => 'Buscando en la web…';
 
   @override

@@ -321,6 +321,46 @@ void main() {
       expect(adapter.requests.single.uri.queryParameters['range'], '30d');
     });
   });
+
+  group('traffic report backoff and server cache', () {
+    test('an attempt spaces the next try by the full interval', () {
+      final attempt = DateTime.utc(2026, 12, 15, 3);
+      expect(trafficReportDue(null, attempt), isTrue);
+      expect(
+        trafficReportDue(attempt, attempt.add(const Duration(seconds: 10))),
+        isFalse,
+      );
+      expect(
+        trafficReportDue(attempt, attempt.add(const Duration(seconds: 59))),
+        isFalse,
+      );
+      expect(
+        trafficReportDue(attempt, attempt.add(trafficReportInterval)),
+        isTrue,
+      );
+    });
+
+    test('etag is offered only for the same panel and account', () {
+      final cache = TrafficServerCache();
+      final nodes = [_node(id: 1, name: 'node-a')];
+      expect(cache.etagFor('panel\nauth-a'), isNull);
+      expect(
+        cache.accept(
+          'panel\nauth-a',
+          nodes: nodes,
+          etag: '"v1"',
+          notModified: false,
+        ),
+        nodes,
+      );
+      expect(cache.etagFor('panel\nauth-a'), '"v1"');
+      expect(cache.etagFor('panel\nauth-b'), isNull);
+      expect(
+        cache.accept('panel\nauth-a', nodes: const [], notModified: true),
+        nodes,
+      );
+    });
+  });
 }
 
 typedef _Reply = ({

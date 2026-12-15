@@ -1927,6 +1927,8 @@
   "aiAppearanceCodeLight": "Código claro",
   "aiAppearanceLanguageDesc": "El idioma se cambia en los ajustes del sistema y se aplica a toda la app.",
   "aiChatImageGenerating": "Generando imagen…",
+  "aiChatImageConnectionFailed": "No se pudo conectar con el panel (tiempo de espera agotado o error de conexión). Comprueba el nodo actual y las reglas de enrutamiento e inténtalo de nuevo.",
+  "aiChatImageReceiveTimeout": "La generación de la imagen agotó el tiempo de espera. Puede que ya haya terminado y se haya cobrado; comprueba el uso antes de reintentar.",
   "aiChatWebSearching": "Buscando en la web…",
   "aiSaved": "Guardado",
   "authInvalidCredentials": "Correo o contraseña incorrectos",

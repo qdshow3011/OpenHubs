@@ -6346,6 +6346,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiChatImageGenerating => 'Генерация изображения…';
 
   @override
+  String get aiChatImageConnectionFailed =>
+      'Не удалось подключиться к панели (истекло время ожидания или ошибка соединения). Проверьте текущий узел и правила маршрутизации и повторите попытку.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      'Время генерации изображения истекло. Возможно, она уже завершена и оплачена; проверьте использование перед повторной попыткой.';
+
+  @override
   String get aiChatWebSearching => 'Поиск в вебе…';
 
   @override

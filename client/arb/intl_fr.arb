@@ -1927,6 +1927,8 @@
   "aiAppearanceCodeLight": "Code clair",
   "aiAppearanceLanguageDesc": "La langue se change dans les réglages du système et s'applique à toute l'application.",
   "aiChatImageGenerating": "Génération de l'image…",
+  "aiChatImageConnectionFailed": "Impossible de joindre le panneau (délai de connexion dépassé ou échec). Vérifiez le nœud actuel et les règles de routage, puis réessayez.",
+  "aiChatImageReceiveTimeout": "La génération de l'image a dépassé le délai. Elle est peut-être déjà terminée et facturée ; vérifiez l'utilisation avant de réessayer.",
   "aiChatWebSearching": "Recherche sur le web…",
   "aiSaved": "Enregistré",
   "authInvalidCredentials": "E-mail ou mot de passe incorrect",

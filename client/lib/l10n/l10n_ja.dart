@@ -6110,6 +6110,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiChatImageGenerating => '画像を生成中…';
 
   @override
+  String get aiChatImageConnectionFailed =>
+      'パネルに接続できませんでした（接続タイムアウトまたは失敗）。現在のノードとルーティングルールを確認して再試行してください。';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      '画像生成がタイムアウトしました。すでに完了して課金されている可能性があります。再試行する前に使用量を確認してください。';
+
+  @override
   String get aiChatWebSearching => 'ウェブを検索中…';
 
   @override

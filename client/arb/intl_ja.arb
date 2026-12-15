@@ -1927,6 +1927,8 @@
   "aiAppearanceCodeLight": "ライトコード",
   "aiAppearanceLanguageDesc": "言語はシステム設定で切り替え、アプリ全体に適用されます。",
   "aiChatImageGenerating": "画像を生成中…",
+  "aiChatImageConnectionFailed": "パネルに接続できませんでした（接続タイムアウトまたは失敗）。現在のノードとルーティングルールを確認して再試行してください。",
+  "aiChatImageReceiveTimeout": "画像生成がタイムアウトしました。すでに完了して課金されている可能性があります。再試行する前に使用量を確認してください。",
   "aiChatWebSearching": "ウェブを検索中…",
   "aiSaved": "保存しました",
   "authInvalidCredentials": "メールアドレスまたはパスワードが正しくありません",

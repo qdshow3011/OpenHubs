@@ -6405,6 +6405,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get aiChatImageGenerating => 'Génération de l\'image…';
 
   @override
+  String get aiChatImageConnectionFailed =>
+      'Impossible de joindre le panneau (délai de connexion dépassé ou échec). Vérifiez le nœud actuel et les règles de routage, puis réessayez.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      'La génération de l\'image a dépassé le délai. Elle est peut-être déjà terminée et facturée ; vérifiez l\'utilisation avant de réessayer.';
+
+  @override
   String get aiChatWebSearching => 'Recherche sur le web…';
 
   @override

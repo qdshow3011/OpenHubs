@@ -11328,6 +11328,18 @@ abstract class AppLocalizations {
   /// **'Generating image…'**
   String get aiChatImageGenerating;
 
+  /// No description provided for @aiChatImageConnectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the panel (connection timed out or failed). Check the current node and routing rules, then retry.'**
+  String get aiChatImageConnectionFailed;
+
+  /// No description provided for @aiChatImageReceiveTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Image generation timed out. It may already have finished and been charged; check Usage before retrying.'**
+  String get aiChatImageReceiveTimeout;
+
   /// No description provided for @aiChatWebSearching.
   ///
   /// In en, this message translates to:

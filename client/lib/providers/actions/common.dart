@@ -11,7 +11,8 @@ class CommonAction extends _$CommonAction {
   var _trafficLoaded = false;
   var _trafficFlushing = false;
   DateTime? _trafficLastSnapshot;
-  DateTime? _trafficLastFlush;
+  DateTime? _trafficLastAttempt;
+  final _trafficServers = TrafficServerCache();
 
   @override
   void build() {}
@@ -103,11 +104,7 @@ class CommonAction extends _$CommonAction {
       return;
     }
     await _trafficSnapshot(now);
-    final lastFlush = _trafficLastFlush;
-    if (lastFlush != null &&
-        now.difference(lastFlush) < const Duration(seconds: 60)) {
-      return;
-    }
+    if (!trafficReportDue(_trafficLastAttempt, now)) return;
     await _trafficFlush();
   }
 
@@ -157,32 +154,46 @@ class CommonAction extends _$CommonAction {
 
   Future<void> _trafficFlush() async {
     if (_trafficFlushing || _trafficAccumulator.isEmpty) return;
+    if (!trafficReportDue(_trafficLastAttempt, DateTime.now())) return;
     _trafficFlushing = true;
+    var attempted = false;
     try {
       await _trafficLoad();
       final panel = await _resolveTrafficPanel();
       if (panel == null) return;
+      attempted = true;
       final client = ref.read(latencyReportClientFactoryProvider)(
         baseUrl: panel.baseUrl,
         authData: panel.authData,
       );
-      final servers = await client.serverFetch();
+      final cacheKey = '${panel.baseUrl}\n${panel.authData}';
+      final servers = await client.serverFetch(
+        etag: _trafficServers.etagFor(cacheKey),
+      );
       final entries = mapTrafficReports(
         accumulator: _trafficAccumulator,
-        servers: servers.nodes,
+        servers: _trafficServers.accept(
+          cacheKey,
+          nodes: servers.nodes,
+          etag: servers.etag,
+          notModified: servers.notModified,
+        ),
       );
-      // Empty (nothing mappable yet) must not start the send clock,
-      // and a failed send keeps the cumulative totals so the next tick
-      // retries them; only a landed send stamps lastFlush.
       if (entries.isEmpty) return;
       await client.reportTraffic(deviceKey: panel.deviceKey, entries: entries);
-      _trafficLastFlush = DateTime.now();
     } catch (error) {
+      // Log only: reporting must never surface UI or block the panel
+      // calls the user is actually waiting on. Totals are cumulative
+      // and persisted, so the backed-off retry loses nothing.
       commonPrint.log(
         'Traffic report failed: $error',
         logLevel: coreFailureLogLevel(error),
       );
     } finally {
+      // Success, failure, and nothing-mappable all stamp the attempt:
+      // the next try is at least trafficReportInterval out, not the
+      // next 10s tick.
+      if (attempted) _trafficLastAttempt = DateTime.now();
       _trafficFlushing = false;
     }
   }

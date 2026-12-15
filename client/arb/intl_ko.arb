@@ -1927,6 +1927,8 @@
   "aiAppearanceCodeLight": "밝은 코드",
   "aiAppearanceLanguageDesc": "언어는 시스템 설정에서 전환되며 앱 전체에 적용됩니다.",
   "aiChatImageGenerating": "이미지 생성 중…",
+  "aiChatImageConnectionFailed": "패널에 연결할 수 없습니다(연결 시간 초과 또는 실패). 현재 노드와 라우팅 규칙을 확인한 후 다시 시도하세요.",
+  "aiChatImageReceiveTimeout": "이미지 생성 시간이 초과되었습니다. 이미 완료되어 요금이 부과되었을 수 있으니 다시 시도하기 전에 사용량을 확인하세요.",
   "aiChatWebSearching": "웹 검색 중…",
   "aiSaved": "저장됨",
   "authInvalidCredentials": "이메일 또는 비밀번호가 올바르지 않습니다",

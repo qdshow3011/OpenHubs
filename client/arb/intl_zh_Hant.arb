@@ -1957,6 +1957,8 @@
   "aiAppearanceCodeLight": "淺色程式碼",
   "aiAppearanceLanguageDesc": "語言在系統設定中切換，全域生效。",
   "aiChatImageGenerating": "正在生成圖片…",
+  "aiChatImageConnectionFailed": "連不上面板（連線逾時或失敗）：請檢查目前節點與路由規則後重試。",
+  "aiChatImageReceiveTimeout": "生成逾時：圖片可能已生成並扣費，請先到用量頁確認，再決定是否重試。",
   "aiChatWebSearching": "正在聯網搜尋…",
   "aiSaved": "已儲存",
   "authInvalidCredentials": "賬戶或密碼不正確",

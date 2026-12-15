@@ -2315,6 +2315,8 @@
   "aiAppearanceCodeLight": "Light code",
   "aiAppearanceLanguageDesc": "Language is switched in system settings and applies app-wide.",
   "aiChatImageGenerating": "Generating image…",
+  "aiChatImageConnectionFailed": "Could not reach the panel (connection timed out or failed). Check the current node and routing rules, then retry.",
+  "aiChatImageReceiveTimeout": "Image generation timed out. It may already have finished and been charged; check Usage before retrying.",
   "aiChatWebSearching": "Searching the web…",
   "aiSaved": "Saved",
   "authInvalidCredentials": "Incorrect email or password",

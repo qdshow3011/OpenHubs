@@ -6014,6 +6014,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiChatImageGenerating => '正在生成图片…';
 
   @override
+  String get aiChatImageConnectionFailed => '连不上面板（连接超时或失败）：请检查当前节点与路由规则后重试。';
+
+  @override
+  String get aiChatImageReceiveTimeout => '生成超时：图片可能已生成并扣费，请先到用量页确认，再决定是否重试。';
+
+  @override
   String get aiChatWebSearching => '正在联网搜索…';
 
   @override
@@ -12172,6 +12178,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aiChatImageGenerating => '正在生成圖片…';
+
+  @override
+  String get aiChatImageConnectionFailed => '連不上面板（連線逾時或失敗）：請檢查目前節點與路由規則後重試。';
+
+  @override
+  String get aiChatImageReceiveTimeout => '生成逾時：圖片可能已生成並扣費，請先到用量頁確認，再決定是否重試。';
 
   @override
   String get aiChatWebSearching => '正在聯網搜尋…';

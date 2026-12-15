@@ -6189,6 +6189,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiChatImageGenerating => '이미지 생성 중…';
 
   @override
+  String get aiChatImageConnectionFailed =>
+      '패널에 연결할 수 없습니다(연결 시간 초과 또는 실패). 현재 노드와 라우팅 규칙을 확인한 후 다시 시도하세요.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      '이미지 생성 시간이 초과되었습니다. 이미 완료되어 요금이 부과되었을 수 있으니 다시 시도하기 전에 사용량을 확인하세요.';
+
+  @override
   String get aiChatWebSearching => '웹 검색 중…';
 
   @override

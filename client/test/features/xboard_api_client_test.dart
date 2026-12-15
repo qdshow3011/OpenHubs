@@ -879,4 +879,38 @@ void main() {
       );
     });
   });
+
+  group('aiImageFailureOf', () {
+    DioException dio(DioExceptionType type, {Object? error}) => DioException(
+      requestOptions: RequestOptions(path: '/api/v1/user/ai/images'),
+      type: type,
+      error: error,
+    );
+
+    test('connection failures split from receive timeouts', () {
+      expect(
+        aiImageFailureOf(dio(DioExceptionType.connectionTimeout)),
+        AiImageFailure.connection,
+      );
+      expect(
+        aiImageFailureOf(dio(DioExceptionType.connectionError)),
+        AiImageFailure.connection,
+      );
+      expect(
+        aiImageFailureOf(dio(DioExceptionType.receiveTimeout)),
+        AiImageFailure.receiveTimeout,
+      );
+    });
+
+    test('panel answers and other errors stay other', () {
+      expect(
+        aiImageFailureOf(dio(DioExceptionType.badResponse)),
+        AiImageFailure.other,
+      );
+      expect(
+        aiImageFailureOf(const XboardException('insufficient balance')),
+        AiImageFailure.other,
+      );
+    });
+  });
 }
