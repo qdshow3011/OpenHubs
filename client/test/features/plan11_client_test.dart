@@ -127,6 +127,81 @@ void main() {
     });
   });
 
+  group('plan11 server recommendations and default fields', () {
+    test('recommendations payload order and slogan win', () {
+      final result = XboardAiAppsResult.fromJson(const {
+        'apps': [
+          {
+            'key': 'words',
+            'name': '英语背单词',
+            'slogan': '旧宣传语',
+            'recommended': true,
+            'recommend_sort': 10,
+            'default_mode': 'auto_free',
+            'default_model': 'free-1',
+            'default_model_source': 'free',
+            'free_model_available': true,
+            'models': [],
+          },
+          {'key': 'image', 'name': '图像生成', 'slogan': '画图', 'models': []},
+        ],
+        'recommendations': [
+          {
+            'key': 'words',
+            'name': '英语背单词',
+            'slogan': '每天十分钟，单词记得牢。',
+            'icon': 'book',
+            'desktop_only': false,
+            'recommend_sort': 10,
+            'action_type': 'internal',
+            'action_value': 'words',
+          },
+        ],
+        'default_model': 'free-1',
+        'default_model_source': 'free',
+      });
+      expect(result.recommendations!.single.key, 'words');
+      expect(result.defaultModel, 'free-1');
+      final apps = aiMergeInternalApps(result.apps);
+      final recommended = aiRecommendedApps(
+        apps,
+        server: result.recommendations,
+      );
+      expect(recommended.map((app) => app.key), ['words']);
+      expect(recommended.single.slogan, '每天十分钟，单词记得牢。');
+      final words = apps.firstWhere((app) => app.key == 'words');
+      expect(words.defaultMode, 'auto_free');
+      expect(words.defaultModelSource, 'free');
+    });
+
+    test('chat settings rule/source parse, server default wins', () {
+      final overview = XboardAiOverview.fromJson(const {
+        'models': [
+          {'id': 'free-1', 'name': 'free-1', 'model_group': 'free'},
+          {'id': 'free-2', 'name': 'free-2', 'model_group': 'free'},
+        ],
+        'model_categories': {
+          'free': [
+            {'id': 'free-1', 'name': 'free-1', 'model_group': 'free'},
+            {'id': 'free-2', 'name': 'free-2', 'model_group': 'free'},
+          ],
+        },
+        'chat_settings': {
+          'image_input_enabled': true,
+          'default_model': 'free-2',
+          'default_model_source': 'free',
+          'default_model_notice': null,
+          'default_model_rule': {'mode': 'auto_free', 'model': null},
+        },
+        'recommendations': [],
+      });
+      expect(overview.chatSettings.defaultMode, 'auto_free');
+      expect(overview.chatSettings.defaultModelSource, 'free');
+      expect(overview.recommendations, isEmpty);
+      expect(aiManualOrCheapestModel(overview)?.id, 'free-2');
+    });
+  });
+
   group('plan11 connectivity paragraph', () {
     test('single paragraph,规范标点， no doubled marks', () {
       expect(
@@ -201,6 +276,88 @@ void main() {
       expect(migration.migrated, 2);
       expect(migration.mastered, 1);
       expect(migration.merged.containsKey('time'), isTrue);
+    });
+
+    test('server vocab book/word/progress fields parse as served', () {
+      final book = AiWordBook.fromJson(const {
+        'id': 4,
+        'key': 'cet4',
+        'name': '四级',
+        'description': '子集',
+        'source': 'ECDICT',
+        'is_trial': false,
+        'version': 1,
+        'word_count': 3500,
+        'download_size': 1063269,
+      });
+      expect(book.id, 'cet4');
+      expect(book.sizeBytes, 1063269);
+      expect(book.version, '1');
+      expect(book.isTrial, isFalse);
+      final trial = AiWordBook.fromJson(const {
+        'id': 1,
+        'key': 'trial',
+        'name': '试用词包',
+        'is_trial': true,
+      });
+      expect(trial.isTrial, isTrue);
+
+      final download = aiWordBookPayloadFromJson(const {
+        'version': 1,
+        'word_count': 1,
+        'words': [
+          {
+            'word': 'state',
+            'phonetic': 'steit',
+            'meaning': 'n. 州',
+            'phrases': 'in a state',
+            'roots': 'sta-',
+            'tags': ['cet4'],
+            'frequency': 137,
+            'status': 'active',
+          },
+        ],
+      });
+      expect(download.version, '1');
+      expect(download.hasUpdate, isTrue);
+      expect(download.words.single.phrase, 'in a state');
+      expect(download.words.single.root, 'sta-');
+
+      final sync = aiWordBookPayloadFromJson(const {
+        'version': 2,
+        'has_update': true,
+        'changed': [
+          {'word': 'new', 'meaning': '新', 'status': 'active'},
+          {'word': 'gone', 'meaning': '旧', 'status': 'deleted'},
+          {'word': 'off', 'meaning': '停', 'status': 'disabled'},
+        ],
+      });
+      expect(sync.words.map((word) => word.word), ['new']);
+      expect(sync.deleted, ['gone', 'off']);
+      final current = aiWordBookPayloadFromJson(const {
+        'version': 2,
+        'has_update': false,
+        'changed': [],
+      });
+      expect(current.hasUpdate, isFalse);
+
+      const progress = AiWordProgress(
+        reps: 1,
+        lapses: 1,
+        favorite: true,
+        wrong: true,
+        updatedAt: 123,
+      );
+      final item = aiWordProgressToServerItem('state', progress);
+      expect(item['word'], 'state');
+      expect(item['wrong_count'], 1);
+      expect(item['client_updated_at'], 123);
+      expect((item['state'] as Map)['reps'], 1);
+      final restored = aiWordProgressFromServerItem(item);
+      expect(restored.reps, 1);
+      expect(restored.favorite, isTrue);
+      expect(restored.wrong, isTrue);
+      expect(restored.updatedAt, 123);
     });
 
     test('distractors exclude target and duplicate meanings', () {

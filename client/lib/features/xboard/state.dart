@@ -976,7 +976,14 @@ class Xboard extends _$Xboard {
     }
   }
 
-  Future<({String version, List<AiWord> words, List<String> deleted})?>
+  Future<
+    ({
+      String version,
+      List<AiWord> words,
+      List<String> deleted,
+      bool hasUpdate,
+    })?
+  >
   aiWordBookWords(String bookId, {String sinceVersion = ''}) async {
     try {
       await _ensureAiSession();
@@ -995,19 +1002,36 @@ class Xboard extends _$Xboard {
     }
   }
 
-  Future<Map<String, AiWordProgress>?> aiWordProgress() async {
+  Future<
+    ({
+      Map<String, AiWordProgress> progress,
+      int? dailyGoal,
+      Map<String, Map<String, int>> history,
+    })?
+  >
+  aiWordProgress(String bookKey) async {
     try {
       await _ensureAiSession();
-      return await _api().aiWordProgress();
+      return await _api().aiWordProgress(bookKey);
     } catch (_) {
       return null;
     }
   }
 
-  Future<bool> aiSaveWordProgress(Map<String, AiWordProgress> progress) async {
+  Future<bool> aiSaveWordProgress(
+    Map<String, AiWordProgress> progress, {
+    required String bookKey,
+    int? dailyGoal,
+    Map<String, Map<String, int>> history = const {},
+  }) async {
     try {
       await _ensureAiSession();
-      await _api().aiSaveWordProgress(progress);
+      await _api().aiSaveWordProgress(
+        progress,
+        bookKey: bookKey,
+        dailyGoal: dailyGoal,
+        history: history,
+      );
       return true;
     } catch (_) {
       return false;

@@ -1930,17 +1930,27 @@ class XboardAiChatSettings {
     this.imageInputEnabled = true,
     this.defaultModel,
     this.defaultMode = 'auto_free',
+    this.defaultModelSource = '',
+    this.defaultModelNotice,
   });
 
   factory XboardAiChatSettings.fromJson(Map<String, Object?> json) {
     final model = json['default_model'];
+    final rule = xboardAsMap(json['default_model_rule']);
+    final source = xboardAsString(json['default_model_source']);
+    final notice = json['default_model_notice'];
     return XboardAiChatSettings(
       imageInputEnabled: xboardAsBool(json['image_input_enabled'], true),
       defaultModel: model is String && model.isNotEmpty ? model : null,
       defaultMode: xboardAsString(
-        json['default_mode'] ?? json['default_model_mode'],
+        json['default_mode'] ??
+            json['default_model_mode'] ??
+            rule?['mode'] ??
+            (source == 'specified' ? 'specified' : null),
         'auto_free',
       ),
+      defaultModelSource: source,
+      defaultModelNotice: notice is String && notice.isNotEmpty ? notice : null,
     );
   }
 
@@ -1952,6 +1962,8 @@ class XboardAiChatSettings {
   /// 方案十一 1.10: `auto_free` (default) picks an available free
   /// model; `specified` pins [defaultModel] as the panel default.
   final String defaultMode;
+  final String defaultModelSource;
+  final String? defaultModelNotice;
 
   bool get defaultSpecified =>
       defaultMode == 'specified' || defaultMode == 'manual';
@@ -2223,6 +2235,7 @@ class XboardAiOverview {
     this.models = const [],
     this.featuredGroups = const [],
     this.appRecommendations = const [],
+    this.recommendations,
     this.chatSettings = const XboardAiChatSettings(),
     this.sceneModels = const {},
     this.keys = const [],
@@ -2274,6 +2287,7 @@ class XboardAiOverview {
                   XboardAiAppRecommendation.fromJson(map),
             ]
           : const [],
+      recommendations: xboardAiRecommendationsFromJson(json['recommendations']),
       chatSettings: chatSettings == null
           ? const XboardAiChatSettings()
           : XboardAiChatSettings.fromJson(chatSettings),
@@ -2330,6 +2344,7 @@ class XboardAiOverview {
   /// the client groups the catalog by provider itself.
   final List<XboardAiFeaturedGroup> featuredGroups;
   final List<XboardAiAppRecommendation> appRecommendations;
+  final List<XboardAiRecommendation>? recommendations;
   final XboardAiChatSettings chatSettings;
 
   /// Panel scene -> preferred model ids/aliases, already resolved to catalog
@@ -2796,6 +2811,10 @@ class XboardAiInternalApp {
     this.slogan = '',
     this.recommended = true,
     this.recommendSort = 0,
+    this.defaultMode = 'auto_free',
+    this.defaultModelSource = '',
+    this.defaultModelNotice,
+    this.freeModelAvailable = true,
   });
 
   factory XboardAiInternalApp.fromJson(Map<String, Object?> json) {
@@ -2836,6 +2855,19 @@ class XboardAiInternalApp {
         json['recommend_sort'] ??
             (xboardAsMap(json['config']))?['recommend_sort'],
       ),
+      defaultMode: xboardAsString(
+        json['default_mode'] ?? (xboardAsMap(json['config']))?['default_mode'],
+        'auto_free',
+      ),
+      defaultModelSource: xboardAsString(json['default_model_source']),
+      defaultModelNotice:
+          json['default_model_notice'] is String &&
+              (json['default_model_notice'] as String).isNotEmpty
+          ? json['default_model_notice'] as String
+          : null,
+      freeModelAvailable: json['free_model_available'] == null
+          ? true
+          : xboardAsBool(json['free_model_available'], true),
     );
   }
 
@@ -2855,6 +2887,10 @@ class XboardAiInternalApp {
   final String slogan;
   final bool recommended;
   final int recommendSort;
+  final String defaultMode;
+  final String defaultModelSource;
+  final String? defaultModelNotice;
+  final bool freeModelAvailable;
 
   XboardAiInternalApp copyWith({
     String? name,
@@ -2879,8 +2915,51 @@ class XboardAiInternalApp {
       slogan: slogan ?? this.slogan,
       recommended: recommended,
       recommendSort: recommendSort,
+      defaultMode: defaultMode,
+      defaultModelSource: defaultModelSource,
+      defaultModelNotice: defaultModelNotice,
+      freeModelAvailable: freeModelAvailable,
     );
   }
+}
+
+class XboardAiRecommendation {
+  const XboardAiRecommendation({
+    required this.key,
+    this.name = '',
+    this.slogan = '',
+    this.icon = '',
+    this.desktopOnly = false,
+    this.recommendSort = 0,
+  });
+
+  factory XboardAiRecommendation.fromJson(Map<String, Object?> json) =>
+      XboardAiRecommendation(
+        key: xboardAsString(
+          json['action_value'] ?? json['key'] ?? json['slug'],
+        ),
+        name: xboardAsString(json['name']),
+        slogan: xboardAsString(json['slogan'] ?? json['tagline']),
+        icon: xboardAsString(json['icon']),
+        desktopOnly: xboardAsBool(json['desktop_only']),
+        recommendSort: xboardAsInt(json['recommend_sort']),
+      );
+
+  final String key;
+  final String name;
+  final String slogan;
+  final String icon;
+  final bool desktopOnly;
+  final int recommendSort;
+}
+
+List<XboardAiRecommendation>? xboardAiRecommendationsFromJson(Object? raw) {
+  if (raw is! List) return null;
+  return [
+    for (final item in raw)
+      if (xboardAsMap(item) case final map?)
+        XboardAiRecommendation.fromJson(map),
+  ];
 }
 
 /// The internal-app list payload with the account facts the list page
@@ -2890,6 +2969,10 @@ class XboardAiAppsResult {
     this.apps = const [],
     this.balanceCents,
     this.trialLocked = false,
+    this.recommendations,
+    this.defaultModel = '',
+    this.defaultModelSource = '',
+    this.defaultModelNotice,
   });
 
   factory XboardAiAppsResult.fromJson(Map<String, Object?> json) {
@@ -2906,12 +2989,24 @@ class XboardAiAppsResult {
         json['balance_cents'] ?? json['balance'],
       ),
       trialLocked: xboardAsBool(json['trial_locked'] ?? json['trialLocked']),
+      recommendations: xboardAiRecommendationsFromJson(json['recommendations']),
+      defaultModel: xboardAsString(json['default_model']),
+      defaultModelSource: xboardAsString(json['default_model_source']),
+      defaultModelNotice:
+          json['default_model_notice'] is String &&
+              (json['default_model_notice'] as String).isNotEmpty
+          ? json['default_model_notice'] as String
+          : null,
     );
   }
 
   final List<XboardAiInternalApp> apps;
   final int? balanceCents;
   final bool trialLocked;
+  final List<XboardAiRecommendation>? recommendations;
+  final String defaultModel;
+  final String defaultModelSource;
+  final String? defaultModelNotice;
 }
 
 class XboardAiAppSource {

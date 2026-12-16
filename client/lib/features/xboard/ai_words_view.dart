@@ -231,7 +231,12 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   Future<void> _pushProgress() async {
     final ok = await ref
         .read(xboardProvider.notifier)
-        .aiSaveWordProgress(_progress);
+        .aiSaveWordProgress(
+          _progress,
+          bookKey: _bookId,
+          dailyGoal: _dailyGoal,
+          history: _history,
+        );
     if (!mounted) return;
     setState(() => _syncNote = ok ? '进度已同步到账号' : '进度保存在本机，联网后自动同步');
   }
@@ -245,18 +250,43 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     }
     final catalog = await notifier.aiWordBooks();
     final trial = await notifier.aiTrialWordPack();
-    final remote = await notifier.aiWordProgress();
+    final bookKeys = <String>{_bookId, 'trial', ..._downloaded.keys};
+    var remoteProgress = <String, AiWordProgress>{};
+    int? remoteGoal;
+    var remoteHistory = <String, Map<String, int>>{};
+    var pulled = false;
+    for (final bookKey in bookKeys) {
+      final remote = await notifier.aiWordProgress(bookKey);
+      if (remote == null) continue;
+      pulled = true;
+      remoteProgress = aiMergeWordProgress(remoteProgress, remote.progress);
+      if (bookKey == _bookId) {
+        remoteGoal = remote.dailyGoal;
+        remoteHistory = remote.history;
+      }
+    }
     if (!mounted) return;
     setState(() {
-      if (catalog != null && catalog.isNotEmpty) {
-        _catalog = catalog;
+      final formal = catalog?.where((book) => !book.isTrial).toList();
+      if (formal != null && formal.isNotEmpty) {
+        _catalog = formal;
         _catalogFromServer = true;
       }
       if (trial != null && trial.words.isNotEmpty) {
         _trialWords = trial.words;
       }
-      if (remote != null) {
-        _progress = aiMergeWordProgress(_progress, remote);
+      if (pulled) {
+        _progress = aiMergeWordProgress(_progress, remoteProgress);
+        if (remoteGoal != null) {
+          _dailyGoal = remoteGoal.clamp(5, 100);
+        }
+        for (final entry in remoteHistory.entries) {
+          final mine = {...?_history[entry.key]};
+          for (final item in entry.value.entries) {
+            if (item.value > (mine[item.key] ?? 0)) mine[item.key] = item.value;
+          }
+          _history = {..._history, entry.key: mine};
+        }
         _syncNote = '进度已与账号同步';
       }
     });
@@ -459,7 +489,15 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       status = null;
     });
     if (_downloadCancelled) return;
-    if (result == null || result.words.isEmpty) {
+    if (update && result != null && !result.hasUpdate) {
+      if (result.version.isNotEmpty) {
+        _bookVersions = {..._bookVersions, book.id: result.version};
+        await _persist();
+      }
+      dialogs.showBanner('词书已是最新版本，进度未受影响');
+      return;
+    }
+    if (result == null || (result.words.isEmpty && result.deleted.isEmpty)) {
       setAppError(
         _catalogFromServer
             ? '词书下载失败，未留下残缺词库，请检查网络后重试；试用词包可继续使用。'
@@ -753,6 +791,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
                                   setState(() => _bookId = book.id);
                                   unawaited(_persist());
                                   _startQueue();
+                                  unawaited(_syncFromServer());
                                 },
                                 child: const Text('使用'),
                               ),

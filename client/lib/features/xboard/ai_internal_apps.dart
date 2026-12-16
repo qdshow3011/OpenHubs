@@ -157,6 +157,10 @@ List<XboardAiInternalApp> aiMergeInternalApps(
       slogan: app.slogan.isEmpty ? base.slogan : app.slogan,
       recommended: app.recommended,
       recommendSort: app.recommendSort,
+      defaultMode: app.defaultMode,
+      defaultModelSource: app.defaultModelSource,
+      defaultModelNotice: app.defaultModelNotice,
+      freeModelAvailable: app.freeModelAvailable,
     );
   }
   final apps = merged.values.toList()
@@ -321,18 +325,19 @@ aiAppDefaultResolution(
   if (stored != null) {
     return (model: stored, replacedFrom: null, noFree: false);
   }
-  final mode = '${app.config['default_mode'] ?? ''}';
-  if (mode == 'specified' || mode == 'manual') {
-    final panel = usableById(app.defaultModel);
-    if (panel != null) {
-      return (
-        model: panel,
-        replacedFrom: (storedId != null && storedId.isNotEmpty)
-            ? storedId
-            : null,
-        noFree: false,
-      );
-    }
+  final mode = app.defaultMode.isNotEmpty
+      ? app.defaultMode
+      : '${app.config['default_mode'] ?? ''}';
+  final panel = usableById(app.defaultModel);
+  if (panel != null &&
+      (mode == 'specified' ||
+          mode == 'manual' ||
+          app.defaultModelSource.isNotEmpty)) {
+    return (
+      model: panel,
+      replacedFrom: (storedId != null && storedId.isNotEmpty) ? storedId : null,
+      noFree: app.defaultModelSource == 'cheapest',
+    );
   }
   final free = pool.where((m) => usable(m) && m.category == 'free').firstOrNull;
   if (free != null) {

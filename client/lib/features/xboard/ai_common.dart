@@ -365,12 +365,16 @@ aiDefaultModelResolution(
       );
     }
   }
-  if (overview.chatSettings.defaultSpecified) {
-    final panel = overview.modelById(overview.chatSettings.defaultModel);
-    if (panel != null &&
-        (pool.isEmpty || pool.any((model) => model.id == panel.id))) {
-      return (model: panel, replacedFrom: null, noFree: false);
-    }
+  final panel = overview.modelById(overview.chatSettings.defaultModel);
+  if (panel != null &&
+      (pool.isEmpty || pool.any((model) => model.id == panel.id)) &&
+      (overview.chatSettings.defaultSpecified ||
+          overview.chatSettings.defaultModelSource.isNotEmpty)) {
+    return (
+      model: panel,
+      replacedFrom: null,
+      noFree: overview.chatSettings.defaultModelSource == 'cheapest',
+    );
   }
   final free = board.free.firstOrNull;
   if (free != null) return (model: free, replacedFrom: null, noFree: false);

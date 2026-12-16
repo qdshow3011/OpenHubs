@@ -39,9 +39,9 @@ class AiWord {
         json['meaning'] ?? json['translation'] ?? json['definition'],
       ),
       example: str(json['example'] ?? json['sentence']),
-      phrase: str(json['phrase']),
+      phrase: str(json['phrases'] ?? json['phrase']),
       synonyms: str(json['synonyms'] ?? json['synonym']),
-      root: str(json['root'] ?? json['etymology']),
+      root: str(json['roots'] ?? json['root'] ?? json['etymology']),
       tags: tagsOf(json['tags'] ?? json['tag']),
       frequency: (json['frequency'] as num?)?.toInt() ?? 0,
     );
@@ -195,11 +195,11 @@ List<AiWord> aiTrialWords() => [
 
 /// 词书清单兜底（服务端未就绪时只展示名称，不编造词数）。
 const aiWordBookFallback = <({String id, String name})>[
-  (id: 'zhongkao', name: '中考'),
-  (id: 'gaokao', name: '高考'),
+  (id: 'zk', name: '中考'),
+  (id: 'gk', name: '高考'),
   (id: 'cet4', name: '四级'),
   (id: 'cet6', name: '六级'),
-  (id: 'kaoyan', name: '考研'),
+  (id: 'ky', name: '考研'),
   (id: 'ielts', name: '雅思'),
   (id: 'toefl', name: '托福'),
   (id: 'gre', name: 'GRE'),
@@ -214,15 +214,22 @@ class AiWordBook {
     this.sizeBytes = 0,
     this.version = '',
     this.source = '',
+    this.description = '',
+    this.isTrial = false,
   });
 
   factory AiWordBook.fromJson(Map<String, Object?> json) => AiWordBook(
-    id: '${json['id'] ?? json['key'] ?? ''}',
+    id: '${json['key'] ?? json['id'] ?? ''}',
     name: '${json['name'] ?? json['title'] ?? ''}',
     wordCount: (json['word_count'] as num?)?.toInt() ?? 0,
-    sizeBytes: (json['size_bytes'] as num?)?.toInt() ?? 0,
+    sizeBytes:
+        (json['download_size'] as num?)?.toInt() ??
+        (json['size_bytes'] as num?)?.toInt() ??
+        0,
     version: '${json['version'] ?? ''}',
     source: '${json['source'] ?? ''}',
+    description: '${json['description'] ?? ''}',
+    isTrial: json['is_trial'] == true || json['key'] == 'trial',
   );
 
   final String id;
@@ -231,6 +238,69 @@ class AiWordBook {
   final int sizeBytes;
   final String version;
   final String source;
+  final String description;
+  final bool isTrial;
+}
+
+/// Server download/sync payloads (`/ai/vocab/books/{key}/download|sync`):
+/// download carries `words`, sync carries `changed` rows whose
+/// `status` is `deleted`/`disabled` for tombstones.
+({String version, List<AiWord> words, List<String> deleted, bool hasUpdate})
+aiWordBookPayloadFromJson(Map<String, Object?> data) {
+  final changed = data['changed'];
+  final rows = data['words'] ?? changed;
+  final words = <AiWord>[];
+  final deleted = <String>[];
+  if (rows is List) {
+    for (final item in rows) {
+      if (item is! Map) continue;
+      final map = item.cast<String, Object?>();
+      final word = AiWord.fromJson(map);
+      if (word.word.isEmpty) continue;
+      final status = '${map['status'] ?? 'active'}';
+      if (changed is List && status != 'active') {
+        deleted.add(word.word);
+      } else {
+        words.add(word);
+      }
+    }
+  }
+  final rawDeleted = data['deleted'];
+  if (rawDeleted is List) {
+    deleted.addAll([for (final item in rawDeleted) item.toString()]);
+  }
+  return (
+    version: '${data['version'] ?? ''}',
+    words: words,
+    deleted: deleted,
+    hasUpdate: data['has_update'] is bool ? data['has_update'] == true : true,
+  );
+}
+
+Map<String, Object?> aiWordProgressToServerItem(
+  String word,
+  AiWordProgress progress,
+) => {
+  'word': word,
+  'state': progress.toJson(),
+  'mastered': progress.mastered,
+  'favorite': progress.favorite,
+  'wrong_count': progress.lapses,
+  'client_updated_at': progress.updatedAt,
+};
+
+AiWordProgress aiWordProgressFromServerItem(Map<String, Object?> item) {
+  final state = item['state'];
+  final base = state is Map
+      ? AiWordProgress.fromJson(state.cast<String, Object?>())
+      : const AiWordProgress();
+  final clientAt = (item['client_updated_at'] as num?)?.toInt() ?? 0;
+  return base.copyWith(
+    mastered: item['mastered'] == true || base.mastered,
+    favorite: item['favorite'] == true || base.favorite,
+    wrong: ((item['wrong_count'] as num?)?.toInt() ?? 0) > 0 || base.wrong,
+    updatedAt: clientAt > base.updatedAt ? clientAt : base.updatedAt,
+  );
 }
 
 /// FSRS rating: 重来 / 困难 / 良好 / 简单.

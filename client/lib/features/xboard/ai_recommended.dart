@@ -91,7 +91,18 @@ Future<List<String>> aiLoadRecommendedQuestions({
 /// card tappable straight into the app. Server slogan / recommend
 /// flag / order win; apps without a slogan never enter the area.
 /// Latest (highest shelf sort) first unless recommendSort says so.
-List<XboardAiInternalApp> aiRecommendedApps(List<XboardAiInternalApp> apps) {
+List<XboardAiInternalApp> aiRecommendedApps(
+  List<XboardAiInternalApp> apps, {
+  List<XboardAiRecommendation>? server,
+}) {
+  if (server != null) {
+    final byKey = {for (final app in apps) app.key: app};
+    return [
+      for (final rec in server)
+        if (byKey[rec.key] case final app?)
+          rec.slogan.isEmpty ? app : app.copyWith(slogan: rec.slogan),
+    ];
+  }
   final shown =
       [
         for (final app in apps)

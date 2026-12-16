@@ -102,6 +102,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   var _modelPickerOpen = false;
   final _modelSearchController = TextEditingController();
   var _internalApps = aiBuiltInInternalApps();
+  List<XboardAiRecommendation>? _serverRecommendations;
   AiSettingsMode? _settingsMode;
 
   /// 「更多」内部应用列表全屏打开；抽屉「图像」直达图像生成页。
@@ -300,7 +301,11 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   Future<void> _loadInternalApps() async {
     final result = await ref.read(xboardProvider.notifier).aiInternalApps();
     if (!mounted || result == null) return;
-    setState(() => _internalApps = aiMergeInternalApps(result.apps));
+    setState(() {
+      _internalApps = aiMergeInternalApps(result.apps);
+      _serverRecommendations =
+          result.recommendations ?? _overview.recommendations;
+    });
   }
 
   XboardAiOverview get _overview => widget.overview;
@@ -1599,7 +1604,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   Widget _emptyState(BuildContext context) {
     final l10n = context.appLocalizations;
     final chinese = Localizations.localeOf(context).languageCode == 'zh';
-    final apps = aiRecommendedApps(_internalApps);
+    final apps = aiRecommendedApps(
+      _internalApps,
+      server: _serverRecommendations ?? _overview.recommendations,
+    );
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final isDesktop =
         Platform.isMacOS || Platform.isWindows || Platform.isLinux;
