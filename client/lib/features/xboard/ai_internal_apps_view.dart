@@ -164,13 +164,13 @@ List<int>? aiImageBytes(String source) {
 /// One uploaded picture for search / 拍照识题 (方案十一 1.8/1.9).
 typedef AiUploadImage = ({String dataUri, List<int> bytes, String name});
 
-const aiUploadImageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'];
+const _aiUploadImageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'];
 
 /// Validates format/size in plain language; null means acceptable.
 String? aiUploadImageProblem(String name, int byteLength, int maxMb) {
   final lower = name.toLowerCase();
   final ext = lower.contains('.') ? lower.split('.').last : '';
-  if (ext.isNotEmpty && !aiUploadImageExtensions.contains(ext)) {
+  if (ext.isNotEmpty && !_aiUploadImageExtensions.contains(ext)) {
     return '不支持该图片格式，请选择 JPG、PNG、WebP 或 HEIC 图片。';
   }
   if (byteLength > maxMb * 1024 * 1024) {

@@ -249,8 +249,8 @@ void main() {
   });
 
   group('CurrentPageLabel provider', () {
-    test('default is dashboard', () {
-      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+    test('default is ai home (plan12 menu first item)', () {
+      expect(container.read(currentPageLabelProvider), PageLabel.ai);
     });
 
     test('toPage changes page', () {
