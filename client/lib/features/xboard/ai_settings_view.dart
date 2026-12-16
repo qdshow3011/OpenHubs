@@ -15,10 +15,9 @@ import 'ai_usage_view.dart';
 import 'models.dart';
 import 'state.dart';
 
-/// Which drawer entry opened this sheet: 更多 is now the 应用仓库
-/// (方案九第5项， ai_app_store_view.dart) whose AI-tool cards open
-/// these group pages directly; 设置 carries the non-AI-tool groups
-/// 记忆/数据/接入/外观. One function lives in exactly one place.
+/// Which drawer entry opened this sheet: 设置 carries the
+/// non-AI-tool groups 记忆/数据/接入/外观；「更多」is the internal
+/// app list (ai_app_store_view.dart). One function, one place.
 enum AiSettingsMode { more, settings }
 
 class AiSettingsView extends ConsumerStatefulWidget {
@@ -44,8 +43,7 @@ class AiSettingsView extends ConsumerStatefulWidget {
     this.initialGroup,
   });
 
-  /// Group page to open directly (from an 应用仓库 card); back then
-  /// returns to the store instead of this sheet's group list.
+  /// Group page to open directly; back returns to the group list.
   final int? initialGroup;
 
   final AiSettingsMode mode;

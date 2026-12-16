@@ -1,5 +1,5 @@
 import 'package:shtong/features/quick_connect/logic.dart';
-import 'package:shtong/features/xboard/ai_app_store_view.dart';
+import 'package:shtong/features/xboard/ai_internal_apps.dart';
 import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -140,37 +140,40 @@ void main() {
     });
   });
 
-  group('mergeAiStoreApps （方案九第5项）', () {
-    const builtIn = [
-      XboardAiStoreApp(id: 'tools', name: '工具调用', action: 'tools'),
-      XboardAiStoreApp(id: 'voice', name: '语音', action: 'voice'),
-    ];
-
-    test('synced app replaces the built-in with the same action', () {
-      final merged = mergeAiStoreApps(builtIn, const [
-        XboardAiStoreApp(id: 'admin-tools', name: '工具箱', action: 'tools'),
-        XboardAiStoreApp(id: 'new-app', name: '新应用', url: 'https://x.dev'),
+  group('internal apps merge (AI应用修改方案）', () {
+    test('server rename wins, external keys dropped, disabled hidden', () {
+      final merged = aiMergeInternalApps(const [
+        XboardAiInternalApp(key: 'image', name: '画图', sort: 1),
+        XboardAiInternalApp(key: 'external', name: '外部应用', sort: 2),
+        XboardAiInternalApp(key: 'ppt', enabled: false),
       ]);
-      expect(merged.map((a) => a.id), ['admin-tools', 'voice', 'new-app']);
-      expect(merged.first.name, '工具箱');
+      expect(merged.first.name, '画图');
+      expect(merged.map((a) => a.key), isNot(contains('external')));
+      expect(merged.map((a) => a.key), isNot(contains('ppt')));
     });
 
-    test('empty sync keeps the built-in tools', () {
-      expect(mergeAiStoreApps(builtIn, const []), builtIn);
+    test('empty sync keeps the built-in seven', () {
+      expect(
+        aiMergeInternalApps(const []).map((a) => a.key),
+        aiInternalAppKeys,
+      );
     });
 
-    test('store app json round-trips and tolerates title/key spellings', () {
-      final app = XboardAiStoreApp.fromJson({
-        'key': 'k1',
-        'title': '标题',
-        'desc': '说明',
-        'target': 'tools',
-        'sort': 3,
+    test('internal app json parses the contract shape', () {
+      final app = XboardAiInternalApp.fromJson({
+        'key': 'image',
+        'name': '图像生成',
+        'description': '生图',
+        'sort': 1,
+        'desktop_only': false,
+        'placeholder': '把你想生成的图像描述内容写入',
+        'default_model': 'm1',
+        'models': [
+          {'id': 'm1', 'name': 'M1', 'category': 'top', 'allowed': true},
+        ],
       });
-      expect(app.id, 'k1');
-      expect(app.name, '标题');
-      expect(app.action, 'tools');
-      expect(XboardAiStoreApp.fromJson(app.toJson()).name, '标题');
+      expect(app.defaultModel, 'm1');
+      expect(app.models.single.allowed, isTrue);
     });
   });
 }

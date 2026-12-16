@@ -930,35 +930,40 @@ class Xboard extends _$Xboard {
     }());
   }
 
-  /// 方案九第5项： sync the AI 应用仓库 from the panel, caching the
-  /// result; on any failure the cached list (possibly empty) is the
-  /// answer, so the store still opens with its built-in tools.
-  Future<List<XboardAiStoreApp>> aiAppStore() async {
+  /// Internal apps list; null when the panel cannot serve it yet,
+  /// so the page renders the built-in seven instead of blanking.
+  Future<XboardAiAppsResult?> aiInternalApps() async {
     try {
       await _ensureAiSession();
-      final apps = await _api().aiAppStore();
-      try {
-        await Preferences().saveAiAppStoreCache(
-          jsonEncode([for (final app in apps) app.toJson()]),
-        );
-      } catch (_) {}
-      return apps;
+      return await _api().aiInternalApps();
     } catch (_) {
-      try {
-        final cached = await Preferences().getAiAppStoreCache();
-        if (cached != null && cached.isNotEmpty) {
-          final decoded = jsonDecode(cached);
-          if (decoded is List) {
-            return [
-              for (final item in decoded)
-                if (xboardAsMap(item) case final map?)
-                  XboardAiStoreApp.fromJson(map),
-            ];
-          }
-        }
-      } catch (_) {}
-      return const [];
+      return null;
     }
+  }
+
+  Future<XboardAiAppRunResult> aiRunInternalApp(
+    String key, {
+    required String model,
+    required String input,
+    Map<String, Object?> options = const {},
+  }) async {
+    await _ensureAiSession();
+    return _api().aiRunInternalApp(
+      key,
+      model: model,
+      input: input,
+      options: options,
+    );
+  }
+
+  Future<List<XboardAiAppHistoryItem>> aiInternalAppHistory(String key) async {
+    await _ensureAiSession();
+    return _api().aiInternalAppHistory(key);
+  }
+
+  Future<void> aiDeleteInternalAppHistory(int id) async {
+    await _ensureAiSession();
+    await _api().aiDeleteInternalAppHistory(id);
   }
 
   Future<List<XboardAiAppRecommendation>> aiAppRecommendations() {

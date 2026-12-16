@@ -1750,67 +1750,6 @@ class XboardAiModel {
   }
 }
 
-/// One entry of the AI 应用仓库 (方案九第5项), as published from the
-/// admin panel. [action] names a built-in tool page (`model_trial`,
-/// `assistants`, `tools`, `web_search`, `image_gen`, `file_parse`,
-/// `voice`, `vision`) or is empty for a plain listing; [url] opens
-/// externally when set. Unknown actions render as cards that only
-/// explain themselves, never as dead buttons pretending to work.
-class XboardAiStoreApp {
-  const XboardAiStoreApp({
-    required this.id,
-    this.name = '',
-    this.description = '',
-    this.icon = '',
-    this.color = '',
-    this.action = '',
-    this.url = '',
-    this.sort = 0,
-    this.enabled = true,
-  });
-
-  factory XboardAiStoreApp.fromJson(Map<String, Object?> json) {
-    final id = xboardAsString(json['id'] ?? json['key'] ?? json['slug']);
-    return XboardAiStoreApp(
-      id: id.isEmpty ? xboardAsString(json['name'] ?? json['title']) : id,
-      name: xboardAsString(json['name'] ?? json['title']),
-      description: xboardAsString(
-        json['description'] ?? json['desc'] ?? json['subtitle'],
-      ),
-      icon: xboardAsString(json['icon']),
-      color: xboardAsString(json['color']),
-      action: xboardAsString(json['action'] ?? json['target']),
-      url: xboardAsString(json['url'] ?? json['link']),
-      sort: xboardAsInt(json['sort'] ?? json['order']),
-      enabled: json['enabled'] == null
-          ? true
-          : xboardAsBool(json['enabled'], true),
-    );
-  }
-
-  final String id;
-  final String name;
-  final String description;
-  final String icon;
-  final String color;
-  final String action;
-  final String url;
-  final int sort;
-  final bool enabled;
-
-  Map<String, Object?> toJson() => {
-    'id': id,
-    'name': name,
-    'description': description,
-    'icon': icon,
-    'color': color,
-    'action': action,
-    'url': url,
-    'sort': sort,
-    'enabled': enabled,
-  };
-}
-
 /// One company group of featured models (`featured_models`); an empty
 /// [models] list means the panel has not synced that company yet.
 class XboardAiFeaturedGroup {
@@ -2195,6 +2134,7 @@ class XboardAiOverview {
     this.chatSetting = const XboardAiChatSetting(),
     this.tools = const XboardAiTools(),
     this.pricing,
+    this.modelCategories = const {},
   });
 
   factory XboardAiOverview.fromJson(Map<String, Object?> json) {
@@ -2280,6 +2220,7 @@ class XboardAiOverview {
           ? const XboardAiTools()
           : XboardAiTools.fromJson(tools),
       pricing: XboardPricing.fromJson(json),
+      modelCategories: xboardAiModelCategories(json['model_categories']),
     );
   }
 
@@ -2306,6 +2247,11 @@ class XboardAiOverview {
   final XboardAiChatSetting chatSetting;
   final XboardAiTools tools;
   final XboardPricing? pricing;
+
+  /// Category key (`top`/`open`/`free`) to its synced models, when the
+  /// panel ships `model_categories`; empty on older panels, where the
+  /// internal-app model pool is classified from [models] locally.
+  final Map<String, List<XboardAiModel>> modelCategories;
 
   XboardAiAssistant? assistantById(String? id) {
     if (id == null || id.isEmpty) return null;
@@ -2631,4 +2577,363 @@ class XboardAiUsageDetail {
   final XboardAiUsageMonth lastMonthSamePeriod;
   final XboardAiUsageMonth lastMonthTotal;
   final double? monthChangePercent;
+}
+
+/// Parses overview `model_categories` in either shipped shape: a map
+/// of category to model list, or a list of `{category, models}` rows.
+/// Model entries may be full model objects or bare id strings.
+Map<String, List<XboardAiModel>> xboardAiModelCategories(Object? value) {
+  List<XboardAiModel> modelsOf(Object? raw) => [
+    if (raw is List)
+      for (final item in raw)
+        if (xboardAsMap(item) case final map?)
+          XboardAiModel.fromJson(map)
+        else if (item is String && item.isNotEmpty)
+          XboardAiModel(id: item, name: item),
+  ];
+  final result = <String, List<XboardAiModel>>{};
+  final map = xboardAsMap(value);
+  if (map != null) {
+    for (final entry in map.entries) {
+      final models = modelsOf(entry.value);
+      if (models.isNotEmpty) result[entry.key] = models;
+    }
+    return result;
+  }
+  if (value is List) {
+    for (final item in value) {
+      final row = xboardAsMap(item);
+      if (row == null) continue;
+      final category = xboardAsString(
+        row['category'] ?? row['key'] ?? row['group'],
+      );
+      final models = modelsOf(row['models'] ?? row['items']);
+      if (category.isNotEmpty && models.isNotEmpty) {
+        result[category] = models;
+      }
+    }
+  }
+  return result;
+}
+
+/// One model row inside an internal app's selector: the panel marks
+/// which of the ten pooled models the app may run on.
+class XboardAiAppModel {
+  const XboardAiAppModel({
+    required this.id,
+    this.name = '',
+    this.category = '',
+    this.allowed = false,
+    this.priceHint = '',
+  });
+
+  factory XboardAiAppModel.fromJson(Map<String, Object?> json) {
+    final id = xboardAsString(json['id'] ?? json['model'] ?? json['model_id']);
+    return XboardAiAppModel(
+      id: id,
+      name: xboardAsString(json['name'] ?? json['label'], id),
+      category: xboardAsString(
+        json['category'] ?? json['group'] ?? json['model_group'],
+      ),
+      allowed: xboardAsBool(json['allowed'] ?? json['enabled']),
+      priceHint: xboardAsString(
+        json['price_hint'] ?? json['price'] ?? json['pricing_hint'],
+      ),
+    );
+  }
+
+  final String id;
+  final String name;
+
+  /// `top` / `open` / `free` (panel spellings normalized by the pool).
+  final String category;
+  final bool allowed;
+  final String priceHint;
+
+  XboardAiAppModel copyWith({bool? allowed, String? category}) {
+    return XboardAiAppModel(
+      id: id,
+      name: name,
+      category: category ?? this.category,
+      allowed: allowed ?? this.allowed,
+      priceHint: priceHint,
+    );
+  }
+}
+
+/// One BestHubs internal AI app (`GET /api/v1/user/ai/apps`): image,
+/// search, translate, learn, ppt, data, skydive. No external entries
+/// exist in this shape by design.
+class XboardAiInternalApp {
+  const XboardAiInternalApp({
+    required this.key,
+    this.name = '',
+    this.description = '',
+    this.icon = '',
+    this.sort = 0,
+    this.enabled = true,
+    this.desktopOnly = false,
+    this.placeholder = '',
+    this.defaultModel = '',
+    this.models = const [],
+    this.config = const {},
+  });
+
+  factory XboardAiInternalApp.fromJson(Map<String, Object?> json) {
+    final models = json['models'];
+    return XboardAiInternalApp(
+      key: xboardAsString(json['key'] ?? json['id'] ?? json['slug']),
+      name: xboardAsString(json['name'] ?? json['title']),
+      description: xboardAsString(
+        json['description'] ?? json['desc'] ?? json['subtitle'],
+      ),
+      icon: xboardAsString(json['icon']),
+      sort: xboardAsInt(json['sort'] ?? json['order']),
+      enabled: json['enabled'] == null
+          ? true
+          : xboardAsBool(json['enabled'], true),
+      desktopOnly: xboardAsBool(json['desktop_only'] ?? json['desktopOnly']),
+      placeholder: xboardAsString(json['placeholder'] ?? json['hint']),
+      defaultModel: xboardAsString(
+        json['default_model'] ?? json['defaultModel'],
+      ),
+      models: models is List
+          ? [
+              for (final item in models)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiAppModel.fromJson(map),
+            ]
+          : const [],
+      config: xboardAsMap(json['config']) ?? const {},
+    );
+  }
+
+  final String key;
+  final String name;
+  final String description;
+  final String icon;
+  final int sort;
+  final bool enabled;
+  final bool desktopOnly;
+  final String placeholder;
+  final String defaultModel;
+  final List<XboardAiAppModel> models;
+  final Map<String, Object?> config;
+
+  XboardAiInternalApp copyWith({
+    String? name,
+    String? description,
+    String? placeholder,
+    List<XboardAiAppModel>? models,
+    String? defaultModel,
+  }) {
+    return XboardAiInternalApp(
+      key: key,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      icon: icon,
+      sort: sort,
+      enabled: enabled,
+      desktopOnly: desktopOnly,
+      placeholder: placeholder ?? this.placeholder,
+      defaultModel: defaultModel ?? this.defaultModel,
+      models: models ?? this.models,
+      config: config,
+    );
+  }
+}
+
+/// The internal-app list payload with the account facts the list page
+/// needs for its trial/balance notes.
+class XboardAiAppsResult {
+  const XboardAiAppsResult({
+    this.apps = const [],
+    this.balanceCents,
+    this.trialLocked = false,
+  });
+
+  factory XboardAiAppsResult.fromJson(Map<String, Object?> json) {
+    final apps = json['apps'] ?? json['items'] ?? json['list'];
+    return XboardAiAppsResult(
+      apps: apps is List
+          ? [
+              for (final item in apps)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiInternalApp.fromJson(map),
+            ]
+          : const [],
+      balanceCents: xboardAsNullableInt(
+        json['balance_cents'] ?? json['balance'],
+      ),
+      trialLocked: xboardAsBool(json['trial_locked'] ?? json['trialLocked']),
+    );
+  }
+
+  final List<XboardAiInternalApp> apps;
+  final int? balanceCents;
+  final bool trialLocked;
+}
+
+class XboardAiAppSource {
+  const XboardAiAppSource({
+    this.title = '',
+    this.site = '',
+    this.url = '',
+    this.publishedAt = '',
+    this.excerpt = '',
+  });
+
+  factory XboardAiAppSource.fromJson(Map<String, Object?> json) {
+    return XboardAiAppSource(
+      title: xboardAsString(json['title'] ?? json['name']),
+      site: xboardAsString(json['site'] ?? json['source'] ?? json['domain']),
+      url: xboardAsString(json['url'] ?? json['link']),
+      publishedAt: xboardAsString(
+        json['published_at'] ?? json['publishedAt'] ?? json['date'],
+      ),
+      excerpt: xboardAsString(
+        json['excerpt'] ?? json['snippet'] ?? json['summary'],
+      ),
+    );
+  }
+
+  final String title;
+  final String site;
+  final String url;
+  final String publishedAt;
+  final String excerpt;
+}
+
+class XboardAiAppSlide {
+  const XboardAiAppSlide({
+    this.title = '',
+    this.points = const [],
+    this.notes = '',
+  });
+
+  factory XboardAiAppSlide.fromJson(Map<String, Object?> json) {
+    return XboardAiAppSlide(
+      title: xboardAsString(json['title'] ?? json['heading']),
+      points: xboardAsStringList(
+        json['points'] ?? json['bullets'] ?? json['content'],
+      ),
+      notes: xboardAsString(json['notes'] ?? json['speaker_notes']),
+    );
+  }
+
+  final String title;
+  final List<String> points;
+  final String notes;
+
+  Map<String, Object?> toJson() => {
+    'title': title,
+    'points': points,
+    'notes': notes,
+  };
+
+  XboardAiAppSlide copyWith({
+    String? title,
+    List<String>? points,
+    String? notes,
+  }) {
+    return XboardAiAppSlide(
+      title: title ?? this.title,
+      points: points ?? this.points,
+      notes: notes ?? this.notes,
+    );
+  }
+}
+
+/// One internal-app run (`POST .../apps/{key}/run`): the structured
+/// result every app page renders from.
+class XboardAiAppRunResult {
+  const XboardAiAppRunResult({
+    this.appKey = '',
+    this.model = '',
+    this.costCents = 0,
+    this.historyId = 0,
+    this.text = '',
+    this.images = const [],
+    this.sources = const [],
+    this.outline = const [],
+    this.slides = const [],
+    this.extra = const {},
+  });
+
+  factory XboardAiAppRunResult.fromJson(Map<String, Object?> json) {
+    final result = xboardAsMap(json['result']) ?? json;
+    List<XboardAiAppSlide> slidesOf(Object? raw) => [
+      if (raw is List)
+        for (final item in raw)
+          if (xboardAsMap(item) case final map?) XboardAiAppSlide.fromJson(map),
+    ];
+    final images = result['images'];
+    final sources = result['sources'];
+    return XboardAiAppRunResult(
+      appKey: xboardAsString(json['app_key'] ?? json['appKey']),
+      model: xboardAsString(json['model']),
+      costCents: xboardAsInt(json['cost_cents'] ?? result['cost_cents']),
+      historyId: xboardAsInt(json['history_id'] ?? json['historyId']),
+      text: xboardAsString(result['text'] ?? result['content']),
+      images: images is List
+          ? [
+              for (final item in images)
+                if (item is String && item.isNotEmpty) item,
+            ]
+          : const [],
+      sources: sources is List
+          ? [
+              for (final item in sources)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiAppSource.fromJson(map),
+            ]
+          : const [],
+      outline: slidesOf(result['outline']),
+      slides: slidesOf(result['slides']),
+      extra: xboardAsMap(result['extra']) ?? const {},
+    );
+  }
+
+  final String appKey;
+  final String model;
+  final int costCents;
+  final int historyId;
+  final String text;
+  final List<String> images;
+  final List<XboardAiAppSource> sources;
+  final List<XboardAiAppSlide> outline;
+  final List<XboardAiAppSlide> slides;
+  final Map<String, Object?> extra;
+}
+
+class XboardAiAppHistoryItem {
+  const XboardAiAppHistoryItem({
+    required this.id,
+    this.title = '',
+    this.model = '',
+    this.costCents = 0,
+    this.createdAt = '',
+    this.result,
+  });
+
+  factory XboardAiAppHistoryItem.fromJson(Map<String, Object?> json) {
+    final result = xboardAsMap(json['result']);
+    return XboardAiAppHistoryItem(
+      id: xboardAsInt(json['id']),
+      title: xboardAsString(json['title'] ?? json['input'] ?? json['prompt']),
+      model: xboardAsString(json['model']),
+      costCents: xboardAsInt(json['cost_cents']),
+      createdAt: xboardAsString(json['created_at'] ?? json['createdAt']),
+      result: result == null
+          ? null
+          : XboardAiAppRunResult.fromJson({...json, 'result': result}),
+    );
+  }
+
+  final int id;
+  final String title;
+  final String model;
+  final int costCents;
+  final String createdAt;
+  final XboardAiAppRunResult? result;
 }

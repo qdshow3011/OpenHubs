@@ -659,9 +659,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
         node.name,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: AppTextStyle.subheadline
-            .of(context)
-            .copyWith(color: context.colorScheme.onSurface),
+        // 方案 1.3：节点行文字缩小一号，点击区域不变。
+        style: AppTextStyle.custom(
+          context,
+          size: 14,
+          leading: 19,
+        ).copyWith(color: context.colorScheme.onSurface),
       ),
       subtitle: Text(
         [
@@ -675,9 +678,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
         ].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: AppTextStyle.caption1
-            .of(context)
-            .copyWith(color: context.colorScheme.onSurfaceVariant),
+        style: AppTextStyle.custom(
+          context,
+          size: 11,
+          leading: 15,
+        ).copyWith(color: context.colorScheme.onSurfaceVariant),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -688,9 +693,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
                 : delay > 0
                 ? '$delay ms'
                 : l10n.delayFailed,
-            style: AppTextStyle.caption1
-                .of(context)
-                .copyWith(color: context.colorScheme.delayColor(delay)),
+            style: AppTextStyle.custom(
+              context,
+              size: 11,
+              leading: 15,
+            ).copyWith(color: context.colorScheme.delayColor(delay)),
           ),
           const SizedBox(width: 4),
           GestureDetector(
@@ -751,9 +758,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
                   )
                 : Text(
                     code,
-                    style: AppTextStyle.caption2
-                        .of(context, emphasized: true)
-                        .copyWith(color: colorScheme.onSecondaryContainer),
+                    style: AppTextStyle.custom(
+                      context,
+                      size: 10,
+                      leading: 12,
+                      weight: FontWeight.w600,
+                    ).copyWith(color: colorScheme.onSecondaryContainer),
                   ),
           ),
           if (checked)

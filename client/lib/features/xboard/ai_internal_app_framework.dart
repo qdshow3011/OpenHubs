@@ -1,0 +1,794 @@
+import 'dart:async';
+
+import 'package:shtong/common/common.dart';
+import 'package:shtong/ui/icons/icons.dart';
+import 'package:shtong/widgets/widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
+
+import 'ai_chat_store.dart';
+import 'ai_internal_apps.dart';
+import 'ai_markdown.dart';
+import 'balance_view.dart';
+import 'models.dart';
+import 'state.dart';
+
+/// Shared shell for the seven internal AI apps: top-center model
+/// selector over the ten-model pool, trial/balance guards, human
+/// errors with retry, and the history sheet. Each app page supplies
+/// its body and bottom bar only.
+abstract class AiInternalPage extends ConsumerStatefulWidget {
+  const AiInternalPage({
+    super.key,
+    required this.app,
+    required this.overview,
+    required this.onClose,
+    this.trialLocked = false,
+    this.balanceCents,
+  });
+
+  final XboardAiInternalApp app;
+  final XboardAiOverview overview;
+  final VoidCallback onClose;
+  final bool trialLocked;
+  final int? balanceCents;
+}
+
+abstract class AiInternalPageState<T extends AiInternalPage>
+    extends ConsumerState<T> {
+  final store = AiChatStore();
+  var busy = false;
+  String? error;
+  String? status;
+  int? lastCostCents;
+  VoidCallback? _retry;
+  String? _storedModelId;
+  Map<String, Object?> prefs = const {};
+
+  XboardAiInternalApp get app => widget.app;
+  List<XboardAiAppModel> get pool =>
+      aiAppModelPool(widget.app, widget.overview);
+  XboardAiAppModel? get model =>
+      aiAppDefaultModel(widget.app, pool, storedId: _storedModelId);
+  bool get balanceBlocked =>
+      widget.balanceCents != null && widget.balanceCents! <= 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadPrefs());
+  }
+
+  Future<void> _loadPrefs() async {
+    final loaded = await store.loadPrefs();
+    if (!mounted) return;
+    setState(() {
+      prefs = loaded;
+      final stored = loaded['aiAppModel_${app.key}'];
+      _storedModelId = stored is String ? stored : null;
+    });
+    onPrefsLoaded(loaded);
+  }
+
+  /// Page hook: restore per-app settings from the shared prefs map.
+  void onPrefsLoaded(Map<String, Object?> prefs) {}
+
+  Future<void> savePref(String key, Object? value) async {
+    prefs = {...prefs, key: value};
+    await store.savePrefs({key: value});
+  }
+
+  /// Runs the app on the panel. Returns null (with [error] set in
+  /// plain language) on guard blocks and failures; [retry] replays
+  /// the same call from the error note.
+  Future<XboardAiAppRunResult?> runInternalApp(
+    String input, {
+    Map<String, Object?> options = const {},
+    String? runningStatus,
+  }) async {
+    if (busy) return null;
+    if (widget.trialLocked) {
+      setState(() => error = '试用期暂不可用，充值后即可使用，本次未扣费。');
+      return null;
+    }
+    if (balanceBlocked) {
+      setState(() => error = '余额不足，请充值后再试，本次未扣费。');
+      return null;
+    }
+    final picked = model;
+    if (picked == null) {
+      setState(() => error = '当前没有可用于本应用的模型，请稍后再试。');
+      return null;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+      status = runningStatus;
+      _retry = () => unawaited(runInternalApp(input, options: options));
+    });
+    try {
+      final result = await ref
+          .read(xboardProvider.notifier)
+          .aiRunInternalApp(
+            app.key,
+            model: picked.id,
+            input: input,
+            options: options,
+          );
+      if (!mounted) return null;
+      setState(() {
+        busy = false;
+        status = null;
+        lastCostCents = result.costCents;
+      });
+      return result;
+    } catch (failure) {
+      if (!mounted) return null;
+      setState(() {
+        busy = false;
+        status = null;
+        error = aiAppHumanError(failure);
+      });
+      return null;
+    }
+  }
+
+  void setAppError(String message, {VoidCallback? retry}) {
+    setState(() {
+      error = message;
+      _retry = retry;
+    });
+  }
+
+  Future<void> pickModel() async {
+    final current = model;
+    final picked = await dialogs.showCommonDialog<String>(
+      child: Builder(
+        builder: (dialogContext) {
+          Widget group(String category) {
+            final rows = [
+              for (final row in pool)
+                if (row.category == category) row,
+            ];
+            if (rows.isEmpty) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+                  child: Text(
+                    aiAppCategoryLabel(category),
+                    style: AppTextStyle.footnote
+                        .of(dialogContext)
+                        .copyWith(
+                          color: dialogContext.colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ),
+                for (final row in rows)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      if (!row.allowed) {
+                        dialogs.showBanner(
+                          '该模型不支持${app.name}',
+                          level: BannerLevel.warning,
+                        );
+                        return;
+                      }
+                      Navigator.of(dialogContext).pop(row.id);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 9,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              row.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyle.body
+                                  .of(dialogContext)
+                                  .copyWith(
+                                    color: row.allowed
+                                        ? dialogContext.colorScheme.onSurface
+                                        : dialogContext
+                                              .colorScheme
+                                              .onSurfaceVariant
+                                              .withValues(alpha: 0.45),
+                                  ),
+                            ),
+                          ),
+                          if (row.priceHint.isNotEmpty)
+                            Text(
+                              row.priceHint,
+                              style: AppTextStyle.caption1
+                                  .of(dialogContext)
+                                  .copyWith(
+                                    color: dialogContext
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                            ),
+                          if (row.id == current?.id)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: GlyphIcon(
+                                AppGlyphs.check,
+                                size: 18,
+                                color: dialogContext.colorScheme.primary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          }
+
+          return AlertDialog(
+            title: '选择模型',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('关闭'),
+              ),
+            ],
+            child: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    group('top'),
+                    group('open'),
+                    group('free'),
+                    const SizedBox(height: 8),
+                    Text(
+                      '置灰模型不支持本应用；切换后会记住选择。',
+                      style: AppTextStyle.caption1
+                          .of(dialogContext)
+                          .copyWith(
+                            color: dialogContext.colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _storedModelId = picked);
+    await savePref('aiAppModel_${app.key}', picked);
+  }
+
+  /// History sheet: view, reuse, delete. An older panel without the
+  /// endpoint reads as an empty history, never as a crash.
+  Future<void> showHistory({
+    required void Function(XboardAiAppHistoryItem item) onReuse,
+  }) async {
+    List<XboardAiAppHistoryItem> items;
+    try {
+      items = await ref
+          .read(xboardProvider.notifier)
+          .aiInternalAppHistory(app.key);
+    } catch (_) {
+      items = const [];
+    }
+    if (!mounted) return;
+    await dialogs.showCommonDialog<void>(
+      child: Builder(
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                title: '${app.name}历史',
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('关闭'),
+                  ),
+                ],
+                child: SizedBox(
+                  width: 520,
+                  child: items.isEmpty
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: Text(
+                            '暂无历史记录（删除只删记录，不退费）',
+                            textAlign: TextAlign.center,
+                          ),
+                        )
+                      : SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final item in items)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () {
+                                            Navigator.of(dialogContext).pop();
+                                            onReuse(item);
+                                          },
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                item.title.isEmpty
+                                                    ? app.name
+                                                    : item.title,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTextStyle.subheadline
+                                                    .of(context),
+                                              ),
+                                              Text(
+                                                [
+                                                  if (item.model.isNotEmpty)
+                                                    item.model,
+                                                  if (item.createdAt.isNotEmpty)
+                                                    item.createdAt,
+                                                  if (item.costCents > 0)
+                                                    formatCents(item.costCents),
+                                                ].join(' · '),
+                                                style: AppTextStyle.caption1
+                                                    .of(context)
+                                                    .copyWith(
+                                                      color: context
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                                    ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () async {
+                                          try {
+                                            await ref
+                                                .read(xboardProvider.notifier)
+                                                .aiDeleteInternalAppHistory(
+                                                  item.id,
+                                                );
+                                          } catch (_) {}
+                                          setDialogState(() {
+                                            items = [
+                                              for (final entry in items)
+                                                if (entry.id != item.id) entry,
+                                            ];
+                                          });
+                                        },
+                                        child: const SizedBox(
+                                          width: 40,
+                                          height: 40,
+                                          child: Center(
+                                            child: GlyphIcon(
+                                              AppGlyphs.delete,
+                                              size: 20,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget appScaffold({
+    required Widget body,
+    Widget? bottom,
+    VoidCallback? onHistory,
+    List<Widget> actions = const [],
+  }) {
+    final picked = model;
+    return ColoredBox(
+      color: context.colorScheme.surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
+            child: Row(
+              children: [
+                _iconButton(AppGlyphs.chevronBack, '返回', widget.onClose),
+                Expanded(
+                  child: Center(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => unawaited(pickModel()),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: ShapeDecoration(
+                          color: context.colorScheme.surfaceContainer,
+                          shape: AppShape.all(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 200),
+                              child: Text(
+                                picked?.name ?? '选择模型',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyle.subheadline.of(
+                                  context,
+                                  emphasized: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const GlyphIcon(AppGlyphs.chevronDown, size: 16),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                for (final action in actions) action,
+                if (onHistory != null)
+                  _iconButton(AppGlyphs.clock, '历史记录', onHistory),
+              ],
+            ),
+          ),
+          if (widget.trialLocked)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+              child: Text(
+                '试用期暂不可用，充值后即可使用',
+                textAlign: TextAlign.center,
+                style: AppTextStyle.caption1
+                    .of(context)
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          Expanded(child: body),
+          if (status != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+              child: Row(
+                children: [
+                  const GlyphIcon(AppGlyphs.sync, size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(status!)),
+                ],
+              ),
+            ),
+          if (error != null) _errorNote(),
+          ?bottom,
+        ],
+      ),
+    );
+  }
+
+  Widget _iconButton(Glyph glyph, String label, VoidCallback onTap) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(child: GlyphIcon(glyph, size: 24)),
+        ),
+      ),
+    );
+  }
+
+  Widget _errorNote() {
+    final message = error!;
+    final needsRecharge = message.contains('余额不足') || message.contains('充值');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              message,
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .copyWith(color: context.colorScheme.warning),
+            ),
+          ),
+          if (needsRecharge)
+            TextButton(
+              onPressed: () => unawaited(
+                BaseNavigator.push(context, const XboardBalanceView()),
+              ),
+              child: const Text('去充值'),
+            ),
+          if (_retry != null && !busy)
+            TextButton(onPressed: _retry, child: const Text('重试')),
+        ],
+      ),
+    );
+  }
+
+  /// Bottom input: placeholder two sizes below the input text
+  /// （方案各节）, send button on the right, page actions on the left.
+  Widget inputBar({
+    required TextEditingController controller,
+    required VoidCallback onSend,
+    String? placeholder,
+    List<Widget> leading = const [],
+    String sendLabel = '发送',
+  }) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        6,
+        16,
+        12 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+        decoration: ShapeDecoration(
+          color: context.colorScheme.surfaceContainer,
+          shape: AppShape.all(26),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final item in leading) item,
+            Expanded(
+              child: TextField(
+                controller: controller,
+                minLines: 1,
+                maxLines: 5,
+                textInputAction: TextInputAction.send,
+                style: AppTextStyle.custom(context, size: 17, leading: 23),
+                decoration: InputDecoration.collapsed(
+                  hintText: placeholder ?? app.placeholder,
+                  hintStyle: AppTextStyle.custom(
+                    context,
+                    size: 15,
+                    leading: 21,
+                  ).copyWith(color: context.colorScheme.onSurfaceVariant),
+                ),
+                onSubmitted: (_) => onSend(),
+              ),
+            ),
+            Semantics(
+              button: true,
+              label: sendLabel,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: busy ? null : onSend,
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  alignment: Alignment.center,
+                  decoration: ShapeDecoration(
+                    color: busy
+                        ? context.colorScheme.surfaceContainerHigh
+                        : const Color(0xff0a84ff),
+                    shape: AppShape.all(21),
+                  ),
+                  child: GlyphIcon(
+                    AppGlyphs.arrowUp,
+                    size: 22,
+                    color: busy
+                        ? context.colorScheme.onSurfaceVariant
+                        : const Color(0xffffffff),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget barIconButton(Glyph glyph, String label, VoidCallback? onTap) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 42,
+          height: 42,
+          child: Center(child: GlyphIcon(glyph, size: 23)),
+        ),
+      ),
+    );
+  }
+
+  /// User turn: light-blue bubble, dark text （方案 1.2）.
+  Widget userBubble(String text) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 560),
+        margin: const EdgeInsets.only(left: 48, bottom: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        decoration: const ShapeDecoration(
+          color: AiBubbleColors.userBackground,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.all(Radius.circular(22)),
+          ),
+        ),
+        child: SelectableText(
+          text,
+          style: AppTextStyle.custom(
+            context,
+            size: 16.5,
+            leading: 23,
+          ).copyWith(color: AiBubbleColors.userText),
+        ),
+      ),
+    );
+  }
+
+  /// AI turn: plain light ground, dark text, shared markdown colors.
+  Widget replyBlock(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 24),
+      child: AiMarkdown(text: text),
+    );
+  }
+
+  Widget smallNote(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        text,
+        style: AppTextStyle.caption1
+            .of(context)
+            .copyWith(color: context.colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
+
+  Widget sectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 8),
+      child: Text(
+        text,
+        style: AppTextStyle.subheadline.of(context, emphasized: true),
+      ),
+    );
+  }
+
+  Widget choiceChips({
+    required List<String> options,
+    required String selected,
+    required void Function(String value) onChanged,
+  }) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final option in options)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onChanged(option),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: ShapeDecoration(
+                color: option == selected
+                    ? const Color(0xff0a84ff)
+                    : context.colorScheme.surfaceContainer,
+                shape: AppShape.all(18),
+              ),
+              child: Text(
+                option,
+                style: AppTextStyle.subheadline
+                    .of(context)
+                    .copyWith(
+                      color: option == selected
+                          ? const Color(0xffffffff)
+                          : context.colorScheme.onSurface,
+                    ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget actionButtons(List<(String, VoidCallback?)> actions) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final (label, onPressed) in actions)
+          TonalButton(
+            size: TonalButtonSize.bar,
+            label: label,
+            onPressed: onPressed,
+          ),
+      ],
+    );
+  }
+
+  Widget pageList(List<Widget> children) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      children: children,
+    );
+  }
+}
+
+/// System share for text; falls back to copy where no share sheet
+/// exists, and says so instead of pretending.
+Future<void> aiShareText(String text) async {
+  try {
+    await SharePlus.instance.share(ShareParams(text: text));
+  } catch (_) {
+    await dialogs.copy(text);
+  }
+}
+
+Future<void> aiShareBytes(
+  List<int> bytes,
+  String fileName,
+  String mimeType,
+) async {
+  try {
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [
+          XFile.fromData(
+            Uint8List.fromList(bytes),
+            name: fileName,
+            mimeType: mimeType,
+          ),
+        ],
+      ),
+    );
+  } catch (_) {
+    dialogs.showBanner('当前平台无法打开系统分享，请改用保存文件', level: BannerLevel.warning);
+  }
+}
+
+/// Save through the platform file dialog (相册/本地文件由系统选择）.
+Future<bool> aiSaveBytes(List<int> bytes, String fileName) async {
+  try {
+    final uri = await picker.saveFile(fileName, Uint8List.fromList(bytes));
+    if (uri != null) dialogs.showBanner('已保存：$fileName');
+    return uri != null;
+  } catch (_) {
+    dialogs.showBanner('保存失败，请重试', level: BannerLevel.warning);
+    return false;
+  }
+}

@@ -1111,23 +1111,40 @@ class XboardApiClient {
     } catch (_) {}
   }
 
-  /// 方案九第5项： the AI 应用仓库 as published from the admin panel.
-  /// Tolerant of envelope shapes (`data.apps`, `data.items`, a bare
-  /// list); throws on transport/panel errors so the caller can fall
-  /// back to its cache or the built-in tools.
-  Future<List<XboardAiStoreApp>> aiAppStore() async {
-    final data = await _get('/api/v1/user/ai/app-store');
-    final raw = data['apps'] ?? data['items'] ?? data['list'];
-    if (raw is! List) return const [];
-    final apps = [
-      for (final item in raw)
-        if (xboardAsMap(item) case final map?) XboardAiStoreApp.fromJson(map),
-    ];
-    apps.sort((a, b) => a.sort.compareTo(b.sort));
+  /// Internal AI apps list; throws on an older panel so the caller
+  /// falls back to the built-in seven.
+  Future<XboardAiAppsResult> aiInternalApps() async {
+    final data = await _get('/api/v1/user/ai/apps');
+    return XboardAiAppsResult.fromJson(data);
+  }
+
+  Future<XboardAiAppRunResult> aiRunInternalApp(
+    String key, {
+    required String model,
+    required String input,
+    Map<String, Object?> options = const {},
+  }) async {
+    final data = await _post('/api/v1/user/ai/apps/$key/run', {
+      'model': model,
+      'input': input,
+      'options': options,
+    }, receiveTimeout: aiGenerationReceiveTimeout);
+    return XboardAiAppRunResult.fromJson(data);
+  }
+
+  Future<List<XboardAiAppHistoryItem>> aiInternalAppHistory(String key) async {
+    final data = await _get('/api/v1/user/ai/apps/$key/history');
+    final items = data['items'] ?? data['history'] ?? data['list'];
+    if (items is! List) return const [];
     return [
-      for (final app in apps)
-        if (app.enabled && app.name.isNotEmpty) app,
+      for (final item in items)
+        if (xboardAsMap(item) case final map?)
+          XboardAiAppHistoryItem.fromJson(map),
     ];
+  }
+
+  Future<void> aiDeleteInternalAppHistory(int id) async {
+    await _postBool('/api/v1/user/ai/apps/history/$id/delete', const {});
   }
 
   Stream<String> _aiChatStream({

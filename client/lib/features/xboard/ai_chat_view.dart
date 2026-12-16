@@ -17,6 +17,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'ai_app_store_view.dart';
 import 'ai_chat_store.dart';
 import 'ai_common.dart';
+import 'ai_internal_apps.dart';
 import 'ai_markdown.dart';
 import 'ai_recommended.dart';
 import 'ai_settings_view.dart';
@@ -96,7 +97,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   var _sending = false;
   var _drawerOpen = false;
   AiDrawerOpenNotifier? _drawerNotifier;
-  var _drawerSearching = false;
   var _modelPickerOpen = false;
   final _modelSearchController = TextEditingController();
   var _recommendSeed = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -104,11 +104,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   int? _remoteSeed;
   AiSettingsMode? _settingsMode;
 
-  /// 方案九第5项： the 应用仓库 replaces the old 更多 list; tool
-  /// cards open their group page over it and back returns here.
+  /// 「更多」内部应用列表全屏打开；抽屉「图像」直达图像生成页。
   var _storeOpen = false;
+  String? _storeInitialApp;
   int? _settingsGroup;
-  var _settingsFromStore = false;
   var _showParams = false;
   var _temporary = false;
   var _webSearch = false;
@@ -205,43 +204,12 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     _drawerNotifier?.set(mode != null || _drawerOpen);
   }
 
-  void _setStore(bool open) {
-    setState(() => _storeOpen = open);
+  void _setStore(bool open, {String? initialApp}) {
+    setState(() {
+      _storeOpen = open;
+      _storeInitialApp = open ? initialApp : null;
+    });
     _drawerNotifier?.set(open || _drawerOpen || _settingsMode != null);
-  }
-
-  /// 应用仓库 card actions: group pages open over the store, the
-  /// in-chat tools close it and run in the conversation.
-  void _openStoreTool(String action) {
-    switch (action) {
-      case 'model_trial' || 'assistants' || 'tools' || 'web_search':
-        setState(() {
-          _settingsGroup = switch (action) {
-            'model_trial' => 0,
-            'assistants' => 1,
-            'tools' => 2,
-            _ => 7,
-          };
-          _settingsFromStore = true;
-          _settingsMode = AiSettingsMode.more;
-        });
-        _drawerNotifier?.set(true);
-      case 'image_gen':
-        _setStore(false);
-        setState(() => _imageGen = true);
-        unawaited(_store.savePrefs({'imageGen': true}));
-      case 'vision':
-        _setStore(false);
-        unawaited(_pickImage(_effectiveModel().model));
-      case 'file_parse':
-        _setStore(false);
-        unawaited(_pickFile());
-      case 'voice':
-        _setStore(false);
-        unawaited(_toggleVoice());
-      default:
-        dialogs.showBanner(localizeZh('该应用即将上线'));
-    }
   }
 
   @override
@@ -948,30 +916,12 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           ),
           if (_modelPickerOpen) _modelPickerPanel(context),
           if (_drawerOpen) _drawer(context),
-          // 方案九第5项：应用仓库全屏，工具页在其上打开。
           if (_storeOpen)
             Positioned.fill(
               child: AiAppStoreView(
+                overview: _overview,
+                initialAppKey: _storeInitialApp,
                 onClose: () => _setStore(false),
-                onOpenSettings: () {
-                  setState(() {
-                    _settingsGroup = null;
-                    _settingsFromStore = true;
-                    _settingsMode = AiSettingsMode.settings;
-                  });
-                  _drawerNotifier?.set(true);
-                },
-                onOpenTool: _openStoreTool,
-                onGoHome: () => _setStore(false),
-                onOpenImages: () {
-                  _setStore(false);
-                  setState(() => _imageGen = true);
-                  unawaited(_store.savePrefs({'imageGen': true}));
-                },
-                onVoiceSearch: () {
-                  _setStore(false);
-                  unawaited(_toggleVoice());
-                },
               ),
             ),
           // 方案五第12项：更多/设置全屏，顶部不留空间、不露底层。
@@ -987,9 +937,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     );
   }
 
-  /// 历史会话抽屉（方案五第11项）：全宽、底色与对话页原底色同色
-  /// 一体（不另加色块/色差），文字缩小一号，底部新建胶囊靠左、
-  /// 搜索+设置胶囊靠右贴底，位置按目标截图。
+  /// 左侧抽屉（方案 1.4）: light ground, icon+text rows left
+  /// aligned, gray group title with divider, selected session on a
+  /// light-gray rounded ground, search box + new button pinned at
+  /// the bottom. Top three menus 首页/图像/更多， text one size down.
   Widget _drawer(BuildContext context) {
     final l10n = context.appLocalizations;
     Widget topRow(Glyph glyph, String label, VoidCallback onTap) {
@@ -1009,29 +960,13 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                   label,
                   style: AppTextStyle.custom(
                     context,
-                    size: 24,
-                    leading: 30,
+                    size: 23,
+                    leading: 29,
                     weight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
-          ),
-        ),
-      );
-    }
-
-    Widget capsuleIcon(Glyph glyph, String label, VoidCallback onTap) {
-      return Semantics(
-        button: true,
-        label: label,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            width: 52,
-            height: 50,
-            child: Center(child: GlyphIcon(glyph, size: 24)),
           ),
         ),
       );
@@ -1083,62 +1018,34 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                     ),
                     topRow(AppGlyphs.photos, l10n.aiDrawerImages, () {
                       _setDrawer(false);
-                      setState(() => _imageGen = true);
-                      unawaited(_store.savePrefs({'imageGen': true}));
+                      _setStore(true, initialApp: 'image');
                     }),
-                    topRow(AppGlyphs.grid, localizeZh('应用仓库'), () {
+                    topRow(AppGlyphs.grid, localizeZh('更多'), () {
                       _setDrawer(false);
                       _setStore(true);
                     }),
                   ],
                 ),
               ),
-              if (_drawerSearching)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: ShapeDecoration(
-                      color: context.colorScheme.surfaceContainer,
-                      shape: AppShape.all(22),
-                    ),
-                    child: Row(
-                      children: [
-                        const GlyphIcon(AppGlyphs.search, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _drawerSearchController,
-                            autofocus: true,
-                            autocorrect: false,
-                            style: AppTextStyle.custom(
-                              context,
-                              size: 15,
-                              leading: 20,
-                            ),
-                            decoration: const InputDecoration.collapsed(
-                              hintText: null,
-                            ),
-                            onChanged: (_) => setState(() {}),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 14, 24, 4),
-                child: Text(
-                  l10n.aiDrawerChats,
-                  style: AppTextStyle.custom(
-                    context,
-                    size: 17,
-                    leading: 22,
-                    weight: FontWeight.w600,
-                  ),
+                padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l10n.aiDrawerChats,
+                      style: AppTextStyle.custom(
+                        context,
+                        size: 13,
+                        leading: 18,
+                      ).copyWith(color: context.colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      height: 1,
+                      color: context.colorScheme.outlineVariant,
+                    ),
+                  ],
                 ),
               ),
               Expanded(child: _sessionList(context)),
@@ -1151,6 +1058,74 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                 ),
                 child: Row(
                   children: [
+                    Expanded(
+                      child: Container(
+                        height: 50,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: ShapeDecoration(
+                          color: context.colorScheme.surfaceContainer,
+                          shape: AppShape.all(25),
+                        ),
+                        child: Row(
+                          children: [
+                            GlyphIcon(
+                              AppGlyphs.search,
+                              size: 20,
+                              color: context.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _drawerSearchController,
+                                autocorrect: false,
+                                style: AppTextStyle.custom(
+                                  context,
+                                  size: 16,
+                                  leading: 21,
+                                ),
+                                decoration: InputDecoration.collapsed(
+                                  hintText: l10n.search,
+                                  hintStyle:
+                                      AppTextStyle.custom(
+                                        context,
+                                        size: 16,
+                                        leading: 21,
+                                      ).copyWith(
+                                        color: context
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                ),
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Semantics(
+                      button: true,
+                      label: l10n.settings,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          _setDrawer(false);
+                          _setSettingsMode(AiSettingsMode.settings);
+                        },
+                        child: Container(
+                          width: 50,
+                          height: 50,
+                          alignment: Alignment.center,
+                          decoration: ShapeDecoration(
+                            color: context.colorScheme.surfaceContainer,
+                            shape: AppShape.all(25),
+                          ),
+                          child: const GlyphIcon(AppGlyphs.settings, size: 24),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
                     Semantics(
                       button: true,
                       label: l10n.aiDrawerNew,
@@ -1166,67 +1141,19 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                           });
                         },
                         child: Container(
-                          height: 54,
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          width: 50,
+                          height: 50,
+                          alignment: Alignment.center,
                           decoration: ShapeDecoration(
                             color: const Color(0xff0a84ff),
-                            shape: AppShape.all(27),
-                            shadows: [
-                              BoxShadow(
-                                color: const Color(
-                                  0xff0a84ff,
-                                ).withValues(alpha: 0.35),
-                                blurRadius: 14,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
+                            shape: AppShape.all(25),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const GlyphIcon(
-                                AppGlyphs.compose,
-                                size: 22,
-                                color: Color(0xffffffff),
-                              ),
-                              const SizedBox(width: 9),
-                              Text(
-                                l10n.aiDrawerNew,
-                                style: AppTextStyle.custom(
-                                  context,
-                                  size: 17,
-                                  leading: 22,
-                                  weight: FontWeight.w600,
-                                ).copyWith(color: const Color(0xffffffff)),
-                              ),
-                            ],
+                          child: const GlyphIcon(
+                            AppGlyphs.compose,
+                            size: 23,
+                            color: Color(0xffffffff),
                           ),
                         ),
-                      ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      height: 54,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      decoration: ShapeDecoration(
-                        color: context.colorScheme.surfaceContainerHigh,
-                        shape: AppShape.all(27),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          capsuleIcon(
-                            AppGlyphs.search,
-                            l10n.aiDrawerSearch,
-                            () => setState(
-                              () => _drawerSearching = !_drawerSearching,
-                            ),
-                          ),
-                          capsuleIcon(AppGlyphs.settings, l10n.settings, () {
-                            _setDrawer(false);
-                            _setSettingsMode(AiSettingsMode.settings);
-                          }),
-                        ],
                       ),
                     ),
                   ],
@@ -1245,21 +1172,17 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       initialGroup: _settingsGroup,
       overview: _overview,
       onClose: () {
-        // Back from a store-opened page returns to the 应用仓库.
-        final fromStore = _settingsFromStore;
         setState(() {
           _settingsMode = null;
           _settingsGroup = null;
-          _settingsFromStore = false;
         });
-        _drawerNotifier?.set(fromStore && _storeOpen);
+        _drawerNotifier?.set(_drawerOpen || _storeOpen);
       },
       onPickModel: (modelId) {
         _pickModel(modelId);
         setState(() {
           _settingsMode = null;
           _settingsGroup = null;
-          _settingsFromStore = false;
           _storeOpen = false;
         });
         _drawerNotifier?.set(false);
@@ -1278,7 +1201,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         setState(() {
           _settingsMode = null;
           _settingsGroup = null;
-          _settingsFromStore = false;
           _storeOpen = false;
         });
         _drawerNotifier?.set(false);
@@ -1473,8 +1395,14 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
             });
           },
           onLongPress: () => unawaited(_sessionLongPress(item)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 13),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+            decoration: selected
+                ? ShapeDecoration(
+                    color: context.colorScheme.surfaceContainerHigh,
+                    shape: AppShape.all(14),
+                  )
+                : null,
             child: Text(
               item.title.isEmpty ? l10n.aiChatNew : item.title,
               maxLines: 1,
@@ -1713,8 +1641,8 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         !_sending) {
       return const SizedBox.shrink();
     }
-    // 方案五第3、8项：用户靠右深蓝椭圆胶囊（按截图），宽度随
-    // 文字长短收缩、上限约八成屏宽；AI靠左浅灰气泡不变。
+    // 方案 1.2：用户靠右浅蓝气泡、深色字，宽度随文字收缩；
+    // AI 回复无气泡底色，浅色页面上深色正文。
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -1752,7 +1680,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
               context,
               size: 17,
               leading: 24,
-            ).copyWith(color: const Color(0xffe9edff)),
+            ).copyWith(color: AiBubbleColors.userText),
           )
         else
           AiMarkdown(text: message.content, codeTheme: _codeTheme),
@@ -1773,20 +1701,15 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     );
     final screenWidth = MediaQuery.sizeOf(context).width;
     final bubbleMaxWidth = screenWidth * (isUser ? 0.80 : 0.88);
-    final colorScheme = context.colorScheme;
     final bubble = AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOut,
       padding: EdgeInsets.symmetric(
-        horizontal: isUser ? 18 : 20,
-        vertical: isUser ? 12 : 14,
+        horizontal: isUser ? 18 : 4,
+        vertical: isUser ? 12 : 6,
       ),
       decoration: ShapeDecoration(
-        color: isUser
-            ? const Color(0xff0d2196)
-            : colorScheme.brightness == Brightness.dark
-            ? colorScheme.surfaceContainerHigh
-            : colorScheme.surfaceContainerHighest,
+        color: isUser ? AiBubbleColors.userBackground : const Color(0x00000000),
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(isUser ? 26 : 28),
         ),

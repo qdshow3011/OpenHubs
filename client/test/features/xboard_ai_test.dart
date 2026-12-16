@@ -364,65 +364,60 @@ void main() {
       expect(find.text('查看AI与组合套餐'), findsNothing);
     });
 
-    testWidgets('chat with drawer, app store and settings split, model go-chat', (
-      tester,
-    ) async {
-      await pumpAi(
-        tester,
-        XboardState(
-          authed: true,
-          initialized: true,
-          aiOverview: XboardAiOverview.fromJson(_overviewJson()),
-        ),
-      );
-      // No quota strip, no tabs: opens straight into chat.
-      expect(find.textContaining('¥86.66'), findsNothing);
-      expect(find.text('模型配置'), findsNothing);
-      expect(find.text('应用推荐'), findsNothing);
-      expect(find.textContaining('已自动配置'), findsNothing);
-      expect(find.textContaining('已选择并自动配置'), findsNothing);
-      expect(find.text('有问题，随便问'), findsOneWidget);
-      // Drawer: 首页/图像/应用仓库 + 聊天 history + bottom capsules.
-      await tester.tap(find.bySemanticsLabel('会话'));
-      await tester.pump();
-      expect(find.text('首页'), findsWidgets);
-      expect(find.text('图像'), findsOneWidget);
-      expect(find.text('应用仓库'), findsOneWidget);
-      expect(find.text('聊天'), findsOneWidget);
-      expect(find.text('新建'), findsWidgets);
-      expect(find.text('查询会话'), findsNothing);
-      expect(find.bySemanticsLabel('查询会话'), findsOneWidget);
-      // 设置 only carries 记忆/数据/接入/外观.
-      await tester.tap(find.bySemanticsLabel('设置'));
-      await tester.pump();
-      for (final group in ['记忆', '数据', '接入', '外观']) {
-        expect(find.text(group), findsWidgets, reason: group);
-      }
-      expect(find.text('模型试用'), findsNothing);
-      await tester.tap(find.text('关闭'));
-      await tester.pump();
-      // 应用仓库 carries the AI tool cards (方案九第5项).
-      await tester.tap(find.bySemanticsLabel('会话'));
-      await tester.pump();
-      await tester.tap(find.text('应用仓库'));
-      await tester.pump();
-      for (final group in ['模型试用', '应用助手', '工具调用', '联网搜索']) {
-        expect(find.text(group), findsWidgets, reason: group);
-      }
-      await tester.tap(find.text('模型试用').first);
-      await tester.pump();
-      expect(find.text('GPT X'), findsWidgets);
-      await tester.ensureVisible(find.text('GPT X').last);
-      await tester.pump();
-      await tester.tap(find.text('GPT X').last);
-      await tester.pumpAndSettle();
-      // Plan3: tapping a trial model goes straight to chat, no dialog.
-      expect(find.text('复制备注'), findsNothing);
-      expect(find.text('有问题，随便问'), findsOneWidget);
-    });
+    testWidgets(
+      'chat with drawer, app store and settings split, model go-chat',
+      (tester) async {
+        await pumpAi(
+          tester,
+          XboardState(
+            authed: true,
+            initialized: true,
+            aiOverview: XboardAiOverview.fromJson(_overviewJson()),
+          ),
+        );
+        // No quota strip, no tabs: opens straight into chat.
+        expect(find.textContaining('¥86.66'), findsNothing);
+        expect(find.text('模型配置'), findsNothing);
+        expect(find.text('应用推荐'), findsNothing);
+        expect(find.textContaining('已自动配置'), findsNothing);
+        expect(find.textContaining('已选择并自动配置'), findsNothing);
+        expect(find.text('有问题，随便问'), findsOneWidget);
+        // Drawer: 首页/图像/更多 + 聊天 history + bottom search/new.
+        await tester.tap(find.bySemanticsLabel('会话'));
+        await tester.pump();
+        expect(find.text('首页'), findsWidgets);
+        expect(find.text('图像'), findsOneWidget);
+        expect(find.text('更多'), findsOneWidget);
+        expect(find.text('应用仓库'), findsNothing);
+        expect(find.text('聊天'), findsOneWidget);
+        expect(find.bySemanticsLabel('新建'), findsOneWidget);
+        expect(find.text('搜索'), findsOneWidget);
+        // 设置 only carries 记忆/数据/接入/外观.
+        await tester.tap(find.bySemanticsLabel('设置'));
+        await tester.pump();
+        for (final group in ['记忆', '数据', '接入', '外观']) {
+          expect(find.text(group), findsWidgets, reason: group);
+        }
+        expect(find.text('模型试用'), findsNothing);
+        await tester.tap(find.text('关闭'));
+        await tester.pump();
+        // 更多 carries only the seven internal apps.
+        await tester.tap(find.bySemanticsLabel('会话'));
+        await tester.pump();
+        await tester.tap(find.text('更多'));
+        await tester.pump();
+        for (final app in ['图像生成', '联网搜索', '翻译助手', '学习助手']) {
+          expect(find.text(app), findsOneWidget, reason: app);
+        }
+        expect(find.text('模型试用'), findsNothing);
+        await tester.tap(find.text('图像生成'));
+        await tester.pump();
+        expect(find.text('把你想生成的图像描述内容写入'), findsOneWidget);
+      },
+    );
 
     testWidgets(
-      'entitlement opens single chat, drawer groups split store/settings',
+      'entitlement opens single chat, drawer 更多 lists internal apps',
       (tester) async {
         await pumpAi(
           tester,
@@ -445,12 +440,12 @@ void main() {
         expect(find.textContaining('已自动配置'), findsNothing);
         expect(find.textContaining('已选择并自动配置'), findsNothing);
         expect(find.text('GPT X'), findsWidgets);
-        // 左上抽屉：聊天历史 + 应用仓库（AI工具）/设置（非AI工具）分开承载。
+        // 左上抽屉：聊天历史 + 更多（内部应用）/设置分开承载。
         await tester.tap(find.bySemanticsLabel('会话'));
         await tester.pump();
         expect(find.text('聊天'), findsOneWidget);
-        expect(find.text('查询会话'), findsNothing);
-        expect(find.bySemanticsLabel('查询会话'), findsOneWidget);
+        expect(find.text('更多'), findsOneWidget);
+        expect(find.text('搜索'), findsOneWidget);
         await tester.tap(find.bySemanticsLabel('设置'));
         await tester.pump();
         for (final group in ['记忆', '数据', '接入', '外观']) {
@@ -460,20 +455,14 @@ void main() {
         await tester.pump();
         await tester.tap(find.bySemanticsLabel('会话'));
         await tester.pump();
-        await tester.tap(find.text('应用仓库'));
+        await tester.tap(find.text('更多'));
         await tester.pump();
-        for (final group in ['模型试用', '应用助手', '工具调用', '联网搜索']) {
-          expect(find.text(group), findsWidgets, reason: group);
+        for (final app in ['图像生成', '联网搜索', '翻译助手', '学习助手']) {
+          expect(find.text(app), findsOneWidget, reason: app);
         }
-        // 模型试用点击模型直达对话（方案3无弹窗），自动配置并回对话。
-        await tester.tap(find.text('模型试用').first);
+        await tester.tap(find.text('联网搜索'));
         await tester.pump();
-        expect(find.text('GPT X'), findsWidgets);
-        await tester.ensureVisible(find.text('GPT X').last);
-        await tester.pump();
-        await tester.tap(find.text('GPT X').last);
-        await tester.pumpAndSettle();
-        expect(find.text('有问题，随便问'), findsOneWidget);
+        expect(find.text('输入问题，实时联网搜索'), findsOneWidget);
       },
     );
 
@@ -506,7 +495,7 @@ void main() {
       expect(find.textContaining('目录排名'), findsNothing);
     });
 
-    testWidgets('tapping a trial model goes straight to chat, no note dialog', (
+    testWidgets('更多 opens internal app pages, no external entries', (
       tester,
     ) async {
       final copied = <String>[];
@@ -535,19 +524,13 @@ void main() {
       );
       await tester.tap(find.bySemanticsLabel('会话'));
       await tester.pump();
-      await tester.tap(find.text('应用仓库'));
+      await tester.tap(find.text('更多'));
       await tester.pump();
-      await tester.tap(find.text('模型试用').first);
+      expect(find.text('应用仓库'), findsNothing);
+      await tester.tap(find.text('翻译助手'));
       await tester.pump();
-      await tester.ensureVisible(find.text('GPT X').last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('GPT X').last);
-      await tester.pumpAndSettle();
-      // Plan3 item 10: no note dialog, straight to chat.
-      expect(find.textContaining('目录排名: 1 / 1'), findsNothing);
-      expect(find.text('复制备注'), findsNothing);
+      expect(find.text('输入要翻译的文字'), findsOneWidget);
       expect(copied, isEmpty);
-      expect(find.text('有问题，随便问'), findsOneWidget);
     });
   });
 

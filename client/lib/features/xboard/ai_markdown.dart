@@ -1,11 +1,17 @@
 import 'package:shtong/widgets/widgets.dart';
+
+import 'ai_internal_apps.dart';
 import 'package:flutter/widgets.dart';
 
 /// AI reply text (方案七第12项): 16.5pt on a 23.5pt line, one
 /// point below the 方案六 17.5/24.9 with the leading tightened in
 /// proportion. User bubbles keep their own 17/24.
 TextStyle aiChatTextStyle(BuildContext context) =>
-    AppTextStyle.custom(context, size: 16.5, leading: 23.5);
+    AppTextStyle.custom(context, size: 16.5, leading: 23.5).copyWith(
+      color: context.colorScheme.brightness == Brightness.dark
+          ? null
+          : AiBubbleColors.replyText,
+    );
 
 /// Minimal Markdown for chat replies: headings, lists, tables, fenced
 /// code, quotes and inline bold/italic/code/links. Deliberately a subset
@@ -60,7 +66,7 @@ class AiMarkdown extends StatelessWidget {
           color: switch (codeTheme) {
             'dark' => const Color(0xFF1E1E1E),
             'light' => const Color(0xFFF2F2F2),
-            _ => context.colorScheme.onSurfaceVariant.withValues(alpha: 0.12),
+            _ => AiBubbleColors.codeBackground,
           },
           shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(14),
@@ -75,7 +81,7 @@ class AiMarkdown extends StatelessWidget {
               color: switch (codeTheme) {
                 'dark' => const Color(0xFFE8E8E8),
                 'light' => const Color(0xFF1A1A1A),
-                _ => null,
+                _ => AiBubbleColors.codeText,
               },
             ),
           ),
@@ -138,12 +144,12 @@ class AiMarkdown extends StatelessWidget {
         decoration: ShapeDecoration(
           shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(2),
-            side: BorderSide(color: context.colorScheme.primary, width: 3),
+            side: const BorderSide(color: AiBubbleColors.quote, width: 3),
           ),
         ),
         child: Text.rich(
           TextSpan(children: _inline(context, block.text)),
-          style: body.copyWith(color: context.colorScheme.onSurfaceVariant),
+          style: body.copyWith(color: AiBubbleColors.quote),
         ),
       ),
       _BlockKind.paragraph => Text.rich(
@@ -180,7 +186,11 @@ class AiMarkdown extends StatelessWidget {
         spans.add(
           TextSpan(
             text: token.substring(1, token.length - 1),
-            style: const TextStyle(fontFamily: 'JetBrainsMono'),
+            style: const TextStyle(
+              fontFamily: 'JetBrainsMono',
+              color: AiBubbleColors.codeText,
+              backgroundColor: AiBubbleColors.codeBackground,
+            ),
           ),
         );
       } else if (token.startsWith('[')) {
@@ -188,7 +198,10 @@ class AiMarkdown extends StatelessWidget {
         spans.add(
           TextSpan(
             text: label,
-            style: TextStyle(color: context.colorScheme.primary),
+            style: const TextStyle(
+              color: AiBubbleColors.link,
+              decoration: TextDecoration.underline,
+            ),
           ),
         );
       } else {

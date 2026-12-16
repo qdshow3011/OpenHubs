@@ -270,17 +270,11 @@ class Preferences {
     await preferences?.setString('aiOverviewCache', encoded);
   }
 
-  /// Cached AI 应用仓库 JSON (方案九第5项） so the store paints its
-  /// last synced apps before the panel answers, and keeps them when
-  /// the sync fails.
-  Future<String?> getAiAppStoreCache() async {
+  /// Drops the former external-entry store cache; the internal app
+  /// list never reads it again.
+  Future<void> clearAiAppStoreCache() async {
     final preferences = await _store.value;
-    return preferences?.getString('aiAppStoreCache');
-  }
-
-  Future<void> saveAiAppStoreCache(String encoded) async {
-    final preferences = await _store.value;
-    await preferences?.setString('aiAppStoreCache', encoded);
+    await preferences?.remove('aiAppStoreCache');
   }
 
   Future<Map<String, Object?>?> getConfigMap() async {
