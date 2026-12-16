@@ -835,5 +835,32 @@ void main() {
       expect(await store.loadMerged(), isEmpty);
       expect(await store.pendingMergeItems(), isEmpty);
     });
+
+    test('merged snapshot mark-all and web meta variants', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = AiAppUsageStore();
+      await store.recordUse('words', atMs: 1765900000000);
+      await store.recordUse('words', atMs: 1765903600000);
+      var pending = await store.pendingMergeItems();
+      expect(pending.single.count, 2);
+      await store.markAllMerged();
+      pending = await store.pendingMergeItems();
+      expect(pending, isEmpty);
+      await store.recordUse('ppt', atMs: 1765907200000);
+      pending = await store.pendingMergeItems();
+      expect(pending.single.key, 'ppt');
+      final meta = aiChatWebMetaFromJson({
+        'citations': [
+          {'title': 'A', 'url': 'https://a.example/x'},
+        ],
+        'web_search': {'used': true, 'cost_cents': 16},
+      });
+      expect(meta.used, isTrue);
+      expect(meta.webCost, 16);
+      expect(meta.sources.single.url, 'https://a.example/x');
+      final empty = aiChatWebMetaFromJson({});
+      expect(empty.used, isFalse);
+      expect(empty.sources, isEmpty);
+    });
   });
 }
