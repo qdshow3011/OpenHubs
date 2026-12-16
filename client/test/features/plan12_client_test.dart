@@ -638,5 +638,74 @@ void main() {
       expect(force['web_search'], isTrue);
       expect(force['web_search_mode'], 'force');
     });
+
+    test('chat store helpers', () {
+      expect(
+        aiChatTitleFor(const [
+          XboardAiChatMessage(role: 'assistant', content: 'x'),
+          XboardAiChatMessage(role: 'user', content: '  你好   世界  '),
+        ]),
+        '你好 世界',
+      );
+      expect(aiChatTitleFor(const []), '');
+      final now = DateTime(2026, 12, 16, 12);
+      expect(aiChatDayGroup(now.millisecondsSinceEpoch, now: now), 0);
+      expect(
+        aiChatDayGroup(
+          now.subtract(const Duration(days: 1)).millisecondsSinceEpoch,
+          now: now,
+        ),
+        1,
+      );
+      expect(
+        aiChatDayGroup(
+          now.subtract(const Duration(days: 5)).millisecondsSinceEpoch,
+          now: now,
+        ),
+        2,
+      );
+      const session = AiChatSession(
+        id: 's1',
+        updatedAt: 1765900000000,
+        title: 't',
+        origin: '原联网搜索',
+        messages: [
+          XboardAiChatMessage(role: 'user', content: 'q'),
+          XboardAiChatMessage(
+            role: 'assistant',
+            content: 'a',
+            webSearchUsed: true,
+            webCostCents: 16,
+            sources: [XboardAiAppSource(title: 't', url: 'https://x.example')],
+          ),
+        ],
+      );
+      final exported = aiChatExportJson([session]);
+      final imported = aiChatImportJson(exported);
+      expect(imported?.single.id, 's1');
+      expect(imported?.single.origin, '原联网搜索');
+      expect(aiChatImportJson('not json'), isNull);
+      final merged = aiChatMergeSessions([session], [session]);
+      expect(merged.length, 1);
+    });
+
+    test('internal apps helpers', () {
+      final builtIns = aiBuiltInInternalApps();
+      expect(builtIns.length, 7);
+      expect(builtIns.any((a) => a.key == 'search'), isFalse);
+      final merged = aiMergeInternalApps(const [
+        XboardAiInternalApp(key: 'search', name: '联网搜索'),
+        XboardAiInternalApp(key: 'words', name: '英语背单词（服务端）'),
+      ]);
+      expect(merged.any((a) => a.key == 'search'), isFalse);
+      expect(merged.length, 7);
+      expect(aiAppCategoryLabel('top'), isNotEmpty);
+      expect(aiPriceHintCents('¥0.16'), 16);
+      expect(aiParseNumber('1,234.5'), 1234.5);
+      expect(aiParseNumber('abc'), isNull);
+      expect(aiLooksLikeDate('2026-12-16'), isTrue);
+      final table = aiParseDelimited('a,b\n1,2\n3,4');
+      expect(table.rows.length, greaterThan(0));
+    });
   });
 }
