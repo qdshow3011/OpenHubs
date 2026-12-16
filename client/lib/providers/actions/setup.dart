@@ -55,10 +55,20 @@ class SetupAction extends _$SetupAction {
   DateTime? _startTime;
   DateTime? _runTimeMovedAt;
   var _resumeOnRestart = false;
+  var _stopGeneration = 0;
+
+  int get stopGeneration => _stopGeneration;
+
+  @protected
+  bool get coreInTunnel => system.isIOS;
   ({String digest, Set<String> names})? _outboundNames;
   _SetupInputs? _appliedInputs;
   var _lastPushDuration = Duration.zero;
   var _pendingForceApply = false;
+
+  /// A routing/config change made while the Core was down: saved in
+  /// settings already, owed to the Core once it answers again.
+  var _pendingConfigUpdate = false;
 
   @override
   void build() {
@@ -68,6 +78,12 @@ class SetupAction extends _$SetupAction {
       appSettingProvider.select((state) => state.showTrayTitle),
       (_, _) => _syncRuntimeTicker(),
     );
+    ref.listen(coreStatusProvider, (_, next) {
+      if (next == CoreStatus.connected && _pendingConfigUpdate) {
+        _pendingConfigUpdate = false;
+        updateConfigDebounce();
+      }
+    });
   }
 
   bool get _isTrafficShown =>
@@ -219,9 +235,27 @@ class SetupAction extends _$SetupAction {
     _resumeOnRestart = true;
   }
 
+  void onCoreStartFailed() {
+    _resumeOnRestart = false;
+    _latestRunRequest = null;
+    _setLocalRunning(false);
+    ref.read(runningVpnOptionsProvider.notifier).value = null;
+  }
+
   Future<bool> setRunning(bool running, {bool initialize = false}) {
     if (running && !initialize && !ref.read(initProvider)) {
       return Future.value(true);
+    }
+    if (!running) {
+      _stopGeneration++;
+    }
+    // Only the restart lifecycle marks the iOS Core connected.
+    if (running &&
+        !initialize &&
+        coreInTunnel &&
+        ref.read(coreStatusProvider) == CoreStatus.disconnected) {
+      resumeOnRestart();
+      return ref.read(coreActionProvider.notifier).restartCore();
     }
     return _run(running, initialize: running && initialize);
   }
@@ -313,6 +347,9 @@ class SetupAction extends _$SetupAction {
     if (!_isCurrent(request)) {
       return true;
     }
+    if (coreInTunnel) {
+      ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+    }
     resetCoreTraffic();
     ref.read(trafficsProvider.notifier).clear();
     ref.read(totalTrafficProvider.notifier).value = const Traffic();
@@ -403,8 +440,17 @@ class SetupAction extends _$SetupAction {
     _core.resetTraffic();
   }
 
+  /// Pushes routing/config changes to the Core. While the Core is
+  /// down the change is only saved (settings already hold it) and
+  /// owed to the next connection — never a red 「核心未启动」 banner
+  /// for a routing switch (方案七第8项). Connected, it applies at
+  /// once; a Core that stops answering mid-push is owed the same way.
   @visibleForTesting
   Future<void> updateConfig() async {
+    if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+      _pendingConfigUpdate = true;
+      return;
+    }
     await globalState.safeRun(() async {
       final patchConfig = ref.read(patchClashConfigProvider);
       final shouldContinueSetup = await requestAdmin(patchConfig.tun.enable);
@@ -413,12 +459,23 @@ class SetupAction extends _$SetupAction {
         return;
       }
       final networkSetting = ref.read(networkSettingProvider);
-      await _core.updateConfig(
-        _effectivePatchConfig(patchConfig).toUpdateParams(
-          authentication: networkSetting.authentication.credentials,
-          options: ref.read(coreOptionsProvider),
-        ),
-      );
+      try {
+        await _core.updateConfig(
+          _effectivePatchConfig(patchConfig).toUpdateParams(
+            authentication: networkSetting.authentication.credentials,
+            options: ref.read(coreOptionsProvider),
+          ),
+        );
+      } catch (error) {
+        if (!isUnansweredCoreError(error)) {
+          rethrow;
+        }
+        _pendingConfigUpdate = true;
+        commonPrint.log(
+          'updateConfig owed to the next Core connection: $error',
+          logLevel: coreFailureLogLevel(error),
+        );
+      }
     });
   }
 
@@ -616,6 +673,25 @@ class SetupAction extends _$SetupAction {
     if (hasScript) {
       rawConfig = await handleEvaluate(scriptContent!, rawConfig);
     }
+    // Local node edits （方案八第7项） live outside the profile file, so
+    // a subscription update never overwrites them. With a base, the
+    // proxies stay in the Core and the overlay carries the overrides
+    // for its merge to apply by name; without one, Dart holds the
+    // whole config and applies them here.
+    final nodeOverrides = await ref
+        .read(nodeOverridesProvider.notifier)
+        .ensureLoaded();
+    if (nodeOverrides.isNotEmpty) {
+      if (profileBase != null) {
+        final overlay = nodeOverridesForOverlay(nodeOverrides);
+        if (overlay != null) rawConfig[nodeOverridesOverlayKey] = overlay;
+      } else if (rawConfig['proxies'] is List) {
+        applyNodeOverridesToProxies(
+          rawConfig['proxies'] as List,
+          nodeOverrides,
+        );
+      }
+    }
     final directory = await appPath.profilesPath;
     final hasCustomExit =
         setupState.addedRules.any((rule) => rule.customExit) ||
@@ -625,8 +701,10 @@ class SetupAction extends _$SetupAction {
       proxyGroups: proxyGroups,
       rules: rules,
     );
+    final panelBaseUrl = await Preferences().getXboardBaseUrl();
     final res = await makeRealProfileTask(
       MakeRealProfileState(
+        panelHost: Uri.tryParse(panelBaseUrl ?? '')?.host,
         rules: rules,
         proxyGroups: proxyGroups,
         injectedProxyProviders: injected.proxies,

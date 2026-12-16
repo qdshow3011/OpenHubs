@@ -55,6 +55,10 @@ Widget _stack({required bool isDesktop}) {
 }
 
 void main() {
+  test('the application creates its state', () {
+    expect(const Application().createState(), isA<ApplicationState>());
+  });
+
   test('the desktop manager stack nests in ownership order', () {
     expect(_chainFrom(_stack(isDesktop: true)), [
       AppEnvManager,

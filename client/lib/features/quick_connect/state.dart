@@ -4,9 +4,9 @@ import 'package:shtong/common/preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'logic.dart';
+import 'node_override.dart';
 import 'scenario.dart';
 import 'scene_memory.dart';
-import 'scene_model.dart';
 import 'scene_verify.dart';
 
 /// Persisted AI app (level-2 under AI 应用). A stored flat scene from
@@ -110,63 +110,6 @@ class SceneVerifyNotifier extends Notifier<SceneVerifyState> {
 final sceneVerifyProvider =
     NotifierProvider<SceneVerifyNotifier, SceneVerifyState>(
       SceneVerifyNotifier.new,
-    );
-
-/// The model a scene picked (or the user picked by hand afterwards),
-/// persisted so the node page and the AI page share one selection.
-class SceneModelNotifier extends Notifier<SceneModelPick?> {
-  var _loaded = false;
-  var _touched = false;
-
-  @override
-  SceneModelPick? build() {
-    unawaited(_load());
-    return null;
-  }
-
-  Future<void> _load() async {
-    if (_loaded) return;
-    _loaded = true;
-    final preferences = Preferences();
-    final id = await preferences.getSceneModelId();
-    if (!ref.mounted || id == null || _touched) return;
-    final reason =
-        sceneModelReasonFromKey(await preferences.getSceneModelReason()) ??
-        SceneModelReason.first;
-    final manual = await preferences.getSceneModelManual();
-    if (!ref.mounted || _touched) return;
-    state = SceneModelPick(modelId: id, reason: reason, manual: manual);
-  }
-
-  void apply(SceneModelPick pick) {
-    _touched = true;
-    final auto = pick.asAuto();
-    state = auto;
-    _persist(auto);
-  }
-
-  void markManual(String modelId) {
-    _touched = true;
-    final pick = SceneModelPick(
-      modelId: modelId,
-      reason: state?.reason ?? SceneModelReason.first,
-      manual: true,
-    );
-    state = pick;
-    _persist(pick);
-  }
-
-  void _persist(SceneModelPick pick) {
-    final preferences = Preferences();
-    unawaited(preferences.saveSceneModelId(pick.modelId));
-    unawaited(preferences.saveSceneModelReason(pick.reason.name));
-    unawaited(preferences.saveSceneModelManual(pick.manual));
-  }
-}
-
-final sceneModelPickProvider =
-    NotifierProvider<SceneModelNotifier, SceneModelPick?>(
-      SceneModelNotifier.new,
     );
 
 /// Favorites and recent picks, loaded once from local preferences and kept
@@ -299,4 +242,94 @@ class SceneNodeMemoryNotifier extends Notifier<SceneNodeMemories> {
 final sceneNodeMemoryProvider =
     NotifierProvider<SceneNodeMemoryNotifier, SceneNodeMemories>(
       SceneNodeMemoryNotifier.new,
+    );
+
+/// The one focused node （方案八第4项）: every surface （首页第一行、节点
+/// 列表勾选、场景行、手工指定、配置） reads this single name, and every
+/// pick — manual, scene auto, routing — writes it, so no two places can
+/// name different current nodes. Persisted across restarts; null until
+/// the first pick, when surfaces fall back to the group selection.
+class FocusedNodeNotifier extends Notifier<String?> {
+  var _loaded = false;
+  var _touched = false;
+  Future<void>? _loading;
+
+  @override
+  String? build() {
+    _loading = _load();
+    unawaited(_loading);
+    return null;
+  }
+
+  Future<String?> ensureLoaded() async {
+    await _loading;
+    return state;
+  }
+
+  Future<void> _load() async {
+    if (_loaded) return;
+    _loaded = true;
+    final stored = await Preferences().getFocusedNode();
+    if (!ref.mounted || _touched) return;
+    if (stored != null && stored.isNotEmpty) state = stored;
+  }
+
+  void focus(String name) {
+    if (name.isEmpty) return;
+    _touched = true;
+    if (state != name) state = name;
+    unawaited(Preferences().saveFocusedNode(name));
+  }
+}
+
+final focusedNodeProvider = NotifierProvider<FocusedNodeNotifier, String?>(
+  FocusedNodeNotifier.new,
+);
+
+/// Local node edits （方案八第7项）, persisted outside the subscription
+/// profile so updates never overwrite them.
+class NodeOverridesNotifier extends Notifier<NodeOverrides> {
+  var _loaded = false;
+  var _touched = false;
+  Future<void>? _loading;
+
+  @override
+  NodeOverrides build() {
+    _loading = _load();
+    unawaited(_loading);
+    return {};
+  }
+
+  Future<NodeOverrides> ensureLoaded() async {
+    await _loading;
+    return state;
+  }
+
+  Future<void> _load() async {
+    if (_loaded) return;
+    _loaded = true;
+    final stored = await Preferences().getNodeOverrides();
+    if (!ref.mounted || _touched) return;
+    state = decodeNodeOverrides(stored);
+  }
+
+  bool hasOverride(String nodeName) => state.containsKey(nodeName);
+
+  void save(String nodeName, Map<String, Object?> fields) {
+    _touched = true;
+    state = {...state, nodeName: fields};
+    unawaited(Preferences().saveNodeOverrides(encodeNodeOverrides(state)));
+  }
+
+  void clear(String nodeName) {
+    if (!state.containsKey(nodeName)) return;
+    _touched = true;
+    state = {...state}..remove(nodeName);
+    unawaited(Preferences().saveNodeOverrides(encodeNodeOverrides(state)));
+  }
+}
+
+final nodeOverridesProvider =
+    NotifierProvider<NodeOverridesNotifier, NodeOverrides>(
+      NodeOverridesNotifier.new,
     );

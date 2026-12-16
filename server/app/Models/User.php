@@ -22,7 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $uuid
  * @property int|null $invite_user_id 邀请人
  * @property int|null $plan_id 订阅ID
- * @property int|null $group_id 权限组ID
+ * @property int|null $group_id 首选权限组ID（兼容字段，= group_ids[0]）
+ * @property array|null $group_ids 所选权限组ID数组（多选并集下发；null=未选择按 group_id 兜底，[]=不选任何组、无节点）
  * @property int|null $transfer_enable 流量(KB)
  * @property int|null $speed_limit 限速Mbps
  * @property int|null $u 上行流量
@@ -74,6 +75,7 @@ class User extends Authenticatable
         'remind_expire' => 'boolean',
         'remind_traffic' => 'boolean',
         'commission_auto_check' => 'boolean',
+        'group_ids' => 'array',
         'commission_rate' => 'float',
         'next_reset_at' => 'timestamp',
         'last_reset_at' => 'timestamp',
@@ -143,6 +145,70 @@ class User extends Authenticatable
     public function group(): BelongsTo
     {
         return $this->belongsTo(ServerGroup::class, 'group_id', 'id');
+    }
+
+    /** 归一化组ID数组：去重、转 int、丢弃非正数，保持顺序。 */
+    public static function normalizeGroupIds(mixed $ids): array
+    {
+        if (!is_array($ids)) {
+            return [];
+        }
+        $out = [];
+        foreach ($ids as $id) {
+            if (is_numeric($id) && (int) $id > 0 && !in_array((int) $id, $out, true)) {
+                $out[] = (int) $id;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * 用户实际生效的权限组（订阅/节点下发按此并集过滤）。
+     * group_ids 为数组（含空数组）时以它为准：[] = 不选任何组、无节点；
+     * group_ids 为 null（旧数据/未做过选择）时兜底旧单选 group_id。
+     *
+     * @return int[]
+     */
+    public function groupIds(): array
+    {
+        $raw = $this->attributes['group_ids'] ?? null;
+        if ($raw !== null) {
+            return self::normalizeGroupIds(is_array($raw) ? $raw : json_decode((string) $raw, true));
+        }
+        return $this->group_id ? [(int) $this->group_id] : [];
+    }
+
+    /** 保存多选选择并同步首选组 group_id（首个所选组；不选任何组时为 null）。 */
+    public function setGroupIds(array $ids): void
+    {
+        $ids = self::normalizeGroupIds($ids);
+        $this->group_ids = $ids;
+        $this->group_id = $ids[0] ?? null;
+    }
+
+    /** 确保某组在选择内（套餐开通/续费时用，不覆盖用户已选的其他组）；该组成为首选。 */
+    public function ensureGroupId(?int $groupId): void
+    {
+        if (!$groupId) {
+            return;
+        }
+        $ids = $this->groupIds();
+        if (!in_array($groupId, $ids, true)) {
+            $ids[] = $groupId;
+        }
+        $this->group_ids = $ids;
+        $this->group_id = $groupId;
+    }
+
+    /** 所选权限组模型列表（按选择顺序）。 */
+    public function groups(): \Illuminate\Database\Eloquent\Collection
+    {
+        $ids = $this->groupIds();
+        if (!$ids) {
+            return new \Illuminate\Database\Eloquent\Collection();
+        }
+        return ServerGroup::whereIn('id', $ids)->get()
+            ->sortBy(fn ($g) => array_search((int) $g->id, $ids, true))->values();
     }
 
     // 获取用户邀请码列表

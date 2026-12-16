@@ -166,6 +166,7 @@ extension LocaleL10n on Locale {
       'ko' => appLocalizations.ko,
       'ru' => appLocalizations.ru,
       'zh' => appLocalizations.zhCN,
+      'zh_Hant' => appLocalizations.zhHant,
       final code => code,
     };
   }

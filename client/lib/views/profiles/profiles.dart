@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/xboard/server_groups_view.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/state.dart';
@@ -46,18 +47,30 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
     _isUpdating = true;
     final appLocalizations = context.appLocalizations;
     final profilesAction = ref.read(profilesActionProvider.notifier);
+    final currentProfileId = ref.read(currentProfileIdProvider);
     final List<UpdatingMessage> messages = [];
     final updateProfiles = profiles.map<Future>((profile) async {
       if (profile.type != ProfileType.url) return;
       try {
         await profilesAction.updateProfile(profile, showLoading: true);
       } catch (e) {
-        messages.add(
-          UpdatingMessage(
-            label: profile.realLabel,
-            message: userFacingErrorMessage(e, appLocalizations),
-          ),
-        );
+        // A non-current copy failing (a rotated-out panel token 403s
+        // on every refresh) is logged, not shown; the panel sync
+        // removes such copies, and only the current profile's
+        // failure is the user's to act on.
+        if (profile.id == currentProfileId) {
+          messages.add(
+            UpdatingMessage(
+              label: profile.realLabel,
+              message: userFacingErrorMessage(e, appLocalizations),
+            ),
+          );
+        } else {
+          commonPrint.log(
+            'Updating profile ${profile.id} failed: ${compactError(e)}',
+            logLevel: LogLevel.warning,
+          );
+        }
       }
     });
     await Future.wait(updateProfiles);
@@ -115,27 +128,52 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
                     ),
                   ),
                 ],
-          body: NullStatusSwitcher(
-            isEmpty: state.profiles.isEmpty,
-            nullStatus: NullStatus(
-              label: appLocalizations.nullTip(appLocalizations.profiles),
-              description: appLocalizations.nullProfileDesc,
-              illustration: NullStatusIllustration.profile,
-              action: AddProfileMenu(
-                builder: (open) => TonalButton(
-                  size: TonalButtonSize.bar,
-                  glyph: AppGlyphs.addCircle,
-                  label: appLocalizations.addProfile,
-                  onPressed: open,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!picker)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    context.listInsets.margin,
+                    context.sectionsTopPadding,
+                    context.listInsets.margin,
+                    0,
+                  ),
+                  child: generateSection(
+                    items: [
+                      ListItem.open(
+                        leading: const GlyphIcon(AppGlyphs.proxies),
+                        title: Text(appLocalizations.xboardServerGroups),
+                        widget: const XboardServerGroupsView(),
+                      ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: NullStatusSwitcher(
+                  isEmpty: state.profiles.isEmpty,
+                  nullStatus: NullStatus(
+                    label: appLocalizations.nullTip(appLocalizations.profiles),
+                    description: appLocalizations.nullProfileDesc,
+                    illustration: NullStatusIllustration.profile,
+                    action: AddProfileMenu(
+                      builder: (open) => TonalButton(
+                        size: TonalButtonSize.bar,
+                        glyph: AppGlyphs.addCircle,
+                        label: appLocalizations.addProfile,
+                        onPressed: open,
+                      ),
+                    ),
+                  ),
+                  child: _ProfilesGrid(
+                    profiles: state.profiles,
+                    currentProfileId: state.currentProfileId,
+                    spacing: spacing,
+                    revealsSelected: !picker,
+                  ),
                 ),
               ),
-            ),
-            child: _ProfilesGrid(
-              profiles: state.profiles,
-              currentProfileId: state.currentProfileId,
-              spacing: spacing,
-              revealsSelected: !picker,
-            ),
+            ],
           ),
         );
       },

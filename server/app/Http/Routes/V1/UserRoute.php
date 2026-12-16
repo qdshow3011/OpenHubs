@@ -3,15 +3,13 @@ namespace App\Http\Routes\V1;
 
 use App\Http\Controllers\V1\User\ClientController;
 use App\Http\Controllers\V1\User\CommController;
-use App\Http\Controllers\V1\User\CouponController;
 use App\Http\Controllers\V1\User\GiftCardController;
 use App\Http\Controllers\V1\User\InviteController;
 use App\Http\Controllers\V1\User\KnowledgeController;
 use App\Http\Controllers\V1\User\LatencyController;
 use App\Http\Controllers\V1\User\TrafficReportController;
 use App\Http\Controllers\V1\User\NoticeController;
-use App\Http\Controllers\V1\User\OrderController;
-use App\Http\Controllers\V1\User\PlanController;
+use App\Http\Controllers\V1\DiscontinuedController;
 use App\Http\Controllers\V1\User\ServerController;
 use App\Http\Controllers\V1\User\StatController;
 use App\Http\Controllers\V1\User\TelegramController;
@@ -19,6 +17,7 @@ use App\Http\Controllers\V1\User\TicketController;
 use App\Http\Controllers\V1\User\UserController;
 use App\Http\Controllers\V1\User\AiController;
 use App\Http\Controllers\V1\User\BalanceController;
+use App\Http\Controllers\V1\User\AnnualFeeController;
 use App\Http\Controllers\V1\User\ClientSyncController;
 use Illuminate\Contracts\Routing\Registrar;
 
@@ -42,14 +41,16 @@ class UserRoute
             $router->post('/getQuickLoginUrl', [UserController::class, 'getQuickLoginUrl']);
             $router->get('/getActiveSession', [UserController::class, 'getActiveSession']);
             $router->post('/removeActiveSession', [UserController::class, 'removeActiveSession']);
-            // Order
-            $router->post('/order/save', [OrderController::class, 'save']);
-            $router->post('/order/checkout', [OrderController::class, 'checkout']);
-            $router->get('/order/check', [OrderController::class, 'check']);
-            $router->get('/order/detail', [OrderController::class, 'detail']);
-            $router->get('/order/fetch', [OrderController::class, 'fetch']);
-            $router->get('/order/getPaymentMethod', [OrderController::class, 'getPaymentMethod']);
-            $router->post('/order/cancel', [OrderController::class, 'cancel']);
+            // v0.2.2 取消商店/套餐订单：旧接口 410 明确原因；
+            // 支付方式迁到余额口径，旧路径保留别名兼容已发版客户端。
+            $router->any('/order/save', [DiscontinuedController::class, 'plan']);
+            $router->any('/order/checkout', [DiscontinuedController::class, 'plan']);
+            $router->any('/order/check', [DiscontinuedController::class, 'plan']);
+            $router->any('/order/detail', [DiscontinuedController::class, 'plan']);
+            $router->any('/order/fetch', [DiscontinuedController::class, 'plan']);
+            $router->any('/order/cancel', [DiscontinuedController::class, 'plan']);
+            $router->get('/order/getPaymentMethod', [BalanceController::class, 'paymentMethods']);
+            $router->get('/balance/payment-methods', [BalanceController::class, 'paymentMethods']);
             // Balance / recharge
             $router->get('/balance/info', [BalanceController::class, 'info']);
             $router->post('/balance/recharge', [BalanceController::class, 'recharge']);
@@ -61,11 +62,14 @@ class UserRoute
             $router->get('/balance/bill', [BalanceController::class, 'bill']);
             $router->get('/balance/pricing', [BalanceController::class, 'pricing']);
             $router->post('/balance/warn-threshold', [BalanceController::class, 'setWarnThreshold']);
+            // 软件年费（方案四第17项）：状态/订单 + 余额支付开通续费
+            $router->get('/annual-fee', [AnnualFeeController::class, 'info']);
+            $router->post('/annual-fee/purchase', [AnnualFeeController::class, 'purchase']);
             // 客户端启动同步：榜单 + 价格 + 余额/试用
             $router->get('/client/sync', [ClientSyncController::class, 'sync'])
                 ->middleware('throttle:60,1');
-            // Plan
-            $router->get('/plan/fetch', [PlanController::class, 'fetch']);
+            // Plan（已取消，410）
+            $router->any('/plan/fetch', [DiscontinuedController::class, 'plan']);
             // Invite
             $router->get('/invite/save', [InviteController::class, 'save']);
             $router->get('/invite/fetch', [InviteController::class, 'fetch']);
@@ -73,6 +77,7 @@ class UserRoute
             // Notice
             $router->get('/notice/fetch', [NoticeController::class, 'fetch']);
             $router->post('/notice/read', [NoticeController::class, 'markRead']);
+            $router->get('/notice/detail', [NoticeController::class, 'detail']);
             // Ticket
             $router->post('/ticket/reply', [TicketController::class, 'reply']);
             $router->post('/ticket/close', [TicketController::class, 'close']);
@@ -89,6 +94,10 @@ class UserRoute
             // Client bootstrap / devices / subscription reset
             $router->get('/client/bootstrap', [ClientController::class, 'bootstrap'])
                 ->middleware('throttle:60,1');
+            $router->get('/client/groups', [ClientController::class, 'groups'])
+                ->middleware('throttle:60,1');
+            $router->post('/client/groups', [ClientController::class, 'saveGroups'])
+                ->middleware('throttle:30,1');
             $router->get('/client/devices', [ClientController::class, 'devices'])
                 ->middleware('throttle:60,1');
             $router->post('/client/devices/register', [ClientController::class, 'registerDevice'])
@@ -97,8 +106,8 @@ class UserRoute
                 ->middleware('throttle:30,1');
             $router->post('/client/subscription/reset', [ClientController::class, 'resetSubscription'])
                 ->middleware('throttle:5,1');
-            // Coupon
-            $router->post('/coupon/check', [CouponController::class, 'check']);
+            // Coupon（商店优惠券已取消，410）
+            $router->any('/coupon/check', [DiscontinuedController::class, 'plan']);
             // Gift Card
             $router->post('/gift-card/check', [GiftCardController::class, 'check']);
             $router->post('/gift-card/redeem', [GiftCardController::class, 'redeem']);
@@ -121,7 +130,10 @@ class UserRoute
             $router->get('/stat/vpnUsageByNode', [StatController::class, 'vpnUsageByNode']);
             // AI 大模型
             $router->get('/ai/overview', [AiController::class, 'overview']);
+            // 方案3：本人密钥清单返回完整密钥（listKeys/toOwnerArray）
+            $router->get('/ai/keys', [AiController::class, 'listKeys']);
             $router->post('/ai/keys', [AiController::class, 'createKey']);
+            $router->post('/ai/keys/{id}/update', [AiController::class, 'updateKey']);
             $router->post('/ai/keys/{id}/disable', [AiController::class, 'disableKey']);
             $router->post('/ai/keys/{id}/enable', [AiController::class, 'enableKey']);
             $router->post('/ai/keys/{id}/delete', [AiController::class, 'deleteKey']);
@@ -130,6 +142,9 @@ class UserRoute
             $router->get('/ai/usage-summary', [AiController::class, 'usageSummary']);
             // 应用推荐清单（只读下发）
             $router->get('/ai/app-recommendations', [AiController::class, 'appRecommendations']);
+            // 方案五第14项：新建会话「为你推荐」问题（轮换约4条，后台可配置）
+            $router->get('/ai/suggested-questions', [AiController::class, 'suggestedQuestions'])
+                ->middleware('throttle:60,1');
             $router->post('/ai/chat', [AiController::class, 'chat']);
             // v0.2.0 阶段2：图片生成、应用助手、跨会话记忆、对话设置
             $router->post('/ai/images', [AiController::class, 'generateImage']);

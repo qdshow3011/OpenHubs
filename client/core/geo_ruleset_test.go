@@ -100,3 +100,32 @@ func TestGuardGeoRulesConvertsAndKeepsCnFallbackUntilCached(t *testing.T) {
 		t.Fatalf("cached rules = %v, want no .cn fallback", raw.Rule)
 	}
 }
+
+func TestConfineProviderPathsToHome(t *testing.T) {
+	home := "/private/var/mobile/Containers/Shared/AppGroup/ABC/home"
+	sandbox := "/var/mobile/Containers/Data/Application/XYZ/Library/Application Support"
+	cases := map[string]string{
+		sandbox + "/profiles/providers/1/rules/abc": home + "/profiles/providers/1/rules/abc",
+		sandbox + "/providers/rules/cached.mrs":     home + "/providers/rules/cached.mrs",
+		sandbox + "/ruleset/geosite-cn.mrs":         home + "/ruleset/geosite-cn.mrs",
+		home + "/profiles/providers/1/rules/abc":    home + "/profiles/providers/1/rules/abc",
+		"./ruleset/geosite-cn.mrs":                  "./ruleset/geosite-cn.mrs",
+		"/elsewhere/thing.yaml":                     home + "/thing.yaml",
+	}
+	for path, want := range cases {
+		if got := confinePathToHome(path, home); got != want {
+			t.Errorf("confinePathToHome(%q) = %q, want %q", path, got, want)
+		}
+	}
+	raw := config.DefaultRawConfig()
+	raw.RuleProvider = map[string]map[string]any{
+		"cn": {"type": "file", "path": sandbox + "/profiles/providers/1/rules/abc"},
+	}
+	previous := constant.Path.HomeDir()
+	constant.SetHomeDir(home)
+	t.Cleanup(func() { constant.SetHomeDir(previous) })
+	confineProviderPaths(raw)
+	if got := raw.RuleProvider["cn"]["path"]; got != home+"/profiles/providers/1/rules/abc" {
+		t.Fatalf("rule provider path = %v", got)
+	}
+}

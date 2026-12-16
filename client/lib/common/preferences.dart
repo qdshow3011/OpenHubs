@@ -217,41 +217,6 @@ class Preferences {
     await preferences?.setString('aiTask', key);
   }
 
-  Future<String?> getSceneModelId() async {
-    final preferences = await _store.value;
-    final id = preferences?.getString('sceneModelId');
-    return id == null || id.isEmpty ? null : id;
-  }
-
-  Future<void> saveSceneModelId(String? id) async {
-    final preferences = await _store.value;
-    if (id == null || id.isEmpty) {
-      await preferences?.remove('sceneModelId');
-    } else {
-      await preferences?.setString('sceneModelId', id);
-    }
-  }
-
-  Future<String?> getSceneModelReason() async {
-    final preferences = await _store.value;
-    return preferences?.getString('sceneModelReason');
-  }
-
-  Future<void> saveSceneModelReason(String reason) async {
-    final preferences = await _store.value;
-    await preferences?.setString('sceneModelReason', reason);
-  }
-
-  Future<bool> getSceneModelManual() async {
-    final preferences = await _store.value;
-    return preferences?.getBool('sceneModelManual') ?? false;
-  }
-
-  Future<void> saveSceneModelManual(bool manual) async {
-    final preferences = await _store.value;
-    await preferences?.setBool('sceneModelManual', manual);
-  }
-
   /// Per-scene node memory as one JSON string:
   /// {scene: {node, manual, verifiedAt}}. Names and times only.
   Future<String?> getSceneNodeMemory() async {
@@ -264,6 +229,35 @@ class Preferences {
     await preferences?.setString('sceneNodeMemory', encoded);
   }
 
+  /// The one focused node name (方案八第4项): the single current node
+  /// every surface reads, persisted so a restart keeps the same focus.
+  Future<String?> getFocusedNode() async {
+    final preferences = await _store.value;
+    return preferences?.getString('focusedNode');
+  }
+
+  Future<void> saveFocusedNode(String? name) async {
+    final preferences = await _store.value;
+    if (name == null || name.isEmpty) {
+      await preferences?.remove('focusedNode');
+    } else {
+      await preferences?.setString('focusedNode', name);
+    }
+  }
+
+  /// Local node edits as one JSON string {nodeName: {field: value}}
+  /// (方案八第7项). Kept outside the subscription profile file, so a
+  /// subscription update never overwrites them.
+  Future<String?> getNodeOverrides() async {
+    final preferences = await _store.value;
+    return preferences?.getString('nodeOverrides');
+  }
+
+  Future<void> saveNodeOverrides(String encoded) async {
+    final preferences = await _store.value;
+    await preferences?.setString('nodeOverrides', encoded);
+  }
+
   /// Cached AI overview JSON (model board + prices) so the trial list
   /// paints before the startup sync lands and survives a failed sync.
   Future<String?> getAiOverviewCache() async {
@@ -274,6 +268,13 @@ class Preferences {
   Future<void> saveAiOverviewCache(String encoded) async {
     final preferences = await _store.value;
     await preferences?.setString('aiOverviewCache', encoded);
+  }
+
+  /// Drops the former external-entry store cache; the internal app
+  /// list never reads it again.
+  Future<void> clearAiAppStoreCache() async {
+    final preferences = await _store.value;
+    await preferences?.remove('aiAppStoreCache');
   }
 
   Future<Map<String, Object?>?> getConfigMap() async {

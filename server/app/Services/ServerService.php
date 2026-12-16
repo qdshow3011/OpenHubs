@@ -54,10 +54,20 @@ class ServerService
      */
     public static function getAvailableServers(User $user): array
     {
-        $trialOnly = \App\Services\Billing\TrialService::isTrialOnly($user);
-        $servers = Server::whereJsonContains('group_ids', (string) $user->group_id)
-            // 试用期仅标准节点（倍率≤1），高倍率节点充值后可用（方案 9.1）
-            ->when($trialOnly, fn ($q) => $q->where('rate', '<=', 1))
+        // 按用户所选权限组并集下发（2026-12-15 权限组多选，订阅隔离：
+        // 只选 kaisheng 的用户不见 Family 节点）。实际连接另由节点侧
+        // 用户名单按组+余额/试用把关（getAvailableUsers），余额不足在
+        // bootstrap/server-fetch 的 account 状态里明确提示充值。
+        $groupIds = $user->groupIds();
+        if (!$groupIds) {
+            return [];
+        }
+        $servers = Server::where(function ($query) use ($groupIds) {
+                foreach ($groupIds as $groupId) {
+                    // 节点 group_ids 存字符串形态（"2"），与既有口径一致
+                    $query->orWhereJsonContains('group_ids', (string) $groupId);
+                }
+            })
             ->where('show', true)
             ->where(function ($query) {
                 $query->whereNull('transfer_enable')
@@ -102,18 +112,28 @@ class ServerService
      */
     public static function getAvailableUsers(Server $node)
     {
+        // 节点侧名单 = 权限组并集（2026-12-15 多选）∩ 余额/试用把关
+        // （v0.2.2 余额制）：管理员不因余额为零被拒连；试用中仅标准
+        // 节点（倍率≤1，防试用刷高倍率上游）。旧套餐的
+        // transfer_enable/expired_at 门槛已随余额制取消，不再叠加。
         $groupIds = $node->group_ids ?? [];
         if (empty($groupIds)) {
             return collect();
         }
-        $query = User::toBase()
-            ->whereIn('group_id', $groupIds)
-            ->where('banned', 0);
-        if (\App\Services\Billing\PricingService::isBalanceMode()) {
-            // 余额制：余额为正可用全部节点；试用中仅标准节点（倍率≤1）
-            $trialAllowed = (float) ($node->rate ?? 1) <= 1;
-            $query->where(function ($q) use ($trialAllowed) {
-                $q->where('balance', '>', 0);
+        $trialAllowed = (float) ($node->rate ?? 1) <= 1;
+        $users = User::toBase()
+            ->where(function ($query) use ($groupIds) {
+                // 多选并集：group_ids JSON 含任一节点组；group_ids 为 null 的旧数据按 group_id 兜底。
+                // 显式空数组 [] 的用户两条都不命中（无节点），符合“不选任何组”语义。
+                foreach ($groupIds as $groupId) {
+                    $query->orWhereJsonContains('group_ids', (int) $groupId);
+                }
+                $query->orWhere(function ($q) use ($groupIds) {
+                    $q->whereNull('group_ids')->whereIn('group_id', $groupIds);
+                });
+            })
+            ->where(function ($q) use ($trialAllowed) {
+                $q->where('is_admin', 1)->orWhere('balance', '>', 0);
                 if ($trialAllowed) {
                     $q->orWhere(function ($t) {
                         $t->where('trial_status', 'active')
@@ -121,15 +141,8 @@ class ServerService
                             ->whereRaw('trial_used_bytes < trial_traffic_bytes');
                     });
                 }
-            });
-        } else {
-            $query->whereRaw('u + d < transfer_enable')
-                ->where(function ($query) {
-                    $query->where('expired_at', '>=', time())
-                        ->orWhere('expired_at', NULL);
-                });
-        }
-        $users = $query
+            })
+            ->where('banned', 0)
             ->select([
                 'id',
                 'uuid',

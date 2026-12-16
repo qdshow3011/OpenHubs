@@ -4,7 +4,6 @@ import 'package:dio/dio.dart';
 import 'package:shtong/features/xboard/ai_view.dart';
 import 'package:shtong/features/xboard/api_client.dart';
 import 'package:shtong/features/xboard/models.dart';
-import 'package:shtong/features/xboard/plans_view.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/providers/action.dart';
 import 'package:shtong/state.dart';
@@ -123,9 +122,6 @@ class _FakeXboard extends Xboard {
 
   @override
   Future<void> refreshAiOverview() async {}
-
-  @override
-  Future<void> refreshPlans({bool guest = false}) async {}
 
   @override
   Future<void> syncAccount({bool importProfile = true}) async {
@@ -347,23 +343,94 @@ void main() {
       expect(find.text('前往账号页'), findsOneWidget);
     });
 
-    testWidgets('no entitlement shows ai and combo plan entry', (tester) async {
+    testWidgets('insufficient balance shows recharge entry, chat stays', (
+      tester,
+    ) async {
       await pumpAi(
         tester,
         XboardState(
           authed: true,
           initialized: true,
+          bootstrap: const XboardBootstrap(
+            accountStatus: 'insufficient_balance',
+          ),
           aiOverview: XboardAiOverview.fromJson(
             _overviewJson(entitlement: false),
           ),
         ),
       );
-      expect(find.text('尚未开通AI套餐'), findsOneWidget);
-      expect(find.text('查看AI与组合套餐'), findsOneWidget);
+      expect(find.textContaining('余额不足'), findsWidgets);
+      expect(find.text('尚未开通AI套餐'), findsNothing);
+      expect(find.text('查看AI与组合套餐'), findsNothing);
     });
 
     testWidgets(
-      'entitlement shows quota and single chat with drawer settings',
+      'chat with drawer, app store and settings split, model go-chat',
+      (tester) async {
+        await pumpAi(
+          tester,
+          XboardState(
+            authed: true,
+            initialized: true,
+            aiOverview: XboardAiOverview.fromJson(_overviewJson()),
+          ),
+        );
+        // No quota strip, no tabs: opens straight into chat.
+        expect(find.textContaining('¥86.66'), findsNothing);
+        expect(find.text('模型配置'), findsNothing);
+        expect(find.text('应用推荐'), findsNothing);
+        expect(find.textContaining('已自动配置'), findsNothing);
+        expect(find.textContaining('已选择并自动配置'), findsNothing);
+        expect(find.text('有问题，随便问'), findsOneWidget);
+        // Drawer: 首页/图像/更多 + 聊天 history + bottom search/new.
+        await tester.tap(find.bySemanticsLabel('会话'));
+        await tester.pump();
+        expect(find.text('首页'), findsWidgets);
+        expect(find.text('图像'), findsOneWidget);
+        expect(find.text('更多'), findsOneWidget);
+        expect(find.text('应用仓库'), findsNothing);
+        expect(find.text('聊天'), findsOneWidget);
+        expect(find.bySemanticsLabel('新建'), findsOneWidget);
+        expect(find.text('新建'), findsOneWidget);
+        // Search is an icon in the bottom-right capsule; tapping it
+        // opens the independent search page （方案第7项）.
+        expect(find.bySemanticsLabel('搜索'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('搜索'));
+        await tester.pump();
+        expect(find.byType(EditableText), findsWidgets);
+        await tester.tap(find.bySemanticsLabel('关闭').last);
+        await tester.pump();
+        // 设置 only carries 记忆/数据/接入/外观.
+        await tester.tap(find.bySemanticsLabel('设置'));
+        await tester.pump();
+        for (final group in ['记忆', '数据', '接入', '外观']) {
+          expect(find.text(group), findsWidgets, reason: group);
+        }
+        expect(find.text('模型试用'), findsNothing);
+        await tester.tap(find.text('关闭'));
+        await tester.pump();
+        // 更多 carries only the seven internal apps.
+        await tester.tap(find.bySemanticsLabel('会话'));
+        await tester.pump();
+        await tester.tap(find.text('更多'));
+        await tester.pump();
+        for (final app in ['图像生成', '联网搜索', '翻译助手', '学习助手']) {
+          expect(find.text(app), findsOneWidget, reason: app);
+        }
+        expect(find.text('模型试用'), findsNothing);
+        await tester.tap(find.text('图像生成'));
+        await tester.pump();
+        expect(find.text('输入图像描述'), findsOneWidget);
+        // 直达 AI应用页按钮（方案第8项）: skips the list, back to chat.
+        expect(find.bySemanticsLabel('回到AI应用'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('回到AI应用'));
+        await tester.pump();
+        expect(find.text('有问题，随便问'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'entitlement opens single chat, drawer 更多 lists internal apps',
       (tester) async {
         await pumpAi(
           tester,
@@ -378,35 +445,72 @@ void main() {
             aiOverview: XboardAiOverview.fromJson(_overviewJson()),
           ),
         );
-        expect(find.textContaining('¥86.66'), findsWidgets);
+        // No quota strip in the merged chat header.
+        expect(find.textContaining('¥86.66'), findsNothing);
         // 三页签已取消：无模型配置/应用推荐页签，打开即对话。
         expect(find.text('模型配置'), findsNothing);
         expect(find.text('应用推荐'), findsNothing);
-        expect(find.textContaining('已自动配置：GPT X'), findsOneWidget);
+        expect(find.textContaining('已自动配置'), findsNothing);
+        expect(find.textContaining('已选择并自动配置'), findsNothing);
         expect(find.text('GPT X'), findsWidgets);
-        // 左上抽屉：历史会话 + 底部设置。
-        await tester.tap(find.text('会话'));
+        // 左上抽屉：聊天历史 + 更多（内部应用）/设置分开承载。
+        await tester.tap(find.bySemanticsLabel('会话'));
         await tester.pump();
-        expect(find.text('历史会话'), findsOneWidget);
-        expect(find.text('搜索会话'), findsOneWidget);
-        await tester.tap(find.text('设置'));
+        expect(find.text('聊天'), findsOneWidget);
+        expect(find.text('更多'), findsOneWidget);
+        expect(find.bySemanticsLabel('搜索'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('设置'));
         await tester.pump();
-        for (final group in ['模型试用', '应用助手', '工具调用', '记忆', '数据', '接入', '外观']) {
+        for (final group in ['记忆', '数据', '接入', '外观']) {
           expect(find.text(group), findsWidgets, reason: group);
         }
-        // 模型试用点击模型自动配置并回对话。
-        await tester.tap(find.text('模型试用').first);
+        await tester.tap(find.text('关闭'));
         await tester.pump();
-        expect(find.text('GPT X'), findsWidgets);
-        await tester.ensureVisible(find.text('GPT X').last);
+        await tester.tap(find.bySemanticsLabel('会话'));
         await tester.pump();
-        await tester.tap(find.text('GPT X').last);
-        await tester.pumpAndSettle();
-        expect(find.textContaining('已选择并自动配置：GPT X'), findsOneWidget);
+        await tester.tap(find.text('更多'));
+        await tester.pump();
+        for (final app in ['图像生成', '联网搜索', '翻译助手', '学习助手']) {
+          expect(find.text(app), findsOneWidget, reason: app);
+        }
+        await tester.tap(find.text('联网搜索'));
+        await tester.pump();
+        expect(find.text('输入问题，实时联网搜索'), findsOneWidget);
       },
     );
 
-    testWidgets('tapping a model opens its note and copies it', (tester) async {
+    testWidgets('tapping a model sets it as default, no detail dialog', (
+      tester,
+    ) async {
+      await pumpAi(
+        tester,
+        XboardState(
+          authed: true,
+          initialized: true,
+          aiOverview: XboardAiOverview.fromJson(_overviewJson()),
+        ),
+      );
+      await tester.tap(find.bySemanticsLabel('会话'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('设置'));
+      await tester.pump();
+      await tester.tap(find.text('接入').first);
+      await tester.pump();
+      await tester.ensureVisible(find.text('默认模型'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('默认模型'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('GPT X').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining(RegExp(r'已设为.*默认.*GPT X')), findsOneWidget);
+      expect(find.text('复制备注'), findsNothing);
+      expect(find.textContaining('目录排名'), findsNothing);
+    });
+
+    testWidgets('更多 opens internal app pages, no external entries', (
+      tester,
+    ) async {
       final copied = <String>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
@@ -431,114 +535,15 @@ void main() {
           aiOverview: XboardAiOverview.fromJson(_overviewJson()),
         ),
       );
-      await tester.tap(find.text('会话'));
+      await tester.tap(find.bySemanticsLabel('会话'));
       await tester.pump();
-      await tester.tap(find.text('设置'));
+      await tester.tap(find.text('更多'));
       await tester.pump();
-      await tester.tap(find.text('模型试用').first);
+      expect(find.text('应用仓库'), findsNothing);
+      await tester.tap(find.text('翻译助手'));
       await tester.pump();
-      await tester.ensureVisible(find.text('参数').last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('参数').last);
-      // The note is selectable text, whose blinking caret keeps scheduling
-      // frames, so pump a bounded window instead of pumpAndSettle here.
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.textContaining('目录排名: 1 / 1'), findsOneWidget);
-      expect(find.textContaining('输入 \$0.15 / 百万 tokens'), findsOneWidget);
-      expect(find.textContaining('输出 \$0.60 / 百万 tokens'), findsOneWidget);
-      expect(find.textContaining('OpenRouter 上游价'), findsOneWidget);
-      expect(find.text('复制备注'), findsOneWidget);
-      await tester.tap(find.text('复制备注'));
-      await tester.pump();
-      expect(copied, hasLength(1));
-      expect(copied.single, contains('GPT X (openai/gpt-x)'));
-      expect(copied.single, contains('目录排名: 1 / 1'));
-      await tester.tap(find.text('关闭'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.textContaining('目录排名: 1 / 1'), findsNothing);
-    });
-  });
-
-  group('ai plans', () {
-    Future<({WidgetTester tester, _FakeXboard fake})> pumpPlans(
-      WidgetTester tester,
-      XboardState state, {
-      bool aiOnly = false,
-    }) async {
-      tester.view.physicalSize = const Size(1200, 4800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final fake = _FakeXboard(state);
-      final container = ProviderContainer(
-        overrides: [xboardProvider.overrideWith(() => fake)],
-      );
-      addTearDown(container.dispose);
-      globalState.container = container;
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: TestApp(
-            locale: const Locale('zh'),
-            child: XboardPlansView(aiOnly: aiOnly),
-          ),
-        ),
-      );
-      await tester.pump();
-      return (tester: tester, fake: fake);
-    }
-
-    XboardState plansState() {
-      return XboardState(
-        authed: true,
-        initialized: true,
-        plans: [
-          XboardPlan.fromJson({
-            'id': 1,
-            'name': 'VPN基础版',
-            'product_type': 'vpn',
-            'transfer_enable': 100,
-          }),
-          XboardPlan.fromJson({
-            'id': 2,
-            'name': 'AI标准版',
-            'product_type': 'ai',
-            'ai_quota_cents': 3000,
-            'ai_key_limit': 2,
-          }),
-          XboardPlan.fromJson({
-            'id': 3,
-            'name': '组合套餐版',
-            'product_type': 'combo',
-            'ai_quota_cny_cents': 8000,
-            'transfer_enable': 100,
-          }),
-          XboardPlan.fromJson({
-            'id': 4,
-            'name': '流量加油包',
-            'product_type': 'traffic_addon',
-            'transfer_enable': 100,
-          }),
-        ],
-      );
-    }
-
-    testWidgets('ai only hides pure vpn and traffic plans', (tester) async {
-      await pumpPlans(tester, plansState(), aiOnly: true);
-      expect(find.text('AI标准版'), findsOneWidget);
-      expect(find.text('组合套餐版'), findsOneWidget);
-      expect(find.text('VPN基础版'), findsNothing);
-      expect(find.text('流量加油包'), findsNothing);
-    });
-
-    testWidgets('all plans show without the ai filter', (tester) async {
-      await pumpPlans(tester, plansState());
-      expect(find.text('VPN基础版'), findsOneWidget);
-      expect(find.text('AI标准版'), findsOneWidget);
-      expect(find.text('组合套餐版'), findsOneWidget);
-      expect(find.text('流量加油包'), findsOneWidget);
+      expect(find.text('输入要翻译的文字'), findsOneWidget);
+      expect(copied, isEmpty);
     });
   });
 

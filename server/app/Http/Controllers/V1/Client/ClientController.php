@@ -41,11 +41,14 @@ class ClientController extends Controller
         ]);
 
         $user = $request->user();
-        $userService = new UserService();
 
-        if (!$userService->isAvailable($user)) {
+        // v0.2.2：登录即下发全部节点配置，不再因无套餐/到期/余额不足
+        // 返回空 403（旧行为让客户端只看到笼统失败）。余额不足时配置
+        // 照常下发、节点侧按余额拒绝连接，客户端以 bootstrap 的
+        // account 状态提示充值。仅停用账号拒绝下发。
+        if ($user->banned) {
             HookManager::call('client.subscribe.unavailable');
-            return response('', 403, ['Content-Type' => 'text/plain']);
+            return response('账号已被停用，请联系客服。', 403, ['Content-Type' => 'text/plain; charset=utf-8']);
         }
 
         return $this->doSubscribe($request, $user);
@@ -202,22 +205,9 @@ class ClientController extends Controller
         }
         if (!(int) admin_setting('show_info_to_server_enable', 0))
             return;
-        $useTraffic = $user['u'] + $user['d'];
-        $totalTraffic = $user['transfer_enable'];
-        $remainingTraffic = Helper::trafficConvert($totalTraffic - $useTraffic);
-        $expiredDate = $user['expired_at'] ? date('Y-m-d', $user['expired_at']) : __('长期有效');
-        $userService = new UserService();
-        $resetDay = $userService->getResetDay($user);
+        $balanceYuan = number_format(((int) $user['balance']) / 100, 2);
         array_unshift($servers, array_merge($servers[0], [
-            'name' => "套餐到期：{$expiredDate}",
-        ]));
-        if ($resetDay) {
-            array_unshift($servers, array_merge($servers[0], [
-                'name' => "距离下次重置剩余：{$resetDay} 天",
-            ]));
-        }
-        array_unshift($servers, array_merge($servers[0], [
-            'name' => "剩余流量：{$remainingTraffic}",
+            'name' => "账户余额：¥{$balanceYuan}（按量扣费）",
         ]));
     }
 

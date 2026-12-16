@@ -29,8 +29,9 @@ class SceneNodeMemory {
   }
 }
 
-/// All three scenes' memories, keyed by canonical scene. Legacy scene
-/// keys in stored data land on their successor scene.
+/// Every scene's memory, keyed by canonical scene, so 办公社交 keeps a
+/// node of its own. A legacy 社交通讯 memory migrates onto 办公社交
+/// unless that scene already has one of its own.
 class SceneNodeMemories {
   const SceneNodeMemories([this.byScene = const {}]);
 
@@ -78,9 +79,9 @@ class SceneNodeMemories {
       final node = value['node'];
       if (node is! String || node.isEmpty) continue;
       final verified = value['verifiedAt'];
-      final scenario = OverseasScenarioInfo.fromStorageKey(
-        entry.key.toString(),
-      );
+      final key = entry.key.toString();
+      final scenario = OverseasScenarioInfo.fromStorageKey(key);
+      if (key == 'social' && byScene.containsKey(scenario)) continue;
       byScene[scenario] = SceneNodeMemory(
         nodeName: node,
         manual: value['manual'] == true,

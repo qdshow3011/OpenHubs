@@ -1,7 +1,7 @@
 name: shtong
 description: BestHubs - a multi-platform proxy client based on ClashMeta, simple and easy to use, open-source and ad-free.
 publish_to: 'none'
-version: 0.2.1+2026110427
+version: 0.2.9+2026110449
 environment:
   sdk: '>=3.10.0 <4.0.0'
   flutter: '>=3.50.0'
@@ -59,6 +59,7 @@ dependencies:
     path: plugins/prism_ui
   setup:
     path: plugins/setup
+  share_plus: ^13.3.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

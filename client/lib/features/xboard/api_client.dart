@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:riverpod/riverpod.dart';
+import 'package:shtong/common/exception.dart';
+import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/models/profile.dart';
 
 import 'latency_report.dart';
@@ -20,19 +23,215 @@ final latencyReportClientFactoryProvider = Provider<LatencyReportClientFactory>(
 /// The User-Agent the panel sees on subscription fetches. `flclash` is the
 /// keyword the panel's ClashMeta generator matches, so the panel answers
 /// with Mihomo YAML; `shtong` identifies this client.
-const xboardSubscriptionUserAgent = 'shtong/0.2.1 flclash';
+const xboardSubscriptionUserAgent = 'shtong/0.2.2 flclash';
 
 /// The panel this build ships pointed at. Advanced settings can replace it;
 /// a saved address always wins over this preset.
 const defaultPanelBaseUrl = 'https://aaa.getbesthubs.com';
 
-class XboardException implements Exception {
-  const XboardException(this.message);
+/// How long an AI generation may take before its first byte (plan4
+/// item 4): Dio's receive timeout runs to the response headers, and a
+/// reasoning model or an image routinely needs over the 30s the panel
+/// calls get, which read as "cannot connect to the server".
+const aiGenerationReceiveTimeout = Duration(minutes: 5);
 
+/// Why an image generation failed, split where the user's next step
+/// differs: never reached the panel, reached it but no answer came
+/// back in time (it may still have generated and charged), or the
+/// panel answered with an error of its own.
+enum AiImageFailure { connection, receiveTimeout, other }
+
+AiImageFailure aiImageFailureOf(Object error) {
+  if (error is! DioException) return AiImageFailure.other;
+  return switch (error.type) {
+    DioExceptionType.connectionTimeout ||
+    DioExceptionType.sendTimeout ||
+    DioExceptionType.connectionError => AiImageFailure.connection,
+    DioExceptionType.receiveTimeout ||
+    DioExceptionType.transformTimeout => AiImageFailure.receiveTimeout,
+    DioExceptionType.unknown when error.error is SocketException =>
+      AiImageFailure.connection,
+    _ => AiImageFailure.other,
+  };
+}
+
+class XboardException implements ReasonedException {
+  const XboardException(this.message, {this.reason, this.statusCode});
+
+  @override
   final String message;
+
+  /// Machine-readable panel reason (invalid_credentials, rate_limited,
+  /// account_banned, validation_failed, email_exists, server_error,
+  /// insufficient_balance, plan_discontinued, ...), when the panel sent one.
+  @override
+  final String? reason;
+  final int? statusCode;
 
   @override
   String toString() => message;
+}
+
+/// Panel error body -> exception carrying reason/message. Dio throws on
+/// non-2xx before the envelope helpers ever see the body, which is how a
+/// wrong password used to surface as a generic "server rejected" banner;
+/// every request below funnels through here instead.
+XboardException xboardExceptionFromBody(Object? body, {int? statusCode}) {
+  final decoded = _decodePanelBody(body);
+  final map = xboardAsMap(decoded);
+  if (map != null) {
+    final data = xboardAsMap(map['data']);
+    final error = xboardAsMap(map['error']);
+    final message = _firstPanelText([
+      map['message'],
+      data?['message'],
+      error?['message'],
+      map['error'],
+      _validationMessage(map['errors']),
+    ]);
+    final reason = _firstPanelText([
+      map['reason'],
+      data?['reason'],
+      error?['reason'],
+    ]);
+    if (statusCode == 401 &&
+        (message.isEmpty ||
+            message.toLowerCase().contains('unauthenticated'))) {
+      return XboardException(
+        localizeZh('登录已过期，请重新登录 (HTTP 401)'),
+        reason: reason.isEmpty ? 'unauthorized' : reason,
+        statusCode: statusCode,
+      );
+    }
+    if (message.isNotEmpty || reason.isNotEmpty) {
+      return XboardException(
+        message.isEmpty ? reason : message,
+        reason: reason.isEmpty ? null : reason,
+        statusCode: statusCode,
+      );
+    }
+    final status = map['status'];
+    if (status != null) {
+      return XboardException(
+        'Panel request failed'
+        '${statusCode == null ? '' : ' (HTTP $statusCode)'}, status: $status',
+        statusCode: statusCode,
+      );
+    }
+  }
+  if (statusCode == 401) {
+    return XboardException(
+      localizeZh('登录已过期，请重新登录 (HTTP 401)'),
+      reason: 'unauthorized',
+      statusCode: 401,
+    );
+  }
+  final base = statusCode == null
+      ? 'Panel request failed'
+      : 'Panel request failed (HTTP $statusCode)';
+  final snippet = decoded is String ? _panelBodySnippet(decoded) : '';
+  return XboardException(
+    snippet.isEmpty ? base : '$base: $snippet',
+    statusCode: statusCode,
+  );
+}
+
+String _firstPanelText(List<Object?> values) {
+  for (final value in values) {
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+    if (value is num) return value.toString();
+  }
+  return '';
+}
+
+String _validationMessage(Object? errors) {
+  if (errors is Map) {
+    for (final value in errors.values) {
+      final message = _validationMessage(value);
+      if (message.isNotEmpty) return message;
+    }
+  }
+  if (errors is List) {
+    for (final value in errors) {
+      final message = _validationMessage(value);
+      if (message.isNotEmpty) return message;
+    }
+  }
+  return errors is String ? errors.trim() : '';
+}
+
+/// Human-readable tail of a non-JSON panel body (an HTML error page
+/// from Laravel or a proxy). Style/script blocks go first:
+/// stripping tags alone leaves their CSS/JS text behind, which is
+/// how a 404 once surfaced as "Not Found normalize.css …" in chat.
+String _panelBodySnippet(String body) {
+  final text = body
+      .replaceAll(
+        RegExp(
+          r'<(style|script)\b[^>]*>.*?</\1>',
+          caseSensitive: false,
+          dotAll: true,
+        ),
+        ' ',
+      )
+      .replaceAll(RegExp(r'<[^>]*>'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  return text.length <= 100 ? text : '${text.substring(0, 100)}…';
+}
+
+/// Panel bodies arrive as a decoded map, a JSON string (non-JSON
+/// content type, or a proxy relabel), bytes, or JSON with junk around
+/// it (BOM, a PHP notice line); all normalize to the same value so a
+/// success envelope is accepted in every shape it can arrive in.
+Object? _decodePanelBody(Object? body) {
+  if (body is Map) return xboardAsMap(body);
+  if (body is List<int>) {
+    return _decodePanelBody(utf8.decode(body, allowMalformed: true));
+  }
+  if (body is String) {
+    final text = body.replaceFirst('\uFEFF', '').trim();
+    if (text.isEmpty) return null;
+    for (final candidate in [text, _jsonSlice(text)]) {
+      if (candidate == null) continue;
+      try {
+        final decoded = jsonDecode(candidate);
+        return decoded is Map ? xboardAsMap(decoded) : decoded;
+      } catch (_) {}
+    }
+    return body;
+  }
+  return body;
+}
+
+String? _jsonSlice(String text) {
+  final start = text.indexOf('{');
+  final end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  final slice = text.substring(start, end + 1);
+  return slice == text ? null : slice;
+}
+
+/// Dio's transformer throws on a body that is not clean JSON even on
+/// HTTP 200, losing the response; returning the raw text lets the
+/// envelope parser recover the JSON inside it instead.
+Object? _lenientJsonDecode(String text) {
+  try {
+    return jsonDecode(text);
+  } catch (_) {
+    return text;
+  }
+}
+
+bool _isSuccessEnvelope(Map<String, Object?> body, int? statusCode) {
+  final status = body['status'];
+  if (status == 'success' || status == 'ok' || status == true) return true;
+  if (status == 1 || status == '1') return true;
+  return status == null &&
+      statusCode != null &&
+      statusCode >= 200 &&
+      statusCode < 300 &&
+      body.containsKey('data');
 }
 
 class XboardServersResult {
@@ -77,7 +276,9 @@ class XboardApiClient {
     Dio? dio,
     this.authData,
     this.userAgent = xboardSubscriptionUserAgent,
-  }) : _baseUrl = normalizePanelBaseUrl(baseUrl),
+  }) : _baseUrl = normalizePanelBaseUrl(baseUrl).isEmpty
+           ? defaultPanelBaseUrl
+           : normalizePanelBaseUrl(baseUrl),
        _dio =
            dio ??
            Dio(
@@ -85,7 +286,9 @@ class XboardApiClient {
                connectTimeout: const Duration(seconds: 15),
                receiveTimeout: const Duration(seconds: 30),
              ),
-           );
+           ) {
+    _dio.transformer = SyncTransformer(jsonDecodeCallback: _lenientJsonDecode);
+  }
 
   final String _baseUrl;
   final Dio _dio;
@@ -110,104 +313,162 @@ class XboardApiClient {
           );
   }
 
+  bool get hasAuth => authData?.trim().isNotEmpty ?? false;
+
   Map<String, String> get _authHeaders {
-    final authData = this.authData;
-    return {
-      if (authData != null && authData.isNotEmpty) 'Authorization': authData,
-    };
+    final raw = authData?.trim() ?? '';
+    if (raw.isEmpty) return const {};
+    final value = raw.toLowerCase().startsWith('bearer ') ? raw : 'Bearer $raw';
+    return {'Authorization': value};
   }
 
   Map<String, Object?> _envelopeData(Response response) {
-    final body = response.data;
-    if (body is Map<String, Object?>) {
-      if (body['status'] == 'success') {
+    final decoded = _decodePanelBody(response.data);
+    final body = xboardAsMap(decoded);
+    if (body != null) {
+      if (_isSuccessEnvelope(body, response.statusCode)) {
         final data = body['data'];
-        if (data is Map<String, Object?>) return data;
+        final dataMap = xboardAsMap(data);
+        if (dataMap != null) return dataMap;
         if (data is List) return {'items': data};
         return {'value': data};
       }
-      throw XboardException(
-        xboardAsString(body['message'], 'Panel request failed'),
-      );
+      throw xboardExceptionFromBody(body, statusCode: response.statusCode);
     }
-    throw const XboardException('Unexpected panel response');
+    if (decoded is List && _is2xx(response.statusCode)) {
+      return {'items': decoded};
+    }
+    throw xboardExceptionFromBody(
+      response.data,
+      statusCode: response.statusCode,
+    );
   }
 
   List<Map<String, Object?>> _envelopeList(Response response) {
-    final body = response.data;
-    if (body is Map<String, Object?>) {
-      if (body['status'] == 'success') {
+    final decoded = _decodePanelBody(response.data);
+    final body = xboardAsMap(decoded);
+    if (body != null) {
+      if (_isSuccessEnvelope(body, response.statusCode)) {
         final data = body['data'];
-        if (data is List) {
-          return [
-            for (final item in data)
-              if (item is Map<String, Object?>) item,
-          ];
-        }
+        if (data is List) return _envelopeItems(data);
         throw const XboardException('Unexpected panel response');
       }
-      throw XboardException(
-        xboardAsString(body['message'], 'Panel request failed'),
-      );
+      throw xboardExceptionFromBody(body, statusCode: response.statusCode);
     }
-    throw const XboardException('Unexpected panel response');
+    if (decoded is List && _is2xx(response.statusCode)) {
+      return _envelopeItems(decoded);
+    }
+    throw xboardExceptionFromBody(
+      response.data,
+      statusCode: response.statusCode,
+    );
+  }
+
+  List<Map<String, Object?>> _envelopeItems(List<Object?> items) {
+    return [for (final item in items) ?xboardAsMap(item)];
+  }
+
+  bool _is2xx(int? statusCode) =>
+      statusCode != null && statusCode >= 200 && statusCode < 300;
+
+  Future<T> _guard<T>(Future<T> Function() run) async {
+    try {
+      return await run();
+    } on DioException catch (error) {
+      final response = error.response;
+      if (response != null) {
+        throw xboardExceptionFromBody(
+          response.data,
+          statusCode: response.statusCode,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  /// Dio throws when its transformer cannot decode a body (junk around
+  /// the JSON) even on HTTP 200; parsing that response here recovers a
+  /// success envelope instead of reporting the 200 as a failure.
+  Future<T> _guardResponse<T>(
+    Future<Response> Function() run,
+    T Function(Response response) parse,
+  ) async {
+    try {
+      return parse(await run());
+    } on DioException catch (error) {
+      final response = error.response;
+      if (response != null) return parse(response);
+      rethrow;
+    }
   }
 
   Future<Map<String, Object?>> _get(
     String path, [
     Map<String, Object?>? query,
-  ]) async {
-    final response = await _dio.getUri(
-      _uri(path, query),
-      options: Options(headers: _authHeaders),
+  ]) {
+    return _guardResponse(
+      () => _dio.getUri(
+        _uri(path, query),
+        options: Options(headers: _authHeaders),
+      ),
+      _envelopeData,
     );
-    return _envelopeData(response);
   }
 
   Future<List<Map<String, Object?>>> _getList(
     String path, [
     Map<String, Object?>? query,
-  ]) async {
-    final response = await _dio.getUri(
-      _uri(path, query),
-      options: Options(headers: _authHeaders),
+  ]) {
+    return _guardResponse(
+      () => _dio.getUri(
+        _uri(path, query),
+        options: Options(headers: _authHeaders),
+      ),
+      _envelopeList,
     );
-    return _envelopeList(response);
   }
 
   Future<Map<String, Object?>> _post(
     String path,
-    Map<String, Object?> body,
-  ) async {
-    final response = await _dio.postUri(
-      _uri(path),
-      data: body,
-      options: Options(
-        headers: {..._authHeaders, 'Content-Type': 'application/json'},
+    Map<String, Object?> body, {
+    Duration? receiveTimeout,
+  }) {
+    return _guardResponse(
+      () => _dio.postUri(
+        _uri(path),
+        data: body,
+        options: Options(
+          headers: {..._authHeaders, 'Content-Type': 'application/json'},
+          receiveTimeout: receiveTimeout,
+        ),
       ),
+      _envelopeData,
     );
-    return _envelopeData(response);
   }
 
   Future<Map<String, Object?>> _postBool(
     String path,
     Map<String, Object?> body,
-  ) async {
-    final response = await _dio.postUri(
-      _uri(path),
-      data: body,
-      options: Options(
-        headers: {..._authHeaders, 'Content-Type': 'application/json'},
+  ) {
+    return _guardResponse(
+      () => _dio.postUri(
+        _uri(path),
+        data: body,
+        options: Options(
+          headers: {..._authHeaders, 'Content-Type': 'application/json'},
+        ),
       ),
+      (response) {
+        final data = xboardAsMap(_decodePanelBody(response.data));
+        if (data != null && _isSuccessEnvelope(data, response.statusCode)) {
+          return {'value': data['data']};
+        }
+        throw xboardExceptionFromBody(
+          response.data,
+          statusCode: response.statusCode,
+        );
+      },
     );
-    final data = response.data;
-    if (data is Map<String, Object?>) {
-      if (data['status'] == 'success') return {'value': data['data']};
-      throw XboardException(
-        xboardAsString(data['message'], 'Panel request failed'),
-      );
-    }
-    throw const XboardException('Unexpected panel response');
   }
 
   ({String token, String authData, bool isAdmin}) _authFrom(
@@ -262,9 +523,11 @@ class XboardApiClient {
     await _post('/api/v1/passport/comm/sendEmailVerify', {'email': email});
   }
 
-  Future<Map<String, Object?>> guestConfig() async {
-    final response = await _dio.getUri(_uri('/api/v1/guest/comm/config'));
-    return _envelopeData(response);
+  Future<Map<String, Object?>> guestConfig() {
+    return _guardResponse(
+      () => _dio.getUri(_uri('/api/v1/guest/comm/config')),
+      _envelopeData,
+    );
   }
 
   Future<XboardBootstrap> bootstrap() async {
@@ -277,6 +540,28 @@ class XboardApiClient {
     return [
       for (final item in await _getList('/api/v1/user/notice/fetch'))
         XboardAnnouncement.fromJson(item),
+    ];
+  }
+
+  /// Recommended questions for a new chat (plan5 item 14); the panel
+  /// rotates its configurable pool by [seed]. Empty on any shape drift:
+  /// the caller falls back to the built-in pool.
+  Future<List<String>> aiSuggestedQuestions({
+    required int seed,
+    int count = 4,
+  }) async {
+    final data = await _get('/api/v1/user/ai/suggested-questions', {
+      'seed': seed,
+      'count': count,
+    });
+    final questions = data['questions'];
+    if (questions is! List) return const [];
+    return [
+      for (final item in questions)
+        if (item is Map && item['text'] is String)
+          item['text'] as String
+        else if (item is String)
+          item,
     ];
   }
 
@@ -321,33 +606,84 @@ class XboardApiClient {
     return const [];
   }
 
-  Future<List<XboardPlan>> planFetch({bool guest = false}) async {
-    final path = guest ? '/api/v1/guest/plan/fetch' : '/api/v1/user/plan/fetch';
-    return [for (final item in await _getList(path)) XboardPlan.fromJson(item)];
+  Future<XboardServersResult> serverFetch({String? etag}) {
+    return _guardResponse(
+      () => _dio.getUri(
+        _uri('/api/v1/user/server/fetch'),
+        options: Options(
+          headers: {
+            ..._authHeaders,
+            if (etag != null && etag.isNotEmpty) 'If-None-Match': etag,
+          },
+          validateStatus: (status) =>
+              status != null &&
+              (status == 304 || (status >= 200 && status < 300)),
+        ),
+      ),
+      (response) {
+        if (response.statusCode == 304) {
+          return const XboardServersResult(nodes: [], notModified: true);
+        }
+        final nodes = _envelopeList(response);
+        return XboardServersResult(
+          nodes: [for (final item in nodes) XboardNode.fromJson(item)],
+          etag: response.headers.value('etag'),
+        );
+      },
+    );
   }
 
-  Future<XboardServersResult> serverFetch({String? etag}) async {
+  /// The node-group picker answers `{data: {groups, selected_group_ids,
+  /// group_id}}`, with or without the usual status envelope; accept
+  /// both, and a bare payload.
+  Map<String, Object?> _serverGroupsData(Response response) {
+    final body = xboardAsMap(response.data);
+    if (body == null) {
+      throw const XboardException('Unexpected panel response');
+    }
+    final statusCode = response.statusCode ?? 0;
+    if (body['status'] == 'fail' || statusCode >= 400) {
+      throw XboardException(
+        xboardAsString(body['message'], 'Panel request failed'),
+      );
+    }
+    final data = xboardAsMap(body['data']);
+    if (data != null) return data;
+    if (body.containsKey('groups') || body.containsKey('selected_group_ids')) {
+      return body;
+    }
+    if (body['status'] == 'success') return const {};
+    throw XboardException(
+      xboardAsString(body['message'], 'Panel request failed'),
+    );
+  }
+
+  Future<XboardServerGroups> serverGroups() async {
     final response = await _dio.getUri(
-      _uri('/api/v1/user/server/fetch'),
+      _uri('/api/v1/user/client/groups'),
       options: Options(
-        headers: {
-          ..._authHeaders,
-          if (etag != null && etag.isNotEmpty) 'If-None-Match': etag,
-        },
-        validateStatus: (status) =>
-            status != null &&
-            (status == 304 || (status >= 200 && status < 300)),
+        headers: _authHeaders,
+        validateStatus: (status) => status != null && status < 500,
       ),
     );
-    if (response.statusCode == 304) {
-      return const XboardServersResult(nodes: [], notModified: true);
-    }
-    final nodes = _envelopeList(response);
-    final responseEtag = response.headers.value('etag');
-    return XboardServersResult(
-      nodes: [for (final item in nodes) XboardNode.fromJson(item)],
-      etag: responseEtag,
+    return XboardServerGroups.fromJson(_serverGroupsData(response));
+  }
+
+  /// Saves the pick; a null [nodeIds] means every node of the
+  /// picked groups.
+  Future<XboardServerGroups> saveServerGroups(
+    List<int> groupIds, {
+    List<int>? nodeIds,
+  }) async {
+    final response = await _dio.postUri(
+      _uri('/api/v1/user/client/groups'),
+      data: {'group_ids': groupIds, 'node_ids': nodeIds},
+      options: Options(
+        headers: {..._authHeaders, 'Content-Type': 'application/json'},
+        validateStatus: (status) => status != null && status < 500,
+      ),
     );
+    return XboardServerGroups.fromJson(_serverGroupsData(response));
   }
 
   /// Own VPN usage. Same endpoint and numbers as the personal center's
@@ -356,60 +692,39 @@ class XboardApiClient {
     return XboardVpnUsage.fromJson(await _get('/api/v1/user/stat/vpnUsage'));
   }
 
-  Future<String> orderSave(
-    int planId,
-    String period, {
-    String? couponCode,
-  }) async {
-    final data = await _post('/api/v1/user/order/save', {
-      'plan_id': planId,
-      'period': period,
-      if (couponCode != null && couponCode.isNotEmpty)
-        'coupon_code': couponCode,
-    });
-    final tradeNo = xboardAsString(data['value'] ?? data['trade_no']);
-    if (tradeNo.isEmpty) throw const XboardException('Panel created no order');
-    return tradeNo;
-  }
-
   /// Checkout and recharge answer with a bare `{type, data}` body where
   /// other endpoints use the status envelope; accept both shapes.
   Future<XboardCheckoutResult> _postCheckout(
     String path,
     Map<String, Object?> body,
-  ) async {
-    final response = await _dio.postUri(
-      _uri(path),
-      data: body,
-      options: Options(
-        headers: {..._authHeaders, 'Content-Type': 'application/json'},
+  ) {
+    return _guardResponse(
+      () => _dio.postUri(
+        _uri(path),
+        data: body,
+        options: Options(
+          headers: {..._authHeaders, 'Content-Type': 'application/json'},
+        ),
       ),
+      (response) {
+        final data = xboardAsMap(_decodePanelBody(response.data));
+        if (data == null) {
+          throw xboardExceptionFromBody(
+            response.data,
+            statusCode: response.statusCode,
+          );
+        }
+        if (data['status'] == null && data.containsKey('type')) {
+          return XboardCheckoutResult.fromJson(data);
+        }
+        if (_isSuccessEnvelope(data, response.statusCode)) {
+          final inner = xboardAsMap(data['data']);
+          if (inner != null) return XboardCheckoutResult.fromJson(inner);
+          throw const XboardException('Unexpected panel response');
+        }
+        throw xboardExceptionFromBody(data, statusCode: response.statusCode);
+      },
     );
-    final data = xboardAsMap(response.data);
-    if (data == null) {
-      throw const XboardException('Unexpected panel response');
-    }
-    if (data['status'] == 'success') {
-      final inner = xboardAsMap(data['data']);
-      if (inner != null) return XboardCheckoutResult.fromJson(inner);
-      throw const XboardException('Unexpected panel response');
-    }
-    if (data.containsKey('type')) return XboardCheckoutResult.fromJson(data);
-    throw XboardException(
-      xboardAsString(data['message'], 'Panel request failed'),
-    );
-  }
-
-  Future<XboardCheckoutResult> orderCheckout(
-    String tradeNo,
-    int method, {
-    String? token,
-  }) {
-    return _postCheckout('/api/v1/user/order/checkout', {
-      'trade_no': tradeNo,
-      'method': method,
-      if (token != null && token.isNotEmpty) 'token': token,
-    });
   }
 
   Future<XboardBalanceInfo> balanceInfo() async {
@@ -436,38 +751,11 @@ class XboardApiClient {
     return xboardAsInt(data['status']);
   }
 
-  Future<int> orderCheck(String tradeNo) async {
-    final data = await _get('/api/v1/user/order/check', {'trade_no': tradeNo});
-    final value = data['value'];
-    if (value is num) return value.toInt();
-    if (value is String) return int.tryParse(value) ?? 0;
-    return xboardAsInt(data['status']);
-  }
-
-  Future<XboardOrder> orderDetail(String tradeNo) async {
-    return XboardOrder.fromJson(
-      await _get('/api/v1/user/order/detail', {'trade_no': tradeNo}),
-    );
-  }
-
-  Future<List<XboardOrder>> orderFetch({int? status}) async {
-    return [
-      for (final item in await _getList('/api/v1/user/order/fetch', {
-        if (status != null) 'status': status,
-      }))
-        XboardOrder.fromJson(item),
-    ];
-  }
-
   Future<List<XboardPaymentMethod>> getPaymentMethods() async {
     return [
-      for (final item in await _getList('/api/v1/user/order/getPaymentMethod'))
+      for (final item in await _getList('/api/v1/user/balance/payment-methods'))
         XboardPaymentMethod.fromJson(item),
     ];
-  }
-
-  Future<void> orderCancel(String tradeNo) async {
-    await _postBool('/api/v1/user/order/cancel', {'trade_no': tradeNo});
   }
 
   Future<List<XboardTicket>> ticketFetch({int? id}) async {
@@ -512,22 +800,26 @@ class XboardApiClient {
     return xboardAsString(data['subscribe_url'] ?? data['value']);
   }
 
-  Future<XboardAppConfig> appConfigV2() async {
-    final response = await _dio.getUri(
-      _uri('/api/v2/client/app/getConfig'),
-      options: Options(headers: _authHeaders),
+  Future<XboardAppConfig> appConfigV2() {
+    return _guardResponse(
+      () => _dio.getUri(
+        _uri('/api/v2/client/app/getConfig'),
+        options: Options(headers: _authHeaders),
+      ),
+      (response) {
+        final body = xboardAsMap(_decodePanelBody(response.data));
+        if (body != null && _isSuccessEnvelope(body, response.statusCode)) {
+          final data = xboardAsMap(body['data']);
+          return data == null
+              ? const XboardAppConfig()
+              : XboardAppConfig.fromJson(data);
+        }
+        throw xboardExceptionFromBody(
+          response.data,
+          statusCode: response.statusCode,
+        );
+      },
     );
-    final body = response.data;
-    if (body is Map<String, Object?>) {
-      if (body['status'] == 'success' && body['data'] is Map<String, Object?>) {
-        return XboardAppConfig.fromJson(body['data'] as Map<String, Object?>);
-      }
-      if (body['status'] == 'success') return const XboardAppConfig();
-      throw XboardException(
-        xboardAsString(body['message'], 'Panel request failed'),
-      );
-    }
-    throw const XboardException('Unexpected panel response');
   }
 
   Future<XboardAiOverview> aiOverview() async {
@@ -554,6 +846,33 @@ class XboardApiClient {
       if (expiresAt != null && expiresAt > 0) 'expires_at': expiresAt,
     });
     return XboardAiCreatedKey.fromJson(data);
+  }
+
+  /// Key list for 密钥管理; secrets are only shown once at creation.
+  Future<List<XboardAiKey>> aiKeys() async {
+    final data = await _get('/api/v1/user/ai/keys');
+    final keys = data['keys'] ?? data['items'] ?? data['value'];
+    if (keys is List) {
+      return [
+        for (final item in keys)
+          if (xboardAsMap(item) case final map?) XboardAiKey.fromJson(map),
+      ];
+    }
+    return const [];
+  }
+
+  /// Edit a key's app name / allowed models (plan3 item 9). Panel
+  /// contract: POST /api/v1/user/ai/keys/{id}/update with
+  /// {name, allowed_models}; an empty allowed_models means all models.
+  Future<void> aiUpdateKey(
+    int id, {
+    required String name,
+    List<String> allowedModels = const [],
+  }) async {
+    await _postBool('/api/v1/user/ai/keys/$id/update', {
+      'name': name,
+      'allowed_models': allowedModels,
+    });
   }
 
   Future<void> aiDisableKey(int id) async {
@@ -594,7 +913,9 @@ class XboardApiClient {
 
   /// 图片生成（工具）：prompt -> 图片 data URI，计费走 AI 额度账本。
   Future<AiGeneratedImages> aiGenerateImage({required String prompt}) async {
-    final data = await _post('/api/v1/user/ai/images', {'prompt': prompt});
+    final data = await _post('/api/v1/user/ai/images', {
+      'prompt': prompt,
+    }, receiveTimeout: aiGenerationReceiveTimeout);
     final result = aiGeneratedImagesFromJson(data);
     if (result.images.isEmpty) {
       throw const XboardException('AI returned no image');
@@ -733,6 +1054,109 @@ class XboardApiClient {
     bool temporary = false,
     String? assistantId,
   }) async* {
+    // 方案九第7项： a connection that fails before the first token
+    // retries once, immediately; once content has streamed, or the
+    // panel itself answered with an error, there is no retry (it
+    // would double-bill or repeat a verdict).
+    var yielded = false;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await for (final delta in _aiChatStream(
+          model: model,
+          messages: messages,
+          temperature: temperature,
+          topP: topP,
+          maxTokens: maxTokens,
+          webSearch: webSearch,
+          temporary: temporary,
+          assistantId: assistantId,
+        )) {
+          yielded = true;
+          yield delta;
+        }
+        return;
+      } on XboardException {
+        rethrow;
+      } on DioException catch (error) {
+        final connectFailure =
+            error.type == DioExceptionType.connectionError ||
+            error.type == DioExceptionType.connectionTimeout ||
+            error.type == DioExceptionType.sendTimeout;
+        if (!yielded && connectFailure && attempt == 0) continue;
+        throw _aiChatDioError(error);
+      } catch (_) {
+        if (!yielded && attempt == 0) continue;
+        throw XboardException(localizeZh('AI 连接失败，请检查网络后重试'));
+      }
+    }
+  }
+
+  /// 方案九第7项 prewarm: entering the AI page opens the panel
+  /// connection (DNS, TLS, HTTP keep-alive in the shared client) so
+  /// the first send reuses it instead of paying the handshake. Any
+  /// answer counts; failures are silent because the real request
+  /// will surface them in plain language. Panel hosts already route
+  /// direct-first with proxy fallback (ShtongHttpOverrides).
+  Future<void> prewarm() async {
+    try {
+      await _dio.getUri(
+        Uri.parse('$_baseUrl/'),
+        options: Options(
+          connectTimeout: const Duration(seconds: 5),
+          receiveTimeout: const Duration(seconds: 5),
+          responseType: ResponseType.plain,
+          validateStatus: (_) => true,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  /// Internal AI apps list; throws on an older panel so the caller
+  /// falls back to the built-in seven.
+  Future<XboardAiAppsResult> aiInternalApps() async {
+    final data = await _get('/api/v1/user/ai/apps');
+    return XboardAiAppsResult.fromJson(data);
+  }
+
+  Future<XboardAiAppRunResult> aiRunInternalApp(
+    String key, {
+    required String model,
+    required String input,
+    Map<String, Object?> options = const {},
+  }) async {
+    final data = await _post('/api/v1/user/ai/apps/$key/run', {
+      'model': model,
+      'input': input,
+      'options': options,
+    }, receiveTimeout: aiGenerationReceiveTimeout);
+    return XboardAiAppRunResult.fromJson(data);
+  }
+
+  Future<List<XboardAiAppHistoryItem>> aiInternalAppHistory(String key) async {
+    final data = await _get('/api/v1/user/ai/apps/$key/history');
+    final items = data['items'] ?? data['history'] ?? data['list'];
+    if (items is! List) return const [];
+    return [
+      for (final item in items)
+        if (xboardAsMap(item) case final map?)
+          XboardAiAppHistoryItem.fromJson(map),
+    ];
+  }
+
+  Future<void> aiDeleteInternalAppHistory(int id) async {
+    await _postBool('/api/v1/user/ai/apps/history/$id/delete', const {});
+  }
+
+  Stream<String> _aiChatStream({
+    String? model,
+    required List<XboardAiChatMessage> messages,
+    double? temperature,
+    double? topP,
+    int? maxTokens,
+    bool webSearch = false,
+    bool temporary = false,
+    String? assistantId,
+  }) async* {
     final response = await _dio.postUri(
       _uri('/api/v1/user/ai/chat'),
       data: aiChatPayload(
@@ -748,21 +1172,46 @@ class XboardApiClient {
       ),
       options: Options(
         headers: {..._authHeaders, 'Content-Type': 'application/json'},
+        // Short connect timeout so a dead route fails fast into the
+        // one retry; generation itself keeps the long receive window.
+        connectTimeout: const Duration(seconds: 8),
+        receiveTimeout: aiGenerationReceiveTimeout,
         responseType: ResponseType.stream,
         validateStatus: (status) => status != null && status < 500,
       ),
     );
     final contentType = response.headers.value('content-type') ?? '';
-    if (!contentType.contains('text/event-stream')) {
+    // A proxy in front of the panel can relabel the stream; a 200 that
+    // is not a JSON/HTML error body is parsed as SSE either way.
+    final isStream =
+        contentType.contains('text/event-stream') ||
+        (response.statusCode == 200 &&
+            !contentType.contains('json') &&
+            !contentType.contains('html'));
+    if (!isStream) {
       final bodyText = await response.data.stream
+          .cast<List<int>>()
           .transform(utf8.decoder)
           .join();
-      throw _aiChatStreamError(bodyText);
+      final body = xboardAsMap(_decodePanelBody(bodyText));
+      if (body != null && response.statusCode == 200) {
+        final data = _isSuccessEnvelope(body, response.statusCode)
+            ? (xboardAsMap(body['data']) ?? body)
+            : body;
+        final content = xboardAiChatContent(data);
+        if (content.isNotEmpty) {
+          yield content;
+          return;
+        }
+      }
+      throw _aiChatStreamError(bodyText, statusCode: response.statusCode);
     }
     var buffer = '';
     var yielded = false;
     var generated = false;
-    await for (final chunk in response.data.stream.transform(utf8.decoder)) {
+    await for (final chunk in response.data.stream.cast<List<int>>().transform(
+      utf8.decoder,
+    )) {
       buffer += chunk;
       var index = buffer.indexOf('\n');
       while (index >= 0) {
@@ -829,44 +1278,81 @@ class XboardApiClient {
     bool temporary = false,
     String? assistantId,
   }) async {
-    final response = await _dio.postUri(
-      _uri('/api/v1/user/ai/chat'),
-      data: aiChatPayload(
-        model: model,
-        messages: messages,
-        temperature: temperature,
-        topP: topP,
-        maxTokens: maxTokens,
-        webSearch: webSearch,
-        temporary: temporary,
-        assistantId: assistantId,
-      ),
-      options: Options(
-        headers: {..._authHeaders, 'Content-Type': 'application/json'},
-      ),
-    );
-    final body = xboardAsMap(response.data);
-    if (body == null) {
-      throw const XboardException('Unexpected panel response');
+    try {
+      return await _guardResponse(
+        () => _dio.postUri(
+          _uri('/api/v1/user/ai/chat'),
+          data: aiChatPayload(
+            model: model,
+            messages: messages,
+            temperature: temperature,
+            topP: topP,
+            maxTokens: maxTokens,
+            webSearch: webSearch,
+            temporary: temporary,
+            assistantId: assistantId,
+          ),
+          options: Options(
+            headers: {..._authHeaders, 'Content-Type': 'application/json'},
+            receiveTimeout: aiGenerationReceiveTimeout,
+          ),
+        ),
+        (response) {
+          final body = xboardAsMap(_decodePanelBody(response.data));
+          if (body == null) {
+            throw xboardExceptionFromBody(
+              response.data,
+              statusCode: response.statusCode,
+            );
+          }
+          if (body['status'] == 'fail') {
+            throw xboardExceptionFromBody(
+              body,
+              statusCode: response.statusCode,
+            );
+          }
+          final data = _isSuccessEnvelope(body, response.statusCode)
+              ? (xboardAsMap(body['data']) ?? body)
+              : body;
+          final content = xboardAiChatContent(data);
+          if (content.isEmpty) {
+            throw const XboardException('AI returned no content');
+          }
+          return content;
+        },
+      );
+    } on XboardException {
+      rethrow;
+    } on DioException catch (error) {
+      throw _aiChatDioError(error);
+    } catch (_) {
+      throw XboardException(localizeZh('AI 连接失败，请重试'));
     }
-    if (body['status'] == 'fail') {
-      throw XboardException(
-        xboardAsString(body['message'], 'Panel request failed'),
+  }
+
+  XboardException _aiChatDioError(DioException error) {
+    final response = error.response;
+    if (response != null) {
+      final statusCode = response.statusCode;
+      if (statusCode == 401) {
+        return xboardExceptionFromBody(null, statusCode: statusCode);
+      }
+      return XboardException(
+        localizeZh('AI 请求失败 (HTTP $statusCode)，请重试'),
+        statusCode: statusCode,
       );
     }
-    final data = body['status'] == 'success'
-        ? (xboardAsMap(body['data']) ?? body)
-        : body;
-    final content = xboardAiChatContent(data);
-    if (content.isEmpty) {
-      throw const XboardException('AI returned no content');
-    }
-    return content;
+    return XboardException(localizeZh('AI 连接失败，请检查网络后重试'));
   }
 
   /// Fetches the Mihomo YAML subscription at [subscribeUrl] with the
   /// `flclash` User-Agent, and parses the traffic header for display.
-  Future<XboardSubscriptionFetch> fetchSubscription(String subscribeUrl) async {
+  Future<XboardSubscriptionFetch> fetchSubscription(String subscribeUrl) =>
+      _guard(() => _fetchSubscription(subscribeUrl));
+
+  Future<XboardSubscriptionFetch> _fetchSubscription(
+    String subscribeUrl,
+  ) async {
     final response = await _dio.getUri(
       Uri.parse(subscribeUrl),
       options: Options(
@@ -980,23 +1466,11 @@ String? aiChatStreamDelta(String line) {
   return null;
 }
 
-XboardException _aiChatStreamError(String bodyText) {
-  try {
-    final body = jsonDecode(bodyText);
-    if (body is Map<String, Object?>) {
-      final message = xboardAsString(body['message'], '');
-      if (message.isNotEmpty) return XboardException(message);
-      final data = xboardAsMap(body['data']);
-      final inner = data == null ? '' : xboardAsString(data['message'], '');
-      if (inner.isNotEmpty) return XboardException(inner);
-      final error = xboardAsMap(body['error']);
-      final errorMessage = error == null
-          ? ''
-          : xboardAsString(error['message'], '');
-      if (errorMessage.isNotEmpty) return XboardException(errorMessage);
-    }
-  } catch (_) {}
-  return const XboardException('AI returned no content');
+XboardException _aiChatStreamError(String bodyText, {int? statusCode}) {
+  if (bodyText.trim().isEmpty) {
+    return const XboardException('AI returned no content');
+  }
+  return xboardExceptionFromBody(bodyText, statusCode: statusCode);
 }
 
 /// Chat request body. A null/empty [model] is omitted so the panel's

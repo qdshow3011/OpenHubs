@@ -4,12 +4,12 @@ import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/quick_connect/diagnostics.dart';
 import 'package:shtong/features/quick_connect/feature_hub.dart';
-import 'package:shtong/features/quick_connect/help_view.dart';
+import 'package:shtong/features/quick_connect/announcements_view.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/xboard/nodes_view.dart';
+import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/view.dart';
-import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
@@ -21,11 +21,6 @@ import 'package:flutter/widgets.dart';
 
 import 'card.dart';
 
-void _changeMode(WidgetRef ref, Mode mode) {
-  if (ref.read(patchClashConfigProvider).mode == mode) return;
-  ref.read(setupActionProvider.notifier).changeMode(mode);
-}
-
 AccountSummary _summaryOf(WidgetRef ref) {
   final xboard = ref.watch(xboardProvider);
   return accountSummaryOf(
@@ -33,6 +28,8 @@ AccountSummary _summaryOf(WidgetRef ref) {
     authed: xboard.authed,
     busy: xboard.busy,
     subscribe: xboard.subscribe,
+    bootstrap: xboard.bootstrap,
+    balanceCents: xboard.balanceCents,
   );
 }
 
@@ -41,12 +38,8 @@ String _accountText(BuildContext context, AccountSummary summary) {
   return switch (summary.kind) {
     AccountSummaryKind.loading => l10n.diagnosticUnknown,
     AccountSummaryKind.signedOut => l10n.accountSummarySignedOut,
-    AccountSummaryKind.signedInNoPlan => l10n.accountSummaryNoPlan,
-    AccountSummaryKind.signedIn => l10n.accountSummaryPlan(
-      summary.planName,
-      summary.remainingBytes.traffic.show,
-      summary.expireDate?.show ?? l10n.infiniteTime,
-    ),
+    AccountSummaryKind.signedIn =>
+      '${l10n.xboardBalance} ${formatCents(summary.balanceCents ?? 0)}',
   };
 }
 
@@ -93,78 +86,26 @@ class _ModeSegmented extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Scheme 5 section 9: routing is the home 路由规则 row's own state,
+    // independent of the scene; this bar only reports it.
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
-    final l10n = context.appLocalizations;
-    final tone = DashboardColors.of(context).tone;
-    final style = AppTextStyle.footnote.of(context, emphasized: true);
-    final segments =
-        <
-          ({
-            String label,
-            String desc,
-            Glyph glyph,
-            bool selected,
-            VoidCallback onTap,
-          })
-        >[
-          (
-            label: Mode.rule.label,
-            desc: Mode.rule.description,
-            glyph: AppGlyphs.rules,
-            selected: mode == Mode.rule,
-            onTap: () => _changeMode(ref, Mode.rule),
-          ),
-          (
-            label: Mode.global.label,
-            desc: Mode.global.description,
-            glyph: AppGlyphs.proxies,
-            selected: mode == Mode.global,
-            onTap: () => _changeMode(ref, Mode.global),
-          ),
-          (
-            label: l10n.manualSelection,
-            desc: l10n.manualSelectionDesc,
-            glyph: AppGlyphs.target,
-            selected: false,
-            onTap: () => pushNestedPage<void>(context, const XboardNodesView()),
-          ),
-        ];
     return SizedBox(
       height: height,
-      child: ConnectedButtonGroup(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 8,
         children: [
-          for (final (index, item) in segments.indexed)
-            Expanded(
-              child: ConnectedButton(
-                selected: item.selected,
-                first: index == 0,
-                last: index == segments.length - 1,
-                outer: outer,
-                inner: 12,
-                background: tone,
-                semanticLabel: '${item.label}. ${item.desc}',
-                onTap: item.onTap,
-                builder: (foreground) => SizedBox(
-                  height: height,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 2,
-                    children: [
-                      GlyphIcon(item.glyph, size: 18, color: foreground),
-                      Text(
-                        item.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: style.copyWith(color: foreground),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+          const GlyphIcon(AppGlyphs.rules, size: 20),
+          Flexible(
+            child: Text(
+              mode.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.footnote.of(context, emphasized: true),
             ),
+          ),
         ],
       ),
     );
@@ -261,10 +202,9 @@ class _OutboundModeCardState extends ConsumerState<OutboundModeCard> {
       syncFailed: xboard.syncError != null,
     );
     final healthText = switch (health) {
-      SubscriptionHealth.expired => l10n.subscriptionExpired,
-      SubscriptionHealth.trafficExhausted => l10n.subscriptionTrafficExhausted,
       SubscriptionHealth.deviceLimitReached => l10n.subscriptionDeviceLimit,
-      SubscriptionHealth.banned => l10n.subscriptionBanned,
+      SubscriptionHealth.banned => l10n.authAccountBanned,
+      SubscriptionHealth.insufficientBalance => l10n.accountStatusInsufficient,
       SubscriptionHealth.syncFailed => l10n.syncFailedRetry,
       _ => null,
     };
@@ -395,7 +335,7 @@ class _OutboundModeCardState extends ConsumerState<OutboundModeCard> {
                   glyph: AppGlyphs.info,
                   label: l10n.announcements,
                   onPressed: () =>
-                      pushNestedPage<void>(context, const HelpView()),
+                      pushNestedPage<void>(context, const AnnouncementsView()),
                 ),
               ),
             ],
@@ -555,7 +495,7 @@ class _OutboundModeBarState extends ConsumerState<OutboundModeBar> {
                   glyph: AppGlyphs.info,
                   tooltip: l10n.announcements,
                   onPressed: () =>
-                      pushNestedPage<void>(context, const HelpView()),
+                      pushNestedPage<void>(context, const AnnouncementsView()),
                 ),
               ],
             ],

@@ -147,6 +147,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get zhCN => '簡体字中国語';
 
   @override
+  String get zhHant => '中国語（繁体字）';
+
+  @override
   String get theme => 'テーマ';
 
   @override
@@ -423,6 +426,21 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get changeProxyFailedTip => 'プロキシの切り替えに失敗したため、前回の選択に戻しました';
+
+  @override
+  String changeProxyFailedNotMember(Object proxy, Object group) {
+    return 'ノード「$proxy」は「$group」グループにないため切り替えず、前回の選択に戻しました。購読を同期するか別のノードを選んでください。';
+  }
+
+  @override
+  String changeProxyFailedGroupMissing(Object group) {
+    return '「$group」グループが存在しないため切り替えず、前回の選択に戻しました。購読を同期して再試行してください。';
+  }
+
+  @override
+  String changeProxyFailedWithReason(Object reason) {
+    return 'プロキシの切り替えに失敗しました（$reason）。前回の選択に戻しました';
+  }
 
   @override
   String get databaseWriteFailedTip => '変更の保存に失敗したため、元に戻しました';
@@ -4287,6 +4305,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get xboardNodes => 'Nodes';
 
   @override
+  String get xboardServerGroups => 'ノードグループを設定';
+
+  @override
+  String get xboardServerGroupsHint =>
+      'グループを展開して使うノードにチェックしてください（複数可、未選択ではノードなし）。保存すると購読が更新されます。';
+
+  @override
+  String get xboardServerGroupsEmpty => '選択できるノードグループがありません';
+
+  @override
+  String get xboardServerGroupsLoadFailed =>
+      'ノードグループを読み込めませんでした。後でもう一度お試しください。';
+
+  @override
+  String get xboardServerGroupsSaved => '保存しました。購読を更新しました。';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed =>
+      '保存しましたが、購読の更新に失敗しました。手動で更新してください。';
+
+  @override
+  String get xboardServerGroupsSaveFailed => '保存に失敗しました。後でもう一度お試しください。';
+
+  @override
+  String get xboardServerGroupsNoNodes => 'このグループにノードはありません';
+
+  @override
+  String get xboardLoginNodeSyncFailed =>
+      'ノードの同期が完了しませんでした。既存のノードを保持しています。後でもう一度お試しください。';
+
+  @override
   String get xboardNodeOnline => 'Online';
 
   @override
@@ -4297,7 +4346,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'Node connection details come from the subscription; this list shows status only.';
 
   @override
-  String get xboardNodesEmpty => 'No nodes — check that the plan is active.';
+  String get xboardNodesEmpty => 'No nodes yet — sync and try again.';
 
   @override
   String get xboardTickets => 'Tickets';
@@ -4667,7 +4716,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nodesEmptyNoNodes =>
-      'Your plan is active, but the panel has no nodes right now. Refresh later or contact support.';
+      'No nodes available from the server right now. Refresh later or contact support.';
 
   @override
   String get syncNow => 'Sync now';
@@ -4697,7 +4746,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get subscriptionDeviceLimit =>
-      'Online devices exceed your plan limit. Sign out elsewhere or upgrade.';
+      'Too many devices online. Sign out another device.';
 
   @override
   String get announcements => 'Announcements';
@@ -4801,9 +4850,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get overseasScenarioSocial => 'Social / messaging';
 
   @override
-  String get overseasScenarioWork => 'Development / work';
-
-  @override
   String get overseasScenarioHint =>
       'AI apps exclude Hong Kong, Macao and mainland nodes; unknown regions are skipped';
 
@@ -4878,7 +4924,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiChat => 'Chat';
 
   @override
-  String get aiChatHint => 'Type a message';
+  String get aiChatHint => '何でも聞いてください';
 
   @override
   String get aiChatSend => 'Send';
@@ -4994,7 +5040,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navSelectModel => 'AIアプリ';
 
   @override
-  String get appDisplayTitle => 'BestHubs-AIアプリアクセラレーター';
+  String get appDisplayTitle => 'BestHubs';
 
   @override
   String get navUserCenter => 'User Center';
@@ -5157,8 +5203,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String sceneVerifyAllFailed(String scenario, String nodes) {
-    return '$scenario に使えるノードがありません：$nodes を試しましたが全て接続不可。現在の接続を維持';
+  String sceneVerifyAllFailed(String scenario) {
+    return '$scenario に使えるノードがありません。現在の接続を維持';
   }
 
   @override
@@ -5240,6 +5286,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sceneStartFailed => 'VPNを起動できませんでした。以前のシーンとノードを維持';
+
+  @override
+  String get coreNotStartedTip => '接続コアがまだ起動していません。先に接続してからもう一度お試しください';
 
   @override
   String get aiKeySubquotaInvalid => 'サブクォータが無効です。0より大きい金額を入力（空欄で無制限）';
@@ -5436,7 +5485,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'Zero setup: tap Go to chat and it is configured for you.';
 
   @override
-  String get aiGoChat => 'Go to chat';
+  String get aiGoChat => 'チャットへ';
 
   @override
   String get aiUseThirdParty => 'Use in third-party apps';
@@ -5674,9 +5723,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiChatDefaultModelHint => 'Chat default model';
 
   @override
-  String get brandTagline => 'AI App Accelerator';
-
-  @override
   String get advancedSettings => 'Advanced settings';
 
   @override
@@ -5710,13 +5756,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sceneGeneral => 'General';
 
   @override
+  String get sceneOfficeSocial => '仕事・SNS';
+
+  @override
+  String get sceneSmart => 'Smart routing';
+
+  @override
+  String get sceneGlobal => 'Global proxy';
+
+  @override
+  String get sceneGlobalActive =>
+      'Global mode: all traffic uses the selected node, no splitting';
+
+  @override
   String get sceneStreaming => 'Streaming';
 
   @override
   String get sceneSocial => 'Social';
-
-  @override
-  String get sceneWork => 'Work';
 
   @override
   String get scenePickLoginHint => 'Log in to use scene quick pick';
@@ -5747,6 +5803,52 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get homeConnectivityTest => '接続テスト';
+
+  @override
+  String get homeConnectivityTesting => 'Testing';
+
+  @override
+  String get homeConnectivityCancel => 'Cancel';
+
+  @override
+  String get homeConnectivityStepNode => 'Node connectivity and delay';
+
+  @override
+  String get homeConnectivityStepOverseas => 'Overseas domain reachability';
+
+  @override
+  String homeConnectivityNodeOk(String name, String ms) {
+    return '$name reachable, $ms ms';
+  }
+
+  @override
+  String homeConnectivityNodeFail(String name, String reason) {
+    return '$name unreachable: $reason';
+  }
+
+  @override
+  String homeConnectivityOverseasOk(String ms) {
+    return 'Overseas domain reachable, $ms ms';
+  }
+
+  @override
+  String homeConnectivityOverseasFail(String reason) {
+    return 'Overseas domain unreachable: $reason';
+  }
+
+  @override
+  String get homeConnectivityNoNode => 'No node selected; pick a node first';
+
+  @override
+  String get homeConnectivityCancelled => 'Test cancelled';
+
+  @override
+  String get homeConnectivityReasonTimeout =>
+      'timed out, the node may be unavailable';
+
+  @override
+  String get homeConnectivityReasonNotConnected =>
+      'not connected; turn the connection on and retry';
 
   @override
   String get homeNotConnected => '未接続';
@@ -5964,7 +6066,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiMemoryAdd => 'メモリを追加';
 
   @override
-  String get aiMemoryHint => '例：青島在住、簡潔な回答を好む';
+  String get aiMemoryHint => '例：香港在住、簡潔な回答を好む';
 
   @override
   String get aiMemoryEmpty => 'メモリ項目はまだありません';
@@ -6039,8 +6141,160 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiChatImageGenerating => '画像を生成中…';
 
   @override
+  String get aiChatImageConnectionFailed =>
+      'パネルに接続できませんでした（接続タイムアウトまたは失敗）。現在のノードとルーティングルールを確認して再試行してください。';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      '画像生成がタイムアウトしました。すでに完了して課金されている可能性があります。再試行する前に使用量を確認してください。';
+
+  @override
   String get aiChatWebSearching => 'ウェブを検索中…';
 
   @override
   String get aiSaved => '保存しました';
+
+  @override
+  String get authInvalidCredentials => 'メールアドレスまたはパスワードが正しくありません';
+
+  @override
+  String get authRateLimited => '試行回数が多すぎます。しばらくしてからお試しください';
+
+  @override
+  String get authAccountBanned => 'このアカウントは停止されています';
+
+  @override
+  String get authValidationFailed => 'メールアドレスとパスワードの形式を確認してください';
+
+  @override
+  String get authEmailExists => 'このメールアドレスは登録済みです。ログインしてください';
+
+  @override
+  String get authServerError => 'サーバーエラーです。しばらくしてからお試しください';
+
+  @override
+  String get authInsufficientBalance => '残高不足です。チャージしてください（最低100元）';
+
+  @override
+  String get planDiscontinued => 'プランは廃止され、残高による従量課金になりました';
+
+  @override
+  String get homeScenePick => 'シーン最適化';
+
+  @override
+  String get homeRoutingRule => 'ルーティングルール';
+
+  @override
+  String get homeScenePickFailedKeepNode => '最適化に失敗、元のノードを保持';
+
+  @override
+  String get homeAllNodes => 'すべてのノード';
+
+  @override
+  String get accountStatusActive => '残高あり、従量課金中';
+
+  @override
+  String get accountStatusTrial => '無料トライアル中。チャージで全ノードとAIが使えます';
+
+  @override
+  String get accountStatusInsufficient => '残高不足です。チャージしてください（最低100元）';
+
+  @override
+  String get accountStatusBanned => 'アカウント停止中';
+
+  @override
+  String get mineAccount => 'アカウント';
+
+  @override
+  String get mineBalanceRecharge => '残高とチャージ';
+
+  @override
+  String get mineBilling => '請求明細';
+
+  @override
+  String get mineBillingDesc => 'チャージ・課金・招待報酬の記録';
+
+  @override
+  String get mineInvite => '友達を招待';
+
+  @override
+  String get mineHelp => 'ヘルプ';
+
+  @override
+  String get configVpnStats => 'VPN使用量';
+
+  @override
+  String get configTokenStats => 'Token使用量';
+
+  @override
+  String get configTestRule => 'ルールをテスト';
+
+  @override
+  String get aiDrawerImages => '画像';
+
+  @override
+  String get aiDrawerChats => 'チャット';
+
+  @override
+  String get aiDrawerNew => '新規';
+
+  @override
+  String get aiDrawerSearch => '会話を検索';
+
+  @override
+  String get aiRenameSession => '名前を変更';
+
+  @override
+  String get aiEmptyGreeting => '今日は何を話しますか？';
+
+  @override
+  String get aiPlusMenu => '追加';
+
+  @override
+  String get aiClosedFeatured => 'クローズド厳選';
+
+  @override
+  String get aiOpenFeatured => 'オープンソース厳選';
+
+  @override
+  String get aiKeyManagement => 'キー管理';
+
+  @override
+  String get aiNewAppKey => '新しいアプリキー';
+
+  @override
+  String get aiKeyList => 'キー一覧';
+
+  @override
+  String get aiAppKey => 'アプリキー';
+
+  @override
+  String get aiCopyRemark => '備考をコピー';
+
+  @override
+  String get settingsAppearance => '外観';
+
+  @override
+  String get settingsNotifications => '通知';
+
+  @override
+  String get settingsVoice => '音声';
+
+  @override
+  String get settingsAccountSecurity => 'アカウントのセキュリティとログイン';
+
+  @override
+  String get settingsStorage => 'ストレージ';
+
+  @override
+  String get settingsDataManagement => 'データ管理';
+
+  @override
+  String get settingsAbout => '概要とプライバシー';
+
+  @override
+  String get nodeDetail => 'ノード詳細';
+
+  @override
+  String get aiDrawerHome => 'ホーム';
 }

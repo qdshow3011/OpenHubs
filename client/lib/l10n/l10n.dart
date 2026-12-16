@@ -106,6 +106,7 @@ abstract class AppLocalizations {
     Locale('ko'),
     Locale('ru'),
     Locale('zh'),
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
   /// No description provided for @rule.
@@ -383,6 +384,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Simplified Chinese'**
   String get zhCN;
+
+  /// No description provided for @zhHant.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese (Traditional)'**
+  String get zhHant;
 
   /// No description provided for @theme.
   ///
@@ -917,6 +924,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to switch proxy; the previous selection has been restored'**
   String get changeProxyFailedTip;
+
+  /// No description provided for @changeProxyFailedNotMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Node \"{proxy}\" is not in the \"{group}\" group, so the switch was not applied and the previous selection has been restored. Sync the subscription or pick another node.'**
+  String changeProxyFailedNotMember(Object proxy, Object group);
+
+  /// No description provided for @changeProxyFailedGroupMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Group \"{group}\" no longer exists, so the switch was not applied and the previous selection has been restored. Sync the subscription and try again.'**
+  String changeProxyFailedGroupMissing(Object group);
+
+  /// No description provided for @changeProxyFailedWithReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to switch proxy ({reason}); the previous selection has been restored'**
+  String changeProxyFailedWithReason(Object reason);
 
   /// No description provided for @databaseWriteFailedTip.
   ///
@@ -7932,6 +7957,60 @@ abstract class AppLocalizations {
   /// **'Nodes'**
   String get xboardNodes;
 
+  /// No description provided for @xboardServerGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure node groups'**
+  String get xboardServerGroups;
+
+  /// No description provided for @xboardServerGroupsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand a group and tick the nodes to use; more than one group is allowed, and none means no nodes. Saving refreshes the subscription.'**
+  String get xboardServerGroupsHint;
+
+  /// No description provided for @xboardServerGroupsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No node groups available'**
+  String get xboardServerGroupsEmpty;
+
+  /// No description provided for @xboardServerGroupsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load node groups. Try again later.'**
+  String get xboardServerGroupsLoadFailed;
+
+  /// No description provided for @xboardServerGroupsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved; subscription refreshed'**
+  String get xboardServerGroupsSaved;
+
+  /// No description provided for @xboardServerGroupsSavedRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved, but the subscription refresh failed. Refresh it manually.'**
+  String get xboardServerGroupsSavedRefreshFailed;
+
+  /// No description provided for @xboardServerGroupsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed. Try again later.'**
+  String get xboardServerGroupsSaveFailed;
+
+  /// No description provided for @xboardServerGroupsNoNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'No nodes in this group'**
+  String get xboardServerGroupsNoNodes;
+
+  /// No description provided for @xboardLoginNodeSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Node sync did not finish. Your existing nodes are kept; try again later.'**
+  String get xboardLoginNodeSyncFailed;
+
   /// No description provided for @xboardNodeOnline.
   ///
   /// In en, this message translates to:
@@ -7953,7 +8032,7 @@ abstract class AppLocalizations {
   /// No description provided for @xboardNodesEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No nodes — check that the plan is active.'**
+  /// **'No nodes yet — sync and try again.'**
   String get xboardNodesEmpty;
 
   /// No description provided for @xboardTickets.
@@ -8643,7 +8722,7 @@ abstract class AppLocalizations {
   /// No description provided for @nodesEmptyNoNodes.
   ///
   /// In en, this message translates to:
-  /// **'Your plan is active, but the panel has no nodes right now. Refresh later or contact support.'**
+  /// **'No nodes available from the server right now. Refresh later or contact support.'**
   String get nodesEmptyNoNodes;
 
   /// No description provided for @syncNow.
@@ -8691,7 +8770,7 @@ abstract class AppLocalizations {
   /// No description provided for @subscriptionDeviceLimit.
   ///
   /// In en, this message translates to:
-  /// **'Online devices exceed your plan limit. Sign out elsewhere or upgrade.'**
+  /// **'Too many devices online. Sign out another device.'**
   String get subscriptionDeviceLimit;
 
   /// No description provided for @announcements.
@@ -8886,12 +8965,6 @@ abstract class AppLocalizations {
   /// **'Social / messaging'**
   String get overseasScenarioSocial;
 
-  /// No description provided for @overseasScenarioWork.
-  ///
-  /// In en, this message translates to:
-  /// **'Development / work'**
-  String get overseasScenarioWork;
-
   /// No description provided for @overseasScenarioHint.
   ///
   /// In en, this message translates to:
@@ -9033,7 +9106,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatHint.
   ///
   /// In en, this message translates to:
-  /// **'Type a message'**
+  /// **'Ask anything'**
   String get aiChatHint;
 
   /// No description provided for @aiChatSend.
@@ -9261,7 +9334,7 @@ abstract class AppLocalizations {
   /// No description provided for @appDisplayTitle.
   ///
   /// In en, this message translates to:
-  /// **'BestHubs-AI App Accelerator'**
+  /// **'BestHubs'**
   String get appDisplayTitle;
 
   /// No description provided for @navUserCenter.
@@ -9561,8 +9634,8 @@ abstract class AppLocalizations {
   /// No description provided for @sceneVerifyAllFailed.
   ///
   /// In en, this message translates to:
-  /// **'No usable node for {scenario}: tried {nodes}, all unreachable; kept current connection'**
-  String sceneVerifyAllFailed(String scenario, String nodes);
+  /// **'No usable node for {scenario}; kept current connection'**
+  String sceneVerifyAllFailed(String scenario);
 
   /// No description provided for @aiAppSelection.
   ///
@@ -9719,6 +9792,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'VPN failed to start; kept the previous scene and node'**
   String get sceneStartFailed;
+
+  /// No description provided for @coreNotStartedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection core is not running yet; connect first, then try again'**
+  String get coreNotStartedTip;
 
   /// No description provided for @aiKeySubquotaInvalid.
   ///
@@ -10493,12 +10572,6 @@ abstract class AppLocalizations {
   /// **'Chat default model'**
   String get aiChatDefaultModelHint;
 
-  /// No description provided for @brandTagline.
-  ///
-  /// In en, this message translates to:
-  /// **'AI App Accelerator'**
-  String get brandTagline;
-
   /// No description provided for @advancedSettings.
   ///
   /// In en, this message translates to:
@@ -10565,6 +10638,30 @@ abstract class AppLocalizations {
   /// **'Cross-border'**
   String get sceneGeneral;
 
+  /// No description provided for @sceneOfficeSocial.
+  ///
+  /// In en, this message translates to:
+  /// **'Office & social'**
+  String get sceneOfficeSocial;
+
+  /// No description provided for @sceneSmart.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart routing'**
+  String get sceneSmart;
+
+  /// No description provided for @sceneGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Global proxy'**
+  String get sceneGlobal;
+
+  /// No description provided for @sceneGlobalActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Global mode: all traffic uses the selected node, no splitting'**
+  String get sceneGlobalActive;
+
   /// No description provided for @sceneStreaming.
   ///
   /// In en, this message translates to:
@@ -10576,12 +10673,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Social'**
   String get sceneSocial;
-
-  /// No description provided for @sceneWork.
-  ///
-  /// In en, this message translates to:
-  /// **'Work & social'**
-  String get sceneWork;
 
   /// No description provided for @scenePickLoginHint.
   ///
@@ -10642,6 +10733,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connectivity test'**
   String get homeConnectivityTest;
+
+  /// No description provided for @homeConnectivityTesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing'**
+  String get homeConnectivityTesting;
+
+  /// No description provided for @homeConnectivityCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get homeConnectivityCancel;
+
+  /// No description provided for @homeConnectivityStepNode.
+  ///
+  /// In en, this message translates to:
+  /// **'Node connectivity and delay'**
+  String get homeConnectivityStepNode;
+
+  /// No description provided for @homeConnectivityStepOverseas.
+  ///
+  /// In en, this message translates to:
+  /// **'Overseas domain reachability'**
+  String get homeConnectivityStepOverseas;
+
+  /// No description provided for @homeConnectivityNodeOk.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} reachable, {ms} ms'**
+  String homeConnectivityNodeOk(String name, String ms);
+
+  /// No description provided for @homeConnectivityNodeFail.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} unreachable: {reason}'**
+  String homeConnectivityNodeFail(String name, String reason);
+
+  /// No description provided for @homeConnectivityOverseasOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Overseas domain reachable, {ms} ms'**
+  String homeConnectivityOverseasOk(String ms);
+
+  /// No description provided for @homeConnectivityOverseasFail.
+  ///
+  /// In en, this message translates to:
+  /// **'Overseas domain unreachable: {reason}'**
+  String homeConnectivityOverseasFail(String reason);
+
+  /// No description provided for @homeConnectivityNoNode.
+  ///
+  /// In en, this message translates to:
+  /// **'No node selected; pick a node first'**
+  String get homeConnectivityNoNode;
+
+  /// No description provided for @homeConnectivityCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Test cancelled'**
+  String get homeConnectivityCancelled;
+
+  /// No description provided for @homeConnectivityReasonTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'timed out, the node may be unavailable'**
+  String get homeConnectivityReasonTimeout;
+
+  /// No description provided for @homeConnectivityReasonNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'not connected; turn the connection on and retry'**
+  String get homeConnectivityReasonNotConnected;
 
   /// No description provided for @homeNotConnected.
   ///
@@ -11072,7 +11235,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiMemoryHint.
   ///
   /// In en, this message translates to:
-  /// **'e.g. I live in Qingdao and prefer concise answers'**
+  /// **'e.g. I live in Hong Kong and prefer concise answers'**
   String get aiMemoryHint;
 
   /// No description provided for @aiMemoryEmpty.
@@ -11219,6 +11382,18 @@ abstract class AppLocalizations {
   /// **'Generating image…'**
   String get aiChatImageGenerating;
 
+  /// No description provided for @aiChatImageConnectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the panel (connection timed out or failed). Check the current node and routing rules, then retry.'**
+  String get aiChatImageConnectionFailed;
+
+  /// No description provided for @aiChatImageReceiveTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Image generation timed out. It may already have finished and been charged; check Usage before retrying.'**
+  String get aiChatImageReceiveTimeout;
+
   /// No description provided for @aiChatWebSearching.
   ///
   /// In en, this message translates to:
@@ -11230,6 +11405,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved'**
   String get aiSaved;
+
+  /// No description provided for @authInvalidCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect email or password'**
+  String get authInvalidCredentials;
+
+  /// No description provided for @authRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts, please try again later'**
+  String get authRateLimited;
+
+  /// No description provided for @authAccountBanned.
+  ///
+  /// In en, this message translates to:
+  /// **'This account has been disabled'**
+  String get authAccountBanned;
+
+  /// No description provided for @authValidationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the email and password format'**
+  String get authValidationFailed;
+
+  /// No description provided for @authEmailExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This email is already registered, please sign in'**
+  String get authEmailExists;
+
+  /// No description provided for @authServerError.
+  ///
+  /// In en, this message translates to:
+  /// **'Server error, please try again later'**
+  String get authServerError;
+
+  /// No description provided for @authInsufficientBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient balance, please recharge (minimum ¥100)'**
+  String get authInsufficientBalance;
+
+  /// No description provided for @planDiscontinued.
+  ///
+  /// In en, this message translates to:
+  /// **'Plans are discontinued; everything is pay-as-you-go by balance'**
+  String get planDiscontinued;
+
+  /// No description provided for @homeScenePick.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene pick'**
+  String get homeScenePick;
+
+  /// No description provided for @homeRoutingRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing rule'**
+  String get homeRoutingRule;
+
+  /// No description provided for @homeScenePickFailedKeepNode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick failed, previous node kept'**
+  String get homeScenePickFailedKeepNode;
+
+  /// No description provided for @homeAllNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'All nodes'**
+  String get homeAllNodes;
+
+  /// No description provided for @accountStatusActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance active, pay as you go'**
+  String get accountStatusActive;
+
+  /// No description provided for @accountStatusTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Free trial; recharge for all nodes and AI'**
+  String get accountStatusTrial;
+
+  /// No description provided for @accountStatusInsufficient.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient balance, please recharge (minimum ¥100)'**
+  String get accountStatusInsufficient;
+
+  /// No description provided for @accountStatusBanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Account disabled'**
+  String get accountStatusBanned;
+
+  /// No description provided for @mineAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get mineAccount;
+
+  /// No description provided for @mineBalanceRecharge.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance & recharge'**
+  String get mineBalanceRecharge;
+
+  /// No description provided for @mineBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing'**
+  String get mineBilling;
+
+  /// No description provided for @mineBillingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Recharges, usage charges and invite rewards'**
+  String get mineBillingDesc;
+
+  /// No description provided for @mineInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite friends'**
+  String get mineInvite;
+
+  /// No description provided for @mineHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get mineHelp;
+
+  /// No description provided for @configVpnStats.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN usage'**
+  String get configVpnStats;
+
+  /// No description provided for @configTokenStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Token usage'**
+  String get configTokenStats;
+
+  /// No description provided for @configTestRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Test rule'**
+  String get configTestRule;
+
+  /// No description provided for @aiDrawerImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get aiDrawerImages;
+
+  /// No description provided for @aiDrawerChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get aiDrawerChats;
+
+  /// No description provided for @aiDrawerNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get aiDrawerNew;
+
+  /// No description provided for @aiDrawerSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chats'**
+  String get aiDrawerSearch;
+
+  /// No description provided for @aiRenameSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get aiRenameSession;
+
+  /// No description provided for @aiEmptyGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'What would you like to explore today?'**
+  String get aiEmptyGreeting;
+
+  /// No description provided for @aiPlusMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get aiPlusMenu;
+
+  /// No description provided for @aiClosedFeatured.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed-source picks'**
+  String get aiClosedFeatured;
+
+  /// No description provided for @aiOpenFeatured.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source picks'**
+  String get aiOpenFeatured;
+
+  /// No description provided for @aiKeyManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Key management'**
+  String get aiKeyManagement;
+
+  /// No description provided for @aiNewAppKey.
+  ///
+  /// In en, this message translates to:
+  /// **'New app key'**
+  String get aiNewAppKey;
+
+  /// No description provided for @aiKeyList.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys'**
+  String get aiKeyList;
+
+  /// No description provided for @aiAppKey.
+  ///
+  /// In en, this message translates to:
+  /// **'App key'**
+  String get aiAppKey;
+
+  /// No description provided for @aiCopyRemark.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy notes'**
+  String get aiCopyRemark;
+
+  /// No description provided for @settingsAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearance;
+
+  /// No description provided for @settingsNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get settingsNotifications;
+
+  /// No description provided for @settingsVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get settingsVoice;
+
+  /// No description provided for @settingsAccountSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Account security & sign-in'**
+  String get settingsAccountSecurity;
+
+  /// No description provided for @settingsStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get settingsStorage;
+
+  /// No description provided for @settingsDataManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Data management'**
+  String get settingsDataManagement;
+
+  /// No description provided for @settingsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About & privacy'**
+  String get settingsAbout;
+
+  /// No description provided for @nodeDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Node details'**
+  String get nodeDetail;
+
+  /// No description provided for @aiDrawerHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get aiDrawerHome;
 }
 
 class _AppLocalizationsDelegate
@@ -11257,6 +11720,18 @@ class _AppLocalizationsDelegate
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when language+script codes are specified.
+  switch (locale.languageCode) {
+    case 'zh':
+      {
+        switch (locale.scriptCode) {
+          case 'Hant':
+            return AppLocalizationsZhHant();
+        }
+        break;
+      }
+  }
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
     case 'en':

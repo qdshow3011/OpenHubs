@@ -1,8 +1,10 @@
+import 'package:shtong/common/app_localizations.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/models/models.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 CatalogNode _node(
@@ -265,6 +267,37 @@ void main() {
       expect(bootstrap.scenarios.first.group, 'ChatGPT');
       expect(bootstrap.scenarios.first.excludedRegions, ['HK', 'MO', 'CN']);
       expect(bootstrap.scenarios.last.group, isNull);
+    });
+  });
+
+  group('zh-Hant display text', () {
+    setUp(() {
+      loadAppLocalizations(
+        const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      );
+    });
+    tearDown(() => loadAppLocalizations(const Locale('zh')));
+
+    test('breakdown and region label convert, matching keys stay', () {
+      const breakdown = SceneEligibilityBreakdown(
+        total: 3,
+        eligible: 1,
+        excludedRegion: 1,
+        unknownRegion: 1,
+        unusable: 0,
+      );
+      expect(
+        breakdown.describe(),
+        '共 3 個節點：合格 1 個、港澳/大陸排除 1 個、地區未知 1 個、不可用 0 個',
+      );
+      final node = _node('🇳🇿 Node 1', region: '新西兰');
+      expect(node.region, '新西兰');
+      expect(node.regionLabel, '新西蘭');
+      expect(regionCodeOfNode(node), 'NZ');
+      expect(filterCatalog([node], '新西蘭'), [node]);
+      expect(filterCatalog([node], '新西兰'), [node]);
+      expect(AiApp.general.groupName, 'AI应用');
+      expect(OverseasScenario.work.groupNameFor(AiApp.general), '开发办公');
     });
   });
 }

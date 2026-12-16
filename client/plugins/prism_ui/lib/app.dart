@@ -38,6 +38,7 @@ class PrismApp extends StatefulWidget {
     this.darkTheme,
     this.themeMode = ThemeMode.system,
     this.locale,
+    this.localeResolutionCallback,
     this.localizationsDelegates,
     this.supportedLocales = const [Locale('en', 'US')],
     this.textScale,
@@ -63,6 +64,7 @@ class PrismApp extends StatefulWidget {
   final ThemeData? darkTheme;
   final ThemeMode themeMode;
   final Locale? locale;
+  final Locale? Function(Locale?, Iterable<Locale>)? localeResolutionCallback;
   final Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates;
   final Iterable<Locale> supportedLocales;
 
@@ -176,6 +178,7 @@ class _PrismAppState extends State<PrismApp> {
           textStyle: _unstyledText,
           color: widget.theme?.colorScheme.primary ?? const Color(0xFF2196F3),
           locale: widget.locale,
+          localeResolutionCallback: widget.localeResolutionCallback,
           localizationsDelegates: widget.localizationsDelegates,
           supportedLocales: widget.supportedLocales,
           debugShowCheckedModeBanner: widget.debugShowCheckedModeBanner,

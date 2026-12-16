@@ -115,10 +115,11 @@ void main() {
   ProxiesAction actionOf(ProviderContainer container) =>
       container.read(proxiesActionProvider.notifier);
 
-  ProviderContainer runningContainer() {
-    final container = buildContainer();
+  ProviderContainer runningContainer({Profile? profile}) {
+    final container = buildContainer(profile: profile);
     container.read(initProvider.notifier).value = true;
     container.read(runTimeProvider.notifier).value = 1;
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
     return container;
   }
 
@@ -252,7 +253,7 @@ void main() {
     });
 
     test('resets connections instead when the setting is off', () async {
-      final container = buildContainer();
+      final container = runningContainer();
       container.read(appSettingProvider.notifier).value = const AppSettingProps(
         closeConnections: false,
       );
@@ -272,7 +273,7 @@ void main() {
           message: 'Core RPC client is closed',
         ),
       );
-      final container = buildContainer(profile: _selectedProfile('HK-00'));
+      final container = runningContainer(profile: _selectedProfile('HK-00'));
       container.read(appSettingProvider.notifier).value = const AppSettingProps(
         closeConnections: true,
       );
@@ -322,7 +323,7 @@ void main() {
       when(() => core.changeProxy(any())).thenAnswer(
         (_) async => const ChangeProxyResult(message: 'proxy not exist'),
       );
-      final container = buildContainer(profile: _selectedProfile('HK-00'));
+      final container = runningContainer(profile: _selectedProfile('HK-00'));
 
       await actionOf(
         container,
@@ -335,7 +336,7 @@ void main() {
     });
 
     test('commits the selection the Core accepted', () async {
-      final container = buildContainer(profile: _selectedProfile('HK-00'));
+      final container = runningContainer(profile: _selectedProfile('HK-00'));
 
       await actionOf(
         container,
@@ -348,7 +349,7 @@ void main() {
 
     test('rolls the selection back when the switch fails', () async {
       when(() => core.changeProxy(any())).thenThrow(StateError('core down'));
-      final container = buildContainer(profile: _selectedProfile('HK-00'));
+      final container = runningContainer(profile: _selectedProfile('HK-00'));
 
       await actionOf(
         container,
@@ -363,7 +364,7 @@ void main() {
       'rolls back to the last selection the Core applied, not the last tap',
       () async {
         when(() => core.changeProxy(any())).thenThrow(StateError('core down'));
-        final container = buildContainer(profile: _selectedProfile('HK-00'));
+        final container = runningContainer(profile: _selectedProfile('HK-00'));
         final action = actionOf(container);
 
         action.changeProxyDebounce('Proxy', 'HK-01');
@@ -380,6 +381,133 @@ void main() {
         debouncer.cancel((FunctionTag.changeProxy, 'Proxy'));
       },
     );
+
+    test('with the connection off the selection is saved, not failed, and '
+        'applies when the connection comes up', () async {
+      final container = buildContainer(profile: _selectedProfile('HK-00'));
+
+      await actionOf(
+        container,
+      ).changeProxy(groupName: 'Proxy', proxyName: 'HK-01');
+
+      verifyNever(() => core.changeProxy(any()));
+      expect(container.read(currentProfileProvider)?.selectedMap, {
+        'Proxy': 'HK-01',
+      });
+
+      container.read(runTimeProvider.notifier).value = 1;
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      verify(
+        () => core.changeProxy(
+          const ChangeProxyParams(groupName: 'Proxy', proxyName: 'HK-01'),
+        ),
+      ).called(1);
+    });
+
+    test('retries once when the Core never answers', () async {
+      var calls = 0;
+      when(() => core.changeProxy(any())).thenAnswer((_) async {
+        calls++;
+        if (calls == 1) {
+          throw const CoreMethodException(
+            code: 'transport_disconnected',
+            message: 'Core RPC client is closed',
+          );
+        }
+        return const ChangeProxyResult(changed: true);
+      });
+      final container = runningContainer(profile: _selectedProfile('HK-00'));
+
+      await actionOf(
+        container,
+      ).changeProxy(groupName: 'Proxy', proxyName: 'HK-01');
+
+      expect(calls, 2);
+      expect(container.read(currentProfileProvider)?.selectedMap, {
+        'Proxy': 'HK-01',
+      });
+    });
+
+    test('a Core that stays silent keeps the saved selection instead of '
+        'rolling back', () async {
+      when(() => core.changeProxy(any())).thenThrow(
+        const CoreMethodException(
+          code: 'core_unavailable',
+          message: 'extension not running',
+        ),
+      );
+      final container = runningContainer(profile: _selectedProfile('HK-00'));
+
+      await actionOf(
+        container,
+      ).changeProxy(groupName: 'Proxy', proxyName: 'HK-01');
+
+      verify(() => core.changeProxy(any())).called(2);
+      expect(container.read(currentProfileProvider)?.selectedMap, {
+        'Proxy': 'HK-01',
+      });
+    });
+  });
+
+  group('testAllNodes', () {
+    setUp(() {
+      when(() => core.testDelay(_delayTest(_testUrl))).thenAnswer(
+        (invocation) async => Delay(
+          name:
+              (invocation.positionalArguments[0] as TestDelayParams).proxyName,
+          url: _testUrl,
+          value: 10,
+        ),
+      );
+    });
+
+    ProviderContainer groupedContainer() {
+      final container = _delayContainer(buildContainer);
+      container.read(groupsProvider.notifier).value = [
+        _group('Proxy', const [
+          _proxy,
+          Proxy(name: 'HK-02', type: 'ss'),
+          Proxy(name: 'DIRECT', type: 'direct'),
+          Proxy(name: 'Auto', type: 'url-test'),
+        ]),
+        _group('AI应用', const [_proxy]),
+      ];
+      return container;
+    }
+
+    test('measures each leaf node once, skipping groups and DIRECT', () async {
+      final container = groupedContainer();
+
+      await actionOf(container).testAllNodes();
+
+      verify(() => core.testDelay(_delayTest(_testUrl, 'HK-01'))).called(1);
+      verify(() => core.testDelay(_delayTest(_testUrl, 'HK-02'))).called(1);
+      verifyNever(() => core.testDelay(_delayTest(_testUrl, 'DIRECT')));
+      verifyNever(() => core.testDelay(_delayTest(_testUrl, 'Auto')));
+    });
+
+    test('the automatic run stays out while the connection is off', () async {
+      final container = groupedContainer();
+      container.read(appVisibleProvider.notifier).shown = true;
+
+      await actionOf(container).testAllNodes(automatic: true);
+
+      verifyNever(() => core.testDelay(any()));
+    });
+
+    test('the automatic run fires in the foreground while connected', () async {
+      final container = groupedContainer();
+      container.read(appVisibleProvider.notifier).shown = true;
+      container.read(runTimeProvider.notifier).value = 1;
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+
+      await actionOf(container).testAllNodes(automatic: true);
+
+      verify(() => core.testDelay(_delayTest(_testUrl, 'HK-01'))).called(1);
+      verify(() => core.testDelay(_delayTest(_testUrl, 'HK-02'))).called(1);
+    });
   });
 
   group('proxyDelayTest', () {

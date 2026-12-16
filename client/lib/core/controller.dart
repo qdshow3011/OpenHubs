@@ -106,7 +106,7 @@ extension type CoreController._(CoreHandlerInterface _interface)
         if (!isUnansweredCoreError(error)) {
           rethrow;
         }
-        return '订阅配置已加密，连接核心未启动时无法解密，请先连接后再同步';
+        return localizeZh('订阅配置已加密，连接核心未启动时无法解密，请先连接后再同步');
       }
     }
     final String? issue;
@@ -141,16 +141,16 @@ extension type CoreController._(CoreHandlerInterface _interface)
   Future<String?> _validateConfigLocally(String path) async {
     commonPrint.log(
       'Core unavailable, validating config locally: $path',
-      logLevel: LogLevel.warning,
+      logLevel: LogLevel.info,
     );
     final Object? decoded;
     try {
       decoded = loadPlainYaml(await File(path).readAsString());
     } catch (_) {
-      return '订阅配置无法解析，请检查订阅链接后重试';
+      return localizeZh('订阅配置无法解析，请检查订阅链接后重试');
     }
     if (decoded is! Map) {
-      return '订阅配置格式不正确，请检查订阅链接后重试';
+      return localizeZh('订阅配置格式不正确，请检查订阅链接后重试');
     }
     final config = decoded;
     final hasContent =
@@ -165,7 +165,7 @@ extension type CoreController._(CoreHandlerInterface _interface)
           return value is List && value.isNotEmpty ||
               value is Map && value.isNotEmpty;
         });
-    return hasContent ? null : '订阅配置为空，没有可用的节点或规则';
+    return hasContent ? null : localizeZh('订阅配置为空，没有可用的节点或规则');
   }
 
   Future<Map<int, String>> validateProxies(List<Map<String, dynamic>> proxies) {
@@ -224,6 +224,19 @@ extension type CoreController._(CoreHandlerInterface _interface)
     await (_interface.setupConfig(params), preloadInvoke()).wait;
   }
 
+  /// The disconnected startup apply has no Core to list providers from
+  /// (on iOS the tunnel is the Core); none are known until it starts.
+  Future<List<ExternalProvider>> getExternalProviders() async {
+    try {
+      return await _interface.getExternalProviders();
+    } catch (error) {
+      if (!isUnansweredCoreError(error)) {
+        rethrow;
+      }
+      return const [];
+    }
+  }
+
   Future<List<Group>> getProxiesGroups({
     required ProxiesSortType sortType,
     required DelayMap delayMap,
@@ -259,7 +272,7 @@ extension type CoreController._(CoreHandlerInterface _interface)
     final path = await appPath.getProfilePath(profileId.toString());
     commonPrint.log(
       'Core unavailable, reading proxies locally: $path',
-      logLevel: LogLevel.warning,
+      logLevel: LogLevel.info,
     );
     final decoded = loadPlainYaml(await File(path).readAsString());
     if (decoded is! Map) {
@@ -319,8 +332,18 @@ extension type CoreController._(CoreHandlerInterface _interface)
   };
 
   /// Picking a node before the tunnel starts only persists the choice;
-  /// the Core applies it from the selected map when it starts.
+  /// the Core applies it from the selected map when it starts. A Core
+  /// that never answers (extension still starting) gets one retry first,
+  /// so a switch issued during start-up lands instead of only persisting.
   Future<ChangeProxyResult> changeProxy(ChangeProxyParams params) async {
+    try {
+      return await _interface.changeProxy(params);
+    } catch (error) {
+      if (!isUnansweredCoreError(error)) {
+        rethrow;
+      }
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 800));
     try {
       return await _interface.changeProxy(params);
     } catch (error) {
@@ -408,7 +431,7 @@ extension type CoreController._(CoreHandlerInterface _interface)
   Future<ProfileBase> _profileBaseLocally(String path) async {
     commonPrint.log(
       'Core unavailable, reading profile base locally: $path',
-      logLevel: LogLevel.warning,
+      logLevel: LogLevel.info,
     );
     final content = await File(path).readAsString();
     final decoded = loadPlainYaml(content);

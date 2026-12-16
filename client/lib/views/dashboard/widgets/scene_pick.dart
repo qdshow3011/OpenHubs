@@ -6,7 +6,6 @@ import 'package:shtong/features/quick_connect/scenario.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/quick_connect/scene_verify.dart';
 import 'package:shtong/features/quick_connect/state.dart';
-import 'package:shtong/features/xboard/plans_view.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/nodes_view.dart';
 import 'package:shtong/features/xboard/view.dart';
@@ -23,8 +22,9 @@ import 'card.dart';
 
 /// Home scene quick pick: one tap selects a scene and runs the shared
 /// verified pick, so the first screen carries the core selling point.
-/// Selection, verification and the model pick all live in
-/// `features/quick_connect`, shared with the node and AI pages.
+/// Selection and verification live in `features/quick_connect`,
+/// shared with the node page. Scenes never change the AI model
+/// (plan6 item 6).
 class ScenePickCard extends ConsumerStatefulWidget {
   const ScenePickCard({super.key});
 
@@ -81,7 +81,7 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
   String _scenarioLabel(OverseasScenario scenario) {
     return switch (scenario.canonical) {
       OverseasScenario.general => context.appLocalizations.sceneGeneral,
-      OverseasScenario.work => context.appLocalizations.sceneWork,
+      OverseasScenario.work => context.appLocalizations.sceneOfficeSocial,
       _ => context.appLocalizations.overseasScenarioAi,
     };
   }
@@ -134,12 +134,8 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
       delays: {for (final byName in delayMap.values) ...byName},
       marks: ref.watch(proxyMarksProvider),
     );
-    final hasPlan =
-        xboard.subscribe?.plan != null ||
-        (xboard.bootstrap?.planName.isNotEmpty ?? false);
     final reason = nodeEmptyReason(
       authed: xboard.authed,
-      hasPlan: hasPlan,
       hasSubscriptionProfile: ref.watch(
         profilesProvider.select((profiles) => profiles.isNotEmpty),
       ),
@@ -157,14 +153,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
     final verifiedAt = nodeName == null
         ? null
         : ref.watch(sceneVerifyProvider).verifiedAtFor(nodeName);
-    final modelPick = ref.watch(sceneModelPickProvider);
-    String? modelName = pick.modelName;
-    if (modelName == null && modelPick != null) {
-      modelName = modelPick.modelId;
-      for (final model in xboard.aiOverview?.chatModels ?? const []) {
-        if (model.id == modelPick.modelId) modelName = model.name;
-      }
-    }
     final status = verifying
         ? l10n.sceneVerifying
         : verifiedAt != null
@@ -177,13 +165,17 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
         builder: (context, constraints) {
           final wide = constraints.maxWidth > 640;
           final extraWide = constraints.maxWidth > 900;
-          final button = _pickButton(
-            context,
-            guided: guided,
-            reason: reason,
-            verifying: verifying,
-            scenario: scenario,
-          );
+          // No idle pick button: tapping a scene chip is the pick. The
+          // button slot only carries the login/sync guide and, while a
+          // pick verifies, its cancel.
+          final button = guided || verifying
+              ? _pickButton(
+                  context,
+                  guided: guided,
+                  reason: reason,
+                  verifying: verifying,
+                )
+              : null;
           final scenarioChips = Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -220,7 +212,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
                 reason: reason,
                 pick: pick,
                 nodeName: nodeName,
-                modelName: scenario.isAi ? modelName : null,
                 verifiedAt: verifiedAt,
               ),
               if (memory?.manual == true)
@@ -229,7 +220,7 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
                   children: [
                     Expanded(
                       child: Text(
-                        '已手动指定：${memory!.nodeName}',
+                        '${localizeZh('已手动指定：')}${memory!.nodeName}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: DashboardText.label(context),
@@ -243,25 +234,7 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
                                   .read(scenePickProvider.notifier)
                                   .restoreAuto(scenario),
                             ),
-                      child: const Text('恢复自动'),
-                    ),
-                  ],
-                ),
-              if (pick.pendingManualNode != null)
-                Row(
-                  spacing: 8,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '仍要使用 ${pick.pendingManualNode} 吗？',
-                        style: DashboardText.label(context),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => unawaited(
-                        ref.read(scenePickProvider.notifier).confirmManual(),
-                      ),
-                      child: const Text('仍要使用'),
+                      child: Text(localizeZh('恢复自动')),
                     ),
                   ],
                 ),
@@ -289,14 +262,14 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
                   spacing: 16,
                   children: [
                     Expanded(child: isAi ? aiChips : result),
-                    SizedBox(width: 200, child: button),
+                    if (button != null) SizedBox(width: 200, child: button),
                   ],
                 ),
                 if (isAi) result,
               ] else ...[
                 if (isAi) aiChips,
                 result,
-                button,
+                ?button,
               ],
             ],
           );
@@ -335,7 +308,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
     required NodeEmptyReason reason,
     required ScenePickState pick,
     required String? nodeName,
-    required String? modelName,
     required DateTime? verifiedAt,
   }) {
     final l10n = context.appLocalizations;
@@ -344,11 +316,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
       NodeEmptyReason.signedOut => (
         AppGlyphs.account,
         l10n.scenePickLoginHint,
-        colorScheme.onSurfaceVariant,
-      ),
-      NodeEmptyReason.noPlan => (
-        AppGlyphs.warning,
-        l10n.accountSummaryNoPlan,
         colorScheme.onSurfaceVariant,
       ),
       NodeEmptyReason.notSynced || NodeEmptyReason.noNodes => (
@@ -367,10 +334,7 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
           ScenePickFailure.startFailed => l10n.sceneStartFailed,
           ScenePickFailure.verifyFailed => l10n.sceneVerifyAllFailed(
             _scenarioLabel(pick.scenario ?? OverseasScenario.general),
-            pick.triedNodes.join('、'),
           ),
-          ScenePickFailure.manualFailed =>
-            pick.detail ?? l10n.overseasScenarioNoEligible,
           _ =>
             pick.detail == null
                 ? l10n.overseasScenarioNoEligible
@@ -382,7 +346,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
         verifiedAt != null ? AppGlyphs.checkCircle : AppGlyphs.status,
         [
           nodeName ?? l10n.scenePickNoNode,
-          if (modelName != null) '${l10n.sceneSummaryModel}：$modelName',
           if (verifiedAt != null && !sceneVerificationExpired(verifiedAt))
             l10n.sceneVerifiedAt(showHourMinute(verifiedAt)),
         ].join(' · '),
@@ -429,17 +392,12 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
     required bool guided,
     required NodeEmptyReason reason,
     required bool verifying,
-    required OverseasScenario scenario,
   }) {
     final l10n = context.appLocalizations;
     final (label, onPressed) = switch (reason) {
       NodeEmptyReason.signedOut => (
         l10n.registerOrLogin,
         () => pushNestedPage<void>(context, const XboardView()),
-      ),
-      NodeEmptyReason.noPlan => (
-        l10n.goBuyPlan,
-        () => pushNestedPage<void>(context, const XboardPlansView()),
       ),
       NodeEmptyReason.notSynced || NodeEmptyReason.noNodes => (
         l10n.syncNow,
@@ -451,11 +409,10 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
           ),
         ),
       ),
-      NodeEmptyReason.none when verifying => (
-        '取消优选',
+      NodeEmptyReason.none => (
+        localizeZh('取消优选'),
         () => ref.read(scenePickProvider.notifier).cancel(),
       ),
-      NodeEmptyReason.none => (l10n.scenePickAction, () => _pick(scenario)),
     };
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),

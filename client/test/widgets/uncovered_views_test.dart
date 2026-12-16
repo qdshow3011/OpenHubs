@@ -254,7 +254,9 @@ void main() {
     await tester.pump();
 
     expect(find.byType(AboutView), findsOneWidget);
-    expect(find.text('Telegram'), findsOneWidget);
+    expect(find.text('Telegram'), findsNothing);
+    expect(find.text('Project'), findsNothing);
+    expect(find.text('Core'), findsOneWidget);
     final hero = find.byWidgetPredicate(
       (widget) => widget.runtimeType.toString() == '_AboutHero',
     );
@@ -305,11 +307,11 @@ void main() {
     );
     expect(find.byGlyph(AppGlyphs.autoCheckUpdate), findsOneWidget);
     expect(find.byGlyph(AppGlyphs.updateChannel), findsOneWidget);
-    final titleStart = tester.getRect(find.text(l10n.project)).left;
+    final titleStart = tester.getRect(find.text(l10n.core)).left;
     expect(tester.getRect(find.text(l10n.autoCheckUpdate)).left, titleStart);
     expect(tester.getRect(find.text(l10n.updateChannel)).left, titleStart);
     final linkRowHeight = tester
-        .getSize(find.widgetWithText(ListItem, l10n.project))
+        .getSize(find.widgetWithText(ListItem, l10n.core))
         .height;
     expect(tester.getSize(find.byType(ConfigToggleItem)).height, linkRowHeight);
     expect(

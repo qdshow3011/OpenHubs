@@ -7,27 +7,12 @@ use PHPUnit\Framework\TestCase;
 
 class ClientBootstrapServiceTest extends TestCase
 {
-    public function test_subscription_status_derivation(): void
+    public function test_account_status_messages(): void
     {
-        $now = 1_700_000_000;
-        $this->assertSame(['active', false],
-            ClientBootstrapService::deriveSubscriptionStatus(false, 1, $now + 10, 100, 10, $now));
-        $this->assertSame(['active', false],
-            ClientBootstrapService::deriveSubscriptionStatus(false, 1, null, 100, 10, $now));
-        $this->assertSame(['expired', false],
-            ClientBootstrapService::deriveSubscriptionStatus(false, 1, $now - 1, 100, 10, $now));
-        // Legacy expired_at = 0 counts as expired when a plan exists.
-        $this->assertSame(['expired', false],
-            ClientBootstrapService::deriveSubscriptionStatus(false, 1, 0, 100, 10, $now));
-        $this->assertSame(['traffic_exhausted', true],
-            ClientBootstrapService::deriveSubscriptionStatus(false, 1, $now + 10, 100, 100, $now));
-        // transfer_enable <= 0 is unlimited quota, not exhausted.
-        $this->assertSame(['no_plan', false],
-            ClientBootstrapService::deriveSubscriptionStatus(false, null, null, 0, 0, $now));
-        $this->assertSame(['active', false],
-            ClientBootstrapService::deriveSubscriptionStatus(false, 1, $now + 10, 0, 999999, $now));
-        $this->assertSame(['banned', false],
-            ClientBootstrapService::deriveSubscriptionStatus(true, 1, $now + 10, 100, 10, $now));
+        // v0.2.2 状态只看余额/试用/停用，不再有 expired/no_plan
+        $this->assertStringContainsString('按量扣费', ClientBootstrapService::statusMessage('active'));
+        $this->assertStringContainsString('充值', ClientBootstrapService::statusMessage('insufficient_balance'));
+        $this->assertStringContainsString('停用', ClientBootstrapService::statusMessage('banned'));
     }
 
     public function test_region_parsing_prefers_field_then_tag_then_name(): void

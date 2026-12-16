@@ -1,5 +1,17 @@
 import 'package:shtong/widgets/widgets.dart';
+
+import 'ai_internal_apps.dart';
 import 'package:flutter/widgets.dart';
+
+/// AI reply text (方案七第12项): 16.5pt on a 23.5pt line, one
+/// point below the 方案六 17.5/24.9 with the leading tightened in
+/// proportion. User bubbles keep their own 17/24.
+TextStyle aiChatTextStyle(BuildContext context) =>
+    AppTextStyle.custom(context, size: 16.5, leading: 23.5).copyWith(
+      color: context.colorScheme.brightness == Brightness.dark
+          ? null
+          : AiBubbleColors.replyText,
+    );
 
 /// Minimal Markdown for chat replies: headings, lists, tables, fenced
 /// code, quotes and inline bold/italic/code/links. Deliberately a subset
@@ -20,7 +32,7 @@ class AiMarkdown extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final (index, block) in blocks.indexed) ...[
-          if (index > 0) const SizedBox(height: 8),
+          if (index > 0) const SizedBox(height: 15),
           _blockWidget(context, block),
         ],
       ],
@@ -28,17 +40,24 @@ class AiMarkdown extends StatelessWidget {
   }
 
   Widget _blockWidget(BuildContext context, _Block block) {
-    final body = AppTextStyle.callout.of(context);
+    final body = aiChatTextStyle(context);
     return switch (block.kind) {
       _BlockKind.heading => Text.rich(
         TextSpan(children: _inline(context, block.text)),
-        style:
-            (block.level <= 1
-                    ? AppTextStyle.title3
-                    : block.level == 2
-                    ? AppTextStyle.headline
-                    : AppTextStyle.callout)
-                .of(context, emphasized: true),
+        style: AppTextStyle.custom(
+          context,
+          size: block.level <= 1
+              ? 19.5
+              : block.level == 2
+              ? 17.5
+              : 16.5,
+          leading: block.level <= 1
+              ? 24.5
+              : block.level == 2
+              ? 22.5
+              : 23.5,
+          weight: FontWeight.w600,
+        ),
       ),
       _BlockKind.code => Container(
         width: double.infinity,
@@ -47,26 +66,24 @@ class AiMarkdown extends StatelessWidget {
           color: switch (codeTheme) {
             'dark' => const Color(0xFF1E1E1E),
             'light' => const Color(0xFFF2F2F2),
-            _ => context.colorScheme.onSurfaceVariant.withValues(alpha: 0.12),
+            _ => AiBubbleColors.codeBackground,
           },
           shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Text(
             block.text,
-            style: AppTextStyle.footnote
-                .of(context)
-                .copyWith(
-                  fontFamily: 'JetBrainsMono',
-                  color: switch (codeTheme) {
-                    'dark' => const Color(0xFFE8E8E8),
-                    'light' => const Color(0xFF1A1A1A),
-                    _ => null,
-                  },
-                ),
+            style: AppTextStyle.custom(context, size: 14, leading: 20).copyWith(
+              fontFamily: 'JetBrainsMono',
+              color: switch (codeTheme) {
+                'dark' => const Color(0xFFE8E8E8),
+                'light' => const Color(0xFF1A1A1A),
+                _ => AiBubbleColors.codeText,
+              },
+            ),
           ),
         ),
       ),
@@ -75,7 +92,7 @@ class AiMarkdown extends StatelessWidget {
         children: [
           for (final item in block.items)
             Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 2),
+              padding: const EdgeInsets.only(left: 4, bottom: 4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -111,7 +128,7 @@ class AiMarkdown extends StatelessWidget {
                       ),
                       child: Text.rich(
                         TextSpan(children: _inline(context, cell)),
-                        style: AppTextStyle.footnote.of(
+                        style: AppTextStyle.subheadline.of(
                           context,
                           emphasized: rowIndex == 0,
                         ),
@@ -127,12 +144,12 @@ class AiMarkdown extends StatelessWidget {
         decoration: ShapeDecoration(
           shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(2),
-            side: BorderSide(color: context.colorScheme.primary, width: 3),
+            side: const BorderSide(color: AiBubbleColors.quote, width: 3),
           ),
         ),
         child: Text.rich(
           TextSpan(children: _inline(context, block.text)),
-          style: body.copyWith(color: context.colorScheme.onSurfaceVariant),
+          style: body.copyWith(color: AiBubbleColors.quote),
         ),
       ),
       _BlockKind.paragraph => Text.rich(
@@ -169,7 +186,11 @@ class AiMarkdown extends StatelessWidget {
         spans.add(
           TextSpan(
             text: token.substring(1, token.length - 1),
-            style: const TextStyle(fontFamily: 'JetBrainsMono'),
+            style: const TextStyle(
+              fontFamily: 'JetBrainsMono',
+              color: AiBubbleColors.codeText,
+              backgroundColor: AiBubbleColors.codeBackground,
+            ),
           ),
         );
       } else if (token.startsWith('[')) {
@@ -177,7 +198,10 @@ class AiMarkdown extends StatelessWidget {
         spans.add(
           TextSpan(
             text: label,
-            style: TextStyle(color: context.colorScheme.primary),
+            style: const TextStyle(
+              color: AiBubbleColors.link,
+              decoration: TextDecoration.underline,
+            ),
           ),
         );
       } else {

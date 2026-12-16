@@ -100,6 +100,7 @@
   </template>
   @include('admin-latency-content', ['secure_path' => $secure_path, 'embedded' => true, 'script_only' => true])
   @include('admin-manage-latency')
+  @include('admin-user-groups')
   <template id="shtong-usage-template">
     @include('admin-vpn-usage-content', ['secure_path' => $secure_path, 'embedded' => true, 'markup_only' => true])
   </template>
@@ -1411,6 +1412,29 @@
       document.addEventListener('DOMContentLoaded', schedule);
       if (window.MutationObserver) {
         new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+      }
+    })();
+  </script>
+  <script>
+    // v0.2.2 取消订阅/商店/套餐：隐藏后台套餐/订单/优惠券菜单入口
+    // （历史订单数据保留，接口仍可查；余额管理等克隆入口不受影响）。
+    (function () {
+      var HIDE_TEXTS = ['套餐管理', '订单管理', '优惠券管理', '订阅管理'];
+      function hide() {
+        document.querySelectorAll('aside a').forEach(function (anchor) {
+          if (anchor.hasAttribute('data-shtong-balance-menu')) return;
+          var text = (anchor.textContent || '').trim();
+          var href = anchor.getAttribute('href') || '';
+          if (HIDE_TEXTS.indexOf(text) !== -1 || href.indexOf('/coupon') !== -1) {
+            var item = anchor.closest('li') || anchor;
+            if (item.style.display !== 'none') item.style.display = 'none';
+          }
+        });
+      }
+      hide();
+      document.addEventListener('DOMContentLoaded', hide);
+      if (window.MutationObserver) {
+        new MutationObserver(hide).observe(document.documentElement, { childList: true, subtree: true });
       }
     })();
   </script>

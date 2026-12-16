@@ -12,22 +12,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:shtong/features/quick_connect/help_view.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
-import 'package:shtong/views/about.dart';
 
-import 'ai_view.dart';
 import 'balance_view.dart';
 import 'api_client.dart';
 import 'devices_view.dart';
-import 'invite_view.dart';
 import 'models.dart';
-import 'nodes_view.dart';
-import 'orders_view.dart';
-import 'plans_view.dart';
 import 'state.dart';
-import 'tickets_view.dart';
-import 'package:shtong/views/main_tabs/usage_pages.dart';
 
 class XboardView extends ConsumerStatefulWidget {
   const XboardView({super.key});
@@ -49,7 +40,7 @@ class _XboardViewState extends ConsumerState<XboardView> {
     final appLocalizations = context.appLocalizations;
     return Scaffold(
       title: state.authed
-          ? appLocalizations.navUserCenter
+          ? appLocalizations.mineAccount
           : appLocalizations.xboard,
       body: NullStatusSwitcher(
         isLoading: !state.initialized,
@@ -84,14 +75,18 @@ class _XboardAccountView extends ConsumerWidget {
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.account),
               title: Text(appLocalizations.xboardLoggedInAs(state.email)),
-              subtitle: subscribe?.plan == null
-                  ? Text(appLocalizations.xboardNoPlan)
-                  : Text(subscribe!.plan!.name),
+              subtitle: Text(switch (state.accountStatus) {
+                'trial' => appLocalizations.accountStatusTrial,
+                'insufficient_balance' =>
+                  appLocalizations.accountStatusInsufficient,
+                'banned' => appLocalizations.accountStatusBanned,
+                _ => appLocalizations.accountStatusActive,
+              }),
             ),
             if (state.balanceInfo != null || userInfo != null)
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.addCircle),
-                title: Text(appLocalizations.xboardRecharge),
+                title: Text(appLocalizations.mineBalanceRecharge),
                 subtitle: Text(appLocalizations.xboardBalance),
                 trailing: Text(
                   formatCents(state.balanceInfo?.balance ?? userInfo!.balance),
@@ -105,43 +100,6 @@ class _XboardAccountView extends ConsumerWidget {
                 title: Text(appLocalizations.xboardCommissionBalance),
                 trailing: Text(formatCents(userInfo.commissionBalance)),
               ),
-            if (subscribe != null)
-              DecorationListItem(
-                title: Text(appLocalizations.xboardTraffic),
-                subtitle: SubscriptionInfoView(
-                  subscriptionInfo: subscribe.subscriptionInfo,
-                ),
-              ),
-            if (state.aiOverview?.entitlement case final entitlement?)
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.sparkle),
-                title: Text(appLocalizations.aiQuota),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${appLocalizations.aiRemaining} '
-                      '${formatCnyCents(entitlement.remainingCents)}'
-                      ' / ${formatCnyCents(entitlement.totalCents)}',
-                    ),
-                    const SizedBox(height: 4),
-                    LinearProgressIndicator(
-                      minHeight: 4,
-                      value: entitlement.usedFraction,
-                      backgroundColor: context.colorScheme.primary.opacity15,
-                    ),
-                  ],
-                ),
-              ),
-            if (subscribe != null && subscribe.resetDay > 0)
-              DecorationListItem(
-                title: Text(appLocalizations.xboardTraffic),
-                subtitle: Text(
-                  appLocalizations.xboardResetDay(
-                    subscribe.resetDay.toString(),
-                  ),
-                ),
-              ),
             if (subscribe?.deviceLimit != null)
               DecorationListItem(
                 title: Text(appLocalizations.xboardDeviceLimit),
@@ -152,114 +110,10 @@ class _XboardAccountView extends ConsumerWidget {
                 title: Text(appLocalizations.xboardSpeedLimit),
                 trailing: Text('${subscribe!.speedLimit} Mbps'),
               ),
-            if (subscribe?.expireDate != null)
-              DecorationListItem(
-                title: Text(appLocalizations.expireTime),
-                trailing: Text(subscribe!.expireDate!.show),
-              ),
-          ],
-        ),
-        generateSection(
-          title: appLocalizations.xboardVpnUsage,
-          items: [
-            if (state.vpnUsage case final usage?) ...[
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.status),
-                title: Text(appLocalizations.xboardVpnUsageCycle),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      usage.unlimited
-                          ? '${formatBytes(usage.cycleUsed)} (${appLocalizations.xboardVpnUsageUnlimited})'
-                          : '${formatBytes(usage.cycleUsed)} / ${formatBytes(usage.quota!)}',
-                    ),
-                    if (usage.usedFraction case final fraction?) ...[
-                      const SizedBox(height: 4),
-                      LinearProgressIndicator(
-                        minHeight: 4,
-                        value: fraction,
-                        backgroundColor: context.colorScheme.primary.opacity15,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              DecorationListItem(
-                title: Text(appLocalizations.xboardVpnUsageToday),
-                trailing: Text(formatBytes(usage.today)),
-              ),
-              DecorationListItem(
-                title: Text(appLocalizations.xboardVpnUsageMonth),
-                trailing: Text(formatBytes(usage.month)),
-              ),
-              DecorationListItem(
-                title: Text(appLocalizations.xboardVpnUsageRemaining),
-                trailing: Text(
-                  usage.unlimited
-                      ? appLocalizations.xboardVpnUsageUnlimited
-                      : formatBytes(usage.remaining ?? 0),
-                ),
-              ),
-              DecorationListItem(
-                title: Text(appLocalizations.xboardVpnUsageDaily),
-              ),
-              for (final day in usage.daily.reversed.take(5))
-                DecorationListItem(
-                  title: Text(day.date),
-                  trailing: Text(
-                    day.hasSplit
-                        ? '↑ ${formatBytes(day.upload ?? 0)}  '
-                              '↓ ${formatBytes(day.download ?? 0)}'
-                        : formatBytes(day.total),
-                  ),
-                ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.moreCircle),
-                title: Text(appLocalizations.usageMoreQuery),
-                widget: const VpnTrafficView(),
-              ),
-            ] else if (state.vpnUsageError != null)
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.warning),
-                title: Text(appLocalizations.xboardVpnUsageLoadFailed),
-                subtitle: Text(state.vpnUsageError!),
-              )
-            else
-              DecorationListItem(title: Text(appLocalizations.loading)),
-            if (state.vpnUsageByNode case final byNode?) ...[
-              DecorationListItem(
-                title: Text(appLocalizations.xboardVpnUsageByNode),
-              ),
-              for (final node in byNode.nodes.where((item) => item.hasData))
-                DecorationListItem(
-                  title: Text(node.name),
-                  trailing: Text(
-                    '↑ ${formatBytes(node.upload)}  ↓ ${formatBytes(node.download)}',
-                  ),
-                ),
-              if (byNode.reportedNodes == 0)
-                DecorationListItem(
-                  title: Text(appLocalizations.xboardVpnUsageNoNodeData),
-                ),
-            ] else if (state.vpnUsageByNodeError != null)
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.warning),
-                title: Text(appLocalizations.xboardVpnUsageLoadFailed),
-                subtitle: Text(state.vpnUsageByNodeError!),
-              ),
-            DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.refresh),
-              title: Text(appLocalizations.syncNow),
-              onPressed: () {
-                unawaited(
-                  globalState.safeRun(
-                    () => notifier.refreshVpnUsage(),
-                    silence: false,
-                    title: appLocalizations.xboardVpnUsage,
-                  ),
-                );
-              },
+            ListItem.open(
+              leading: const GlyphIcon(AppGlyphs.devices),
+              title: Text(appLocalizations.devices),
+              widget: const XboardDevicesView(),
             ),
           ],
         ),
@@ -269,7 +123,7 @@ class _XboardAccountView extends ConsumerWidget {
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.warning),
                 title: Text(health),
-                subtitle: Text(appLocalizations.nodeRateTrafficHint),
+                subtitle: Text(appLocalizations.mineBalanceRecharge),
               ),
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.refresh),
@@ -297,123 +151,6 @@ class _XboardAccountView extends ConsumerWidget {
             ),
           ],
         ),
-        if (state.announcements.isNotEmpty)
-          generateSection(
-            title: appLocalizations.announcements,
-            items: [
-              for (final item in state.announcements)
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.info),
-                  title: Text(item.title),
-                  subtitle: item.content.isEmpty ? null : Text(item.content),
-                ),
-            ],
-          ),
-        generateSection(
-          items: [
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.sparkle),
-              title: Text(appLocalizations.aiModels),
-              widget: const XboardAiView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.sparkle),
-              title: Text(appLocalizations.xboardPlans),
-              widget: const XboardPlansView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.devices),
-              title: Text(appLocalizations.xboardNodes),
-              widget: const XboardNodesView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.devices),
-              title: Text(appLocalizations.devices),
-              widget: const XboardDevicesView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.exchanges),
-              title: Text(appLocalizations.xboardOrders),
-              widget: const XboardOrdersView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.send),
-              title: Text(appLocalizations.xboardTickets),
-              widget: const XboardTicketsView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.link),
-              title: Text(appLocalizations.xboardInvite),
-              widget: const XboardInviteView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.addCircle),
-              title: const Text('余额充值'),
-              subtitle: Text(
-                state.balanceCents == null
-                    ? '充值到账后 VPN 与 AI 全部开通'
-                    : '当前余额 ${formatCents(state.balanceCents!)}',
-              ),
-              widget: const XboardBalanceView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.info),
-              title: Text(appLocalizations.announcements),
-              widget: const HelpView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.info),
-              title: const Text('帮助'),
-              subtitle: const Text('使用手册、公告与诊断'),
-              widget: const HelpView(),
-            ),
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.info),
-              title: Text(appLocalizations.about),
-              widget: const AboutView(),
-            ),
-            DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.cloudDownload),
-              title: Text(appLocalizations.xboardImportSubscription),
-              subtitle: Text(appLocalizations.xboardImportSubscriptionDesc),
-              onPressed: () {
-                unawaited(
-                  globalState.safeRun(
-                    () => notifier.importSubscription().then(
-                      (_) => dialogs.showBanner(
-                        currentAppLocalizations.xboardImported,
-                      ),
-                    ),
-                    silence: false,
-                    title: appLocalizations.xboardImportSubscription,
-                  ),
-                );
-              },
-            ),
-            DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.refresh),
-              title: Text(appLocalizations.xboardResetSubscription),
-              subtitle: Text(appLocalizations.xboardResetSubscriptionTip),
-              onPressed: () {
-                unawaited(
-                  globalState.safeRun(
-                    () => notifier.resetSubscription(),
-                    silence: false,
-                    title: appLocalizations.xboardResetSubscription,
-                  ),
-                );
-              },
-            ),
-            DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.close),
-              title: Text(appLocalizations.xboardLogout),
-              subtitle: Text(appLocalizations.xboardConfirmLogout),
-              onPressed: () {
-                unawaited(notifier.logout());
-              },
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -428,11 +165,10 @@ String? _healthText(BuildContext context, XboardState state) {
     deviceCount: state.devices.isEmpty ? null : state.devices.length,
     syncFailed: state.syncError != null,
   )) {
-    SubscriptionHealth.expired => l10n.subscriptionExpired,
-    SubscriptionHealth.trafficExhausted => l10n.subscriptionTrafficExhausted,
     SubscriptionHealth.deviceLimitReached => l10n.subscriptionDeviceLimit,
-    SubscriptionHealth.noPlan => l10n.accountSummaryNoPlan,
-    SubscriptionHealth.banned => l10n.subscriptionBanned,
+    SubscriptionHealth.banned => l10n.authAccountBanned,
+    SubscriptionHealth.insufficientBalance => l10n.accountStatusInsufficient,
+    SubscriptionHealth.trial => l10n.accountStatusTrial,
     SubscriptionHealth.syncFailed => l10n.syncFailedRetry,
     SubscriptionHealth.ok || SubscriptionHealth.signedOut => null,
   };
@@ -567,7 +303,7 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
             inviteCode: _inviteController.text.trim(),
           );
           if (inviteDropped && mounted) {
-            dialogs.showBanner('邀请码无效，已按无邀请完成注册');
+            dialogs.showBanner(localizeZh('邀请码无效，已按无邀请完成注册'));
           }
           _goHome();
         case _XboardAuthMode.forget:
@@ -897,14 +633,12 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   }
 }
 
-/// Brand head for the auth page: graphic logo (hub-nodes mark), app name
-/// and tagline.
+/// Brand head for the auth page: graphic logo (hub-nodes mark) and app name.
 class _BrandHeader extends StatelessWidget {
   const _BrandHeader();
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
     return Column(
       spacing: 8,
       children: [
@@ -913,12 +647,6 @@ class _BrandHeader extends StatelessWidget {
         Text(
           'BestHubs',
           style: AppTextStyle.title1.of(context, emphasized: true),
-        ),
-        Text(
-          context.appLocalizations.brandTagline,
-          style: AppTextStyle.subheadline
-              .of(context)
-              .copyWith(color: colorScheme.onSurfaceVariant),
         ),
       ],
     );

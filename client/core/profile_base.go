@@ -152,6 +152,7 @@ func mergeProfileBase(base *SetupBase) (*yaml.Node, error) {
 			setMappingValue(root, key, value)
 		}
 	}
+	applyNodeOverrides(root)
 	rules, err := appendRules(mappingValue(root, "rules"), mappingValue(profile, "rules"))
 	if err != nil {
 		return nil, err
@@ -385,5 +386,65 @@ func disableAutoHealthCheck(root *yaml.Node) {
 		setMappingValue(group, "lazy", &yaml.Node{
 			Kind: yaml.ScalarNode, Tag: "!!bool", Value: "true",
 		})
+	}
+}
+
+// Local node edits （方案八第7项） ride the overlay under x-node-overrides
+// because the proxies themselves stay in the profile file, which a
+// subscription update replaces. Applying them here, by node name, is
+// what keeps an edit alive across updates; the key never reaches the
+// running config. A null field removes the key, a mapping field merges
+// into the existing mapping (smux), anything else replaces.
+func applyNodeOverrides(root *yaml.Node) {
+	overrides := resolveAlias(mappingValue(root, "x-node-overrides"))
+	removeMappingValue(root, "x-node-overrides")
+	if overrides == nil || overrides.Kind != yaml.MappingNode {
+		return
+	}
+	proxies := resolveAlias(mappingValue(root, "proxies"))
+	if proxies == nil || proxies.Kind != yaml.SequenceNode {
+		return
+	}
+	byName := make(map[string]*yaml.Node, len(overrides.Content)/2)
+	for i := 0; i+1 < len(overrides.Content); i += 2 {
+		byName[overrides.Content[i].Value] = resolveAlias(overrides.Content[i+1])
+	}
+	for _, item := range proxies.Content {
+		proxy := resolveAlias(item)
+		if proxy == nil || proxy.Kind != yaml.MappingNode {
+			continue
+		}
+		name := mappingValue(proxy, "name")
+		if name == nil {
+			continue
+		}
+		fields := byName[name.Value]
+		if fields == nil || fields.Kind != yaml.MappingNode {
+			continue
+		}
+		for i := 0; i+1 < len(fields.Content); i += 2 {
+			key, value := fields.Content[i].Value, resolveAlias(fields.Content[i+1])
+			if value == nil || isNull(value) {
+				removeMappingValue(proxy, key)
+				continue
+			}
+			if existing := resolveAlias(mappingValue(proxy, key)); existing != nil &&
+				existing.Kind == yaml.MappingNode && value.Kind == yaml.MappingNode {
+				for j := 0; j+1 < len(value.Content); j += 2 {
+					setMappingValue(existing, value.Content[j].Value, value.Content[j+1])
+				}
+				continue
+			}
+			setMappingValue(proxy, key, value)
+		}
+	}
+}
+
+func removeMappingValue(mapping *yaml.Node, key string) {
+	for i := 0; i+1 < len(mapping.Content); i += 2 {
+		if name := mapping.Content[i]; name.Kind == yaml.ScalarNode && name.Value == key {
+			mapping.Content = append(mapping.Content[:i], mapping.Content[i+2:]...)
+			return
+		}
 	}
 }

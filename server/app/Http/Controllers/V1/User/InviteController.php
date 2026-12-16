@@ -73,11 +73,16 @@ class InviteController extends Controller
         $data = [
             'codes' => InviteCodeResource::collection($user->codes),
             'stat' => $stat,
-            // 专属永久邀请码/链接与邀请奖励（方案第 8 节）
+            // 专属永久邀请码/链接与邀请返佣（方案3第12项：每笔充值返佣，
+            // 明示当前比例与累计返佣，逐笔记录可查）
             'invite_code' => \App\Services\Billing\InviteRewardService::ensureCode($user),
             'invite_link' => \App\Services\Billing\InviteRewardService::inviteLink($user),
-            'reward_cents' => (int) \App\Services\Billing\PricingService::get('invite_reward_cents'),
-            'first_recharge_min_cents' => (int) \App\Services\Billing\PricingService::get('invite_first_recharge_min_cents'),
+            'commission_rate_percent' => \App\Services\Billing\InviteRewardService::ratePercent(),
+            'invite_commission_rate_percent' => \App\Services\Billing\InviteRewardService::ratePercent(),
+            'total_commission_cents' => \App\Services\Billing\InviteRewardService::totalCommissionFor($user->id),
+            'cumulative_commission_cents' => \App\Services\Billing\InviteRewardService::totalCommissionFor($user->id),
+            'commission_records' => \App\Services\Billing\InviteRewardService::recordsFor($user->id),
+            // 兼容旧客户端字段名（内容为逐笔返佣记录）
             'reward_records' => \App\Services\Billing\InviteRewardService::recordsFor($user->id),
         ];
         return $this->success($data);

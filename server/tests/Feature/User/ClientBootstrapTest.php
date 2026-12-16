@@ -40,7 +40,7 @@ class ClientBootstrapTest extends TestCase
 
     public function test_bootstrap_returns_contract_shape_and_filters_nodes_without_leaking_credentials(): void
     {
-        $user = $this->makeUser();
+        $user = $this->makeUser(['balance' => 10000]);
         $this->makeServer(['name' => '香港 01', 'tags' => ['streaming'], 'sort' => 2]);
         $this->makeServer([
             'name' => 'Maintenance Node',
@@ -48,7 +48,7 @@ class ClientBootstrapTest extends TestCase
             'sort' => 1,
             'maintenance' => true,
         ]);
-        // Other permission group and hidden nodes must not appear.
+        // v0.2.2 登录即全部节点：其他权限组节点也下发，仅隐藏节点不出现。
         $otherGroup = ServerGroup::forceCreate(['name' => 'other-group']);
         $this->makeServer(['name' => 'Other Group Node', 'group_ids' => [$otherGroup->id]]);
         $this->makeServer(['name' => 'Hidden Node', 'show' => false]);
@@ -65,12 +65,14 @@ class ClientBootstrapTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', 'success')
             ->assertJsonPath('data.user.email', 'fixture@example.com')
-            ->assertJsonPath('data.user.plan_name', 'Fixture Plan')
+            ->assertJsonPath('data.user.balance_cents', 10000)
+            ->assertJsonPath('data.user.group_name', 'fixture-group')
+            ->assertJsonPath('data.user.plan_name', 'fixture-group')
             ->assertJsonPath('data.user.transfer_enable', 107374182400)
             ->assertJsonPath('data.user.device_limit', 2)
             ->assertJsonPath('data.subscription.status', 'active')
-            ->assertJsonPath('data.subscription.traffic_exhausted', false)
-            ->assertJsonCount(2, 'data.nodes')
+            ->assertJsonPath('data.account.status', 'active')
+            ->assertJsonCount(3, 'data.nodes')
             ->assertJsonPath('data.nodes.0.name', 'Maintenance Node')
             ->assertJsonPath('data.nodes.0.region', 'JP')
             ->assertJsonPath('data.nodes.0.maintenance', true)
@@ -98,7 +100,6 @@ class ClientBootstrapTest extends TestCase
             $user->token,
             $user->uuid,
             'subscribe_url',
-            'Other Group Node',
             'Hidden Node',
             'Hidden Notice',
         ] as $secret) {
@@ -106,43 +107,36 @@ class ClientBootstrapTest extends TestCase
         }
     }
 
-    public function test_bootstrap_reports_expired_and_traffic_exhausted(): void
+    public function test_bootstrap_reports_balance_status_and_all_nodes(): void
     {
-        $expired = $this->makeUser([
-            'email' => 'expired@example.com',
+        $this->makeServer(['name' => 'Node A']);
+        // 无套餐/已过期/流量用完都不再影响：只看余额，节点全量下发
+        $broke = $this->makeUser([
+            'email' => 'broke@example.com',
+            'plan_id' => null,
+            'group_id' => null,
             'expired_at' => time() - 3600,
-        ]);
-        $this->withToken($this->tokenFor($expired))
-            ->getJson('/api/v1/user/client/bootstrap')
-            ->assertOk()
-            ->assertJsonPath('data.subscription.status', 'expired')
-            ->assertJsonPath('data.subscription.traffic_exhausted', false);
-
-        $exhausted = $this->makeUser([
-            'email' => 'exhausted@example.com',
             'transfer_enable' => 1000,
             'u' => 600,
             'd' => 400,
+            'balance' => 0,
         ]);
-        $this->withToken($this->tokenFor($exhausted))
+        $this->withToken($this->tokenFor($broke))
             ->getJson('/api/v1/user/client/bootstrap')
             ->assertOk()
-            ->assertJsonPath('data.subscription.status', 'traffic_exhausted')
-            ->assertJsonPath('data.subscription.traffic_exhausted', true);
+            ->assertJsonPath('data.account.status', 'insufficient_balance')
+            ->assertJsonPath('data.subscription.status', 'insufficient_balance')
+            ->assertJsonPath('data.account.recharge_min_cents', 10000)
+            ->assertJsonCount(1, 'data.nodes');
 
-        $noPlan = $this->makeUser([
-            'email' => 'noplan@example.com',
-            'plan_id' => null,
-            'group_id' => null,
-            'transfer_enable' => 0,
-            'expired_at' => null,
-        ]);
-        $this->withToken($this->tokenFor($noPlan))
+        $rich = $this->makeUser(['email' => 'rich@example.com', 'balance' => 500]);
+        // 同一测试内切换用户须清 guard 缓存，否则 Sanctum 仍认上一个用户
+        $this->app['auth']->forgetGuards();
+        $this->withToken($this->tokenFor($rich))
             ->getJson('/api/v1/user/client/bootstrap')
             ->assertOk()
-            ->assertJsonPath('data.subscription.status', 'no_plan')
-            ->assertJsonPath('data.user.plan_name', null)
-            ->assertJsonCount(0, 'data.nodes');
+            ->assertJsonPath('data.account.status', 'active')
+            ->assertJsonCount(1, 'data.nodes');
     }
 
     public function test_device_register_list_limit_and_kick_revokes_bound_session(): void
@@ -200,11 +194,13 @@ class ClientBootstrapTest extends TestCase
             ->assertStatus(422);
 
         // Kick device-b from the main session: its bound token stops working.
+        // 清 guard 缓存模拟真实 HTTP 的新请求（否则缓存用户绕过 token 删除）
         $this->withToken($mainToken)
             ->postJson('/api/v1/user/client/devices/remove', ['device_id' => 'device-b'])
             ->assertOk()
             ->assertJsonPath('data.removed', true)
             ->assertJsonPath('data.session_revoked', true);
+        $this->app['auth']->forgetGuards();
         $this->withToken($secondToken)
             ->getJson('/api/v1/user/client/bootstrap')
             ->assertForbidden();

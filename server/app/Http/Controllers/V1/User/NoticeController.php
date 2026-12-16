@@ -40,6 +40,28 @@ class NoticeController extends Controller
         ]);
     }
 
+    /** 公告详情（方案3第13项：列表只标题+时间，点进看全文并消红点） */
+    public function detail(Request $request)
+    {
+        $notice = Notice::where('show', true)->find((int) $request->input('id'));
+        if (!$notice) {
+            return $this->fail([404, '公告不存在']);
+        }
+        NoticeService::markRead($request->user()->id, [$notice->id]);
+        return $this->success([
+            'id' => $notice->id,
+            'title' => $notice->title,
+            'content' => $notice->content,
+            'img_url' => $notice->img_url,
+            'tags' => $notice->tags,
+            'kind' => $notice->kind ?? 'manual',
+            'is_read' => true,
+            'created_at' => is_numeric($notice->created_at) ? (int) $notice->created_at : $notice->created_at?->timestamp,
+            'updated_at' => is_numeric($notice->updated_at) ? (int) $notice->updated_at : $notice->updated_at?->timestamp,
+            'unread_count' => NoticeService::unreadCount($request->user()->id),
+        ]);
+    }
+
     /** 标已读（点开或点「立即试用」后调用） */
     public function markRead(Request $request)
     {

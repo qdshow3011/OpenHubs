@@ -147,6 +147,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get zhCN => 'Упрощённый китайский';
 
   @override
+  String get zhHant => 'Китайский (традиционный)';
+
+  @override
   String get theme => 'Тема';
 
   @override
@@ -436,6 +439,21 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get changeProxyFailedTip =>
       'Не удалось переключить прокси; восстановлен предыдущий выбор';
+
+  @override
+  String changeProxyFailedNotMember(Object proxy, Object group) {
+    return 'Узел «$proxy» не входит в группу «$group», переключение не выполнено, восстановлен предыдущий выбор. Синхронизируйте подписку или выберите другой узел.';
+  }
+
+  @override
+  String changeProxyFailedGroupMissing(Object group) {
+    return 'Группы «$group» больше нет, переключение не выполнено, восстановлен предыдущий выбор. Синхронизируйте подписку и повторите.';
+  }
+
+  @override
+  String changeProxyFailedWithReason(Object reason) {
+    return 'Не удалось переключить прокси ($reason); восстановлен предыдущий выбор';
+  }
 
   @override
   String get databaseWriteFailedTip =>
@@ -4488,6 +4506,38 @@ class AppLocalizationsRu extends AppLocalizations {
   String get xboardNodes => 'Nodes';
 
   @override
+  String get xboardServerGroups => 'Настроить группы узлов';
+
+  @override
+  String get xboardServerGroupsHint =>
+      'Раскройте группу и отметьте нужные узлы (можно несколько групп; ни одной — нет узлов). После сохранения подписка обновится.';
+
+  @override
+  String get xboardServerGroupsEmpty => 'Нет доступных групп узлов';
+
+  @override
+  String get xboardServerGroupsLoadFailed =>
+      'Не удалось загрузить группы узлов. Повторите позже.';
+
+  @override
+  String get xboardServerGroupsSaved => 'Сохранено; подписка обновлена';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed =>
+      'Сохранено, но подписку обновить не удалось. Обновите её вручную.';
+
+  @override
+  String get xboardServerGroupsSaveFailed =>
+      'Не удалось сохранить. Повторите позже.';
+
+  @override
+  String get xboardServerGroupsNoNodes => 'В этой группе нет узлов';
+
+  @override
+  String get xboardLoginNodeSyncFailed =>
+      'Синхронизация узлов не завершилась. Существующие узлы сохранены; попробуйте позже.';
+
+  @override
   String get xboardNodeOnline => 'Online';
 
   @override
@@ -4498,7 +4548,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Node connection details come from the subscription; this list shows status only.';
 
   @override
-  String get xboardNodesEmpty => 'No nodes — check that the plan is active.';
+  String get xboardNodesEmpty => 'No nodes yet — sync and try again.';
 
   @override
   String get xboardTickets => 'Tickets';
@@ -4878,7 +4928,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get nodesEmptyNoNodes =>
-      'Your plan is active, but the panel has no nodes right now. Refresh later or contact support.';
+      'No nodes available from the server right now. Refresh later or contact support.';
 
   @override
   String get syncNow => 'Sync now';
@@ -4908,7 +4958,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subscriptionDeviceLimit =>
-      'Online devices exceed your plan limit. Sign out elsewhere or upgrade.';
+      'Too many devices online. Sign out another device.';
 
   @override
   String get announcements => 'Announcements';
@@ -5012,9 +5062,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get overseasScenarioSocial => 'Social / messaging';
 
   @override
-  String get overseasScenarioWork => 'Development / work';
-
-  @override
   String get overseasScenarioHint =>
       'AI apps exclude Hong Kong, Macao and mainland nodes; unknown regions are skipped';
 
@@ -5089,7 +5136,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiChat => 'Chat';
 
   @override
-  String get aiChatHint => 'Type a message';
+  String get aiChatHint => 'Спросите что угодно';
 
   @override
   String get aiChatSend => 'Send';
@@ -5205,7 +5252,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get navSelectModel => 'ИИ-приложения';
 
   @override
-  String get appDisplayTitle => 'BestHubs-AI App Accelerator';
+  String get appDisplayTitle => 'BestHubs';
 
   @override
   String get navUserCenter => 'User Center';
@@ -5369,8 +5416,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String sceneVerifyAllFailed(String scenario, String nodes) {
-    return 'Нет доступного узла для $scenario: испробованы $nodes, все недоступны; текущее подключение сохранено';
+  String sceneVerifyAllFailed(String scenario) {
+    return 'Нет доступного узла для $scenario; текущее подключение сохранено';
   }
 
   @override
@@ -5456,6 +5503,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get sceneStartFailed =>
       'VPN не запустился; сохранены прежние сцена и узел';
+
+  @override
+  String get coreNotStartedTip =>
+      'Ядро подключения ещё не запущено; сначала подключитесь, затем повторите';
 
   @override
   String get aiKeySubquotaInvalid =>
@@ -5655,7 +5706,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Zero setup: tap Go to chat and it is configured for you.';
 
   @override
-  String get aiGoChat => 'Go to chat';
+  String get aiGoChat => 'В чат';
 
   @override
   String get aiUseThirdParty => 'Use in third-party apps';
@@ -5893,9 +5944,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiChatDefaultModelHint => 'Chat default model';
 
   @override
-  String get brandTagline => 'AI App Accelerator';
-
-  @override
   String get advancedSettings => 'Advanced settings';
 
   @override
@@ -5929,13 +5977,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sceneGeneral => 'General';
 
   @override
+  String get sceneOfficeSocial => 'Работа и соцсети';
+
+  @override
+  String get sceneSmart => 'Smart routing';
+
+  @override
+  String get sceneGlobal => 'Global proxy';
+
+  @override
+  String get sceneGlobalActive =>
+      'Global mode: all traffic uses the selected node, no splitting';
+
+  @override
   String get sceneStreaming => 'Streaming';
 
   @override
   String get sceneSocial => 'Social';
-
-  @override
-  String get sceneWork => 'Work';
 
   @override
   String get scenePickLoginHint => 'Log in to use scene quick pick';
@@ -5966,6 +6024,52 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeConnectivityTest => 'Проверка подключения';
+
+  @override
+  String get homeConnectivityTesting => 'Testing';
+
+  @override
+  String get homeConnectivityCancel => 'Cancel';
+
+  @override
+  String get homeConnectivityStepNode => 'Node connectivity and delay';
+
+  @override
+  String get homeConnectivityStepOverseas => 'Overseas domain reachability';
+
+  @override
+  String homeConnectivityNodeOk(String name, String ms) {
+    return '$name reachable, $ms ms';
+  }
+
+  @override
+  String homeConnectivityNodeFail(String name, String reason) {
+    return '$name unreachable: $reason';
+  }
+
+  @override
+  String homeConnectivityOverseasOk(String ms) {
+    return 'Overseas domain reachable, $ms ms';
+  }
+
+  @override
+  String homeConnectivityOverseasFail(String reason) {
+    return 'Overseas domain unreachable: $reason';
+  }
+
+  @override
+  String get homeConnectivityNoNode => 'No node selected; pick a node first';
+
+  @override
+  String get homeConnectivityCancelled => 'Test cancelled';
+
+  @override
+  String get homeConnectivityReasonTimeout =>
+      'timed out, the node may be unavailable';
+
+  @override
+  String get homeConnectivityReasonNotConnected =>
+      'not connected; turn the connection on and retry';
 
   @override
   String get homeNotConnected => 'Не подключено';
@@ -6194,7 +6298,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiMemoryHint =>
-      'напр. Я живу в Циндао и предпочитаю краткие ответы';
+      'напр. Я живу в Гонконге и предпочитаю краткие ответы';
 
   @override
   String get aiMemoryEmpty => 'Записей памяти пока нет';
@@ -6274,8 +6378,165 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiChatImageGenerating => 'Генерация изображения…';
 
   @override
+  String get aiChatImageConnectionFailed =>
+      'Не удалось подключиться к панели (истекло время ожидания или ошибка соединения). Проверьте текущий узел и правила маршрутизации и повторите попытку.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      'Время генерации изображения истекло. Возможно, она уже завершена и оплачена; проверьте использование перед повторной попыткой.';
+
+  @override
   String get aiChatWebSearching => 'Поиск в вебе…';
 
   @override
   String get aiSaved => 'Сохранено';
+
+  @override
+  String get authInvalidCredentials => 'Неверная почта или пароль';
+
+  @override
+  String get authRateLimited => 'Слишком много попыток, попробуйте позже';
+
+  @override
+  String get authAccountBanned => 'Аккаунт отключён';
+
+  @override
+  String get authValidationFailed => 'Проверьте формат почты и пароля';
+
+  @override
+  String get authEmailExists => 'Эта почта уже зарегистрирована, войдите';
+
+  @override
+  String get authServerError => 'Ошибка сервера, попробуйте позже';
+
+  @override
+  String get authInsufficientBalance =>
+      'Недостаточно средств, пополните (минимум 100 ¥)';
+
+  @override
+  String get planDiscontinued =>
+      'Тарифы отменены; оплата по балансу за использование';
+
+  @override
+  String get homeScenePick => 'Выбор по сценарию';
+
+  @override
+  String get homeRoutingRule => 'Правило маршрутизации';
+
+  @override
+  String get homeScenePickFailedKeepNode =>
+      'Не удалось выбрать, прежний узел сохранён';
+
+  @override
+  String get homeAllNodes => 'Все узлы';
+
+  @override
+  String get accountStatusActive => 'Баланс активен, оплата по факту';
+
+  @override
+  String get accountStatusTrial =>
+      'Пробный период; пополните для всех узлов и ИИ';
+
+  @override
+  String get accountStatusInsufficient =>
+      'Недостаточно средств, пополните (минимум 100 ¥)';
+
+  @override
+  String get accountStatusBanned => 'Аккаунт отключён';
+
+  @override
+  String get mineAccount => 'Аккаунт';
+
+  @override
+  String get mineBalanceRecharge => 'Баланс и пополнение';
+
+  @override
+  String get mineBilling => 'Счета';
+
+  @override
+  String get mineBillingDesc => 'Пополнения, списания и награды';
+
+  @override
+  String get mineInvite => 'Пригласить друзей';
+
+  @override
+  String get mineHelp => 'Помощь';
+
+  @override
+  String get configVpnStats => 'Статистика VPN';
+
+  @override
+  String get configTokenStats => 'Статистика токенов';
+
+  @override
+  String get configTestRule => 'Проверка правила';
+
+  @override
+  String get aiDrawerImages => 'Изображения';
+
+  @override
+  String get aiDrawerChats => 'Чаты';
+
+  @override
+  String get aiDrawerNew => 'Новый';
+
+  @override
+  String get aiDrawerSearch => 'Поиск чатов';
+
+  @override
+  String get aiRenameSession => 'Переименовать';
+
+  @override
+  String get aiEmptyGreeting => 'Что обсудим сегодня?';
+
+  @override
+  String get aiPlusMenu => 'Добавить';
+
+  @override
+  String get aiClosedFeatured => 'Закрытые модели';
+
+  @override
+  String get aiOpenFeatured => 'Открытые модели';
+
+  @override
+  String get aiKeyManagement => 'Управление ключами';
+
+  @override
+  String get aiNewAppKey => 'Новый ключ приложения';
+
+  @override
+  String get aiKeyList => 'Список ключей';
+
+  @override
+  String get aiAppKey => 'Ключ приложения';
+
+  @override
+  String get aiCopyRemark => 'Копировать заметку';
+
+  @override
+  String get settingsAppearance => 'Внешний вид';
+
+  @override
+  String get settingsNotifications => 'Уведомления';
+
+  @override
+  String get settingsVoice => 'Голос';
+
+  @override
+  String get settingsAccountSecurity => 'Безопасность аккаунта';
+
+  @override
+  String get settingsStorage => 'Хранилище';
+
+  @override
+  String get settingsDataManagement => 'Управление данными';
+
+  @override
+  String get settingsAbout => 'О приложении и конфиденциальности';
+
+  @override
+  String get nodeDetail => 'Сведения об узле';
+
+  @override
+  String get aiDrawerHome => 'Главная';
 }

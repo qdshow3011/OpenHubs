@@ -107,8 +107,11 @@ class EmailIdentityTest extends TestCase
         try {
             $request->validateResolved();
             $this->fail('Expected the normalized email length to fail validation.');
-        } catch (ValidationException $exception) {
-            $this->assertArrayHasKey('email', $exception->errors());
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException $exception) {
+            // v0.2.2 校验失败走信封 + reason=validation_failed
+            $body = json_decode($exception->getResponse()->getContent(), true);
+            $this->assertSame('validation_failed', $body['reason'] ?? null);
+            $this->assertArrayHasKey('email', $body['data']['errors'] ?? []);
         }
     }
 

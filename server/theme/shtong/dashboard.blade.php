@@ -720,11 +720,10 @@
     return el;
   }
   // ---- 我的流量：本账号的 VPN 用量（与 AI 的 token 用量无关） ----
-  // 口径：节点流量上报写入的日汇总（v2_stat_user，record_at 为当日 0 点，
-  // u/d 为该日上下行字节数）；本周期已用取账号当前 u/d，套餐总量取
-  // transfer_enable（0/空 = 不限量）。日汇总自上线当天开始累计，历史分日
-  // 不回补。按节点分摊来自客户端上报的 v2_stat_user_server（用户×节点×日，
-  // v0.1.18 起），未上报的节点显示“暂无上报数据”，不摊派。
+  // 口径（方案八）：单一事实源=客户端上报 v2_stat_user_server（用户×节点×日，
+  // 北京时间日切分）；按日期与按节点同源同区间，合计恒等；累计已用为客户端
+  // 上报累计，套餐总量取 transfer_enable（0/空 = 不限量）。未上报的日期/节点
+  // 显示 0/“暂无上报数据”，不摊派、不回补。
   function fmtBytes(b){
     b=Number(b)||0;
     if(b>=1073741824)return (b/1073741824).toFixed(2)+' GB';
@@ -748,13 +747,13 @@
       +'<div><p class="bh-label">剩余</p><div id="bh-t-remain" style="font-size:16px;font-weight:600">…</div></div>'
       +'<div><p class="bh-label">套餐</p><div id="bh-t-plan" style="font-size:16px;font-weight:600">…</div></div>'
       +'<div><p class="bh-label">到期时间</p><div id="bh-t-expire" style="font-size:16px;font-weight:600">…</div></div></div>'
-      +'<p class="bh-label" style="margin:16px 0 0">口径：节点流量上报的日汇总（每日 0 点起算），与 AI 的 token 用量无关。按节点分摊来自客户端上报（v0.1.18 起，见下方“按节点用量”）：只有自建节点才有节点侧上报，上游订阅节点只能由客户端上报；旧版客户端未上报的节点显示“暂无上报数据”，不把全站流量摊派到节点上。</p></div>'
+      +'<p class="bh-label" style="margin:16px 0 0">口径：流量以客户端统计为源同步后台与个人中心（北京时间每日 0 点起算），按日期与按节点同源、合计一致，与 AI 的 token 用量无关。旧版客户端未上报的节点显示“暂无上报数据”，不摊派；离线期间的流量联网后自动补报。</p></div>'
       +'<div class="bh-card"><h3 class="bh-card-title">近 30 日按日用量</h3><div id="bh-t-bars" style="display:flex;align-items:flex-end;gap:3px;height:120px"></div>'
       +'<div class="bh-table-wrap" style="margin-top:16px"><table class="bh-table">'
       +'<thead><tr><th>日期</th><th>上行</th><th>下行</th><th>合计</th></tr></thead>'
       +'<tbody id="bh-t-rows"><tr><td colspan="4" class="bh-empty">加载中…</td></tr></tbody></table></div></div>'
       +'<div class="bh-card"><h3 class="bh-card-title">按节点用量（客户端上报，近 30 日）</h3>'
-      +'<p class="bh-label" style="margin:0 0 12px">需要 v0.1.18 及以上客户端才会上报；升级前或未产生流量的节点显示“暂无上报数据”。</p>'
+      +'<p class="bh-label" style="margin:0 0 12px">与上方按日用量同源同区间（近 30 日），两处合计一致；未产生流量的节点显示“暂无上报数据”。</p>'
       +'<div class="bh-table-wrap"><table class="bh-table">'
       +'<thead><tr><th>节点</th><th>上行</th><th>下行</th><th>合计</th></tr></thead>'
       +'<tbody id="bh-t-node-rows"><tr><td colspan="4" class="bh-empty">加载中…</td></tr></tbody></table></div></div></div>';

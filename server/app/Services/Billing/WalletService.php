@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * 统一人民币余额账本（方案第 6 节）：充值 / 流量 / Token / 邀请奖励
+ * 统一人民币余额账本（方案七余额充值制）：充值 / 流量 / Token 用量 / 邀请返佣
  * 同一余额、同一流水表 v2_balance_log，按 type 筛选即统一账单。
  * 金额一律人民币分。扣费允许记负额（宽限流量、邀请奖励扣回），
  * 后续充值先抵负额——余额字段本身即净额，无需另设欠额字段。
@@ -24,6 +24,28 @@ class WalletService
     public const TYPE_ADMIN_ADJUST = 'admin_adjust';
     public const TYPE_REDEEM = 'redeem';
     public const TYPE_REFUND = 'refund';
+    public const TYPE_ANNUAL_FEE = 'annual_fee';
+    public const TYPE_ANNUAL_CONVERSION = 'annual_conversion';
+
+    /** 账单来源文案（方案3第12项：邀请返佣来源明示） */
+    public const TYPE_LABELS = [
+        self::TYPE_RECHARGE => '充值',
+        self::TYPE_TRAFFIC => '流量',
+        self::TYPE_TOKEN => 'Token 用量',
+        self::TYPE_INVITE_REWARD => '邀请返佣',
+        self::TYPE_INVITE_CLAWBACK => '邀请返佣扣回',
+        self::TYPE_MIGRATION => '存量迁移',
+        self::TYPE_ADMIN_ADJUST => '后台调整',
+        self::TYPE_REDEEM => '兑换码',
+        self::TYPE_REFUND => '充值退款',
+        self::TYPE_ANNUAL_FEE => '历史年费',
+        self::TYPE_ANNUAL_CONVERSION => '年费权益折算',
+    ];
+
+    public static function typeLabel(?string $type): string
+    {
+        return self::TYPE_LABELS[$type] ?? (string) $type;
+    }
 
     /** 入账/扣费统一入口。$amountCents 正入账、负扣费；返回变动后余额。 */
     public static function apply(int $userId, int $amountCents, string $type, ?string $tradeNo = null, ?string $remark = null, ?array $meta = null): int
@@ -72,6 +94,8 @@ class WalletService
                 'amount_cents' => (int) $l->amount,
                 'balance_after_cents' => (int) $l->balance_after,
                 'type' => $l->type,
+                'type_label' => self::typeLabel($l->type),
+                'source_label' => self::typeLabel($l->type),
                 'trade_no' => $l->trade_no,
                 'remark' => $l->remark,
                 'meta' => isset($l->meta) && is_string($l->meta) ? json_decode($l->meta, true) : null,

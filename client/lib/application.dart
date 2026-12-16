@@ -61,6 +61,7 @@ class Application extends ConsumerStatefulWidget {
 
 class ApplicationState extends ConsumerState<Application> {
   Timer? _autoUpdateProfilesTaskTimer;
+  Timer? _nodeSyncTaskTimer;
   bool _preHasVpn = false;
   // Windows can only watch SIGINT and SIGHUP.
   final _terminateSignals = system.isDesktop && !system.isWindows
@@ -78,6 +79,7 @@ class ApplicationState extends ConsumerState<Application> {
         exit(0);
       }
       _autoUpdateProfilesTask();
+      _nodeSyncTask();
       _initLink();
       if (!safeModeBuild) {
         unawaited(app?.initShortcuts());
@@ -141,6 +143,32 @@ class ApplicationState extends ConsumerState<Application> {
     });
   }
 
+  /// 方案九第2项： every 10 minutes the selected permission group's
+  /// nodes sync silently in the background. The selected node keeps
+  /// its pinned home position (方案九第1项); if it vanished from the
+  /// group, the scene heal re-picks while connected.
+  void _nodeSyncTask() {
+    _nodeSyncTaskTimer = Timer(const Duration(minutes: 10), () async {
+      try {
+        final synced = await ref
+            .read(xboardProvider.notifier)
+            .syncNodesSilently();
+        if (synced && mounted) {
+          await healSceneSelection(ref);
+        }
+      } catch (error) {
+        commonPrint.log(
+          'Node sync task failed: $error',
+          logLevel: LogLevel.warning,
+        );
+      } finally {
+        if (mounted) {
+          _nodeSyncTask();
+        }
+      }
+    });
+  }
+
   Future<void> _handleConnectivityChanged(NetworkState state) async {
     commonPrint.log(
       'connectivityChanged wifi: ${state.wifi} vpn: ${state.vpn}',
@@ -189,6 +217,7 @@ class ApplicationState extends ConsumerState<Application> {
           },
           title: currentAppLocalizations.appDisplayTitle,
           locale: getLocaleForString(locale),
+          localeResolutionCallback: resolveAppLocale,
           supportedLocales: AppLocalizations.supportedLocales,
           themeMode: themeProps.themeMode,
           theme: watchAppTheme(ref, Brightness.light),
@@ -227,6 +256,7 @@ class ApplicationState extends ConsumerState<Application> {
   void dispose() {
     linkManager.destroy();
     _autoUpdateProfilesTaskTimer?.cancel();
+    _nodeSyncTaskTimer?.cancel();
     super.dispose();
   }
 }

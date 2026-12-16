@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
@@ -6,6 +7,7 @@ import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
+import 'package:shtong/ui/ui.dart' show BannerLevel;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'api_client.dart';
@@ -20,10 +22,8 @@ class XboardState {
     this.authed = false,
     this.subscribe,
     this.userInfo,
-    this.plans = const [],
     this.servers = const [],
     this.serversEtag,
-    this.orders = const [],
     this.paymentMethods = const [],
     this.tickets = const [],
     this.invite,
@@ -35,7 +35,9 @@ class XboardState {
     this.bootstrap,
     this.announcements = const [],
     this.devices = const [],
+    this.serverGroups,
     this.aiOverview,
+    this.aiKeys = const [],
     this.balanceInfo,
     this.devicesUnavailable = false,
     this.syncError,
@@ -49,10 +51,8 @@ class XboardState {
   final bool authed;
   final XboardSubscribe? subscribe;
   final XboardUserInfo? userInfo;
-  final List<XboardPlan> plans;
   final List<XboardNode> servers;
   final String? serversEtag;
-  final List<XboardOrder> orders;
   final List<XboardPaymentMethod> paymentMethods;
   final List<XboardTicket> tickets;
   final XboardInviteInfo? invite;
@@ -64,7 +64,9 @@ class XboardState {
   final XboardBootstrap? bootstrap;
   final List<XboardAnnouncement> announcements;
   final List<XboardDevice> devices;
+  final XboardServerGroups? serverGroups;
   final XboardAiOverview? aiOverview;
+  final List<XboardAiKey> aiKeys;
   final XboardBalanceInfo? balanceInfo;
   final bool devicesUnavailable;
   final String? syncError;
@@ -74,11 +76,30 @@ class XboardState {
 
   XboardTrialInfo? get trial => bootstrap?.trial ?? userInfo?.trial;
 
-  /// Trial users get VPN only; AI stays locked until recharge.
-  bool get aiLocked => trial?.active == true && !trial!.expired;
+  /// Trial users get VPN only; AI stays locked until recharge. Any
+  /// positive balance voids the trial at once (plan3 item 4): VPN and
+  /// Token both bill against the balance, no re-login needed.
+  bool get aiLocked =>
+      trial?.active == true &&
+      !trial!.expired &&
+      (balanceCents == null || balanceCents! <= 0);
 
   int? get balanceCents =>
       balanceInfo?.balance ?? userInfo?.balance ?? bootstrap?.balanceCents;
+
+  /// active | trial | insufficient_balance | banned; derived locally
+  /// when an older panel sends no account block.
+  String get accountStatus {
+    final fromPanel = bootstrap?.accountStatus ?? '';
+    if (fromPanel.isNotEmpty) return fromPanel;
+    if (userInfo?.banned ?? false) return 'banned';
+    if ((balanceCents ?? 0) > 0) return 'active';
+    if (aiLocked) return 'trial';
+    return authed ? 'insufficient_balance' : '';
+  }
+
+  int get rechargeMinCents =>
+      bootstrap?.rechargeMinCents ?? pricing?.minRechargeCents ?? 10000;
 
   XboardPricing? get pricing => aiOverview?.pricing ?? bootstrap?.pricing;
 
@@ -88,10 +109,8 @@ class XboardState {
     bool? authed,
     XboardSubscribe? subscribe,
     XboardUserInfo? userInfo,
-    List<XboardPlan>? plans,
     List<XboardNode>? servers,
     String? serversEtag,
-    List<XboardOrder>? orders,
     List<XboardPaymentMethod>? paymentMethods,
     List<XboardTicket>? tickets,
     XboardInviteInfo? invite,
@@ -105,7 +124,9 @@ class XboardState {
     XboardBootstrap? bootstrap,
     List<XboardAnnouncement>? announcements,
     List<XboardDevice>? devices,
+    XboardServerGroups? serverGroups,
     XboardAiOverview? aiOverview,
+    List<XboardAiKey>? aiKeys,
     bool clearAiOverview = false,
     XboardBalanceInfo? balanceInfo,
     bool? devicesUnavailable,
@@ -121,10 +142,8 @@ class XboardState {
       authed: authed ?? this.authed,
       subscribe: subscribe ?? this.subscribe,
       userInfo: userInfo ?? this.userInfo,
-      plans: plans ?? this.plans,
       servers: servers ?? this.servers,
       serversEtag: serversEtag ?? this.serversEtag,
-      orders: orders ?? this.orders,
       paymentMethods: paymentMethods ?? this.paymentMethods,
       tickets: tickets ?? this.tickets,
       invite: invite ?? this.invite,
@@ -140,7 +159,9 @@ class XboardState {
       bootstrap: bootstrap ?? this.bootstrap,
       announcements: announcements ?? this.announcements,
       devices: devices ?? this.devices,
+      serverGroups: serverGroups ?? this.serverGroups,
       aiOverview: clearAiOverview ? null : (aiOverview ?? this.aiOverview),
+      aiKeys: aiKeys ?? this.aiKeys,
       balanceInfo: balanceInfo ?? this.balanceInfo,
       devicesUnavailable: devicesUnavailable ?? this.devicesUnavailable,
       syncError: clearSyncError ? null : (syncError ?? this.syncError),
@@ -161,10 +182,19 @@ class Xboard extends _$Xboard {
     return const XboardState(baseUrl: defaultPanelBaseUrl);
   }
 
+  /// The cached client is rebuilt whenever the session it was built
+  /// from no longer matches: a client created before init() loaded the
+  /// saved base URL / authData (or before login) must not keep sending
+  /// chat and sync requests with no Authorization header.
   XboardApiClient _api() {
+    final baseUrl = state.baseUrl.isEmpty ? defaultPanelBaseUrl : state.baseUrl;
     final client = _client;
-    if (client != null) return client;
-    final api = XboardApiClient(baseUrl: state.baseUrl, authData: _authData);
+    if (client != null &&
+        client.baseUrl == normalizePanelBaseUrl(baseUrl) &&
+        client.authData == _authData) {
+      return client;
+    }
+    final api = XboardApiClient(baseUrl: baseUrl, authData: _authData);
     _client = api;
     return api;
   }
@@ -186,9 +216,15 @@ class Xboard extends _$Xboard {
     if (state.initialized) return;
     final preferences = Preferences();
     final savedBaseUrl = await preferences.getXboardBaseUrl() ?? '';
-    final baseUrl = savedBaseUrl.isEmpty ? defaultPanelBaseUrl : savedBaseUrl;
+    final baseUrl = isValidPanelBaseUrl(savedBaseUrl)
+        ? normalizePanelBaseUrl(savedBaseUrl)
+        : defaultPanelBaseUrl;
+    if (baseUrl != savedBaseUrl) {
+      await preferences.saveXboardBaseUrl(baseUrl);
+    }
     final email = await preferences.getXboardEmail() ?? '';
-    _authData = await preferences.getXboardAuthData();
+    _authData = (await preferences.getXboardAuthData())?.trim();
+    _dropClient();
     XboardAiOverview? cachedOverview;
     try {
       final cached = await preferences.getAiOverviewCache();
@@ -209,7 +245,7 @@ class Xboard extends _$Xboard {
       aiOverview: cachedOverview,
     );
     if (state.authed) {
-      await syncAccount().catchError((Object _) {});
+      await syncSelectedNodesAfterLogin(announce: false);
     }
   }
 
@@ -228,6 +264,9 @@ class Xboard extends _$Xboard {
 
   Future<void> _saveSession(String email, String token, String authData) async {
     final preferences = Preferences();
+    await preferences.saveXboardBaseUrl(
+      state.baseUrl.isEmpty ? defaultPanelBaseUrl : state.baseUrl,
+    );
     await preferences.saveXboardEmail(email);
     await preferences.saveXboardAuthData(authData);
     await preferences.saveXboardSubscribeToken(token);
@@ -239,7 +278,26 @@ class Xboard extends _$Xboard {
   Future<void> login(String email, String password) async {
     final result = await _guarded(() => _api().login(email, password));
     await _saveSession(email, result.token, result.authData);
-    await syncAccount().catchError((Object _) {});
+    await syncSelectedNodesAfterLogin();
+  }
+
+  /// Sign-in syncs the picked nodes at once, not on the 10-minute cycle.
+  Future<void> syncSelectedNodesAfterLogin({bool announce = true}) async {
+    try {
+      await fetchServerGroups();
+    } catch (_) {}
+    var refreshed = true;
+    try {
+      await syncAccount();
+    } catch (_) {
+      refreshed = false;
+    }
+    if (refreshed) return;
+    final message = currentAppLocalizations.xboardLoginNodeSyncFailed;
+    state = state.copyWith(syncError: message);
+    if (announce) {
+      dialogs.showBanner(message, level: BannerLevel.warning);
+    }
   }
 
   /// Returns true when an invite code was supplied but rejected and
@@ -264,7 +322,7 @@ class Xboard extends _$Xboard {
       result = await _guarded(() => _api().register(email, password));
     }
     await _saveSession(email, result.token, result.authData);
-    await syncAccount().catchError((Object _) {});
+    await syncSelectedNodesAfterLogin();
     return inviteDropped;
   }
 
@@ -298,11 +356,6 @@ class Xboard extends _$Xboard {
     state = state.copyWith(subscribe: subscribe);
   }
 
-  Future<void> refreshPlans({bool guest = false}) async {
-    final plans = await _guarded(() => _api().planFetch(guest: guest));
-    state = state.copyWith(plans: plans);
-  }
-
   Future<void> refreshServers() async {
     final result = await _guarded(
       () => _api().serverFetch(etag: state.serversEtag),
@@ -311,9 +364,30 @@ class Xboard extends _$Xboard {
     state = state.copyWith(servers: result.nodes, serversEtag: result.etag);
   }
 
-  Future<void> refreshOrders() async {
-    final orders = await _guarded(() => _api().orderFetch());
-    state = state.copyWith(orders: orders);
+  Future<XboardServerGroups> fetchServerGroups() async {
+    final result = await _guarded(() => _api().serverGroups());
+    state = state.copyWith(serverGroups: result);
+    return result;
+  }
+
+  /// Saves the pick, then refreshes the subscription.
+  Future<({List<int> selected, List<int> selectedNodeIds, bool refreshed})>
+  saveServerGroups(List<int> groupIds, {List<int>? nodeIds}) async {
+    final result = await _guarded(
+      () => _api().saveServerGroups(groupIds, nodeIds: nodeIds),
+    );
+    state = state.copyWith(serverGroups: result);
+    var refreshed = true;
+    try {
+      await syncAccount();
+    } catch (_) {
+      refreshed = false;
+    }
+    return (
+      selected: result.selected,
+      selectedNodeIds: result.selectedNodeIds,
+      refreshed: refreshed,
+    );
   }
 
   Future<void> refreshPaymentMethods() async {
@@ -414,6 +488,42 @@ class Xboard extends _$Xboard {
     return true;
   }
 
+  /// 方案九第2项： the 10-minute silent node sync. Refreshes the
+  /// selected permission group's nodes (bootstrap node list plus the
+  /// subscription profile, applied in place with the existing silent
+  /// debounce so the tunnel is never restarted) and nothing else: no
+  /// banner, no busy state, and a failure keeps the current nodes.
+  /// Skipped while a full account sync is already running.
+  Future<bool> syncNodesSilently() async {
+    if (!state.authed || _syncing != null) return false;
+    try {
+      try {
+        _applyBootstrap(await _guarded(() => _api().bootstrap()));
+      } catch (_) {
+        await refreshServers().catchError((Object _) {});
+      }
+      await refreshSubscribe();
+      final subscribe = state.subscribe;
+      final health = subscriptionHealth(
+        authed: true,
+        subscribe: subscribe,
+        bootstrap: state.bootstrap,
+        deviceCount: state.devices.isEmpty ? null : state.devices.length,
+        banned: state.userInfo?.banned ?? false,
+      );
+      if (subscribe == null ||
+          subscribe.subscribeUrl.isEmpty ||
+          !health.canSyncNodes) {
+        return false;
+      }
+      await importSubscription();
+      state = state.copyWith(clearSyncError: true, lastSyncAt: DateTime.now());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _syncAccount({required bool importProfile}) async {
     if (!state.authed) return;
     try {
@@ -459,7 +569,7 @@ class Xboard extends _$Xboard {
           subscribeOk &&
           subscribe != null &&
           subscribe.subscribeUrl.isNotEmpty &&
-          health == SubscriptionHealth.ok) {
+          health.canSyncNodes) {
         await importSubscription();
       }
       // Stamped only once the import (when asked for) has landed, so a
@@ -474,6 +584,13 @@ class Xboard extends _$Xboard {
   void _applyBootstrap(XboardBootstrap bootstrap) {
     final current = state.subscribe;
     final planName = bootstrap.planName;
+    final cachedGroups = state.serverGroups;
+    final bootstrapGroups = bootstrap.serverGroups;
+    final keepCachedGroups =
+        cachedGroups != null &&
+        cachedGroups.groups.any((group) => group.nodes.isNotEmpty) &&
+        (bootstrapGroups == null ||
+            bootstrapGroups.groups.every((group) => group.nodes.isEmpty));
     state = state.copyWith(
       bootstrap: bootstrap,
       email: bootstrap.email.isNotEmpty ? bootstrap.email : state.email,
@@ -482,6 +599,9 @@ class Xboard extends _$Xboard {
       servers: bootstrap.nodes,
       announcements: bootstrap.announcements,
       devices: bootstrap.devices.isNotEmpty ? bootstrap.devices : state.devices,
+      serverGroups: keepCachedGroups
+          ? cachedGroups
+          : (bootstrapGroups ?? cachedGroups),
       subscribe: XboardSubscribe(
         planId: current?.planId,
         token: current?.token ?? '',
@@ -507,6 +627,9 @@ class Xboard extends _$Xboard {
         plan: planName.isNotEmpty
             ? XboardPlan(id: current?.plan?.id ?? 0, name: planName)
             : current?.plan,
+        groupName: bootstrap.groupName.isNotEmpty
+            ? bootstrap.groupName
+            : (current?.groupName ?? ''),
       ),
     );
   }
@@ -574,6 +697,11 @@ class Xboard extends _$Xboard {
     } catch (_) {}
   }
 
+  Future<void> refreshAiKeys() async {
+    final keys = await _guarded(() => _api().aiKeys());
+    state = state.copyWith(aiKeys: keys);
+  }
+
   Future<XboardAiCreatedKey> createAiKey({
     required String name,
     int? monthlySubquotaCents,
@@ -589,11 +717,23 @@ class Xboard extends _$Xboard {
       ),
     );
     await refreshAiOverview().catchError((Object _) {});
+    await refreshAiKeys().catchError((Object _) {});
     return created;
   }
 
   Future<bool> testAiKey({required String baseUrl, required String secret}) {
     return _api().testAiKey(baseUrl: baseUrl, secret: secret);
+  }
+
+  Future<void> updateAiKey(
+    int id, {
+    required String name,
+    List<String> allowedModels = const [],
+  }) async {
+    await _guarded(
+      () => _api().aiUpdateKey(id, name: name, allowedModels: allowedModels),
+    );
+    await refreshAiOverview().catchError((Object _) {});
   }
 
   Future<void> setAiKeyEnabled(int id, bool enabled) async {
@@ -608,6 +748,34 @@ class Xboard extends _$Xboard {
     await refreshAiOverview().catchError((Object _) {});
   }
 
+  /// Built-in chat rides the panel session (base URL + authData), not a
+  /// virtual key: both are filled in at login, so a missing piece here
+  /// is reloaded from storage instead of asking the user to type a URL
+  /// or key. Only a genuinely signed-out state fails, plainly.
+  Future<void> _ensureAiSession() async {
+    if ((_authData ?? '').isEmpty || !isValidPanelBaseUrl(state.baseUrl)) {
+      final preferences = Preferences();
+      final savedAuth = (await preferences.getXboardAuthData())?.trim() ?? '';
+      final savedBaseUrl = await preferences.getXboardBaseUrl() ?? '';
+      if (savedAuth.isNotEmpty) _authData = savedAuth;
+      final baseUrl = isValidPanelBaseUrl(savedBaseUrl)
+          ? normalizePanelBaseUrl(savedBaseUrl)
+          : defaultPanelBaseUrl;
+      _dropClient();
+      state = state.copyWith(
+        baseUrl: baseUrl,
+        // Adopt a saved session, but never demote an authed state
+        // here: a background reload finding no stored auth is not a
+        // logout, and kicking the chat to the login page over it
+        // loses the conversation view.
+        authed: state.authed || (_authData ?? '').isNotEmpty,
+      );
+    }
+    if ((_authData ?? '').isEmpty) {
+      throw XboardException(localizeZh('请先登录后再使用 AI 对话'));
+    }
+  }
+
   Future<String> aiChat({
     String? model,
     required List<XboardAiChatMessage> messages,
@@ -617,7 +785,8 @@ class Xboard extends _$Xboard {
     bool webSearch = false,
     bool temporary = false,
     String? assistantId,
-  }) {
+  }) async {
+    await _ensureAiSession();
     return _guarded(
       () => _api().aiChat(
         model: model,
@@ -641,8 +810,9 @@ class Xboard extends _$Xboard {
     bool webSearch = false,
     bool temporary = false,
     String? assistantId,
-  }) {
-    return _api().aiChatStream(
+  }) async* {
+    await _ensureAiSession();
+    await for (final delta in _api().aiChatStream(
       model: model,
       messages: messages,
       temperature: temperature,
@@ -651,7 +821,20 @@ class Xboard extends _$Xboard {
       webSearch: webSearch,
       temporary: temporary,
       assistantId: assistantId,
-    );
+    )) {
+      yield delta;
+    }
+  }
+
+  /// Server recommended questions; failures return empty so the chat
+  /// falls back to its built-in rotation instead of erroring.
+  Future<List<String>> aiSuggestedQuestions(int seed) async {
+    try {
+      await _ensureAiSession();
+      return await _api().aiSuggestedQuestions(seed: seed);
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<AiGeneratedImages> aiGenerateImage(String prompt) {
@@ -727,22 +910,68 @@ class Xboard extends _$Xboard {
     await refreshAiOverview().catchError((Object _) {});
   }
 
+  DateTime? _lastAiPrewarmAt;
+
+  /// 方案九第7项： entering the AI page prewarms the panel connection
+  /// in the background; throttled so tab switches do not hammer it.
+  /// Never blocks input and never throws.
+  void prewarmAiConnection() {
+    final now = DateTime.now();
+    final last = _lastAiPrewarmAt;
+    if (last != null && now.difference(last) < const Duration(seconds: 60)) {
+      return;
+    }
+    _lastAiPrewarmAt = now;
+    unawaited(() async {
+      try {
+        await _ensureAiSession();
+        await _api().prewarm();
+      } catch (_) {}
+    }());
+  }
+
+  /// Internal apps list; null when the panel cannot serve it yet,
+  /// so the page renders the built-in seven instead of blanking.
+  Future<XboardAiAppsResult?> aiInternalApps() async {
+    try {
+      await _ensureAiSession();
+      return await _api().aiInternalApps();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<XboardAiAppRunResult> aiRunInternalApp(
+    String key, {
+    required String model,
+    required String input,
+    Map<String, Object?> options = const {},
+  }) async {
+    await _ensureAiSession();
+    return _api().aiRunInternalApp(
+      key,
+      model: model,
+      input: input,
+      options: options,
+    );
+  }
+
+  Future<List<XboardAiAppHistoryItem>> aiInternalAppHistory(String key) async {
+    await _ensureAiSession();
+    return _api().aiInternalAppHistory(key);
+  }
+
+  Future<void> aiDeleteInternalAppHistory(int id) async {
+    await _ensureAiSession();
+    await _api().aiDeleteInternalAppHistory(id);
+  }
+
   Future<List<XboardAiAppRecommendation>> aiAppRecommendations() {
     return _guarded(() => _api().aiAppRecommendations());
   }
 
   Future<XboardAiUsageDetail> aiUsageSummary({int days = 30}) {
     return _guarded(() => _api().aiUsageSummary(days: days));
-  }
-
-  Future<String> createOrder(int planId, String period, {String? couponCode}) {
-    return _guarded(
-      () => _api().orderSave(planId, period, couponCode: couponCode),
-    );
-  }
-
-  Future<XboardCheckoutResult> checkout(String tradeNo, int method) {
-    return _guarded(() => _api().orderCheckout(tradeNo, method));
   }
 
   Future<void> refreshBalance() async {
@@ -756,38 +985,6 @@ class Xboard extends _$Xboard {
 
   Future<int> checkRecharge(String tradeNo) {
     return _guarded(() => _api().rechargeCheck(tradeNo));
-  }
-
-  /// Pays an order from the balance (checkout method 0). A type 2 result
-  /// means the balance is short; its shortfall is what to recharge.
-  Future<XboardCheckoutResult> payWithBalance(String tradeNo) async {
-    final result = await checkout(tradeNo, 0);
-    if (result.isPaid) {
-      await refreshBalance().catchError((Object _) {});
-      await refreshOrders().catchError((Object _) {});
-      await refreshUserInfo().catchError((Object _) {});
-    }
-    return result;
-  }
-
-  Future<XboardOrder> orderDetail(String tradeNo) async {
-    final order = await _guarded(() => _api().orderDetail(tradeNo));
-    state = state.copyWith(
-      orders: [
-        for (final item in state.orders)
-          if (item.tradeNo == tradeNo) order else item,
-      ],
-    );
-    return order;
-  }
-
-  Future<int> checkOrder(String tradeNo) {
-    return _guarded(() => _api().orderCheck(tradeNo));
-  }
-
-  Future<void> cancelOrder(String tradeNo) async {
-    await _guarded(() => _api().orderCancel(tradeNo));
-    await refreshOrders();
   }
 
   Future<void> saveTicket(String subject, int level, String message) async {
@@ -820,10 +1017,21 @@ class Xboard extends _$Xboard {
           .read(profilesActionProvider.notifier)
           .upsertProfileFromLink(
             subscribe.subscribeUrl,
-            label: subscribe.plan?.name,
+            label: _configLabel(subscribe),
             previousLink: previousUrl,
           );
     }
+  }
+
+  /// The config is labelled with the permission group name, never the
+  /// plan name (plans are gone; a stale label like a plan name must not
+  /// survive a sync). Panels that send no group name yet get the
+  /// generic label instead of the plan name.
+  String _configLabel(XboardSubscribe subscribe) {
+    final groupName = subscribe.groupName.isNotEmpty
+        ? subscribe.groupName
+        : (state.bootstrap?.groupName ?? '');
+    return groupName.isNotEmpty ? groupName : 'BestHubs';
   }
 
   /// Imports or updates the URL profile for the panel subscription in
@@ -838,7 +1046,7 @@ class Xboard extends _$Xboard {
           .read(profilesActionProvider.notifier)
           .upsertProfileFromLink(
             subscribe.subscribeUrl,
-            label: subscribe.plan?.name,
+            label: _configLabel(subscribe),
             makeCurrent: true,
           ),
     );
@@ -857,17 +1065,11 @@ class Xboard extends _$Xboard {
       syncFailed: state.syncError != null,
       banned: state.userInfo?.banned ?? false,
     );
-    if (health != SubscriptionHealth.ok) {
+    if (!health.canSyncNodes) {
       throw XboardException(switch (health) {
-        SubscriptionHealth.expired => l10n.subscriptionExpired,
-        SubscriptionHealth.trafficExhausted =>
-          l10n.subscriptionTrafficExhausted,
         SubscriptionHealth.deviceLimitReached => l10n.subscriptionDeviceLimit,
-        SubscriptionHealth.noPlan => l10n.accountSummaryNoPlan,
-        SubscriptionHealth.banned => l10n.subscriptionBanned,
-        SubscriptionHealth.syncFailed => l10n.syncFailedRetry,
-        SubscriptionHealth.ok ||
-        SubscriptionHealth.signedOut => l10n.syncFailedRetry,
+        SubscriptionHealth.banned => l10n.accountStatusBanned,
+        _ => l10n.syncFailedRetry,
       });
     }
     final subscribeUrl = state.subscribe?.subscribeUrl ?? '';

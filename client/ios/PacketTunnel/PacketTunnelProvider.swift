@@ -13,10 +13,11 @@ import NetworkExtension
 /// capture with a `setCapture` provider message. Without the `Mobile`
 /// framework the provider fails closed with an explicit error.
 ///
-/// UNVERIFIED: never compiled or run (no Mac/Xcode on the build VM). The
-/// utun file descriptor is taken from `packetFlow` through the
-/// `socket.fileDescriptor` key path, the common workaround, and dup'd
-/// because the system owns the original.
+/// The utun file descriptor is found by scanning the extension's
+/// descriptors for the `com.apple.net.utun_control` socket (the
+/// WireGuard production approach): the older `packetFlow`
+/// `socket.fileDescriptor` key path returns nil on iOS 16+. The
+/// descriptor is dup'd because the system owns the original.
 final class PacketTunnelProvider: NEPacketTunnelProvider {
     private static let appGroupIdentifier = "group.io.shtong.app"
     private static let ipv4Address = "198.18.0.1"
@@ -209,14 +210,26 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     /// Phase 2: hand the utun descriptor to the core (gvisor stack).
-    private func startCoreTun(finish: @escaping (Error?) -> Void) {
+    private func startCoreTun(
+        finish: @escaping (Error?) -> Void,
+        attempt: Int = 0
+    ) {
         guard let fd = tunFileDescriptor() else {
+            if attempt < 10 {
+                DispatchQueue.main.asyncAfter(
+                    deadline: .now() + 0.3
+                ) { [weak self] in
+                    self?.startCoreTun(finish: finish, attempt: attempt + 1)
+                }
+                return
+            }
             failAndExit(
                 "utun file descriptor is unavailable",
                 finish: finish
             )
             return
         }
+        recordError(stageNote("starting core TUN fd \(fd)"))
         let started = CoreBridge.startTun(
             fd: fd,
             stack: "gvisor",
@@ -280,7 +293,19 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             )
         case "setCapture":
             let enabled = (object["enabled"] as? NSNumber)?.boolValue ?? false
+            recordError(stageNote("setCapture \(enabled)"))
             setTunnelNetworkSettings(settings(capture: enabled)) { error in
+                if let error = error {
+                    self.recordError(
+                        self.stageNote(
+                            "setCapture failed: \(error.localizedDescription)"
+                        )
+                    )
+                } else {
+                    self.recordError(
+                        self.stageNote("setCapture \(enabled) applied")
+                    )
+                }
                 var reply: [String: Any] = ["ok": error == nil]
                 if let error = error {
                     reply["error"] = error.localizedDescription
@@ -335,6 +360,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     private func tunFileDescriptor() -> Int32? {
+        if let fd = scannedTunFileDescriptor() {
+            return fd
+        }
         guard
             let number = packetFlow.value(
                 forKeyPath: "socket.fileDescriptor"
@@ -344,6 +372,25 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
         let fd = dup(number.int32Value)
         return fd >= 0 ? fd : nil
+    }
+
+    private func scannedTunFileDescriptor() -> Int32? {
+        // SYSPROTO_CONTROL / UTUN_OPT_IFNAME; the ctl_info types are
+        // not exposed to Swift without a C shim.
+        for candidate: Int32 in 0...1024 {
+            var name = [CChar](repeating: 0, count: 16)
+            var len = socklen_t(name.count)
+            let ret = getsockopt(candidate, 2, 2, &name, &len)
+            if ret != 0 {
+                continue
+            }
+            let interface = String(cString: name)
+            if interface.hasPrefix("utun") {
+                let fd = dup(candidate)
+                return fd >= 0 ? fd : nil
+            }
+        }
+        return nil
     }
 
     private func setupParams(

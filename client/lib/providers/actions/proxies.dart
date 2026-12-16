@@ -42,13 +42,74 @@ class ProxiesAction extends _$ProxiesAction {
 
   final Map<String, String> _pendingSelectedRollback = {};
 
+  /// Selections saved while the connection was off or the Core had not
+  /// answered yet. They are already in the profile's selectedMap; this
+  /// queue only owes the Core the switch once it can take it, so picking
+  /// a node with the connection off never reports a failure.
+  final Map<String, String> _pendingOfflineSelections = {};
+
+  Timer? _pendingFlushTimer;
+
+  Timer? _autoDelayTestTimer;
+
+  var _allNodesTesting = false;
+
+  static const autoDelayTestInterval = Duration(minutes: 10);
+
   @override
   void build() {
-    ref.onDispose(() => _delayFlushTimer?.cancel());
+    ref.onDispose(() {
+      _delayFlushTimer?.cancel();
+      _pendingFlushTimer?.cancel();
+      _autoDelayTestTimer?.cancel();
+    });
     ref.listen(coreStatusProvider, (_, next) {
       if (next != CoreStatus.connected) {
         cancelDelayTests();
+      } else {
+        _flushPendingSelections();
       }
+      _syncAutoDelayTestTimer();
+    });
+    ref.listen(isStartProvider, (_, next) {
+      if (next) _flushPendingSelections();
+      _syncAutoDelayTestTimer();
+    });
+    ref.listen(appVisibleProvider, (_, _) => _syncAutoDelayTestTimer());
+  }
+
+  /// The 10-minute auto test only ticks while it could actually run
+  /// (foreground, connection up); the timer is not left running idle.
+  void _syncAutoDelayTestTimer() {
+    final eligible = ref.read(appVisibleProvider) && _switchReady;
+    if (eligible && _autoDelayTestTimer == null) {
+      _autoDelayTestTimer = Timer.periodic(
+        autoDelayTestInterval,
+        (_) => unawaited(testAllNodes(automatic: true)),
+      );
+    } else if (!eligible) {
+      _autoDelayTestTimer?.cancel();
+      _autoDelayTestTimer = null;
+    }
+  }
+
+  bool get _switchReady =>
+      ref.read(isStartProvider) &&
+      ref.read(coreStatusProvider) == CoreStatus.connected;
+
+  void _flushPendingSelections() {
+    if (!_switchReady || _pendingOfflineSelections.isEmpty) return;
+    final pending = Map.of(_pendingOfflineSelections);
+    _pendingOfflineSelections.clear();
+    for (final entry in pending.entries) {
+      unawaited(changeProxy(groupName: entry.key, proxyName: entry.value));
+    }
+  }
+
+  void _schedulePendingFlush() {
+    _pendingFlushTimer ??= Timer(const Duration(seconds: 2), () {
+      _pendingFlushTimer = null;
+      _flushPendingSelections();
     });
   }
 
@@ -186,6 +247,13 @@ class ProxiesAction extends _$ProxiesAction {
         _pendingSelectedRollback.remove(groupName) ??
         _currentSelectedName(groupName);
     profilesAction.updateCurrentSelectedMap(groupName, proxyName);
+    if (!_switchReady) {
+      // Connection off (or Core still coming up): the selection is saved
+      // above and owed to the Core, never a failure. It applies when the
+      // connection next comes up, through the flush listeners.
+      _pendingOfflineSelections[groupName] = proxyName;
+      return;
+    }
     final ChangeProxyResult result;
     try {
       result = await _core.changeProxy(
@@ -199,13 +267,22 @@ class ProxiesAction extends _$ProxiesAction {
         'changeProxy($groupName -> $proxyName) failed: $error',
         logLevel: coreFailureLogLevel(error),
       );
+      if (isUnansweredCoreError(error)) {
+        // The Core never answered (extension still starting, transport
+        // dropped): keep the saved selection and owe the switch instead
+        // of rolling back with a failure banner.
+        _pendingOfflineSelections[groupName] = proxyName;
+        _schedulePendingFlush();
+        return;
+      }
       profilesAction.updateCurrentSelectedMap(groupName, rollbackName);
       dialogs.showBanner(
-        currentAppLocalizations.changeProxyFailedTip,
+        _changeProxyFailureText(groupName, proxyName, error),
         level: BannerLevel.error,
       );
       return;
     }
+    _pendingOfflineSelections.remove(groupName);
     if (!result.changed) {
       return;
     }
@@ -223,6 +300,77 @@ class ProxiesAction extends _$ProxiesAction {
     }
     // After the reset, which closes the probes out through the tunnel too.
     ref.read(routeTrackerProvider.notifier).markPicked();
+  }
+
+  String _changeProxyFailureText(
+    String groupName,
+    String proxyName,
+    Object error,
+  ) {
+    final l10n = currentAppLocalizations;
+    final message = switch (error) {
+      MessageException(:final message) => message,
+      CoreMethodException(:final message) => message,
+      _ => '$error',
+    };
+    if (message.contains('proxy not exist')) {
+      return l10n.changeProxyFailedNotMember(proxyName, groupName);
+    }
+    if (message.contains('Not found group')) {
+      return l10n.changeProxyFailedGroupMissing(groupName);
+    }
+    return l10n.changeProxyFailedWithReason(message);
+  }
+
+  /// Connectivity test over every leaf node in the current groups, then
+  /// the delay map (and with it the home list order) refreshes. The
+  /// automatic run only fires in the foreground with the connection up
+  /// and no other delay test in flight, so it never disturbs the current
+  /// connection or piles onto a manual run.
+  Future<void> testAllNodes({bool automatic = false}) async {
+    if (_allNodesTesting) return;
+    if (automatic &&
+        (!ref.read(appVisibleProvider) ||
+            !_switchReady ||
+            _delayTestJobs.isNotEmpty ||
+            ref.read(pendingDelayTestsProvider).isNotEmpty)) {
+      return;
+    }
+    final seen = <String>{};
+    final proxies = <Proxy>[];
+    for (final group in ref.read(groupsProvider)) {
+      for (final proxy in group.all) {
+        if (!seen.add(proxy.name)) continue;
+        if (const {
+          'DIRECT',
+          'REJECT',
+          'REJECT-DROP',
+          'PASS',
+          'COMPATIBLE',
+        }.contains(proxy.name)) {
+          continue;
+        }
+        if (GroupTypeExtension.getGroupType(proxy.type) != null ||
+            const {
+              'selector',
+              'url-test',
+              'urltest',
+              'fallback',
+              'load-balance',
+              'relay',
+            }.contains(proxy.type.toLowerCase())) {
+          continue;
+        }
+        proxies.add(proxy);
+      }
+    }
+    if (proxies.isEmpty) return;
+    _allNodesTesting = true;
+    try {
+      await delayTest(proxies);
+    } finally {
+      _allNodesTesting = false;
+    }
   }
 
   Future<void> updateProvider(

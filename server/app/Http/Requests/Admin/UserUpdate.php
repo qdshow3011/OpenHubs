@@ -35,7 +35,9 @@ class UserUpdate extends FormRequest
             'commission_balance' => 'numeric',
             'remarks' => 'nullable',
             'speed_limit' => 'nullable|integer',
-            'device_limit' => 'nullable|integer'
+            'device_limit' => 'nullable|integer',
+            'group_ids' => 'nullable|array',
+            'group_ids.*' => 'integer|exists:v2_server_group,id'
         ];
 
         return HookManager::filter('admin.user.update.rules', $rules, $this);

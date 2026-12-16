@@ -534,6 +534,63 @@ void main() {
       expect(container.read(coreStatusProvider), CoreStatus.connected);
     });
 
+    test('a failed restart clears the run time it never earned', () async {
+      final container = ProviderContainer(
+        overrides: [
+          coreActionProvider.overrideWith(_TestCoreAction.new),
+          setupActionProvider.overrideWith(_TestSetupAction.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(runTimeProvider.notifier).value = 0;
+      final coreAction =
+          container.read(coreActionProvider.notifier) as _TestCoreAction;
+      final restartCompleter = Completer<CoreLifecycleResult>();
+      coreAction.restartCompleter = restartCompleter;
+
+      final restart = coreAction.restartCore();
+      restartCompleter.completeError(
+        StateError('VPN隧道启动失败 tunnel did not connect'),
+      );
+
+      await expectLater(restart, throwsA(isA<StateError>()));
+      expect(container.read(coreStatusProvider), CoreStatus.disconnected);
+      expect(container.read(runTimeProvider), isNull);
+      expect(container.read(coreStopReasonProvider), isNotNull);
+    });
+
+    test('cancelling mid-connect takes the tunnel back down', () async {
+      final container = ProviderContainer(
+        overrides: [
+          coreActionProvider.overrideWith(_TestCoreAction.new),
+          setupActionProvider.overrideWith(_TestSetupAction.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      final coreAction =
+          container.read(coreActionProvider.notifier) as _TestCoreAction;
+      final setupAction =
+          container.read(setupActionProvider.notifier) as _TestSetupAction;
+      setupAction.tunnelCore = true;
+      setupAction.resumeOnRestart();
+      final restartCompleter = Completer<CoreLifecycleResult>();
+      coreAction.restartCompleter = restartCompleter;
+
+      final restart = coreAction.restartCore();
+      await Future<void>.delayed(Duration.zero);
+      // The user flips the switch off while the tunnel connects:
+      // setRunning(false) bumps the stop generation and clears the
+      // resume intent (the override records instead, so do both).
+      setupAction.stopGenerationValue++;
+      setupAction.onCoreStartFailed();
+      restartCompleter.complete(_restartResult);
+
+      expect(await restart, isFalse);
+      expect(coreAction.lifecycleStopCount, 1);
+      expect(setupAction.setRunningCount, 0);
+      expect(container.read(coreStatusProvider), CoreStatus.disconnected);
+    });
+
     test(
       'startCore leaves status and initCore to the superseding operation',
       () async {
@@ -842,6 +899,8 @@ void main() {
             .update((state) => state.copyWith.tun(enable: true));
         container.read(setupActionProvider);
         container.read(coreActionProvider);
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
 
         await setupAction.updateConfig();
 
@@ -1010,6 +1069,7 @@ void main() {
 
 class _TestCoreAction extends CoreAction {
   int lifecycleRestartCount = 0;
+  int lifecycleStopCount = 0;
   int initCoreCount = 0;
   Completer<CoreLifecycleResult>? restartCompleter;
   Completer<CoreLifecycleResult>? startCompleter;
@@ -1029,6 +1089,12 @@ class _TestCoreAction extends CoreAction {
   Future<CoreLifecycleResult> restartLifecycle() {
     lifecycleRestartCount++;
     return restartCompleter?.future ?? Future.value(_restartResult);
+  }
+
+  @override
+  Future<CoreLifecycleResult> stopLifecycle() async {
+    lifecycleStopCount++;
+    return _restartResult;
   }
 }
 
@@ -1060,8 +1126,16 @@ class _TestSetupAction extends SetupAction {
   int setRunningCount = 0;
   int applyProfileCount = 0;
   bool setRunningResult = true;
+  bool tunnelCore = false;
+  int stopGenerationValue = 0;
   Completer<void>? firstApplyStarted;
   Completer<void>? firstApplyCompleter;
+
+  @override
+  bool get coreInTunnel => tunnelCore;
+
+  @override
+  int get stopGeneration => stopGenerationValue;
 
   @override
   Future<bool> setRunning(bool running, {bool initialize = false}) async {

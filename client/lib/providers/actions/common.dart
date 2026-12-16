@@ -11,7 +11,8 @@ class CommonAction extends _$CommonAction {
   var _trafficLoaded = false;
   var _trafficFlushing = false;
   DateTime? _trafficLastSnapshot;
-  DateTime? _trafficLastFlush;
+  DateTime? _trafficLastAttempt;
+  final _trafficServers = TrafficServerCache();
 
   @override
   void build() {}
@@ -86,21 +87,24 @@ class CommonAction extends _$CommonAction {
     }
   }
 
-  /// One report step on the runtime ticker: snapshot every 30s at most,
-  /// send every 5 minutes at most; silent unless the panel applies.
+  /// One report step on the runtime ticker: snapshot every 10s at most,
+  /// send every 60s at most; silent unless the panel applies.
+  /// Plan 8: the client counter is the single source of truth for VPN
+  /// traffic (panel date/node views and billing all book from it), so
+  /// snapshots are frequent enough that short-lived connections are
+  /// rarely missed entirely, and sends keep the panel near-real-time.
+  /// Totals are cumulative per (node, Shanghai day) and persisted, so
+  /// offline periods backfill on reconnect and retries never double
+  /// count (the panel keeps the per-device high-water mark).
   Future<void> _trafficTick() async {
     final now = DateTime.now();
     final lastSnapshot = _trafficLastSnapshot;
     if (lastSnapshot != null &&
-        now.difference(lastSnapshot) < const Duration(seconds: 30)) {
+        now.difference(lastSnapshot) < const Duration(seconds: 10)) {
       return;
     }
     await _trafficSnapshot(now);
-    final lastFlush = _trafficLastFlush;
-    if (lastFlush != null &&
-        now.difference(lastFlush) < const Duration(minutes: 5)) {
-      return;
-    }
+    if (!trafficReportDue(_trafficLastAttempt, now)) return;
     await _trafficFlush();
   }
 
@@ -122,10 +126,14 @@ class CommonAction extends _$CommonAction {
       _trafficAccumulator.prune(now);
       await Preferences().saveXboardTrafficTotals(_trafficAccumulator.encode());
     } catch (error) {
-      commonPrint.log(
-        'Traffic report snapshot failed: $error',
-        logLevel: coreFailureLogLevel(error),
-      );
+      // No core yet (tunnel down or still starting) is the normal
+      // pre-connect state, not a failure worth a log line every tick.
+      if (!isUnansweredCoreError(error)) {
+        commonPrint.log(
+          'Traffic report snapshot failed: $error',
+          logLevel: coreFailureLogLevel(error),
+        );
+      }
     }
   }
 
@@ -146,32 +154,46 @@ class CommonAction extends _$CommonAction {
 
   Future<void> _trafficFlush() async {
     if (_trafficFlushing || _trafficAccumulator.isEmpty) return;
+    if (!trafficReportDue(_trafficLastAttempt, DateTime.now())) return;
     _trafficFlushing = true;
+    var attempted = false;
     try {
       await _trafficLoad();
       final panel = await _resolveTrafficPanel();
       if (panel == null) return;
+      attempted = true;
       final client = ref.read(latencyReportClientFactoryProvider)(
         baseUrl: panel.baseUrl,
         authData: panel.authData,
       );
-      final servers = await client.serverFetch();
+      final cacheKey = '${panel.baseUrl}\n${panel.authData}';
+      final servers = await client.serverFetch(
+        etag: _trafficServers.etagFor(cacheKey),
+      );
       final entries = mapTrafficReports(
         accumulator: _trafficAccumulator,
-        servers: servers.nodes,
+        servers: _trafficServers.accept(
+          cacheKey,
+          nodes: servers.nodes,
+          etag: servers.etag,
+          notModified: servers.notModified,
+        ),
       );
-      // Empty (nothing mappable yet) must not start the 5-minute clock,
-      // and a failed send keeps the cumulative totals so the next tick
-      // retries them; only a landed send stamps lastFlush.
       if (entries.isEmpty) return;
       await client.reportTraffic(deviceKey: panel.deviceKey, entries: entries);
-      _trafficLastFlush = DateTime.now();
     } catch (error) {
+      // Log only: reporting must never surface UI or block the panel
+      // calls the user is actually waiting on. Totals are cumulative
+      // and persisted, so the backed-off retry loses nothing.
       commonPrint.log(
         'Traffic report failed: $error',
         logLevel: coreFailureLogLevel(error),
       );
     } finally {
+      // Success, failure, and nothing-mappable all stamp the attempt:
+      // the next try is at least trafficReportInterval out, not the
+      // next 10s tick.
+      if (attempted) _trafficLastAttempt = DateTime.now();
       _trafficFlushing = false;
     }
   }
@@ -212,10 +234,12 @@ class CommonAction extends _$CommonAction {
     try {
       return await request();
     } catch (error) {
-      commonPrint.log(
-        'updateTraffic error: $error',
-        logLevel: coreFailureLogLevel(error),
-      );
+      if (!isUnansweredCoreError(error)) {
+        commonPrint.log(
+          'updateTraffic error: $error',
+          logLevel: coreFailureLogLevel(error),
+        );
+      }
       return null;
     }
   }

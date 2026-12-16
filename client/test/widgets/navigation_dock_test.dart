@@ -787,12 +787,12 @@ void main() {
     expect(tester.getRect(_lens), resting);
   });
 
-  for (final (quality, lifted) in [
+  for (final (quality, _) in [
     (LiquidGlassQuality.standard, 2),
     (LiquidGlassQuality.ultra, 3),
   ]) {
-    testWidgets('on ${quality.name} glass the dock and a lifted lens are panes '
-        'of glass', (tester) async {
+    testWidgets('on ${quality.name} glass the dock still carries no frame '
+        'of its own', (tester) async {
       tester.view.physicalSize = _mobileSize;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -820,18 +820,31 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // Scheme 5 section 5: the menu ground matches the page background
+      // and no glass pill frames it, even under a glass scope; only the
+      // icons and the selected lens show.
       final glass = find.byType(LiquidGlass);
-      expect(glass, findsOneWidget);
+      expect(glass, findsNothing);
+      final ground = tester.widget<Surface>(
+        find
+            .descendant(
+              of: find.byType(FloatingNavigationBar),
+              matching: find.byType(Surface),
+            )
+            .first,
+      );
+      final context = tester.element(find.byType(FloatingNavigationBar));
+      expect(ground.color, SurfaceLevel.page.colorOf(context.colorScheme));
 
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('b')),
       );
       await tester.pumpAndSettle();
-      expect(glass, findsNWidgets(lifted));
+      expect(glass, findsNothing);
 
       await gesture.up();
       await tester.pumpAndSettle();
-      expect(glass, findsOneWidget);
+      expect(glass, findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

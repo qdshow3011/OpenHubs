@@ -1,4 +1,5 @@
 import 'package:shtong/features/quick_connect/feature_hub.dart';
+import 'package:shtong/features/quick_connect/announcements_view.dart';
 import 'package:shtong/features/quick_connect/help_view.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
@@ -78,10 +79,10 @@ void main() {
     await pump(tester, const FeatureHubView());
 
     for (final label in [
-      'Plans',
+      'Balance & recharge',
       'Devices',
       'Invite',
-      'Orders',
+      'Billing',
       'Announcements',
       'Tickets',
       'Nodes',
@@ -92,7 +93,7 @@ void main() {
     expect(find.textContaining('127.0.0.1:7890'), findsWidgets);
   });
 
-  testWidgets('help page shows announcements and support entries', (
+  testWidgets('help page shows manual and support, no announcements', (
     tester,
   ) async {
     await pump(
@@ -107,8 +108,9 @@ void main() {
       ),
     );
 
-    expect(find.text('Maintenance'), findsOneWidget);
-    expect(find.text('Sunday'), findsOneWidget);
+    expect(find.text('Maintenance'), findsNothing);
+    expect(find.text('Sunday'), findsNothing);
+    expect(find.text('客户端使用手册'), findsOneWidget);
     expect(find.text('Tickets'), findsOneWidget);
     expect(find.text('Diagnostics'), findsWidgets);
   });
@@ -130,12 +132,12 @@ void main() {
       expect(find.text(label), findsOneWidget, reason: label);
     }
     expect(find.text('Settings'), findsNothing);
-    expect(find.text('Manual selection'), findsOneWidget);
+    expect(find.text('Settings'), findsNothing);
 
     await tester.tap(find.text('Announcements'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(HelpView), findsOneWidget);
+    expect(find.byType(AnnouncementsView), findsOneWidget);
     expect(find.text('No announcements'), findsOneWidget);
   });
 }

@@ -1358,6 +1358,46 @@ abstract final class AppGlyphs {
     ], role: GlyphRole.detail),
   ]);
 
+  static const home = Glyph([
+    GlyphPolyline([
+      GlyphVertex(4, 11.2),
+      GlyphVertex(12, 3.8),
+      GlyphVertex(20, 11.2),
+    ]),
+    GlyphPolyline([
+      GlyphVertex(6.6, 9.4),
+      GlyphVertex(6.6, 20.2),
+      GlyphVertex(17.4, 20.2),
+      GlyphVertex(17.4, 9.4),
+    ]),
+    GlyphPolyline([
+      GlyphVertex(10, 20.2),
+      GlyphVertex(10, 15.4, 0.8),
+      GlyphVertex(14, 15.4, 0.8),
+      GlyphVertex(14, 20.2),
+    ], role: GlyphRole.detail),
+  ]);
+
+  static const grid = Glyph([
+    GlyphCircle(7.2, 7.2, 3.1),
+    GlyphCircle(16.8, 7.2, 3.1),
+    GlyphCircle(7.2, 16.8, 3.1),
+    GlyphCircle(16.8, 16.8, 3.1),
+  ]);
+
+  static const mic = Glyph([
+    GlyphBox(9.3, 2.8, 14.7, 13.4, 2.7),
+    GlyphPath('M5.6 11.2a6.4 6.4 0 0 0 12.8 0'),
+    GlyphPolyline([
+      GlyphVertex(12, 17.6),
+      GlyphVertex(12, 20.6),
+    ], role: GlyphRole.detail),
+    GlyphPolyline([
+      GlyphVertex(8.8, 20.8),
+      GlyphVertex(15.2, 20.8),
+    ], role: GlyphRole.detail),
+  ]);
+
   static const keyboard = Glyph([
     GlyphBox(3, 4.6, 21, 19.4, 2.8),
     GlyphCircle(6.75, 8.3, 1.1, role: GlyphRole.detail, solid: true),

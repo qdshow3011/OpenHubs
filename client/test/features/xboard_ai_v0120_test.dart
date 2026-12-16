@@ -395,7 +395,9 @@ void main() {
       expect(find.textContaining('void main()'), findsOneWidget);
     });
 
-    testWidgets('usage page shows quota, shares and forecast', (tester) async {
+    testWidgets('usage page shows daily, shares and month compare', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1200, 4800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -413,14 +415,16 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.textContaining('¥17.00'), findsWidgets);
-      expect(find.textContaining('额度已用 80%'), findsOneWidget);
+      // No quota overview or days-left forecast (scheme 3).
+      expect(find.textContaining('额度已用'), findsNothing);
+      expect(find.textContaining('预计可用'), findsNothing);
       expect(find.text('每日消费'), findsOneWidget);
+      expect(find.textContaining('区间消费 ¥30.00'), findsOneWidget);
       expect(find.text('按模型占比'), findsOneWidget);
       expect(find.text('GPT X'), findsOneWidget);
       expect(find.text('来源拆分'), findsOneWidget);
       expect(find.text('客户端对话'), findsOneWidget);
-      expect(find.textContaining('预计可用 17 天'), findsOneWidget);
+      expect(find.text('Token 趋势'), findsOneWidget);
       expect(find.text('本月 vs 上月'), findsOneWidget);
     });
   });

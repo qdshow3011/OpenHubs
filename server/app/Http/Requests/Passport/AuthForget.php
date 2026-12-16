@@ -2,12 +2,13 @@
 
 namespace App\Http\Requests\Passport;
 
+use App\Http\Requests\Concerns\ApiValidationResponse;
 use App\Http\Requests\Concerns\NormalizesEmail;
 use Illuminate\Foundation\Http\FormRequest;
 
 class AuthForget extends FormRequest
 {
-    use NormalizesEmail;
+    use ApiValidationResponse, NormalizesEmail;
     /**
      * Get the validation rules that apply to the request.
      *

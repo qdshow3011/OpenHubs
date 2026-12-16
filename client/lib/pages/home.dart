@@ -1,5 +1,6 @@
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/manager/app_manager.dart';
 import 'package:shtong/models/common.dart';
 import 'package:shtong/providers/providers.dart';
@@ -27,7 +28,7 @@ class HomePage extends ConsumerWidget {
         color: SurfaceLevel.page.colorOf(context.colorScheme),
         child: Center(
           child: Text(
-            appName,
+            appDisplayName,
             style: AppTextStyle.title2.of(context, emphasized: true),
           ),
         ),
@@ -81,6 +82,15 @@ class _HomeShell extends ConsumerWidget {
     final floating = ref.watch(
       appSettingProvider.select((state) => state.floatingNavigationBar),
     );
+    final drawerOpen = ref.watch(aiDrawerOpenProvider);
+    final isAi =
+        state.currentIndex >= 0 &&
+        state.currentIndex < navigationItems.length &&
+        navigationItems[state.currentIndex].label == PageLabel.ai;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final compact = isMobile && isAi;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final compactMargin = safeBottom * 0.4 > 8 ? safeBottom * 0.4 : 8.0;
     return Surface(
       color: SurfaceLevel.page.colorOf(context.colorScheme),
       child: Column(
@@ -92,8 +102,12 @@ class _HomeShell extends ConsumerWidget {
                   child: FocusTraversalGroup(
                     policy: PageTraversalPolicy(),
                     child: BottomInsetScope(
+                      // The inset spans screen bottom to bar top: the
+                      // body's own bottom padding is removed below.
                       inset: isMobile && floating
-                          ? NavigationDock.insetOf(context)
+                          ? compact
+                                ? _CompactNavigationBar.height + compactMargin
+                                : NavigationDock.insetOf(context)
                           : 0,
                       child: _BodyPadding(isMobile: isMobile, child: child),
                     ),
@@ -104,22 +118,43 @@ class _HomeShell extends ConsumerWidget {
                   end: 0,
                   bottom: 0,
                   child: AnimatedVisibility.bottomNavigation(
-                    visible: isMobile && floating,
+                    visible:
+                        isMobile &&
+                        floating &&
+                        !drawerOpen &&
+                        !(compact && keyboardOpen),
                     child: BarItemPresence.held(
                       child: _NavigationPadding(
-                        child: NavigationDock(
-                          destinations: [
-                            for (final item in navigationItems)
-                              NavigationDockDestination(
-                                glyph: item.glyph,
-                                label: item.label.labelFor(isMobile: isMobile),
+                        child: compact
+                            ? _CompactNavigationBar(
+                                items: navigationItems,
+                                selectedIndex: state.currentIndex,
+                                bottomMargin: compactMargin,
+                                onSelected: (index) {
+                                  _handleToPage(
+                                    navigationItems[index].label,
+                                    ref,
+                                  );
+                                },
+                              )
+                            : NavigationDock(
+                                destinations: [
+                                  for (final item in navigationItems)
+                                    NavigationDockDestination(
+                                      glyph: item.glyph,
+                                      label: item.label.labelFor(
+                                        isMobile: isMobile,
+                                      ),
+                                    ),
+                                ],
+                                selectedIndex: state.currentIndex,
+                                onSelected: (index) {
+                                  _handleToPage(
+                                    navigationItems[index].label,
+                                    ref,
+                                  );
+                                },
                               ),
-                          ],
-                          selectedIndex: state.currentIndex,
-                          onSelected: (index) {
-                            _handleToPage(navigationItems[index].label, ref);
-                          },
-                        ),
                       ),
                     ),
                   ),
@@ -128,27 +163,117 @@ class _HomeShell extends ConsumerWidget {
             ),
           ),
           AnimatedVisibility.bottomNavigation(
-            visible: isMobile && !floating,
+            visible:
+                isMobile &&
+                !floating &&
+                !drawerOpen &&
+                !(compact && keyboardOpen),
             child: _NavigationPadding(
-              child: NavigationBar(
-                destinations: [
-                  for (final (index, item) in navigationItems.indexed)
-                    NavigationDestination(
-                      icon: AnimatedGlyph(
-                        glyph: item.glyph,
-                        filled: index == state.currentIndex,
-                      ),
-                      label: item.label.labelFor(isMobile: isMobile),
+              child: compact
+                  ? _CompactNavigationBar(
+                      items: navigationItems,
+                      selectedIndex: state.currentIndex,
+                      bottomMargin: compactMargin,
+                      onSelected: (index) {
+                        _handleToPage(navigationItems[index].label, ref);
+                      },
+                    )
+                  : NavigationBar(
+                      destinations: [
+                        for (final (index, item) in navigationItems.indexed)
+                          NavigationDestination(
+                            icon: AnimatedGlyph(
+                              glyph: item.glyph,
+                              filled: index == state.currentIndex,
+                            ),
+                            label: item.label.labelFor(isMobile: isMobile),
+                          ),
+                      ],
+                      selectedIndex: state.currentIndex,
+                      onDestinationSelected: (index) {
+                        _handleToPage(navigationItems[index].label, ref);
+                      },
                     ),
-                ],
-                selectedIndex: state.currentIndex,
-                onDestinationSelected: (index) {
-                  _handleToPage(navigationItems[index].label, ref);
-                },
-              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// AI应用底栏（方案四第13项）：只留图标并收缩，当前项胶囊高亮；
+/// 胶囊菜单栏与上方胶囊输入框同宽近似（左右各多缩 4），图标均分。
+class _CompactNavigationBar extends StatelessWidget {
+  const _CompactNavigationBar({
+    required this.items,
+    required this.selectedIndex,
+    required this.bottomMargin,
+    required this.onSelected,
+  });
+
+  static const height = 52.0;
+
+  final List<NavigationItem> items;
+  final int selectedIndex;
+  final double bottomMargin;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final sideMargin = context.listInsets.margin + 4;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(sideMargin, 0, sideMargin, bottomMargin),
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        // Scheme 5 section 5: no menu frame; the ground matches the page
+        // background and only the icons and selected pill show. The chat
+        // input capsule above keeps its raised look.
+        decoration: ShapeDecoration(
+          color: SurfaceLevel.page.colorOf(context.colorScheme),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
+        ),
+        child: Row(
+          children: [
+            for (final (index, item) in items.indexed)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: index == selectedIndex,
+                  label: item.label.labelFor(isMobile: true),
+                  child: GestureDetector(
+                    onTap: () => onSelected(index),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Container(
+                        height: 44,
+                        decoration: index == selectedIndex
+                            ? ShapeDecoration(
+                                color:
+                                    context.colorScheme.surfaceContainerHighest,
+                                shape: AppShape.all(22),
+                              )
+                            : null,
+                        child: Center(
+                          child: GlyphIcon(
+                            item.glyph,
+                            fill: index == selectedIndex ? 1 : 0,
+                            size: 26,
+                            color: index == selectedIndex
+                                ? context.colorScheme.onSurface
+                                : context.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

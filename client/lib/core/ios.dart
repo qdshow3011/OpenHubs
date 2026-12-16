@@ -72,6 +72,7 @@ class CoreIOS extends CoreHandlerInterface {
   Future<void> _lastOperation = Future<void>.value();
   int _lifecycleRevision = 0;
   int _methodCallId = 0;
+  int _stagedPathId = 0;
   bool _wantsSession = false;
   bool _expectedStop = false;
   bool _initForwarded = false;
@@ -151,16 +152,21 @@ class CoreIOS extends CoreHandlerInterface {
           false;
     } on PlatformException catch (error) {
       _wantsSession = false;
-      throw StateError('VPN隧道启动失败 ${error.message ?? error.code}');
+      _initForwarded = false;
+      commonPrint.log('VPN start failed: ${error.message ?? error.code}');
+      throw StateError(localizeZh('VPN连接失败，请重试'));
     } on MissingPluginException {
       _wantsSession = false;
+      _initForwarded = false;
       throw StateError('iOS VPN tunnel is not available on this platform');
     } on TimeoutException {
       _wantsSession = false;
+      _initForwarded = false;
       throw StateError('iOS VPN tunnel did not start in time');
     }
     if (!started) {
       _wantsSession = false;
+      _initForwarded = false;
       throw StateError('iOS VPN tunnel did not start');
     }
     if (!_wantsSession) {
@@ -270,16 +276,27 @@ class CoreIOS extends CoreHandlerInterface {
   @override
   Future<void> startListener() async {
     if (!_connectedCompleter.isCompleted) {
-      await start();
+      final result = await start();
+      if (result.outcome == CoreLifecycleOutcome.superseded) {
+        return;
+      }
     }
     await _setCapture(true);
     await _ignoreUnanswered(super.startListener);
   }
 
+  /// Cancelling the connection disconnects the system VPN itself, not
+  /// just capture: a tunnel left up with no routes still shows as a
+  /// connected VPN and keeps DNS/route state the user asked to leave
+  /// (方案八第3项). The next start rebuilds the session from the
+  /// persisted params, as Android's service stop does.
   @override
   Future<void> stopListener() async {
     await _ignoreUnanswered(super.stopListener);
     await _ignoreUnanswered(() => _setCapture(false));
+    if (_connectedCompleter.isCompleted || _wantsSession) {
+      await stop();
+    }
   }
 
   Future<void> _setCapture(bool enabled) async {
@@ -329,15 +346,51 @@ class CoreIOS extends CoreHandlerInterface {
     );
   }
 
+  /// Plain-language core-down message; the wire method name is an
+  /// internal code and never reaches the user (方案七第8项).
+  static String get _coreDownMessage => localizeZh('连接核心未启动，请先一键连接后再操作');
+
+  /// Adopts a tunnel that is already up while this Dart session
+  /// believes otherwise: the app relaunched over a live VPN, or a
+  /// stop event was missed and the tunnel came back. Session belief
+  /// alone must not declare the core unstarted while traffic flows;
+  /// that desync was the false 「连接核心未启动」 banner and the
+  /// all-candidates-fail scene probes (方案七第8、9项).
+  Future<bool> _adoptRunningTunnel() async {
+    final String? status;
+    try {
+      status = await _serviceChannel.invokeMethod<String>('status');
+    } catch (_) {
+      return false;
+    }
+    if (status != 'connected' || _closed) {
+      return false;
+    }
+    _wantsSession = true;
+    _expectedStop = false;
+    if (!_connectedCompleter.isCompleted) {
+      _connectedCompleter.complete(true);
+    }
+    return true;
+  }
+
   Future<Object?> _send({
     required CoreMethod method,
     Object? arguments,
     CoreResultModel? model,
   }) async {
-    if (_closed || !_connectedCompleter.isCompleted && !_wantsSession) {
+    if (_closed) {
       throw CoreMethodException(
         code: 'core_unavailable',
-        message: '连接核心未启动，请先一键连接后再操作（${method.wireName}）',
+        message: _coreDownMessage,
+      );
+    }
+    if (!_connectedCompleter.isCompleted &&
+        !_wantsSession &&
+        !await _adoptRunningTunnel()) {
+      throw CoreMethodException(
+        code: 'core_unavailable',
+        message: _coreDownMessage,
       );
     }
     try {
@@ -345,50 +398,145 @@ class CoreIOS extends CoreHandlerInterface {
     } on TimeoutException {
       throw CoreMethodException(
         code: 'core_unavailable',
-        message: '连接核心未启动，请先一键连接后再操作（${method.wireName}）',
+        message: _coreDownMessage,
       );
     }
-    if (_pathMethods.contains(method)) {
-      await _syncHomeFiles();
-    }
-    final id = '${++_methodCallId}';
-    final call = CoreMethodCall(
-      id: id,
-      method: method,
-      arguments: _normalizeArguments(arguments),
-    );
-    final Uint8List? data;
+    final staged = <File>[];
     try {
-      data = await _coreChannel.invokeMethod<Uint8List>(
-        'invokeMethod',
-        json.encode(call),
+      var effectiveArguments = arguments;
+      if (_pathMethods.contains(method)) {
+        await _prepareGroupHome();
+        await _syncHomeFiles();
+        effectiveArguments = await _stagePathArguments(arguments, staged);
+      }
+      final id = '${++_methodCallId}';
+      final call = CoreMethodCall(
+        id: id,
+        method: method,
+        arguments: _normalizeArguments(effectiveArguments),
       );
-    } on PlatformException catch (error) {
-      throw CoreMethodException(
-        code: error.code == 'core_unavailable'
-            ? 'core_unavailable'
-            : 'transport_error',
-        message: error.message ?? 'Core did not answer ${method.wireName}',
+      final Uint8List? data;
+      try {
+        data = await _coreChannel.invokeMethod<Uint8List>(
+          'invokeMethod',
+          json.encode(call),
+        );
+      } on PlatformException catch (error) {
+        if (error.code == 'core_unavailable') {
+          // The native side says the tunnel is down while this session
+          // believed it up: drop the stale belief so the next call
+          // re-checks the native status and adopts a revived tunnel.
+          if (_connectedCompleter.isCompleted) {
+            _connectedCompleter = Completer<bool>();
+          }
+          _wantsSession = false;
+          _initForwarded = false;
+        }
+        throw CoreMethodException(
+          code: error.code == 'core_unavailable'
+              ? 'core_unavailable'
+              : 'transport_error',
+          message: error.message ?? _coreDownMessage,
+        );
+      } on MissingPluginException {
+        throw CoreMethodException(
+          code: 'core_unavailable',
+          message: _coreDownMessage,
+        );
+      }
+      if (data == null) {
+        throw CoreMethodException(
+          code: 'no_response',
+          message: 'Core did not answer ${method.wireName}',
+        );
+      }
+      final response = await resolveSpilledResponse(
+        CoreMethodResponse.fromJson(
+          await _decodeResponse(data, model ?? coreResultModelOf(method)),
+        ),
+        model: model ?? coreResultModelOf(method),
       );
-    } on MissingPluginException {
-      throw CoreMethodException(
-        code: 'core_unavailable',
-        message: '连接核心未启动，请先一键连接后再操作（${method.wireName}）',
-      );
+      return response.unwrap<Object?>();
+    } finally {
+      for (final file in staged) {
+        await file.safeDelete().then((_) {}, onError: (_) {});
+      }
     }
-    if (data == null) {
-      throw CoreMethodException(
-        code: 'no_response',
-        message: 'Core did not answer ${method.wireName}',
-      );
+  }
+
+  /// The extension reads only the app group, so a `path` argument
+  /// outside it (a download staged in Library/Caches, say) is copied
+  /// into the group first and the argument rewritten to the copy;
+  /// [_send] deletes the copies once the call answers. A sandbox-home
+  /// path maps to its synced group counterpart, ensured present here
+  /// in case the home sync does not cover its directory.
+  Future<Object?> _stagePathArguments(Object? value, List<File> staged) async {
+    return switch (value) {
+      final Map map => {
+        for (final entry in map.entries)
+          entry.key: entry.key == 'path' && entry.value is String
+              ? await _stagePath(entry.value as String, staged)
+              : await _stagePathArguments(entry.value, staged),
+      },
+      final List list => [
+        for (final item in list) await _stagePathArguments(item, staged),
+      ],
+      _ => value,
+    };
+  }
+
+  Future<String> _stagePath(String path, List<File> staged) async {
+    final groupHome = _groupHome;
+    if (groupHome == null || !path.startsWith('/')) {
+      return path;
     }
-    final response = await resolveSpilledResponse(
-      CoreMethodResponse.fromJson(
-        await _decodeResponse(data, model ?? coreResultModelOf(method)),
-      ),
-      model: model ?? coreResultModelOf(method),
+    if (_isWithin(path, groupHome)) {
+      return path;
+    }
+    final sandboxHome = _sandboxHome;
+    if (sandboxHome != null && _isWithin(path, sandboxHome)) {
+      final relative = _canonicalPath(
+        path,
+      ).substring(_canonicalPath(sandboxHome).length);
+      final target = File('$groupHome$relative');
+      final source = File(path);
+      if (await source.exists()) {
+        await _syncFile(source, target);
+      }
+      return target.path;
+    }
+    final source = File(path);
+    if (!await source.exists()) {
+      return path;
+    }
+    final directory = Directory(join(groupHome, 'temp'));
+    await directory.create(recursive: true);
+    final target = File(
+      join(directory.path, 'core-${++_stagedPathId}-${basename(path)}'),
     );
-    return response.unwrap<Object?>();
+    try {
+      final content = await source.readAsString();
+      final rewritten = _rewritePathText(content);
+      if (rewritten != content) {
+        await target.safeWriteAsString(rewritten);
+      } else {
+        await source.copy(target.path);
+      }
+    } on FormatException {
+      await source.copy(target.path);
+    }
+    staged.add(target);
+    return target.path;
+  }
+
+  static String _canonicalPath(String path) =>
+      path.startsWith('/private/') ? path.substring('/private'.length) : path;
+
+  static bool _isWithin(String path, String home) {
+    final canonicalPath = _canonicalPath(path);
+    final canonicalHome = _canonicalPath(home);
+    return canonicalPath == canonicalHome ||
+        canonicalPath.startsWith('$canonicalHome/');
   }
 
   Future<Object?> _handleServiceCall(MethodCall call) async {
@@ -467,21 +615,39 @@ class CoreIOS extends CoreHandlerInterface {
   }
 
   Object? _rewritePaths(Object? value) {
-    final sandboxHome = _sandboxHome;
-    final groupHome = _groupHome;
-    if (sandboxHome == null || groupHome == null || sandboxHome == groupHome) {
-      return value;
-    }
     return switch (value) {
-      final String text when text == sandboxHome => groupHome,
-      final String text when text.startsWith('$sandboxHome/') =>
-        '$groupHome${text.substring(sandboxHome.length)}',
+      final String text => _rewritePathText(text),
       final Map map => {
         for (final entry in map.entries) entry.key: _rewritePaths(entry.value),
       },
       final List list => [for (final item in list) _rewritePaths(item)],
       _ => value,
     };
+  }
+
+  /// The built config reaches the tunnel as YAML text (the setup overlay
+  /// or config.yaml), with provider paths embedded mid-document, so a
+  /// whole-string prefix match leaves sandbox paths behind and mihomo's
+  /// SAFE_PATHS check rejects them in the extension, where only the app
+  /// group home is allowed. Rewrite every occurrence, including the
+  /// /private-prefixed spelling of the sandbox home.
+  String _rewritePathText(String text) {
+    final sandboxHome = _sandboxHome;
+    final groupHome = _groupHome;
+    if (sandboxHome == null || groupHome == null || sandboxHome == groupHome) {
+      return text;
+    }
+    var result = text.replaceAll('$sandboxHome/', '$groupHome/');
+    if (result == sandboxHome) {
+      result = groupHome;
+    }
+    if (!sandboxHome.startsWith('/private/')) {
+      result = result.replaceAll('/private$sandboxHome/', '$groupHome/');
+      if (result == '/private$sandboxHome') {
+        result = groupHome;
+      }
+    }
+    return result;
   }
 
   Future<void> _persistParams({Object? init, Object? setup}) async {
@@ -510,22 +676,25 @@ class CoreIOS extends CoreHandlerInterface {
   /// Geo rules run as per-category .mrs rule sets from the BestHubs
   /// mirror (the core converts GEOSITE/GEOIP before parsing), so the
   /// extension never builds a GEOSITE matcher. Prefetch the CN sets
-  /// here, in the app process, so the provider loads from cache
-  /// instead of fetching during tunnel setup; _syncHomeFiles copies
-  /// them into the app group. Best effort: a failed fetch leaves the
-  /// .cn suffix fallback and the provider's own update loop.
+  /// here, in the app process, straight into the app group home the
+  /// extension reads, so the provider loads from cache instead of
+  /// fetching during tunnel setup. The download must go direct: the
+  /// system proxy settings can still point at a previous core's
+  /// localhost mixed port, which refuses connections once that core
+  /// is down. Best effort: a failed fetch leaves the .cn suffix
+  /// fallback and the provider's own update loop.
   Future<void> _ensureRuleSets() async {
     if (!system.isIOS) {
       return;
     }
-    final sandboxHome = _sandboxHome;
-    if (sandboxHome == null) {
+    final groupHome = _groupHome;
+    if (groupHome == null) {
       return;
     }
     const ruleSets = ['geosite-cn', 'geoip-cn'];
     for (final name in ruleSets) {
       final kind = name.split('-').first;
-      final file = File(join(sandboxHome, 'ruleset', '$name.mrs'));
+      final file = File(join(groupHome, 'ruleset', '$name.mrs'));
       try {
         final stat = await file.stat();
         final fresh =
@@ -536,7 +705,8 @@ class CoreIOS extends CoreHandlerInterface {
           continue;
         }
         final client = HttpClient()
-          ..connectionTimeout = const Duration(seconds: 8);
+          ..connectionTimeout = const Duration(seconds: 8)
+          ..findProxy = (_) => 'DIRECT';
         try {
           final request = await client.getUrl(
             Uri.parse('https://aaa.getbesthubs.com/ruleset/geo/$kind/cn.mrs'),
@@ -579,7 +749,8 @@ class CoreIOS extends CoreHandlerInterface {
     }
     final source = File(join(sandboxHome, 'config.yaml'));
     if (await source.exists()) {
-      await source.copy(join(groupHome, 'config.yaml'));
+      final content = _rewritePathText(await source.readAsString());
+      await File(join(groupHome, 'config.yaml')).safeWriteAsString(content);
     }
   }
 
@@ -597,9 +768,11 @@ class CoreIOS extends CoreHandlerInterface {
       await for (final entity in source.list()) {
         final name = basename(entity.path);
         if (entity is File && !_unsyncedFiles.contains(name)) {
-          await _copyIfChanged(entity, File(join(groupHome, name)));
+          await _syncFile(entity, File(join(groupHome, name)));
         } else if (entity is Directory &&
             (name == profilesDirectoryName ||
+                name == providersDirectoryName ||
+                name == mitmDirectoryName ||
                 name == 'scripts' ||
                 name == 'ruleset')) {
           await _syncDirectory(entity, Directory(join(groupHome, name)));
@@ -620,8 +793,31 @@ class CoreIOS extends CoreHandlerInterface {
         continue;
       }
       final relativePath = relative(entity.path, from: source.path);
-      await _copyIfChanged(entity, File(join(target.path, relativePath)));
+      await _syncFile(entity, File(join(target.path, relativePath)));
     }
+  }
+
+  /// Text configs can embed sandbox-absolute provider paths; the copies
+  /// in the app group must name group paths or the extension's
+  /// SAFE_PATHS check rejects them. Binary payloads copy verbatim.
+  Future<void> _syncFile(File source, File target) async {
+    const textExtensions = {'.yaml', '.yml', '.json', '.txt', '.js'};
+    if (!textExtensions.contains(extension(source.path).toLowerCase())) {
+      await _copyIfChanged(source, target);
+      return;
+    }
+    final String content;
+    try {
+      content = _rewritePathText(await source.readAsString());
+    } on FormatException {
+      await _copyIfChanged(source, target);
+      return;
+    }
+    if (await target.exists() && await target.readAsString() == content) {
+      return;
+    }
+    await target.parent.create(recursive: true);
+    await target.safeWriteAsString(content);
   }
 
   Future<void> _copyIfChanged(File source, File target) async {

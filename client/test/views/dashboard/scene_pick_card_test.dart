@@ -91,6 +91,8 @@ void main() {
     expect(find.text('注册 / 登录'), findsOneWidget);
     expect(find.text('普通跨境'), findsOneWidget);
     expect(find.text('办公社交'), findsOneWidget);
+    expect(find.text('智能分流'), findsNothing);
+    expect(find.text('全局代理'), findsNothing);
     expect(find.text('AI 应用'), findsOneWidget);
 
     await tester.tap(find.text('办公社交'));
@@ -98,15 +100,17 @@ void main() {
     expect(scenePick.calls, isEmpty);
   });
 
-  testWidgets('no plan guides to the shop', (tester) async {
+  testWidgets('logged in without nodes guides to sync, not a shop', (
+    tester,
+  ) async {
     await mockPreferences({'overseasScenario': 'general'});
     await pumpCard(
       tester,
       state: const XboardState(initialized: true, authed: true),
     );
 
-    expect(find.text('已登录，但未找到有效套餐。'), findsOneWidget);
-    expect(find.text('去购买套餐'), findsOneWidget);
+    expect(find.text('去购买套餐'), findsNothing);
+    expect(find.text('立即同步'), findsWidgets);
   });
 
   testWidgets('scene and AI app taps run the shared pick', (tester) async {
@@ -131,7 +135,8 @@ void main() {
 
     expect(find.text('通用 AI'), findsOneWidget);
     expect(find.text('ChatGPT'), findsOneWidget);
-    expect(find.text('一键优选'), findsOneWidget);
+    // Plan6 item 4: no idle 一键优选 button; the scene chips are the pick.
+    expect(find.text('一键优选'), findsNothing);
 
     await tester.tap(find.text('ChatGPT'));
     await tester.pump();

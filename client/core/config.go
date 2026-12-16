@@ -141,6 +141,7 @@ func guardGeoRulesMode(raw *config.RawConfig, enabled bool) {
 	if !enabled {
 		return
 	}
+	confineProviderPaths(raw)
 	convertedCnDirect := convertGeoRules(raw)
 	// Slim defaults for the extension: error logs, no process lookup,
 	// no IPv6, ARC DNS cache. The overlay already carries mode/TUN/DNS
@@ -195,6 +196,59 @@ func providerType(mapping map[string]any) string {
 		return strings.ToLower(strings.TrimSpace(value))
 	}
 	return ""
+}
+
+// The extension may only touch the app group home; a provider path
+// naming the app sandbox (built configs embed absolute paths, and a
+// persisted setup from an older build can still carry them) fails
+// mihomo's SAFE_PATHS check and the tunnel never starts. Rewrite any
+// absolute provider path outside home to the same tail under home,
+// where the app syncs those files. Relative paths already resolve
+// against home.
+func confineProviderPaths(raw *config.RawConfig) {
+	home := constant.Path.HomeDir()
+	for _, providers := range []map[string]map[string]any{
+		raw.ProxyProvider,
+		raw.RuleProvider,
+	} {
+		for _, mapping := range providers {
+			path, ok := mapping["path"].(string)
+			if !ok || path == "" {
+				continue
+			}
+			mapping["path"] = confinePathToHome(path, home)
+		}
+	}
+	raw.ExternalUI = ""
+	raw.ExternalControllerUnix = ""
+	raw.ExternalControllerPipe = ""
+}
+
+func confinePathToHome(path, home string) string {
+	if !filepath.IsAbs(path) || home == "" {
+		return path
+	}
+	clean := filepath.Clean(path)
+	for _, candidate := range []string{home, strings.TrimPrefix(home, "/private")} {
+		if rel, err := filepath.Rel(candidate, clean); err == nil &&
+			rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return filepath.Join(home, rel)
+		}
+	}
+	slash := filepath.ToSlash(clean)
+	for _, anchor := range []string{
+		"/profiles/providers/",
+		"/providers/",
+		"/ruleset/",
+		"/profiles/",
+		"/scripts/",
+		"/mitm/",
+	} {
+		if index := strings.Index(slash, anchor); index >= 0 {
+			return filepath.Join(home, filepath.FromSlash(slash[index+1:]))
+		}
+	}
+	return filepath.Join(home, filepath.Base(clean))
 }
 
 func withPlatformLimits(cfg *config.Config) *config.Config {

@@ -28,6 +28,7 @@ class ClientSyncController extends Controller
             'warn_level' => WalletService::warnLevel($user),
             'today_spend' => WalletService::todaySpend($user->id),
             'trial' => TrialService::statusArray($user),
+            'annual_fee' => \App\Services\Billing\AnnualFeeService::statusArray($user),
             'notices_unread' => NoticeService::unreadCount($user->id),
             'server_time' => time(),
         ]);
