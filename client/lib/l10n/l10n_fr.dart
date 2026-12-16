@@ -6068,6 +6068,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get navMine => 'Moi';
 
   @override
+  String get navConnect => 'Connexion';
+
+  @override
+  String get navApps => 'Apps';
+
+  @override
   String get homeRouteScene => 'Scène';
 
   @override

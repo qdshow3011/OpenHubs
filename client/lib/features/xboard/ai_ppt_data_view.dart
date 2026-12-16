@@ -32,6 +32,7 @@ class AiPptAppPage extends AiInternalPage {
     super.trialLocked,
     super.balanceCents,
     super.onBackToAi,
+    super.onTabSelected,
   });
 
   @override
@@ -557,6 +558,7 @@ class AiDataAppPage extends AiInternalPage {
     super.trialLocked,
     super.balanceCents,
     super.onBackToAi,
+    super.onTabSelected,
   });
 
   @override

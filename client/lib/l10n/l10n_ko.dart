@@ -5869,6 +5869,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get navMine => '내 정보';
 
   @override
+  String get navConnect => '연결';
+
+  @override
+  String get navApps => '앱';
+
+  @override
   String get homeRouteScene => '장면';
 
   @override

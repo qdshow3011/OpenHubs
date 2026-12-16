@@ -824,7 +824,7 @@ void main() {
             messages: const [XboardAiChatMessage(role: 'user', content: 'hi')],
           )
           .toList();
-      expect(deltas.join(), '你好');
+      expect(deltas.map((event) => event.delta ?? '').join(), '你好');
       expect(adapter.requests.single.headers['Authorization'], 'Bearer t');
     });
 
@@ -846,6 +846,7 @@ void main() {
                 XboardAiChatMessage(role: 'user', content: 'ping'),
               ],
             )
+            .map((event) => event.delta ?? '')
             .join(),
         'pong',
       );

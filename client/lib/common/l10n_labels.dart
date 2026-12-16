@@ -11,12 +11,15 @@ extension PageLabelL10n on PageLabel {
   /// [isMobile] is kept for call-site compatibility.
   String labelFor({required bool isMobile}) {
     final appLocalizations = currentAppLocalizations;
+    // 方案十二第5项 menu: 首页 is the AI chat, 联网 the VPN page,
+    // 应用 the app list, 我的 carries the old config/rules content.
     return switch (this) {
-      PageLabel.dashboard => appLocalizations.navHome,
+      PageLabel.dashboard => appLocalizations.navConnect,
       PageLabel.proxies => appLocalizations.navNodeConfig,
       PageLabel.profiles => appLocalizations.profiles,
       PageLabel.tools => appLocalizations.navSystemSettings,
-      PageLabel.ai => appLocalizations.navSelectModel,
+      PageLabel.ai => appLocalizations.navHome,
+      PageLabel.apps => appLocalizations.navApps,
       PageLabel.config => appLocalizations.navConfig,
       PageLabel.mine => appLocalizations.navMine,
       PageLabel.userCenter => appLocalizations.navUserCenter,

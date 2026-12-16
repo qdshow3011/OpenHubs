@@ -4,6 +4,7 @@ import 'dart:ui' show Color;
 
 import 'package:archive/archive.dart';
 
+import 'ai_app_usage.dart';
 import 'ai_common.dart';
 import 'models.dart';
 
@@ -20,12 +21,12 @@ abstract final class AiBubbleColors {
   static const replyText = Color(0xff1c1c1e);
 }
 
-/// The eight internal apps in shelf order, with the plan's own
-/// placeholder wording. The server list renames/reorders these; it
-/// can never add an external entry because unknown keys are dropped.
+/// The seven internal apps in shelf order （方案十二第4项： the old
+/// 联网搜索 app is gone, its ability lives in the AI chat). The
+/// server list renames/reorders these; it can never add an external
+/// entry because unknown keys — `search` included — are dropped.
 const aiInternalAppKeys = [
   'image',
-  'search',
   'translate',
   'learn',
   'ppt',
@@ -34,21 +35,26 @@ const aiInternalAppKeys = [
   'words',
 ];
 
-/// 方案十一 1.11 拟定宣传语（后台可改，服务端下发优先）。
+/// 方案十二第2项宣传语（后台可改，服务端下发优先）。
 const aiInternalAppSlogans = <String, String>{
-  'image': '一句话，生成你想要的图。',
-  'search': '问一句，答案带出处；发张图，也能搜。',
-  'translate': '说中文，通天下。',
-  'learn': '拍下题目，讲清每一步。',
-  'ppt': '给个主题，还你一份 PPT。',
-  'data': '上传表格，结论自己说话。',
-  'skydive': '开口吩咐，电脑自己干活。',
-  'words': '每天十分钟，单词记得牢。',
+  'image': '一句话，生成你想要的图',
+  'translate': '说中文，通天下',
+  'learn': '拍下题目，讲清每一步',
+  'ppt': '给个主题，还你一份 PPT',
+  'data': '上传表格，结论自己说话',
+  'skydive': '开口吩咐，电脑自己干活',
+  'words': '每日十分钟，单词记得牢',
 };
 
 List<XboardAiInternalApp> aiBuiltInInternalApps() => [
   for (final app in _aiBuiltInApps)
-    app.copyWith(slogan: aiInternalAppSlogans[app.key] ?? ''),
+    app.copyWith(
+      slogan: aiInternalAppSlogans[app.key] ?? '',
+      keywords: aiInternalAppKeywords[app.key] ?? const [],
+      // 英语背单词本体不需要 VPN （方案十二第6项）; the rest stay
+      // unannotated until the panel marks them.
+      requiresVpn: app.key == 'words' ? false : null,
+    ),
 ];
 
 const _aiBuiltInApps = <XboardAiInternalApp>[
@@ -59,14 +65,6 @@ const _aiBuiltInApps = <XboardAiInternalApp>[
     icon: 'photos',
     sort: 1,
     placeholder: '输入图像描述',
-  ),
-  XboardAiInternalApp(
-    key: 'search',
-    name: '联网搜索',
-    description: '实时联网检索公开网页，答案带来源引用',
-    icon: 'search',
-    sort: 2,
-    placeholder: '输入问题，实时联网搜索',
   ),
   XboardAiInternalApp(
     key: 'translate',
@@ -161,6 +159,16 @@ List<XboardAiInternalApp> aiMergeInternalApps(
       defaultModelSource: app.defaultModelSource,
       defaultModelNotice: app.defaultModelNotice,
       freeModelAvailable: app.freeModelAvailable,
+      releasedAt: app.releasedAt > 0 ? app.releasedAt : base.releasedAt,
+      keywords: [
+        ...base.keywords,
+        for (final keyword in app.keywords)
+          if (!base.keywords.contains(keyword)) keyword,
+      ],
+      requiresVpn: app.requiresVpn ?? base.requiresVpn,
+      vpnScene: app.vpnScene.isEmpty ? base.vpnScene : app.vpnScene,
+      usageCount: app.usageCount,
+      lastUsedAt: app.lastUsedAt,
     );
   }
   final apps = merged.values.toList()

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/form/form.dart';
+import 'package:shtong/features/quick_connect/auto_connect.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/quick_connect/node_edit_view.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
@@ -21,7 +22,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Home (Shadowrocket-style): one top card with node connect, routing
+/// 联网 page (Shadowrocket-style): one top card with node connect, routing
 /// rule, scene pick and connectivity test, then every node in one flat
 /// list (no region grouping or folding), exactly one checked. The
 /// routing rule （智能分流 / 全局代理 / 直连） is the core mode itself,
@@ -123,6 +124,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
   var _visibleNodeNames = <String>[];
 
   void _setRunning(bool value) {
+    // 方案十二第6项： a manual disconnect is never auto-reconnected;
+    // a manual connect clears that suppression.
+    if (value) {
+      ref.read(autoConnectProvider.notifier).markManualConnect();
+    } else {
+      ref.read(autoConnectProvider.notifier).markManualDisconnect();
+    }
     if (value) {
       // 方案八第4项： starting reads the focused node.
       ref.read(scenePickProvider.notifier).syncFocusSelection();
@@ -750,11 +758,17 @@ class _HomeViewState extends ConsumerState<HomeView> {
           ? () => unawaited(
               BaseNavigator.push(context, const XboardBalanceView()),
             )
-          : () => unawaited(
-              ref
-                  .read(scenePickProvider.notifier)
-                  .applyManual(scenario, node.name),
-            ),
+          : () {
+              // 方案十二第6项： hand-picking a node cancels auto
+              // selection; everything runs on this node until the
+              // user restores 自动联网.
+              ref.read(autoConnectProvider.notifier).markManual(node.name);
+              unawaited(
+                ref
+                    .read(scenePickProvider.notifier)
+                    .applyManual(scenario, node.name),
+              );
+            },
     );
   }
 

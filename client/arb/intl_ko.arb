@@ -1820,6 +1820,8 @@
   "navHome": "홈",
   "navConfig": "설정",
   "navMine": "내 정보",
+  "navConnect": "연결",
+  "navApps": "앱",
   "homeRouteScene": "장면",
   "homeRouteConfig": "규칙",
   "homeRouteProxy": "프록시",

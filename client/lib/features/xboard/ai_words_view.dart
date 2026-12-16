@@ -27,6 +27,7 @@ class AiWordsAppPage extends AiInternalPage {
     super.trialLocked,
     super.balanceCents,
     super.onBackToAi,
+    super.onTabSelected,
   });
 
   @override
@@ -384,6 +385,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       _progress = {..._progress, current.word.toLowerCase(): next};
     });
     _record(isNew: before.isNew, correct: rating != AiFsrsRating.again);
+    markEffectiveUse();
     await _persist();
     _scheduleSync();
     _next();

@@ -1820,6 +1820,8 @@
   "navHome": "Главная",
   "navConfig": "Конфигурация",
   "navMine": "Я",
+  "navConnect": "Подключение",
+  "navApps": "Приложения",
   "homeRouteScene": "Сценарий",
   "homeRouteConfig": "Правила",
   "homeRouteProxy": "Прокси",

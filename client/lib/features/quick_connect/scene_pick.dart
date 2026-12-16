@@ -120,6 +120,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     OverseasScenario scenario, {
     AiApp? app,
     bool forceAuto = false,
+    int? maxCandidates,
   }) async {
     final generation = ++_generation;
     final previousScenario = ref.read(overseasScenarioProvider);
@@ -239,6 +240,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       probe: (node, url) => ref
           .read(proxiesActionProvider.notifier)
           .probeProxy(proxyName: node.name, testUrl: url),
+      maxCandidates: maxCandidates ?? sceneVerifyMaxCandidates,
     );
     if (stale()) return state;
     final verify = ref.read(sceneVerifyProvider.notifier);

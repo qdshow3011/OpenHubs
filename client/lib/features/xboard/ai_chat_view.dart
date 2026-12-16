@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/form/form.dart';
+import 'package:shtong/providers/providers.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/services.dart';
@@ -14,14 +15,21 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'package:shtong/features/quick_connect/auto_connect.dart';
+import 'package:shtong/features/quick_connect/state.dart'
+    show focusedNodeProvider;
 
 import 'ai_app_store_view.dart';
+import 'ai_app_usage.dart';
 import 'ai_chat_store.dart';
 import 'ai_common.dart';
 import 'ai_internal_apps.dart';
 import 'ai_markdown.dart';
 import 'ai_recommended.dart';
 import 'ai_settings_view.dart';
+import 'ai_web_chat.dart';
 import 'api_client.dart';
 import 'models.dart';
 import 'balance_view.dart';
@@ -111,7 +119,14 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   int? _settingsGroup;
   var _showParams = false;
   var _temporary = false;
-  var _webSearch = false;
+
+  /// 方案十二第4项联网开关： default on, remembered locally and on
+  /// the account; one message may override it by saying so.
+  var _webSearch = true;
+  String? _webStatus;
+  var _usage = const <String, AiAppUsage>{};
+  var _webRetryOffered = false;
+  var _webBalanceBlocked = false;
   var _imageGen = false;
   var _density = 'comfortable';
   var _codeTheme = 'auto';
@@ -225,6 +240,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       _storeInitialApp = open ? initialApp : null;
     });
     _syncOverlayNotifier();
+    // Returning from an app reorders 为你推荐 by the new counts;
+    // while browsing it never jumps.
+    if (!open) unawaited(_loadInternalApps());
   }
 
   @override
@@ -265,7 +283,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     setState(() {
       _sessions = sessions;
       _defaultParams = defaultParams;
-      _webSearch = prefs['webSearch'] == true;
+      _webSearch = prefs['webSearch'] is bool
+          ? prefs['webSearch'] as bool
+          : (_overview.chatSetting.webSearchEnabled ??
+                _overview.tools.webSearchDefaultEnabled);
       _imageGen = prefs['imageGen'] == true;
       _density = prefs['density'] is String
           ? prefs['density'] as String
@@ -278,6 +299,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     });
     _migrateAutoSessions();
     unawaited(_loadInternalApps());
+    unawaited(_migrateSearchHistory());
+    ref
+        .read(autoConnectProvider.notifier)
+        .applyAccountSetting(_overview.chatSetting.autoConnectEnabled);
     if (_hasQueuedPick) {
       _hasQueuedPick = false;
       _pickModel(_queuedPickModel!);
@@ -299,13 +324,116 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   }
 
   Future<void> _loadInternalApps() async {
+    final localUsage = await AiAppUsageStore().load();
+    if (mounted) {
+      setState(() => _usage = aiMergeAppUsage(localUsage, _usage));
+    }
+    // 本机未合并计数（未登录/离线）登录后合并到账号，只传增量
+    final pending = await AiAppUsageStore().pendingMergeItems();
+    if (pending.isNotEmpty) {
+      final ok = await ref
+          .read(xboardProvider.notifier)
+          .aiMergeAppUsage(pending);
+      if (ok) await AiAppUsageStore().markAllMerged();
+    }
     final result = await ref.read(xboardProvider.notifier).aiInternalApps();
     if (!mounted || result == null) return;
     setState(() {
       _internalApps = aiMergeInternalApps(result.apps);
+      _usage = aiMergeAppUsage(_usage, aiUsageFromAppsResult(result));
       _serverRecommendations =
           result.recommendations ?? _overview.recommendations;
     });
+  }
+
+  /// 方案十二第4项历史迁移：服务端已把原联网搜索历史迁入
+  /// ai/chat-history（source_label=原联网搜索），旧 search/history
+  /// 只回 redirect。客户端读 chat-history 并入本地会话，按服务端
+  /// id 去重；本地旧 search-history-* 与服务端同题记录视为同一条
+  /// 移除，避免两处重复历史。图片/出处完整保留，可追问可删除。
+  Future<void> _migrateSearchHistory() async {
+    try {
+      final items = await ref.read(xboardProvider.notifier).aiChatHistory();
+      if (!mounted || items.isEmpty) return;
+      final existing = {for (final session in _sessions) session.id};
+      final migrated = <AiChatSession>[];
+      final serverTitles = <String>{};
+      for (final item in items) {
+        final serverId = xboardAsInt(item['id']);
+        if (serverId <= 0) continue;
+        final id = 'server-chat-history-$serverId';
+        final title = xboardAsString(item['title']);
+        final origin = xboardAsString(item['source_label']);
+        if (origin.isNotEmpty) serverTitles.add(title);
+        if (existing.contains(id)) continue;
+        final sources = aiSourcesFromJson(item['sources']);
+        final rawMessages = item['messages'];
+        final messages = <XboardAiChatMessage>[];
+        if (rawMessages is List) {
+          for (final raw in rawMessages) {
+            final map = xboardAsMap(raw);
+            if (map == null) continue;
+            final role = xboardAsString(map['role'], 'user');
+            final images = map['images'];
+            messages.add(
+              XboardAiChatMessage(
+                role: role,
+                content: xboardAsString(map['content']),
+                imageDataUri: images is List && images.isNotEmpty
+                    ? images.first.toString()
+                    : null,
+                sources: role == 'assistant' ? sources : const [],
+                webSearchUsed: role == 'assistant' && sources.isNotEmpty,
+              ),
+            );
+          }
+        }
+        if (messages.isEmpty) continue;
+        migrated.add(
+          AiChatSession(
+            id: id,
+            updatedAt:
+                DateTime.tryParse(
+                  xboardAsString(item['updated_at'] ?? item['created_at']),
+                )?.millisecondsSinceEpoch ??
+                DateTime.now().millisecondsSinceEpoch,
+            title: title.isEmpty ? aiChatTitleFor(messages) : title,
+            modelId: xboardAsString(item['model']).isEmpty
+                ? _defaultModel()?.id
+                : xboardAsString(item['model']),
+            origin: origin,
+            messages: messages,
+          ),
+        );
+      }
+      if (!mounted) return;
+      // 本地旧迁移副本与服务端记录同题即重复，移除本地副本
+      final kept = [
+        for (final session in _sessions)
+          if (!(session.id.startsWith('search-history-') &&
+              serverTitles.contains(session.title)))
+            session,
+      ];
+      if (migrated.isEmpty && kept.length == _sessions.length) return;
+      setState(() {
+        _sessions = [...migrated, ...kept]
+          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      });
+      unawaited(_store.saveSessions(_sessions));
+    } catch (_) {
+      // 历史拉取失败不打扰对话，下次进入重试
+    }
+  }
+
+  void _setWebSearch(bool value) {
+    setState(() => _webSearch = value);
+    unawaited(_store.savePrefs({'webSearch': value}));
+    unawaited(
+      ref
+          .read(xboardProvider.notifier)
+          .aiUpdateChatSettings(webSearchEnabled: value)
+          .catchError((Object _) {}),
+    );
   }
 
   XboardAiOverview get _overview => widget.overview;
@@ -402,6 +530,19 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
               ));
     _updateSession(session.copyWith(modelId: modelId, params: params));
     setState(() => _notice = null);
+    // 方案十二第6项： completing a model pick the panel marks
+    // 须 VPN auto-connects a valid node right away.
+    if (model?.requiresVpn == true) {
+      unawaited(
+        ref
+            .read(autoConnectProvider.notifier)
+            .ensure(
+              requiresVpn: true,
+              targetLabel: model!.name,
+              maxAttempts: _overview.tools.autoConnectMaxAttempts,
+            ),
+      );
+    }
   }
 
   void _applyParams(AiChatParams params) {
@@ -412,7 +553,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     _updateSession(session.copyWith(params: params));
   }
 
-  Future<void> _pickImage(XboardAiModel? model) async {
+  Future<void> _pickImage(
+    XboardAiModel? model, {
+    ImageSource source = ImageSource.gallery,
+  }) async {
     final l10n = context.appLocalizations;
     if (!_overview.chatSettings.imageInputEnabled) {
       dialogs.showBanner(l10n.aiChatImageDisabled, level: BannerLevel.warning);
@@ -426,7 +570,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       return;
     }
     final picked = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
+      source: source,
       maxWidth: 1568,
       imageQuality: 85,
     );
@@ -448,19 +592,91 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     return balance != null && balance <= 0;
   }
 
-  Future<void> _send({bool regenerate = false}) async {
+  bool _modelFree(XboardAiModel model) =>
+      aiModelGroupOf(model) == AiModelGroup.free;
+
+  Future<void> _send({
+    bool regenerate = false,
+    AiWebSearchMode? modeOverride,
+  }) async {
     final session = _session;
     if (session == null || _sending) return;
     final l10n = context.appLocalizations;
-    if (_balanceBlocked) {
-      setState(() => _error = l10n.authInsufficientBalance);
-      return;
-    }
     final effective = _effectiveModel();
-    final model = effective.model;
+    var model = effective.model;
     if (model == null) {
       setState(() => _error = l10n.aiModelsEmpty);
       return;
+    }
+    final questionText = regenerate
+        ? (session.messages.lastOrNull?.content ?? '')
+        : _inputController.text.trim();
+    var mode =
+        modeOverride ??
+        (_overview.tools.webSearchEnabled
+            ? aiWebSearchModeFor(questionText, switchOn: _webSearch)
+            : AiWebSearchMode.off);
+    // 图片提问： a model without vision never receives the picture;
+    // roll to a free vision model when one exists, else say so.
+    if (_pendingImage != null && !model.supportsVision) {
+      final vision = aiCategorizedModels(
+        _overview,
+      ).free.where((item) => item.supportsVision).firstOrNull;
+      if (vision == null) {
+        setState(
+          () => _error = localizeZh('当前模型不支持图片输入，请切换到支持图片的模型后再发送；本次未扣费。'),
+        );
+        return;
+      }
+      _pickModel(vision.id);
+      model = vision;
+      setState(() => _notice = localizeZh('已切换到支持图片的免费模型 ${vision.name}'));
+    }
+    // 余额口径（方案十二第4项）: a free model with web off always
+    // works; balance short of the web fee offers 关闭联网继续
+    // instead of dead-ending the chat.
+    final balance = ref.read(xboardProvider).balanceCents;
+    final webPrice = _overview.tools.webSearchPriceCents;
+    if (balance != null && balance <= 0 && !_modelFree(model)) {
+      setState(() => _error = l10n.authInsufficientBalance);
+      return;
+    }
+    if (mode != AiWebSearchMode.off && balance != null && balance < webPrice) {
+      final choice = await dialogs.showCommonDialog<String>(
+        child: Builder(
+          builder: (dialogContext) => AlertDialog(
+            title: localizeZh('余额不足以支付联网费'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop('recharge'),
+                child: Text(localizeZh('去充值')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop('offline'),
+                child: Text(localizeZh('关闭联网继续提问')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(l10n.close),
+              ),
+            ],
+            child: Text(
+              localizeZh(
+                '每次联网检索 ${formatCnyCents(webPrice)}，当前余额 '
+                '${formatCents(balance)}。关闭联网后可用免费模型继续提问，不产生联网费。',
+              ),
+            ),
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (choice == 'recharge') {
+        await BaseNavigator.push(context, const XboardBalanceView());
+        return;
+      }
+      if (choice != 'offline') return;
+      _setWebSearch(false);
+      mode = AiWebSearchMode.off;
     }
     final List<XboardAiChatMessage> history;
     if (regenerate) {
@@ -516,9 +732,19 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       return;
     }
     try {
-      final reply = await _streamReply(model, history, params);
+      final reply = await _streamReply(model, history, params, mode);
       if (!mounted) return;
-      _finishReply(history, reply);
+      _finishReply(
+        history,
+        reply.content,
+        sources: reply.sources,
+        webSearchUsed: reply.webSearchUsed,
+        modelCostCents: reply.modelCostCents,
+        webCostCents: reply.webCostCents,
+        mode: mode,
+        question: questionText,
+        modelFree: _modelFree(model),
+      );
     } catch (e) {
       if (!mounted) return;
       // A model that vanished upstream downgrades once to the same
@@ -536,12 +762,22 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           : null;
       if (fallback != null) {
         setState(
-          () => _notice = l10n.aiChatDowngraded(model.name, fallback.name),
+          () => _notice = l10n.aiChatDowngraded(model!.name, fallback.name),
         );
         try {
-          final reply = await _streamReply(fallback, history, params);
+          final reply = await _streamReply(fallback, history, params, mode);
           if (!mounted) return;
-          _finishReply(history, reply);
+          _finishReply(
+            history,
+            reply.content,
+            sources: reply.sources,
+            webSearchUsed: reply.webSearchUsed,
+            modelCostCents: reply.modelCostCents,
+            webCostCents: reply.webCostCents,
+            mode: mode,
+            question: questionText,
+            modelFree: _modelFree(fallback),
+          );
           return;
         } catch (retryError) {
           if (!mounted) return;
@@ -549,31 +785,69 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           return;
         }
       }
+      // 服务端 402（联网费余额不足）：不提供重试联网（必再 402），
+      // 只给「不联网直接答复」与充值提示，不卡死对话。
+      final insufficientWebBalance =
+          e is XboardException &&
+          (e.statusCode == 402 ||
+              e.reason == 'web_search_insufficient_balance');
+      if (insufficientWebBalance) {
+        _webBalanceBlocked = true;
+        _webRetryOffered = true;
+      } else if (mode != AiWebSearchMode.off) {
+        _webRetryOffered = true;
+      }
       _failReply(history, e);
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _webStatus = null;
+        });
+      }
       unawaited(widget.onRefresh());
     }
   }
 
-  Future<String> _streamReply(
+  Future<AiChatReply> _streamReply(
     XboardAiModel model,
     List<XboardAiChatMessage> history,
     AiChatParams params,
+    AiWebSearchMode mode,
   ) async {
     final notifier = ref.read(xboardProvider.notifier);
     final buffer = StringBuffer();
-    await for (final delta in notifier.aiChatStream(
+    var sources = const <XboardAiAppSource>[];
+    var webUsed = false;
+    int? modelCost;
+    int? webCost;
+    if (mode != AiWebSearchMode.off) {
+      setState(() => _webStatus = '正在联网检索…');
+    }
+    await for (final event in notifier.aiChatStream(
       model: model.id,
       messages: history,
       temperature: params.temperature,
       topP: params.topP,
       maxTokens: params.maxTokens > 0 ? params.maxTokens : null,
-      webSearch: _webSearch && _overview.tools.webSearchEnabled,
+      webMode: mode,
       temporary: _temporary,
       assistantId: _session?.assistantId,
     )) {
-      buffer.write(delta);
+      if (event.webStatus != null) {
+        final text = aiWebStatusText(event.webStatus);
+        if (text != null && mounted) {
+          setState(() => _webStatus = localizeZh(text));
+        }
+        if (event.webStatus == 'failed' || event.webStatus == 'no_result') {
+          _webRetryOffered = true;
+        }
+      }
+      if (event.sources.isNotEmpty) sources = event.sources;
+      webUsed = webUsed || event.webSearchUsed;
+      modelCost = event.modelCostCents ?? modelCost;
+      webCost = event.webCostCents ?? webCost;
+      if (event.isDelta) buffer.write(event.delta);
       if (!mounted || _stopRequested) break;
       setState(() {
         final current = _session;
@@ -581,12 +855,18 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         _session = current.copyWith(
           messages: [
             ...current.messages.take(current.messages.length - 1),
-            XboardAiChatMessage(role: 'assistant', content: buffer.toString()),
+            XboardAiChatMessage(
+              role: 'assistant',
+              content: buffer.toString(),
+              sources: sources,
+              webSearchUsed: webUsed,
+            ),
           ],
         );
       });
       _scrollToBottom();
     }
+    if (mounted) setState(() => _webStatus = null);
     if (buffer.isEmpty && !_stopRequested) {
       return notifier.aiChat(
         model: model.id,
@@ -594,12 +874,18 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         temperature: params.temperature,
         topP: params.topP,
         maxTokens: params.maxTokens > 0 ? params.maxTokens : null,
-        webSearch: _webSearch && _overview.tools.webSearchEnabled,
+        webMode: mode,
         temporary: _temporary,
         assistantId: _session?.assistantId,
       );
     }
-    return buffer.toString();
+    return AiChatReply(
+      content: buffer.toString(),
+      sources: sources,
+      webSearchUsed: webUsed,
+      modelCostCents: modelCost,
+      webCostCents: webCost,
+    );
   }
 
   /// 图片生成工具：走服务端 /ai/images，图片与工具过程折叠说明入消息。
@@ -809,10 +1095,27 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     String reply, {
     String? toolNote,
     String? imageDataUri,
+    List<XboardAiAppSource> sources = const [],
+    bool webSearchUsed = false,
+    int? modelCostCents,
+    int? webCostCents,
+    AiWebSearchMode mode = AiWebSearchMode.off,
+    String question = '',
+    bool modelFree = false,
   }) {
     final session = _session;
     if (session == null) return;
-    final l10n = context.appLocalizations;
+    final costNote = aiChatCostNote(
+      webSearchUsed: webSearchUsed,
+      modelCostCents: modelCostCents,
+      webCostCents: webCostCents,
+      webPriceCents: _overview.tools.webSearchPriceCents,
+      modelFree: modelFree,
+    );
+    final offlineNote =
+        mode == AiWebSearchMode.off && aiQuestionNeedsLatest(question)
+        ? '未联网，以下可能不是最新情况'
+        : null;
     _updateSession(
       session.copyWith(
         messages: [
@@ -821,12 +1124,12 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
             role: 'assistant',
             content: reply,
             imageDataUri: imageDataUri,
+            sources: sources,
+            webSearchUsed: webSearchUsed,
+            modelCostCents: modelCostCents,
+            webCostCents: webCostCents,
             toolNote:
-                toolNote ??
-                (_webSearch && _overview.tools.webSearchEnabled
-                    ? '${l10n.aiToolWebSearch} · ${l10n.aiToolPerUse} '
-                          '${formatCnyCents(_overview.tools.webSearchPriceCents)}'
-                    : null),
+                toolNote ?? localizeZh([?offlineNote, costNote].join(' · ')),
           ),
         ],
         updatedAt: DateTime.now().millisecondsSinceEpoch,
@@ -864,6 +1167,17 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       message: TextSpan(text: l10n.aiChatDeleteSessionConfirm),
     );
     if (confirmed != true || !mounted) return;
+    // 服务端历史会话同步删除，避免下次拉取又回来
+    if (target.id.startsWith('server-chat-history-')) {
+      final serverId = int.tryParse(
+        target.id.substring('server-chat-history-'.length),
+      );
+      if (serverId != null) {
+        unawaited(
+          ref.read(xboardProvider.notifier).aiDeleteChatHistory(serverId),
+        );
+      }
+    }
     setState(() {
       _sessions = [
         for (final item in _sessions)
@@ -929,7 +1243,8 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                         ],
                       ),
               ),
-              if (_balanceBlocked)
+              if (_balanceBlocked &&
+                  (model == null || !_modelFree(model) || _webSearch))
                 generateSection(
                   items: [
                     ListItem.open(
@@ -1062,9 +1377,11 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                       _setDrawer(false);
                       _setStore(true, initialApp: 'image');
                     }),
-                    topRow(AppGlyphs.grid, localizeZh('更多'), () {
+                    topRow(AppGlyphs.grid, localizeZh('应用'), () {
                       _setDrawer(false);
-                      _setStore(true);
+                      ref
+                          .read(currentPageLabelProvider.notifier)
+                          .toPage(PageLabel.apps);
                     }),
                   ],
                 ),
@@ -1320,13 +1637,11 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       webSearch: _webSearch,
       imageGen: _imageGen,
       onToolsChanged: ({bool? webSearch, bool? imageGen}) {
-        setState(() {
-          if (webSearch != null) _webSearch = webSearch;
-          if (imageGen != null) _imageGen = imageGen;
-        });
-        unawaited(
-          _store.savePrefs({'webSearch': _webSearch, 'imageGen': _imageGen}),
-        );
+        if (webSearch != null) _setWebSearch(webSearch);
+        if (imageGen != null) {
+          setState(() => _imageGen = imageGen);
+          unawaited(_store.savePrefs({'imageGen': _imageGen}));
+        }
       },
       temporary: _temporary,
       onTemporaryChanged: (value) => setState(() => _temporary = value),
@@ -1365,20 +1680,11 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   ) {
     final l10n = context.appLocalizations;
     final model = effective.model;
-    final defaultResolution = aiDefaultModelResolution(
-      _overview,
-      storedDefaultId: _defaultModelId,
-      storedManual: _defaultModelManual,
-    );
+    // 方案十二第1项： no 默认模型… annotation at the top; the
+    // default-model rule itself is unchanged and silent.
     final notes = [
       if (effective.downgradedFrom != null && model != null)
-        l10n.aiChatDowngraded(effective.downgradedFrom!, model.name)
-      else if (defaultResolution.replacedFrom != null &&
-          defaultResolution.model != null)
-        localizeZh(
-          '默认模型 ${defaultResolution.replacedFrom!.name} 已不在展示名单，'
-          '已自动顺延为同类最高可用模型 ${defaultResolution.model!.name}',
-        ),
+        l10n.aiChatDowngraded(effective.downgradedFrom!, model.name),
       if (_overview.assistantById(_session?.assistantId) case final assistant?)
         '${l10n.aiAssistantCurrent}: ${assistant.name}',
       if (_temporary) l10n.aiChatTemporary,
@@ -1472,7 +1778,69 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                   .copyWith(color: context.colorScheme.onSurfaceVariant),
             ),
           ],
+          _vpnStatusLine(context),
         ],
+      ),
+    );
+  }
+
+  /// 方案十二第5/6项： VPN state visible on 首页， tap goes straight
+  /// to the 联网 page; auto-connect progress/failure shows here too.
+  Widget _vpnStatusLine(BuildContext context) {
+    final running = ref.watch(isStartProvider);
+    final focused = ref.watch(focusedNodeProvider);
+    final auto = ref.watch(autoConnectProvider);
+    final text = switch (auto.phase) {
+      AutoConnectPhase.connecting => auto.message ?? '正在为你自动联网…',
+      AutoConnectPhase.failed ||
+      AutoConnectPhase.needsConfirm ||
+      AutoConnectPhase.manualBlocked ||
+      AutoConnectPhase.directMode => auto.message ?? '',
+      _ =>
+        running
+            ? '已联网${focused == null || focused.isEmpty ? '' : ' · $focused'}'
+                  '${auto.manual ? '（手工选择）' : ''}'
+            : '未联网，点此去联网页连接',
+    };
+    if (text.isEmpty) return const SizedBox.shrink();
+    return Semantics(
+      button: true,
+      label: localizeZh(text),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => ref
+            .read(currentPageLabelProvider.notifier)
+            .toPage(PageLabel.dashboard),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 2),
+          child: Row(
+            children: [
+              GlyphIcon(
+                AppGlyphs.dashboard,
+                size: 16,
+                color: running
+                    ? context.colorScheme.primary
+                    : context.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  localizeZh(text),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyle.footnote
+                      .of(context)
+                      .copyWith(color: context.colorScheme.onSurfaceVariant),
+                ),
+              ),
+              GlyphIcon(
+                AppGlyphs.chevronForward,
+                size: 16,
+                color: context.colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1530,7 +1898,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                   )
                 : null,
             child: Text(
-              item.title.isEmpty ? l10n.aiChatNew : item.title,
+              item.origin.isEmpty
+                  ? (item.title.isEmpty ? l10n.aiChatNew : item.title)
+                  : '${localizeZh(item.origin)} · ${item.title}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyle.custom(
@@ -1599,14 +1969,16 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     }
   }
 
-  /// 新会话空状态（方案十一 1.11）：「为你推荐」是最新应用的
-  /// 宣传语整卡，点击直达对应具体应用页，不填输入框、不新建对话。
+  /// 新会话空状态（方案十二第2/3项）：「为你推荐」无底框、底色同
+  /// 桌面，一行「应用名：宣传语」，点击直达对应具体应用；顺序与
+  /// 应用列表一致（初始从新到旧、使用后按次数）。
   Widget _emptyState(BuildContext context) {
     final l10n = context.appLocalizations;
     final chinese = Localizations.localeOf(context).languageCode == 'zh';
     final apps = aiRecommendedApps(
       _internalApps,
       server: _serverRecommendations ?? _overview.recommendations,
+      usage: _usage,
     );
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final isDesktop =
@@ -1645,16 +2017,16 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                 leading: 19,
               ).copyWith(color: context.colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             Flexible(
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final app in apps) ...[
+                    for (final app in apps)
                       Semantics(
                         button: true,
-                        label: '${app.name} ${app.slogan}',
+                        label: '${app.name}：${app.slogan}',
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
@@ -1667,70 +2039,41 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                             }
                             _setStore(true, initialApp: app.key);
                           },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            decoration: ShapeDecoration(
-                              color: context.colorScheme.surface,
-                              shape: RoundedSuperellipseBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                side: BorderSide(
-                                  color: context.colorScheme.outlineVariant,
-                                ),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                GlyphIcon(
-                                  aiInternalAppGlyph(app.icon),
-                                  size: 24,
-                                  color: aiInternalAppColor(app.key),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        localizeZh(app.name),
-                                        style: AppTextStyle.custom(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: '${localizeZh(app.name)}：',
+                                    style: AppTextStyle.custom(
+                                      context,
+                                      size: 15,
+                                      leading: 21,
+                                      weight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: localizeZh(app.slogan),
+                                    style:
+                                        AppTextStyle.custom(
                                           context,
                                           size: 15,
-                                          leading: 20,
-                                          weight: FontWeight.w600,
+                                          leading: 21,
+                                        ).copyWith(
+                                          color: context
+                                              .colorScheme
+                                              .onSurfaceVariant,
                                         ),
-                                      ),
-                                      Text(
-                                        localizeZh(app.slogan),
-                                        style:
-                                            AppTextStyle.custom(
-                                              context,
-                                              size: 14,
-                                              leading: 19,
-                                            ).copyWith(
-                                              color: context
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
                                   ),
-                                ),
-                                GlyphIcon(
-                                  AppGlyphs.chevronForward,
-                                  size: 18,
-                                  color: context.colorScheme.onSurfaceVariant,
-                                ),
-                              ],
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 10),
-                    ],
                   ],
                 ),
               ),
@@ -1761,7 +2104,41 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                   .copyWith(color: context.colorScheme.warning),
             ),
           ),
-          if (canRetry)
+          if (canRetry && _webRetryOffered) ...[
+            if (!_webBalanceBlocked)
+              TonalButton(
+                size: TonalButtonSize.bar,
+                glyph: AppGlyphs.refresh,
+                label: localizeZh('重试联网'),
+                onPressed: () {
+                  setState(() {
+                    _error = null;
+                    _webRetryOffered = false;
+                    _webBalanceBlocked = false;
+                  });
+                  unawaited(
+                    _send(
+                      regenerate: true,
+                      modeOverride: AiWebSearchMode.force,
+                    ),
+                  );
+                },
+              ),
+            TonalButton(
+              size: TonalButtonSize.bar,
+              label: localizeZh('不联网直接答复'),
+              onPressed: () {
+                setState(() {
+                  _error = null;
+                  _webRetryOffered = false;
+                  _webBalanceBlocked = false;
+                });
+                unawaited(
+                  _send(regenerate: true, modeOverride: AiWebSearchMode.off),
+                );
+              },
+            ),
+          ] else if (canRetry)
             TonalButton(
               size: TonalButtonSize.bar,
               glyph: AppGlyphs.refresh,
@@ -1832,9 +2209,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           Text(
             _imageGen
                 ? l10n.aiChatImageGenerating
-                : _webSearch
-                ? l10n.aiChatWebSearching
-                : l10n.aiChatThinking,
+                : _webStatus ?? l10n.aiChatThinking,
             style: aiChatTextStyle(
               context,
             ).copyWith(color: context.colorScheme.onSurfaceVariant),
@@ -1852,17 +2227,61 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           )
         else
           AiMarkdown(text: message.content, codeTheme: _codeTheme),
+        if (!isUser && message.sources.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 4),
+            child: Text(
+              localizeZh('来源'),
+              style: AppTextStyle.footnote
+                  .of(context, emphasized: true)
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+          ),
+          for (final (sourceIndex, source) in message.sources.indexed)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                final uri = Uri.tryParse(source.url);
+                if (uri != null && uri.hasScheme) {
+                  unawaited(
+                    launchUrl(uri, mode: LaunchMode.externalApplication),
+                  );
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: '[${sourceIndex + 1}] '),
+                      TextSpan(
+                        text: source.title.isEmpty ? source.url : source.title,
+                        style: const TextStyle(color: AiBubbleColors.link),
+                      ),
+                      TextSpan(
+                        text: [
+                          if (source.site.isNotEmpty) ' · ${source.site}',
+                          if (source.publishedAt.isNotEmpty)
+                            ' · ${source.publishedAt}',
+                        ].join(),
+                      ),
+                    ],
+                  ),
+                  style: AppTextStyle.footnote
+                      .of(context)
+                      .copyWith(color: context.colorScheme.onSurfaceVariant),
+                ),
+              ),
+            ),
+        ],
         if (message.toolNote case final note?)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: GestureDetector(
-              onTap: () => dialogs.showBanner('${l10n.aiToolProcess}: $note'),
-              child: Text(
-                '${l10n.aiToolProcess}: $note',
-                style: AppTextStyle.caption1
-                    .of(context)
-                    .copyWith(color: context.colorScheme.onSurfaceVariant),
-              ),
+            child: Text(
+              note,
+              style: AppTextStyle.caption1
+                  .of(context)
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
             ),
           ),
       ],
@@ -2264,31 +2683,71 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                   ),
                 ],
               ),
-            if (_webSearch || _imageGen || _showParams)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (_webSearch)
-                      activeChip(l10n.aiToolWebSearch, () {
-                        setState(() => _webSearch = false);
-                        unawaited(_store.savePrefs({'webSearch': false}));
-                      }),
-                    if (_imageGen)
-                      activeChip(l10n.aiToolImageGen, () {
-                        setState(() => _imageGen = false);
-                        unawaited(_store.savePrefs({'imageGen': false}));
-                      }),
-                    if (_showParams)
-                      activeChip(
-                        l10n.aiChatParams,
-                        () => setState(() => _showParams = false),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  // 方案十二第4项联网开关： state and per-search
+                  // price visible before sending, one tap toggles.
+                  Semantics(
+                    button: true,
+                    selected: _webSearch,
+                    label: localizeZh(_webSearch ? '联网开' : '联网关'),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _overview.tools.webSearchEnabled
+                          ? () => _setWebSearch(!_webSearch)
+                          : null,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: ShapeDecoration(
+                          color: _webSearch
+                              ? context.colorScheme.primaryContainer
+                              : context.colorScheme.surfaceContainer,
+                          shape: AppShape.all(14),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            GlyphIcon(
+                              AppGlyphs.search,
+                              size: 15,
+                              color: _webSearch
+                                  ? context.colorScheme.primary
+                                  : context.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              localizeZh(
+                                _webSearch
+                                    ? '联网开 · 每次 ${formatCnyCents(_overview.tools.webSearchPriceCents)}'
+                                    : '联网关',
+                              ),
+                              style: AppTextStyle.footnote.of(context),
+                            ),
+                          ],
+                        ),
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                  if (_imageGen)
+                    activeChip(l10n.aiToolImageGen, () {
+                      setState(() => _imageGen = false);
+                      unawaited(_store.savePrefs({'imageGen': false}));
+                    }),
+                  if (_showParams)
+                    activeChip(
+                      l10n.aiChatParams,
+                      () => setState(() => _showParams = false),
+                    ),
+                ],
               ),
+            ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -2435,15 +2894,17 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                         () => unawaited(_pickImage(model)),
                       ),
                       row(
+                        AppGlyphs.camera,
+                        localizeZh('拍照提问'),
+                        () => unawaited(
+                          _pickImage(model, source: ImageSource.camera),
+                        ),
+                      ),
+                      row(
                         AppGlyphs.importFile,
                         l10n.aiChatAttach,
                         () => unawaited(_pickFile()),
                       ),
-                      row(AppGlyphs.search, l10n.aiToolWebSearch, () {
-                        if (!_overview.tools.webSearchEnabled) return;
-                        setState(() => _webSearch = !_webSearch);
-                        unawaited(_store.savePrefs({'webSearch': _webSearch}));
-                      }),
                       row(AppGlyphs.sparkle, l10n.aiToolImageGen, () {
                         if (!_overview.tools.imageGenerationEnabled) return;
                         setState(() => _imageGen = !_imageGen);

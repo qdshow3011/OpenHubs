@@ -81,6 +81,22 @@ Map<String, Object?>? xboardAsMap(Object? value) {
   return null;
 }
 
+/// Epoch milliseconds from a panel timestamp: epoch seconds or
+/// milliseconds, or an ISO/date string; 0 when unreported.
+int xboardAsEpochMs(Object? value) {
+  if (value is num) {
+    final raw = value.toInt();
+    if (raw <= 0) return 0;
+    return raw < 100000000000 ? raw * 1000 : raw;
+  }
+  if (value is String && value.trim().isNotEmpty) {
+    final numeric = int.tryParse(value.trim());
+    if (numeric != null) return xboardAsEpochMs(numeric);
+    return DateTime.tryParse(value.trim())?.millisecondsSinceEpoch ?? 0;
+  }
+  return 0;
+}
+
 /// Amounts the panel returns are in fen (cents); a yuan is 100 fen.
 /// The panel's PlanResource multiplies the stored yuan price by 100, so the
 /// API value is fen, not li: display it divided by 100.
@@ -1682,6 +1698,8 @@ class XboardAiModel {
     this.modelGroup = '',
     this.groupRank = 0,
     this.firstTokenMs,
+    this.requiresVpn,
+    this.vpnScene = '',
   });
 
   factory XboardAiModel.fromJson(Map<String, Object?> json) {
@@ -1749,6 +1767,10 @@ class XboardAiModel {
       groupRank: xboardAsInt(
         json['group_rank'] ?? json['category_rank'] ?? json['group_sort'],
       ),
+      requiresVpn: json['requires_vpn'] == null && json['need_vpn'] == null
+          ? null
+          : xboardAsBool(json['requires_vpn'] ?? json['need_vpn']),
+      vpnScene: xboardAsString(json['vpn_scene'] ?? json['scene']),
       firstTokenMs: xboardAsNullableDouble(
         json['first_token_ms'] ??
             json['ttft_ms'] ??
@@ -1813,6 +1835,12 @@ class XboardAiModel {
   /// Probed first-token latency in milliseconds from the panel's
   /// model sync; null when unprobed.
   final int? firstTokenMs;
+
+  /// 方案十二第6项： panel annotation that this model only works
+  /// through a valid VPN node; null when unannotated (judge by
+  /// actual connectivity, never by name).
+  final bool? requiresVpn;
+  final String vpnScene;
 
   bool get isEmbedding =>
       category.toLowerCase().contains('embed') ||
@@ -2183,6 +2211,8 @@ class XboardAiChatSetting {
   const XboardAiChatSetting({
     this.memoryEnabled = true,
     this.customInstruction,
+    this.webSearchEnabled,
+    this.autoConnectEnabled,
   });
 
   factory XboardAiChatSetting.fromJson(Map<String, Object?> json) {
@@ -2192,11 +2222,27 @@ class XboardAiChatSetting {
       customInstruction: instruction is String && instruction.isNotEmpty
           ? instruction
           : null,
+      webSearchEnabled: json['web_search_enabled'] == null
+          ? null
+          : xboardAsBool(json['web_search_enabled'], true),
+      // 服务端字段 auto_vpn_enabled（方案12）；旧 auto_connect_enabled 兜底
+      autoConnectEnabled:
+          (json['auto_vpn_enabled'] ?? json['auto_connect_enabled']) == null
+          ? null
+          : xboardAsBool(
+              json['auto_vpn_enabled'] ?? json['auto_connect_enabled'],
+              true,
+            ),
     );
   }
 
   final bool memoryEnabled;
   final String? customInstruction;
+
+  /// 方案十二第4/6项 per-account switches, synced across devices;
+  /// null when the panel has no stored value (default on).
+  final bool? webSearchEnabled;
+  final bool? autoConnectEnabled;
 }
 
 /// 工具开关与定价（`tools`）：联网搜索/图片生成，价格为人民币分。
@@ -2207,6 +2253,9 @@ class XboardAiTools {
     this.imageGenerationEnabled = true,
     this.imageModel = '',
     this.imagePriceCents = 35,
+    this.webSearchDefaultEnabled = true,
+    this.webSearchMaxSources = 0,
+    this.autoConnectMaxAttempts = 3,
   });
 
   factory XboardAiTools.fromJson(Map<String, Object?> json) {
@@ -2219,6 +2268,18 @@ class XboardAiTools {
       ),
       imageModel: xboardAsString(json['image_model']),
       imagePriceCents: xboardAsInt(json['image_price_cents'], 35),
+      webSearchDefaultEnabled: xboardAsBool(
+        json['web_search_default_enabled'],
+        true,
+      ),
+      // 服务端 overview.tools：web_search_max_results / auto_vpn_max_attempts
+      webSearchMaxSources: xboardAsInt(
+        json['web_search_max_results'] ?? json['web_search_max_sources'],
+      ),
+      autoConnectMaxAttempts: xboardAsInt(
+        json['auto_vpn_max_attempts'] ?? json['auto_connect_max_attempts'],
+        3,
+      ),
     );
   }
 
@@ -2227,6 +2288,14 @@ class XboardAiTools {
   final bool imageGenerationEnabled;
   final String imageModel;
   final int imagePriceCents;
+
+  /// 方案十二第4项 panel defaults: web switch default state and the
+  /// per-search source cap (0 = panel decides).
+  final bool webSearchDefaultEnabled;
+  final int webSearchMaxSources;
+
+  /// 方案十二第6项： bounded auto-connect attempts (default 3).
+  final int autoConnectMaxAttempts;
 }
 
 class XboardAiOverview {
@@ -2399,10 +2468,23 @@ class XboardAiChatMessage {
     required this.content,
     this.imageDataUri,
     this.toolNote,
+    this.sources = const [],
+    this.webSearchUsed = false,
+    this.modelCostCents,
+    this.webCostCents,
   });
 
   final String role;
   final String content;
+
+  /// 方案十二第4项： sources actually retrieved for this reply, in
+  /// citation order; empty when no web search ran.
+  final List<XboardAiAppSource> sources;
+  final bool webSearchUsed;
+
+  /// 分列扣费（人民币分） as settled by the panel; null unreported.
+  final int? modelCostCents;
+  final int? webCostCents;
 
   /// 工具过程折叠说明（联网搜索/图片生成等），仅本地展示，不发给模型。
   final String? toolNote;
@@ -2815,6 +2897,14 @@ class XboardAiInternalApp {
     this.defaultModelSource = '',
     this.defaultModelNotice,
     this.freeModelAvailable = true,
+    this.releasedAt = 0,
+    this.keywords = const [],
+    this.requiresVpn,
+    this.vpnScene = '',
+    this.vpnScenes = const [],
+    this.vpnNodeScope = const [],
+    this.usageCount = 0,
+    this.lastUsedAt = 0,
   });
 
   factory XboardAiInternalApp.fromJson(Map<String, Object?> json) {
@@ -2868,6 +2958,40 @@ class XboardAiInternalApp {
       freeModelAvailable: json['free_model_available'] == null
           ? true
           : xboardAsBool(json['free_model_available'], true),
+      // 服务端下发 launched_at（方案12排序）；旧字段兜底
+      releasedAt: xboardAsEpochMs(
+        json['launched_at'] ??
+            json['released_at'] ??
+            json['published_at'] ??
+            json['created_at'] ??
+            (xboardAsMap(json['config']))?['released_at'],
+      ),
+      keywords: xboardAsStringList(
+        json['search_keywords'] ??
+            json['keywords'] ??
+            (xboardAsMap(json['config']))?['keywords'],
+      ),
+      requiresVpn:
+          json['requires_vpn'] == null &&
+              (xboardAsMap(json['config']))?['requires_vpn'] == null
+          ? null
+          : xboardAsBool(
+              json['requires_vpn'] ??
+                  (xboardAsMap(json['config']))?['requires_vpn'],
+            ),
+      // 服务端下发 vpn_scenes 列表 + vpn_node_scope（方案12第6项）
+      vpnScene: xboardAsString(
+        json['vpn_scene'] ??
+            json['scene'] ??
+            (xboardAsStringList(json['vpn_scenes']).firstOrNull) ??
+            (xboardAsMap(json['config']))?['vpn_scene'],
+      ),
+      vpnScenes: xboardAsStringList(json['vpn_scenes']),
+      vpnNodeScope: xboardAsStringList(json['vpn_node_scope']),
+      usageCount: xboardAsInt(
+        json['use_count'] ?? json['usage_count'] ?? json['my_usage_count'],
+      ),
+      lastUsedAt: xboardAsEpochMs(json['last_used_at']),
     );
   }
 
@@ -2892,6 +3016,23 @@ class XboardAiInternalApp {
   final String? defaultModelNotice;
   final bool freeModelAvailable;
 
+  /// 方案十二第3项： shelf/release time (epoch ms, 0 unreported)
+  /// drives the initial newest-first order.
+  final int releasedAt;
+
+  /// 方案十二第7项 search keywords from the panel.
+  final List<String> keywords;
+
+  /// 方案十二第6项 VPN annotation; null = judge by connectivity.
+  final bool? requiresVpn;
+  final String vpnScene;
+  final List<String> vpnScenes;
+  final List<String> vpnNodeScope;
+
+  /// This account's usage of the app as the panel reports it.
+  final int usageCount;
+  final int lastUsedAt;
+
   XboardAiInternalApp copyWith({
     String? name,
     String? description,
@@ -2899,6 +3040,14 @@ class XboardAiInternalApp {
     List<XboardAiAppModel>? models,
     String? defaultModel,
     String? slogan,
+    int? releasedAt,
+    List<String>? keywords,
+    bool? requiresVpn,
+    String? vpnScene,
+    List<String>? vpnScenes,
+    List<String>? vpnNodeScope,
+    int? usageCount,
+    int? lastUsedAt,
   }) {
     return XboardAiInternalApp(
       key: key,
@@ -2919,6 +3068,14 @@ class XboardAiInternalApp {
       defaultModelSource: defaultModelSource,
       defaultModelNotice: defaultModelNotice,
       freeModelAvailable: freeModelAvailable,
+      releasedAt: releasedAt ?? this.releasedAt,
+      keywords: keywords ?? this.keywords,
+      requiresVpn: requiresVpn ?? this.requiresVpn,
+      vpnScene: vpnScene ?? this.vpnScene,
+      vpnScenes: vpnScenes ?? this.vpnScenes,
+      vpnNodeScope: vpnNodeScope ?? this.vpnNodeScope,
+      usageCount: usageCount ?? this.usageCount,
+      lastUsedAt: lastUsedAt ?? this.lastUsedAt,
     );
   }
 }
@@ -2931,19 +3088,40 @@ class XboardAiRecommendation {
     this.icon = '',
     this.desktopOnly = false,
     this.recommendSort = 0,
+    this.releasedAt = 0,
+    this.keywords = const [],
+    this.line = '',
+    this.usageCount = 0,
+    this.lastUsedAt = 0,
   });
 
-  factory XboardAiRecommendation.fromJson(Map<String, Object?> json) =>
-      XboardAiRecommendation(
-        key: xboardAsString(
-          json['action_value'] ?? json['key'] ?? json['slug'],
-        ),
-        name: xboardAsString(json['name']),
-        slogan: xboardAsString(json['slogan'] ?? json['tagline']),
-        icon: xboardAsString(json['icon']),
-        desktopOnly: xboardAsBool(json['desktop_only']),
-        recommendSort: xboardAsInt(json['recommend_sort']),
-      );
+  factory XboardAiRecommendation.fromJson(Map<String, Object?> json) {
+    // 服务端推荐下发 line=「应用名：宣传语」+ launched_at/use_count/
+    // last_used_at/search_keywords（方案12第2/3项）
+    final line = xboardAsString(json['line']);
+    var slogan = xboardAsString(json['slogan'] ?? json['tagline']);
+    if (slogan.isEmpty && line.contains('：')) {
+      slogan = line.substring(line.indexOf('：') + 1).trim();
+    }
+    return XboardAiRecommendation(
+      key: xboardAsString(json['action_value'] ?? json['key'] ?? json['slug']),
+      name: xboardAsString(json['name']),
+      slogan: slogan,
+      icon: xboardAsString(json['icon']),
+      desktopOnly: xboardAsBool(json['desktop_only']),
+      recommendSort: xboardAsInt(json['recommend_sort']),
+      releasedAt: xboardAsEpochMs(
+        json['launched_at'] ??
+            json['released_at'] ??
+            json['published_at'] ??
+            json['created_at'],
+      ),
+      keywords: xboardAsStringList(json['search_keywords'] ?? json['keywords']),
+      line: line,
+      usageCount: xboardAsInt(json['use_count'] ?? json['usage_count']),
+      lastUsedAt: xboardAsEpochMs(json['last_used_at']),
+    );
+  }
 
   final String key;
   final String name;
@@ -2951,6 +3129,11 @@ class XboardAiRecommendation {
   final String icon;
   final bool desktopOnly;
   final int recommendSort;
+  final int releasedAt;
+  final List<String> keywords;
+  final String line;
+  final int usageCount;
+  final int lastUsedAt;
 }
 
 List<XboardAiRecommendation>? xboardAiRecommendationsFromJson(Object? raw) {
@@ -2973,6 +3156,7 @@ class XboardAiAppsResult {
     this.defaultModel = '',
     this.defaultModelSource = '',
     this.defaultModelNotice,
+    this.usage = const {},
   });
 
   factory XboardAiAppsResult.fromJson(Map<String, Object?> json) {
@@ -2997,6 +3181,9 @@ class XboardAiAppsResult {
               (json['default_model_notice'] as String).isNotEmpty
           ? json['default_model_notice'] as String
           : null,
+      usage: xboardAiAppUsageFromJson(
+        json['usage_stats'] ?? json['usage'] ?? json['app_usage'],
+      ),
     );
   }
 
@@ -3007,6 +3194,46 @@ class XboardAiAppsResult {
   final String defaultModel;
   final String defaultModelSource;
   final String? defaultModelNotice;
+
+  /// 方案十二第3项 per-account usage by app key, when the panel
+  /// ships it beside the list instead of on each app row.
+  final Map<String, ({int count, int lastUsedAt})> usage;
+}
+
+/// Usage payload shapes: a map keyed by app key, or a list of
+/// `{key, count, last_used_at}` rows.
+Map<String, ({int count, int lastUsedAt})> xboardAiAppUsageFromJson(
+  Object? raw,
+) {
+  final usage = <String, ({int count, int lastUsedAt})>{};
+  void add(String key, Map<String, Object?> row) {
+    if (key.isEmpty) return;
+    usage[key] = (
+      count: xboardAsInt(
+        row['use_count'] ?? row['count'] ?? row['usage_count'] ?? row['uses'],
+      ),
+      lastUsedAt: xboardAsEpochMs(row['last_used_at'] ?? row['lastUsedAt']),
+    );
+  }
+
+  if (raw is List) {
+    for (final item in raw) {
+      final row = xboardAsMap(item);
+      if (row != null) {
+        add(xboardAsString(row['key'] ?? row['app_key'] ?? row['slug']), row);
+      }
+    }
+  } else if (xboardAsMap(raw) case final map?) {
+    for (final entry in map.entries) {
+      final row = xboardAsMap(entry.value);
+      if (row != null) {
+        add(entry.key, row);
+      } else if (entry.value is num) {
+        usage[entry.key] = (count: (entry.value as num).toInt(), lastUsedAt: 0);
+      }
+    }
+  }
+  return usage;
 }
 
 class XboardAiAppSource {
@@ -3037,6 +3264,14 @@ class XboardAiAppSource {
   final String url;
   final String publishedAt;
   final String excerpt;
+
+  Map<String, Object?> toJson() => {
+    'title': title,
+    'site': site,
+    'url': url,
+    'published_at': publishedAt,
+    'excerpt': excerpt,
+  };
 }
 
 class XboardAiAppSlide {
@@ -3093,6 +3328,8 @@ class XboardAiAppRunResult {
     this.outline = const [],
     this.slides = const [],
     this.extra = const {},
+    this.modelCostCents,
+    this.webCostCents,
   });
 
   factory XboardAiAppRunResult.fromJson(Map<String, Object?> json) {
@@ -3126,6 +3363,15 @@ class XboardAiAppRunResult {
       outline: slidesOf(result['outline']),
       slides: slidesOf(result['slides']),
       extra: xboardAsMap(result['extra']) ?? const {},
+      modelCostCents: xboardAsNullableInt(
+        json['model_cost_cents'] ?? result['model_cost_cents'],
+      ),
+      webCostCents: xboardAsNullableInt(
+        json['web_cost_cents'] ??
+            json['search_cost_cents'] ??
+            result['web_cost_cents'] ??
+            result['search_cost_cents'],
+      ),
     );
   }
 
@@ -3139,6 +3385,10 @@ class XboardAiAppRunResult {
   final List<XboardAiAppSlide> outline;
   final List<XboardAiAppSlide> slides;
   final Map<String, Object?> extra;
+
+  /// 分列扣费（人民币分）; null when the panel only reports a total.
+  final int? modelCostCents;
+  final int? webCostCents;
 }
 
 class XboardAiAppHistoryItem {
@@ -3149,6 +3399,8 @@ class XboardAiAppHistoryItem {
     this.costCents = 0,
     this.createdAt = '',
     this.result,
+    this.input = '',
+    this.images = const [],
   });
 
   factory XboardAiAppHistoryItem.fromJson(Map<String, Object?> json) {
@@ -3162,6 +3414,11 @@ class XboardAiAppHistoryItem {
       result: result == null
           ? null
           : XboardAiAppRunResult.fromJson({...json, 'result': result}),
+      input: xboardAsString(json['input'] ?? json['prompt'] ?? json['title']),
+      images: [
+        for (final image in xboardAsStringList(json['images'] ?? json['image']))
+          if (image.isNotEmpty) image,
+      ],
     );
   }
 
@@ -3171,4 +3428,9 @@ class XboardAiAppHistoryItem {
   final int costCents;
   final String createdAt;
   final XboardAiAppRunResult? result;
+
+  /// Original question and attached pictures, for migrating the old
+  /// 联网搜索 history into chat sessions （方案十二第4项）.
+  final String input;
+  final List<String> images;
 }

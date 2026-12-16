@@ -6014,6 +6014,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get navMine => 'Я';
 
   @override
+  String get navConnect => 'Подключение';
+
+  @override
+  String get navApps => 'Приложения';
+
+  @override
   String get homeRouteScene => 'Сценарий';
 
   @override

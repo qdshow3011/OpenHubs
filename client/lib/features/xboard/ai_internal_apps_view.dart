@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:shtong/common/common.dart';
+import 'package:shtong/enum/enum.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'ai_internal_app_framework.dart';
 import 'ai_internal_apps.dart';
@@ -24,6 +24,7 @@ Widget aiInternalAppPage({
   required XboardAiOverview overview,
   required VoidCallback onClose,
   VoidCallback? onBackToAi,
+  void Function(PageLabel page)? onTabSelected,
   bool trialLocked = false,
   int? balanceCents,
 }) {
@@ -37,16 +38,7 @@ Widget aiInternalAppPage({
         trialLocked: trialLocked,
         balanceCents: balanceCents,
         onBackToAi: onBackToAi,
-      ),
-    ),
-    'search' => page(
-      () => _AiSearchAppPage(
-        app: app,
-        overview: overview,
-        onClose: onClose,
-        trialLocked: trialLocked,
-        balanceCents: balanceCents,
-        onBackToAi: onBackToAi,
+        onTabSelected: onTabSelected,
       ),
     ),
     'translate' => page(
@@ -57,6 +49,7 @@ Widget aiInternalAppPage({
         trialLocked: trialLocked,
         balanceCents: balanceCents,
         onBackToAi: onBackToAi,
+        onTabSelected: onTabSelected,
       ),
     ),
     'learn' => page(
@@ -67,6 +60,7 @@ Widget aiInternalAppPage({
         trialLocked: trialLocked,
         balanceCents: balanceCents,
         onBackToAi: onBackToAi,
+        onTabSelected: onTabSelected,
       ),
     ),
     'ppt' => page(
@@ -77,6 +71,7 @@ Widget aiInternalAppPage({
         trialLocked: trialLocked,
         balanceCents: balanceCents,
         onBackToAi: onBackToAi,
+        onTabSelected: onTabSelected,
       ),
     ),
     'data' => page(
@@ -87,6 +82,7 @@ Widget aiInternalAppPage({
         trialLocked: trialLocked,
         balanceCents: balanceCents,
         onBackToAi: onBackToAi,
+        onTabSelected: onTabSelected,
       ),
     ),
     'skydive' => page(
@@ -97,6 +93,7 @@ Widget aiInternalAppPage({
         trialLocked: trialLocked,
         balanceCents: balanceCents,
         onBackToAi: onBackToAi,
+        onTabSelected: onTabSelected,
       ),
     ),
     'words' => page(
@@ -107,6 +104,7 @@ Widget aiInternalAppPage({
         trialLocked: trialLocked,
         balanceCents: balanceCents,
         onBackToAi: onBackToAi,
+        onTabSelected: onTabSelected,
       ),
     ),
     _ => const SizedBox.shrink(),
@@ -330,6 +328,7 @@ class _AiImageAppPage extends AiInternalPage {
     super.trialLocked,
     super.balanceCents,
     super.onBackToAi,
+    super.onTabSelected,
   });
 
   @override
@@ -514,313 +513,6 @@ class _AiImageState extends AiInternalPageState<_AiImageAppPage> {
   }
 }
 
-/// 联网搜索（方案十一 1.8）：文字、图片+文字、只发图片均可搜；
-/// 图片先识别再联网检索，答案带编号引用与来源，引用不编造。
-class _AiSearchAppPage extends AiInternalPage {
-  const _AiSearchAppPage({
-    required super.app,
-    required super.overview,
-    required super.onClose,
-    super.trialLocked,
-    super.balanceCents,
-    super.onBackToAi,
-  });
-
-  @override
-  AiInternalPageState<_AiSearchAppPage> createState() => _AiSearchState();
-}
-
-class _AiSearchState extends AiInternalPageState<_AiSearchAppPage> {
-  final _input = TextEditingController();
-  var _turns =
-      const <
-        ({
-          String question,
-          List<AiUploadImage> images,
-          XboardAiAppRunResult result,
-          String at,
-        })
-      >[];
-  var _images = const <AiUploadImage>[];
-  var _cancelled = false;
-  Timer? _stageTimer;
-
-  int get _maxImages => xboardAsNullableInt(app.config['max_images']) ?? 4;
-  int get _maxImageMb => xboardAsNullableInt(app.config['max_image_mb']) ?? 10;
-
-  @override
-  bool modelUsable(XboardAiAppModel row) =>
-      row.allowed && (_images.isEmpty || row.supportsImage);
-
-  @override
-  String get modelDisabledHint => _images.isEmpty
-      ? '置灰模型不支持本应用；切换后会记住选择。'
-      : '已上传图片：不支持图片输入的模型已置灰，请选择支持图片的模型。';
-
-  @override
-  void dispose() {
-    _stageTimer?.cancel();
-    _input.dispose();
-    super.dispose();
-  }
-
-  Future<void> _addImages(ImageSource source) async {
-    if (prefs['aiImagePrivacySeen'] != true) {
-      await dialogs.showCommonDialog<void>(
-        child: Builder(
-          builder: (dialogContext) => AlertDialog(
-            title: '图片搜索说明',
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('知道了'),
-              ),
-            ],
-            child: const Text(
-              '图片将发送至所选模型供应商识别内容，识别出的关键词将发送至'
-              '搜索服务检索；图片不用于其他用途。证件、票据等敏感图片请谨慎上传。',
-            ),
-          ),
-        ),
-      );
-      await savePref('aiImagePrivacySeen', true);
-    }
-    try {
-      final picked = await aiPickUploadImages(
-        source,
-        room: _maxImages - _images.length,
-        maxMb: _maxImageMb,
-      );
-      if (picked.isEmpty || !mounted) return;
-      setState(() => _images = [..._images, ...picked]);
-      final current = model;
-      if (current != null && !current.supportsImage) {
-        final recommended = pool
-            .where((row) => row.allowed && row.supportsImage)
-            .firstOrNull;
-        dialogs.showBanner(
-          recommended == null
-              ? '当前模型不支持图片输入，且暂无支持图片的可用模型'
-              : '当前模型不支持图片输入，已推荐支持图片的 ${recommended.name}，请点顶部模型切换',
-          level: BannerLevel.warning,
-        );
-      }
-    } catch (_) {
-      dialogs.showBanner('无法读取图片，请检查相册/相机权限后重试', level: BannerLevel.warning);
-    }
-  }
-
-  Future<void> _search([String? reuse]) async {
-    final question = (reuse ?? _input.text).trim();
-    if (question.isEmpty && _images.isEmpty) return;
-    if (_images.isNotEmpty && !(model?.supportsImage ?? false)) {
-      setAppError('当前模型不支持图片输入，请点顶部模型切换到支持图片的模型后再搜；本次未扣费。');
-      return;
-    }
-    _cancelled = false;
-    final stages = _images.isEmpty
-        ? ['正在联网检索…', '正在阅读来源…', '正在生成答案…']
-        : ['正在上传图片…', '正在识别图片内容…', '正在联网检索…', '正在生成答案…'];
-    var stage = 0;
-    _stageTimer?.cancel();
-    _stageTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!mounted || !busy) return;
-      stage = (stage + 1).clamp(0, stages.length - 1);
-      setState(() => status = stages[stage]);
-    });
-    final sentImages = _images;
-    final result = await runInternalApp(
-      question.isEmpty ? '请识别图片内容并联网搜索相关信息' : question,
-      options: {
-        if (sentImages.isNotEmpty) 'mode': 'image_search',
-        if (sentImages.isNotEmpty)
-          'images': [for (final image in sentImages) image.dataUri],
-        if (sentImages.isNotEmpty) 'image': sentImages.first.dataUri,
-        'history': [
-          for (final turn in _turns)
-            {'question': turn.question, 'answer': turn.result.text},
-        ],
-      },
-      runningStatus: stages.first,
-    );
-    _stageTimer?.cancel();
-    if (result == null || !mounted || _cancelled) return;
-    final now = DateTime.now();
-    final at =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} '
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-    setState(() {
-      _turns = [
-        ..._turns,
-        (question: question, images: sentImages, result: result, at: at),
-      ];
-      _input.clear();
-      _images = const [];
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return appScaffold(
-      onHistory: () => unawaited(
-        showHistory(
-          onReuse: (item) => setState(() => _input.text = item.title),
-        ),
-      ),
-      body: pageList([
-        smallNote(
-          '问题会发送至搜索服务检索，并随检索结果发送至所选模型生成答案；'
-          '上传图片时图片先由支持图片的模型识别，再以识别结果联网检索。'
-          '查询词不用于广告、不出售。',
-        ),
-        smallNote(
-          _images.isEmpty
-              ? '预估费用：按模型 Token 与搜索调用分列计费，失败不扣费。'
-              : '预估费用：图片搜索按模型 Token（含图片输入）与搜索调用分列计费，'
-                    '只发图片与图片加文字同一口径，失败不扣费。',
-        ),
-        if (_turns.isNotEmpty)
-          actionButtons([
-            (
-              '新建搜索',
-              () => setState(() {
-                _turns = const [];
-                _input.clear();
-                _images = const [];
-              }),
-            ),
-          ]),
-        const SizedBox(height: 8),
-        for (final turn in _turns) ...[
-          if (turn.images.isNotEmpty)
-            aiUploadPreviewStrip(context, turn.images, (_) {}),
-          userBubble(turn.question.isEmpty ? '（图片搜索）' : turn.question),
-          if (turn.result.text.isEmpty && turn.result.sources.isEmpty)
-            replyBlock('未检索到相关公开信息。可以改写关键词或缩小范围再试。')
-          else
-            replyBlock(turn.result.text),
-          smallNote('检索时间 ${turn.at}，为该时刻公开网页快照，可能随时间变化。'),
-          if (turn.result.sources.isNotEmpty) sectionTitle('来源'),
-          for (final (index, source) in turn.result.sources.indexed)
-            _sourceCard(index + 1, source),
-          if (turn.result.costCents > 0)
-            smallNote('本次扣费 ${formatCents(turn.result.costCents)}'),
-        ],
-        if (busy)
-          actionButtons([
-            (
-              '取消本次搜索',
-              () => setState(() {
-                _cancelled = true;
-                status = null;
-              }),
-            ),
-          ]),
-      ]),
-      bottom: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          aiUploadPreviewStrip(
-            context,
-            _images,
-            (index) => setState(
-              () => _images = [
-                for (final (i, image) in _images.indexed)
-                  if (i != index) image,
-              ],
-            ),
-          ),
-          inputBar(
-            controller: _input,
-            sendLabel: '搜索',
-            leading: [
-              barIconButton(
-                AppGlyphs.photos,
-                '上传图片搜索',
-                () => unawaited(_addImages(ImageSource.gallery)),
-              ),
-              barIconButton(
-                AppGlyphs.camera,
-                '拍照搜索',
-                () => unawaited(_addImages(ImageSource.camera)),
-              ),
-            ],
-            onSend: () => unawaited(_search()),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _sourceCard(int number, XboardAiAppSource source) {
-    final lowTrust = RegExp(
-      'blog|forum|博客|论坛|营销',
-      caseSensitive: false,
-    ).hasMatch('${source.site} ${source.url}');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          final uri = Uri.tryParse(source.url);
-          if (uri != null) {
-            unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
-          }
-        },
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: ShapeDecoration(
-            color: context.colorScheme.surfaceContainerLowest,
-            shape: AppShape.all(16).copyWith(
-              side: BorderSide(color: context.colorScheme.outlineVariant),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '[$number] ${source.title.isEmpty ? source.url : source.title}',
-                style: AppTextStyle.subheadline.of(context, emphasized: true),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                [
-                  if (source.site.isNotEmpty) source.site,
-                  if (source.publishedAt.isNotEmpty) source.publishedAt,
-                  if (lowTrust) '来源可信度较低，请自行核实',
-                ].join(' · '),
-                style: AppTextStyle.caption1
-                    .of(context)
-                    .copyWith(color: context.colorScheme.onSurfaceVariant),
-              ),
-              if (source.excerpt.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  source.excerpt,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyle.footnote.of(context),
-                ),
-              ],
-              if (source.url.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  source.url,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyle.caption1
-                      .of(context)
-                      .copyWith(color: AiBubbleColors.link),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 const _aiTranslateLanguages = [
   '自动检测',
   '中文（简体）',
@@ -843,6 +535,7 @@ class _AiTranslateAppPage extends AiInternalPage {
     super.trialLocked,
     super.balanceCents,
     super.onBackToAi,
+    super.onTabSelected,
   });
 
   @override
@@ -1181,6 +874,7 @@ class _AiLearnAppPage extends AiInternalPage {
     super.trialLocked,
     super.balanceCents,
     super.onBackToAi,
+    super.onTabSelected,
   });
 
   @override

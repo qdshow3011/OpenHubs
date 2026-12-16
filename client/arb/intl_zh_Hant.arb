@@ -1811,6 +1811,8 @@
   "navHome": "主頁",
   "navConfig": "設定",
   "navMine": "我的",
+  "navConnect": "聯網",
+  "navApps": "應用",
   "homeRouteScene": "場景",
   "homeRouteConfig": "設定",
   "homeRouteProxy": "代理",

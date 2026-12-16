@@ -1,5 +1,6 @@
 import 'package:shtong/common/app_ports.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/xboard/ai_app_store_view.dart';
 import 'package:shtong/features/xboard/ai_view.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/ui/icons/app_glyphs.dart';
@@ -8,6 +9,9 @@ import 'package:shtong/views/views.dart';
 class Navigation implements NavigationPort {
   static Navigation? _instance;
 
+  /// 方案十二第5项 menu, fixed order: 首页 (AI chat) / 联网 (VPN) /
+  /// 应用 (app list) / 我的 (account + rules). The retired 配置 tab
+  /// is gone; its content lives in 我的.
   @override
   List<NavigationItem> getItems({
     bool openLogs = false,
@@ -16,19 +20,19 @@ class Navigation implements NavigationPort {
   }) {
     return [
       NavigationItem(
+        glyph: AppGlyphs.home,
+        label: PageLabel.ai,
+        builder: (_) => const XboardAiView(),
+      ),
+      NavigationItem(
         glyph: AppGlyphs.dashboard,
         label: PageLabel.dashboard,
         builder: (_) => const HomeView(),
       ),
       NavigationItem(
-        glyph: AppGlyphs.sparkle,
-        label: PageLabel.ai,
-        builder: (_) => const XboardAiView(),
-      ),
-      NavigationItem(
-        glyph: AppGlyphs.profiles,
-        label: PageLabel.config,
-        builder: (_) => const ConfigView(),
+        glyph: AppGlyphs.grid,
+        label: PageLabel.apps,
+        builder: (_) => const AiAppsTabView(),
       ),
       NavigationItem(
         glyph: AppGlyphs.account,

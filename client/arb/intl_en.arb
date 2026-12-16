@@ -2208,6 +2208,8 @@
   "navHome": "Home",
   "navConfig": "Config",
   "navMine": "Me",
+  "navConnect": "Connect",
+  "navApps": "Apps",
   "homeRouteScene": "Scene",
   "homeRouteConfig": "Rules",
   "homeRouteProxy": "Proxy",

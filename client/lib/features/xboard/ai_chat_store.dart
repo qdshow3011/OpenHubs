@@ -106,6 +106,7 @@ class AiChatSession {
     this.assistantId,
     this.params = const AiChatParams(),
     this.messages = const [],
+    this.origin = '',
   });
 
   factory AiChatSession.fromJson(Map<String, Object?> json) {
@@ -140,9 +141,21 @@ class AiChatSession {
                     toolNote: map['tool_note'] is String
                         ? map['tool_note'] as String
                         : null,
+                    sources: [
+                      if (map['sources'] is List)
+                        for (final source in map['sources'] as List)
+                          if (xboardAsMap(source) case final sourceMap?)
+                            XboardAiAppSource.fromJson(sourceMap),
+                    ],
+                    webSearchUsed: xboardAsBool(map['web_search_used']),
+                    modelCostCents: xboardAsNullableInt(
+                      map['model_cost_cents'],
+                    ),
+                    webCostCents: xboardAsNullableInt(map['web_cost_cents']),
                   ),
             ]
           : const [],
+      origin: xboardAsString(json['origin']),
     );
   }
 
@@ -158,6 +171,10 @@ class AiChatSession {
   final AiChatParams params;
   final List<XboardAiChatMessage> messages;
 
+  /// 方案十二第4项： `原联网搜索` for sessions migrated from the
+  /// retired search app; empty for ordinary chats.
+  final String origin;
+
   AiChatSession copyWith({
     int? updatedAt,
     String? title,
@@ -166,6 +183,7 @@ class AiChatSession {
     bool clearAssistant = false,
     AiChatParams? params,
     List<XboardAiChatMessage>? messages,
+    String? origin,
   }) {
     return AiChatSession(
       id: id,
@@ -175,6 +193,7 @@ class AiChatSession {
       assistantId: clearAssistant ? null : (assistantId ?? this.assistantId),
       params: params ?? this.params,
       messages: messages ?? this.messages,
+      origin: origin ?? this.origin,
     );
   }
 
@@ -185,6 +204,7 @@ class AiChatSession {
     if (modelId != null) 'model_id': modelId,
     if (assistantId != null) 'assistant_id': assistantId,
     'params': params.toJson(),
+    if (origin.isNotEmpty) 'origin': origin,
     'messages': [
       for (final message in messages)
         {
@@ -192,6 +212,13 @@ class AiChatSession {
           'content': message.content,
           if (message.imageDataUri != null) 'image': message.imageDataUri,
           if (message.toolNote != null) 'tool_note': message.toolNote,
+          if (message.sources.isNotEmpty)
+            'sources': [for (final source in message.sources) source.toJson()],
+          if (message.webSearchUsed) 'web_search_used': true,
+          if (message.modelCostCents != null)
+            'model_cost_cents': message.modelCostCents,
+          if (message.webCostCents != null)
+            'web_cost_cents': message.webCostCents,
         },
     ],
   };

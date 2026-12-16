@@ -10710,6 +10710,18 @@ abstract class AppLocalizations {
   /// **'Me'**
   String get navMine;
 
+  /// No description provided for @navConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get navConnect;
+
+  /// No description provided for @navApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps'**
+  String get navApps;
+
   /// No description provided for @homeRouteScene.
   ///
   /// In en, this message translates to:

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/features/quick_connect/announcements_view.dart';
+import 'package:shtong/features/quick_connect/auto_connect.dart';
 import 'package:shtong/features/quick_connect/help_view.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
 import 'package:shtong/features/xboard/billing_view.dart';
@@ -11,12 +12,15 @@ import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/view.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/views/tools.dart';
+
+import 'config_view.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// v0.2.2 Me tab: eight flat entries, balance first. No user-center
-/// submenu, no separate system-settings entry, no shop/plans.
+/// 我的 (方案十二第5项）: account entries first, then the 规则 area
+/// merged from the retired 配置 tab, settings and logout. No
+/// user-center submenu, no shop/plans.
 class MineView extends ConsumerStatefulWidget {
   const MineView({super.key});
 
@@ -109,6 +113,17 @@ class _MineViewState extends ConsumerState<MineView> {
                 subtitle: Text(localizeZh('客户端使用手册与客服')),
                 widget: const HelpView(),
               ),
+              DecorationListItem(
+                leading: const GlyphIcon(AppGlyphs.dashboard),
+                title: Text(localizeZh('自动联网')),
+                subtitle: Text(localizeZh('须 VPN 的模型/应用自动选有效节点连接；手工选节点后按手工走')),
+                trailing: Switch(
+                  value: ref.watch(autoConnectProvider).enabled,
+                  onChanged: (value) => unawaited(
+                    ref.read(autoConnectProvider.notifier).setEnabled(value),
+                  ),
+                ),
+              ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.settings),
                 title: Text(l10n.settings),
@@ -126,6 +141,7 @@ class _MineViewState extends ConsumerState<MineView> {
                 ),
             ],
           ),
+          ...configSections(context),
         ],
       ),
     );

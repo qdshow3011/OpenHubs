@@ -8,13 +8,15 @@ import 'package:shtong/features/xboard/models.dart';
 
 void main() {
   group('internal app list merge', () {
-    test('built-in eight in shelf order, skydive desktop only', () {
+    test('built-in seven in shelf order, skydive desktop only', () {
       final apps = aiMergeInternalApps(const []);
       expect(apps.map((app) => app.key), aiInternalAppKeys);
+      expect(apps.length, 7);
+      expect(apps.map((app) => app.key), isNot(contains('search')));
       expect(apps.first.name, '图像生成');
-      expect(apps[6].desktopOnly, isTrue);
+      expect(apps[5].desktopOnly, isTrue);
       expect(apps.last.key, 'words');
-      expect(apps[3].name, '拍照识题');
+      expect(apps[2].name, '拍照识题');
       expect(apps.first.placeholder, '输入图像描述');
     });
 
@@ -36,8 +38,8 @@ void main() {
   group('model pool', () {
     XboardAiInternalApp appWith(List<XboardAiAppModel> models) {
       return XboardAiInternalApp(
-        key: 'search',
-        name: '联网搜索',
+        key: 'translate',
+        name: '翻译助手',
         defaultModel: 'top-default',
         models: models,
       );

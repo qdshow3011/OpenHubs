@@ -38,6 +38,7 @@ class _FakeScenePick extends ScenePickNotifier {
     OverseasScenario scenario, {
     AiApp? app,
     bool forceAuto = false,
+    int? maxCandidates,
   }) async {
     calls.add((scenario, app));
     return state;

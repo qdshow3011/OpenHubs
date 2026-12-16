@@ -5,6 +5,7 @@
 
 import 'package:shtong/common/zh_hant_text.dart';
 
+import 'ai_app_usage.dart';
 import 'ai_internal_apps.dart';
 import 'models.dart';
 
@@ -87,37 +88,56 @@ Future<List<String>> aiLoadRecommendedQuestions({
   return aiRecommendedQuestions(seed, count: count, chinese: chinese);
 }
 
-/// 方案十一 1.11: 「为你推荐」is the newest apps' slogans, whole
-/// card tappable straight into the app. Server slogan / recommend
-/// flag / order win; apps without a slogan never enter the area.
-/// Latest (highest shelf sort) first unless recommendSort says so.
+/// 方案十二第2/3项「为你推荐」: the recommended apps with a slogan,
+/// one tappable line each straight into the app. Panel slogan /
+/// recommend flag win; apps without a slogan never enter the area.
+/// Order is the shared usage order （初始从新到旧、使用后按次数）,
+/// identical to the 应用 list; the panel's recommend_sort no longer
+/// reorders what the user's own usage decided.
 List<XboardAiInternalApp> aiRecommendedApps(
   List<XboardAiInternalApp> apps, {
   List<XboardAiRecommendation>? server,
+  Map<String, AiAppUsage> usage = const {},
 }) {
+  final byKey = {for (final app in apps) app.key: app};
+  final shown = <XboardAiInternalApp>[];
   if (server != null) {
-    final byKey = {for (final app in apps) app.key: app};
-    return [
-      for (final rec in server)
-        if (byKey[rec.key] case final app?)
-          rec.slogan.isEmpty ? app : app.copyWith(slogan: rec.slogan),
-    ];
+    for (final rec in server) {
+      final app = byKey[rec.key];
+      if (app == null) continue;
+      shown.add(
+        app.copyWith(
+          slogan: rec.slogan.isEmpty ? app.slogan : rec.slogan,
+          releasedAt: rec.releasedAt > 0 ? rec.releasedAt : app.releasedAt,
+          keywords: rec.keywords.isEmpty ? app.keywords : rec.keywords,
+        ),
+      );
+    }
+  } else {
+    for (final app in apps) {
+      if (!app.recommended) continue;
+      final slogan = app.slogan.isNotEmpty
+          ? app.slogan
+          : (aiInternalAppSlogans[app.key] ?? '');
+      if (slogan.isEmpty) continue;
+      shown.add(app.copyWith(slogan: slogan));
+    }
   }
-  final shown =
-      [
-        for (final app in apps)
-          if (app.recommended &&
-              (app.slogan.isNotEmpty ||
-                  (aiInternalAppSlogans[app.key] ?? '').isNotEmpty))
-            app.slogan.isEmpty
-                ? app.copyWith(slogan: aiInternalAppSlogans[app.key])
-                : app,
-      ]..sort((a, b) {
-        final byRecommend = a.recommendSort.compareTo(b.recommendSort);
-        if (a.recommendSort != 0 && b.recommendSort != 0 && byRecommend != 0) {
-          return byRecommend;
-        }
-        return b.sort.compareTo(a.sort);
-      });
-  return shown;
+  // 服务端推荐行自带 use_count/last_used_at：与本机/账号 usage 合并
+  // 后再排序，两处顺序一致（方案12第3项）。
+  var effectiveUsage = usage;
+  if (server != null) {
+    effectiveUsage = aiMergeAppUsage(usage, {
+      for (final rec in server)
+        if (rec.usageCount > 0 || rec.lastUsedAt > 0)
+          rec.key: AiAppUsage(
+            count: rec.usageCount,
+            lastUsedAt: rec.lastUsedAt,
+          ),
+    });
+  }
+  return aiSortAppsByUsage([
+    for (final app in shown)
+      if (app.slogan.isNotEmpty) app,
+  ], effectiveUsage);
 }

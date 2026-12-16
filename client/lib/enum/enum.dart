@@ -559,6 +559,7 @@ enum PageLabel {
   profiles,
   tools,
   ai,
+  apps,
   config,
   mine,
   userCenter,

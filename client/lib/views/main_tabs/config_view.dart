@@ -19,9 +19,76 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'stats_logic.dart';
 import 'usage_pages.dart';
 
-/// v0.2.2 config tab: three blocks only — rules / test rule / rule
-/// sets; config / requests / resources; VPN stats / Token stats /
-/// AI model config. No subscription block, no section titles.
+/// 方案十二第5项： the retired 配置 tab's three blocks — rules /
+/// test rule / rule sets; config / requests / resources; VPN stats
+/// / Token stats / AI model config — now live in 我的 as its 规则
+/// area. One definition, rendered by MineView; ConfigView remains
+/// only as a legacy page shell.
+List<Widget> configSections(BuildContext context) {
+  final l10n = context.appLocalizations;
+  return [
+    generateSection(
+      title: localizeZh('规则'),
+      items: [
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.rulePresets),
+          title: Text(l10n.rules),
+          widget: const AddedRulesView(),
+        ),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.target),
+          title: Text(l10n.configTestRule),
+          widget: const RuleTestView(),
+        ),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.resources),
+          title: Text(l10n.ruleProviders),
+          widget: const ResourcesView(),
+        ),
+      ],
+    ),
+    generateSection(
+      items: [
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.profiles),
+          title: Text(l10n.profiles),
+          widget: const ProfilesView(),
+        ),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.requests),
+          title: Text(l10n.requests),
+          widget: const RequestsView(),
+        ),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.resources),
+          title: Text(l10n.resources),
+          subtitle: Text(l10n.geoResources),
+          widget: const ResourcesView(),
+        ),
+      ],
+    ),
+    generateSection(
+      items: [
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.dataUsage),
+          title: Text(l10n.configVpnStats),
+          widget: const VpnTrafficView(),
+        ),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.sparkle),
+          title: Text(l10n.configTokenStats),
+          widget: const TokenTrafficView(),
+        ),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.key),
+          title: Text(l10n.configAiModel),
+          widget: const AiModelConfigView(),
+        ),
+      ],
+    ),
+  ];
+}
+
 class ConfigView extends ConsumerStatefulWidget {
   const ConfigView({super.key});
 
@@ -54,66 +121,7 @@ class _ConfigViewState extends ConsumerState<ConfigView> {
           top: context.sectionsTopPadding,
           bottom: 20 + context.bottomInset,
         ),
-        children: [
-          generateSection(
-            items: [
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.rulePresets),
-                title: Text(l10n.rules),
-                widget: const AddedRulesView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.target),
-                title: Text(l10n.configTestRule),
-                widget: const RuleTestView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.resources),
-                title: Text(l10n.ruleProviders),
-                widget: const ResourcesView(),
-              ),
-            ],
-          ),
-          generateSection(
-            items: [
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.profiles),
-                title: Text(l10n.profiles),
-                widget: const ProfilesView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.requests),
-                title: Text(l10n.requests),
-                widget: const RequestsView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.resources),
-                title: Text(l10n.resources),
-                subtitle: Text(l10n.geoResources),
-                widget: const ResourcesView(),
-              ),
-            ],
-          ),
-          generateSection(
-            items: [
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.dataUsage),
-                title: Text(l10n.configVpnStats),
-                widget: const VpnTrafficView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.sparkle),
-                title: Text(l10n.configTokenStats),
-                widget: const TokenTrafficView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.key),
-                title: Text(l10n.configAiModel),
-                widget: const AiModelConfigView(),
-              ),
-            ],
-          ),
-        ],
+        children: configSections(context),
       ),
     );
   }

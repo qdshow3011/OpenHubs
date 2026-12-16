@@ -259,6 +259,9 @@ void main() {
         'messages': [
           {'role': 'user', 'content': 'hi'},
         ],
+        'web_search_mode': 'off',
+        // 方案12服务端只认布尔：off 明确传 false 不检索
+        'web_search': false,
       });
     });
 
@@ -474,7 +477,8 @@ void main() {
       final plain = aiChatPayload(
         messages: const [XboardAiChatMessage(role: 'user', content: 'hi')],
       );
-      expect(plain.containsKey('web_search'), isFalse);
+      // 默认 off：布尔 false 明示不联网（方案12契约）
+      expect(plain['web_search'], isFalse);
       expect(plain.containsKey('assistant_id'), isFalse);
       final tooled = aiChatPayload(
         messages: const [XboardAiChatMessage(role: 'user', content: 'hi')],

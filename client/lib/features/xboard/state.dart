@@ -10,6 +10,7 @@ import 'package:shtong/providers/providers.dart';
 import 'package:shtong/ui/ui.dart' show BannerLevel;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'ai_web_chat.dart';
 import 'ai_words.dart';
 import 'api_client.dart';
 import 'models.dart';
@@ -777,13 +778,13 @@ class Xboard extends _$Xboard {
     }
   }
 
-  Future<String> aiChat({
+  Future<AiChatReply> aiChat({
     String? model,
     required List<XboardAiChatMessage> messages,
     double? temperature,
     double? topP,
     int? maxTokens,
-    bool webSearch = false,
+    AiWebSearchMode webMode = AiWebSearchMode.auto,
     bool temporary = false,
     String? assistantId,
   }) async {
@@ -795,35 +796,35 @@ class Xboard extends _$Xboard {
         temperature: temperature,
         topP: topP,
         maxTokens: maxTokens,
-        webSearch: webSearch,
+        webMode: webMode,
         temporary: temporary,
         assistantId: assistantId,
       ),
     );
   }
 
-  Stream<String> aiChatStream({
+  Stream<AiChatStreamEvent> aiChatStream({
     String? model,
     required List<XboardAiChatMessage> messages,
     double? temperature,
     double? topP,
     int? maxTokens,
-    bool webSearch = false,
+    AiWebSearchMode webMode = AiWebSearchMode.auto,
     bool temporary = false,
     String? assistantId,
   }) async* {
     await _ensureAiSession();
-    await for (final delta in _api().aiChatStream(
+    await for (final event in _api().aiChatStream(
       model: model,
       messages: messages,
       temperature: temperature,
       topP: topP,
       maxTokens: maxTokens,
-      webSearch: webSearch,
+      webMode: webMode,
       temporary: temporary,
       assistantId: assistantId,
     )) {
-      yield delta;
+      yield event;
     }
   }
 
@@ -901,11 +902,15 @@ class Xboard extends _$Xboard {
   Future<void> aiUpdateChatSettings({
     bool? memoryEnabled,
     String? customInstruction,
+    bool? webSearchEnabled,
+    bool? autoConnectEnabled,
   }) async {
     await _guarded(
       () => _api().aiUpdateChatSettings(
         memoryEnabled: memoryEnabled,
         customInstruction: customInstruction,
+        webSearchEnabled: webSearchEnabled,
+        autoConnectEnabled: autoConnectEnabled,
       ),
     );
     await refreshAiOverview().catchError((Object _) {});
@@ -947,6 +952,7 @@ class Xboard extends _$Xboard {
     required String model,
     required String input,
     Map<String, Object?> options = const {},
+    String? sessionId,
   }) async {
     await _ensureAiSession();
     return _api().aiRunInternalApp(
@@ -954,6 +960,7 @@ class Xboard extends _$Xboard {
       model: model,
       input: input,
       options: options,
+      sessionId: sessionId,
     );
   }
 
@@ -965,6 +972,46 @@ class Xboard extends _$Xboard {
   Future<void> aiDeleteInternalAppHistory(int id) async {
     await _ensureAiSession();
     await _api().aiDeleteInternalAppHistory(id);
+  }
+
+  /// 方案十二第3项 usage count on the account (session_id 同一次
+  /// 进入只计 1)；返回是否成功，失败时本机增量留待 merge。
+  Future<bool> aiRecordAppUsage(String key, {String? sessionId}) async {
+    try {
+      await _ensureAiSession();
+      return await _api().aiRecordAppUsage(key, sessionId: sessionId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 本机未合并计数增量合并到账号（服务端累加，只传增量）。
+  Future<bool> aiMergeAppUsage(
+    List<({String key, int count, int lastUsedAtMs})> items,
+  ) async {
+    try {
+      await _ensureAiSession();
+      return await _api().aiMergeAppUsage(items);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// AI 历史会话（含服务端迁移的原联网搜索）；失败返回空。
+  Future<List<Map<String, Object?>>> aiChatHistory() async {
+    try {
+      await _ensureAiSession();
+      return await _api().aiChatHistory();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> aiDeleteChatHistory(int id) async {
+    try {
+      await _ensureAiSession();
+      await _api().aiDeleteChatHistory(id);
+    } catch (_) {}
   }
 
   Future<List<AiWordBook>?> aiWordBooks() async {

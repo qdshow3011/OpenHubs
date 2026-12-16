@@ -5698,6 +5698,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navMine => '我的';
 
   @override
+  String get navConnect => '联网';
+
+  @override
+  String get navApps => '应用';
+
+  @override
   String get homeRouteScene => '场景';
 
   @override
@@ -11890,6 +11896,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get navMine => '我的';
+
+  @override
+  String get navConnect => '聯網';
+
+  @override
+  String get navApps => '應用';
 
   @override
   String get homeRouteScene => '場景';

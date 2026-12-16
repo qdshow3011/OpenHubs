@@ -44,13 +44,15 @@ void main() {
     await tester.pumpWidget(
       TestApp(
         locale: const Locale('zh'),
-        child: aiInternalAppPage(
-          app: app,
-          overview: overview,
-          onClose: () => closed = true,
-          onBackToAi: () {},
-          trialLocked: trialLocked,
-          balanceCents: 8666,
+        child: ProviderScope(
+          child: aiInternalAppPage(
+            app: app,
+            overview: overview,
+            onClose: () => closed = true,
+            onBackToAi: () {},
+            trialLocked: trialLocked,
+            balanceCents: 8666,
+          ),
         ),
       ),
     );
@@ -133,7 +135,7 @@ void main() {
     expect(find.text('外部应用'), findsNothing);
   });
 
-  testWidgets('more list renders eight internal apps and opens one', (
+  testWidgets('app list renders seven internal apps and opens one', (
     tester,
   ) async {
     await mockPreferences();
@@ -156,11 +158,12 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('更多'), findsOneWidget);
+    expect(find.text('应用'), findsWidgets);
+    expect(find.text('联网搜索'), findsNothing);
     for (final app in aiMergeInternalApps(const [])) {
       expect(find.text(app.name), findsWidgets);
     }
-    await tester.tap(find.text('联网搜索').first, warnIfMissed: false);
+    await tester.tap(find.text('翻译助手').first, warnIfMissed: false);
     await tester.pump();
     expect(tester.takeException(), isNull);
   });

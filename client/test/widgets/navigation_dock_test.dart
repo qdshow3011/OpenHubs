@@ -85,6 +85,13 @@ Future<ProviderContainer> _pumpHome(
   );
   addTearDown(container.dispose);
   globalState.container = container;
+  // The app now opens on 首页 (PageLabel.ai); these dock tests
+  // drive a dashboard/profiles/tools bar, so start on its first.
+  if (container.read(currentPageLabelProvider) == PageLabel.ai) {
+    container
+        .read(currentPageLabelProvider.notifier)
+        .toPage(PageLabel.dashboard);
+  }
   container.read(viewSizeProvider.notifier).value = _mobileSize;
   await tester.pumpWidget(
     UncontrolledProviderScope(

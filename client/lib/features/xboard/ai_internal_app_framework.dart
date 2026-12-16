@@ -10,6 +10,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'package:shtong/features/quick_connect/auto_connect.dart';
+
+import 'ai_app_usage.dart';
 import 'ai_chat_store.dart';
 import 'ai_common.dart';
 import 'ai_internal_apps.dart';
@@ -29,6 +32,7 @@ abstract class AiInternalPage extends ConsumerStatefulWidget {
     required this.overview,
     required this.onClose,
     this.onBackToAi,
+    this.onTabSelected,
     this.trialLocked = false,
     this.balanceCents,
   });
@@ -40,6 +44,10 @@ abstract class AiInternalPage extends ConsumerStatefulWidget {
   /// 直达 AI应用页（方案第8项）: closes the whole 更多 stack, not
   /// just this app page. Null hides the button.
   final VoidCallback? onBackToAi;
+
+  /// Bottom-menu tap （方案十二第5项）: the host closes this page
+  /// (and any overlay stack) and lands on the tapped tab.
+  final void Function(PageLabel page)? onTabSelected;
   final bool trialLocked;
   final int? balanceCents;
 }
@@ -54,6 +62,12 @@ abstract class AiInternalPageState<T extends AiInternalPage>
   VoidCallback? _retry;
   String? _storedModelId;
   Map<String, Object?> prefs = const {};
+  var _countedThisEntry = false;
+
+  /// 同一次进入的标识：run 与 usage 上报共用，服务端只计 1 次。
+  final String _entrySessionId =
+      'entry-${DateTime.now().millisecondsSinceEpoch}-${identityHashCode(Object())}';
+  var _autoRetried = false;
 
   XboardAiInternalApp get app => widget.app;
 
@@ -91,6 +105,37 @@ abstract class AiInternalPageState<T extends AiInternalPage>
   void initState() {
     super.initState();
     unawaited(_loadPrefs());
+    // 方案十二第6项： entering an app the panel marks 须 VPN
+    // auto-connects a valid node; unannotated apps never trigger
+    // it here (a connection failure retries through it instead).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        ref
+            .read(autoConnectProvider.notifier)
+            .ensure(
+              requiresVpn: app.requiresVpn,
+              targetLabel: app.name,
+              maxAttempts: widget.overview.tools.autoConnectMaxAttempts,
+            ),
+      );
+    });
+  }
+
+  /// 方案十二第3项计数： one effective operation in this entry
+  /// counts once, however many follow; opening alone never counts.
+  void markEffectiveUse() {
+    if (_countedThisEntry) return;
+    _countedThisEntry = true;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    unawaited(() async {
+      await AiAppUsageStore().recordUse(app.key, atMs: now);
+      final ok = await ref
+          .read(xboardProvider.notifier)
+          .aiRecordAppUsage(app.key, sessionId: _entrySessionId);
+      // 上报成功快照推进 1；失败（未登录/离线）留增量登录后 merge。
+      if (ok) await AiAppUsageStore().markMerged(app.key);
+    }());
   }
 
   Future<void> _loadPrefs() async {
@@ -100,19 +145,6 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       prefs = loaded;
       final stored = loaded['aiAppModel_${app.key}'];
       _storedModelId = stored is String ? stored : null;
-      // 方案十： a default rotated out of the pool rolls over to the
-      // same-category highest available model, and says so.
-      final resolution = aiAppDefaultResolution(
-        app,
-        pool,
-        storedId: _storedModelId,
-        requireImage: requireImageModel,
-      );
-      if (resolution.replacedFrom != null && resolution.model != null) {
-        status =
-            '原选择模型已不可用，已自动顺延为可用模型 '
-            '${resolution.model!.name}';
-      }
     });
     onPrefsLoaded(loaded);
   }
@@ -161,8 +193,10 @@ abstract class AiInternalPageState<T extends AiInternalPage>
             model: picked.id,
             input: input,
             options: options,
+            sessionId: _entrySessionId,
           );
       if (!mounted) return null;
+      markEffectiveUse();
       setState(() {
         busy = false;
         status = null;
@@ -171,6 +205,40 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       return result;
     } catch (failure) {
       if (!mounted) return null;
+      // 方案十二第6项 by actual connectivity: a connection failure
+      // while disconnected auto-connects once and retries the same
+      // operation; the failed attempt itself never bills.
+      final raw = failure.toString().toLowerCase();
+      final connectionFailure =
+          raw.contains('socket') ||
+          raw.contains('connection') ||
+          raw.contains('network') ||
+          raw.contains('dioexception') ||
+          raw.contains('连接失败');
+      if (connectionFailure &&
+          ref.read(autoConnectProvider).manual &&
+          ref.read(isStartProvider)) {
+        ref.read(autoConnectProvider.notifier).markManualBlocked(app.name);
+      }
+      if (connectionFailure && !_autoRetried && !ref.read(isStartProvider)) {
+        _autoRetried = true;
+        final connected = await ref
+            .read(autoConnectProvider.notifier)
+            .ensure(
+              requiresVpn: true,
+              targetLabel: app.name,
+              maxAttempts: widget.overview.tools.autoConnectMaxAttempts,
+            );
+        if (!mounted) return null;
+        if (connected) {
+          setState(() => busy = false);
+          return runInternalApp(
+            input,
+            options: options,
+            runningStatus: runningStatus,
+          );
+        }
+      }
       setState(() {
         busy = false;
         status = null;
@@ -319,6 +387,18 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     if (picked == null || !mounted) return;
     setState(() => _storedModelId = picked);
     await savePref('aiAppModel_${app.key}', picked);
+    final pickedModel = widget.overview.modelById(picked);
+    if (pickedModel?.requiresVpn == true) {
+      unawaited(
+        ref
+            .read(autoConnectProvider.notifier)
+            .ensure(
+              requiresVpn: true,
+              targetLabel: pickedModel!.name,
+              maxAttempts: widget.overview.tools.autoConnectMaxAttempts,
+            ),
+      );
+    }
   }
 
   /// History sheet: view, reuse, delete. An older panel without the
@@ -545,6 +625,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
               ),
             ),
           Expanded(child: body),
+          _autoConnectNote(),
           if (status != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
@@ -566,13 +647,95 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     );
   }
 
-  /// Bottom four-icon menu, no text, same icons/order/selected
-  /// style as the AI应用 page; AI应用 is the selected tab here.
+  /// 方案十二第6项 process/failure line with its entries: retry,
+  /// confirm, manual node page, restore auto, routing switch.
+  Widget _autoConnectNote() {
+    final auto = ref.watch(autoConnectProvider);
+    final message = auto.message;
+    if (message == null ||
+        auto.phase == AutoConnectPhase.idle ||
+        auto.phase == AutoConnectPhase.connected) {
+      return const SizedBox.shrink();
+    }
+    final notifier = ref.read(autoConnectProvider.notifier);
+    void goConnectPage() {
+      final onTab = widget.onTabSelected;
+      if (onTab != null) {
+        onTab(PageLabel.dashboard);
+      } else {
+        widget.onBackToAi?.call();
+        ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            localizeZh(message),
+            style: AppTextStyle.footnote
+                .of(context)
+                .copyWith(color: context.colorScheme.onSurfaceVariant),
+          ),
+          Wrap(
+            spacing: 6,
+            children: [
+              if (auto.connecting)
+                TextButton(
+                  onPressed: notifier.cancel,
+                  child: Text(localizeZh('取消自动联网')),
+                ),
+              if (auto.phase == AutoConnectPhase.needsConfirm)
+                TextButton(
+                  onPressed: () => unawaited(notifier.confirmAndEnsure()),
+                  child: Text(localizeZh('自动联网')),
+                ),
+              if (auto.phase == AutoConnectPhase.failed)
+                TextButton(
+                  onPressed: () => unawaited(notifier.confirmAndEnsure()),
+                  child: Text(localizeZh('重试自动联网')),
+                ),
+              if (auto.phase == AutoConnectPhase.manualBlocked ||
+                  auto.phase == AutoConnectPhase.failed ||
+                  auto.phase == AutoConnectPhase.needsConfirm)
+                TextButton(
+                  onPressed: goConnectPage,
+                  child: Text(localizeZh('去联网页手动选择')),
+                ),
+              if (auto.phase == AutoConnectPhase.manualBlocked)
+                TextButton(
+                  onPressed: () => unawaited(notifier.restoreAuto()),
+                  child: Text(localizeZh('恢复自动联网')),
+                ),
+              if (auto.phase == AutoConnectPhase.directMode) ...[
+                TextButton(
+                  onPressed: () =>
+                      unawaited(notifier.switchModeAndEnsure(Mode.rule)),
+                  child: Text(localizeZh('切换智能分流')),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      unawaited(notifier.switchModeAndEnsure(Mode.global)),
+                  child: Text(localizeZh('切换全局代理')),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Bottom menu （方案十二第5项）: 首页/联网/应用/我的， same icons,
+  /// words and selected style as every other page; a specific app
+  /// page highlights 应用 however it was entered.
   Widget _tabBar() {
     final tabs = <(Glyph, String, PageLabel)>[
-      (AppGlyphs.dashboard, '首页', PageLabel.dashboard),
-      (AppGlyphs.sparkle, 'AI应用', PageLabel.ai),
-      (AppGlyphs.profiles, '配置', PageLabel.config),
+      (AppGlyphs.home, '首页', PageLabel.ai),
+      (AppGlyphs.dashboard, '联网', PageLabel.dashboard),
+      (AppGlyphs.grid, '应用', PageLabel.apps),
       (AppGlyphs.account, '我的', PageLabel.mine),
     ];
     final safeBottom = MediaQuery.paddingOf(context).bottom;
@@ -585,7 +748,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
         margin,
       ),
       child: Container(
-        height: 52,
+        height: 58,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         decoration: ShapeDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,
@@ -599,40 +762,60 @@ abstract class AiInternalPageState<T extends AiInternalPage>
               Expanded(
                 child: Semantics(
                   button: true,
-                  selected: page == PageLabel.ai,
-                  label: label,
+                  selected: page == PageLabel.apps,
+                  label: localizeZh(label),
+                  excludeSemantics: true,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
-                      widget.onBackToAi?.call();
-                      if (page != PageLabel.ai) {
-                        try {
-                          ref
-                              .read(currentPageLabelProvider.notifier)
-                              .toPage(page);
-                        } catch (_) {}
+                      final onTab = widget.onTabSelected;
+                      if (onTab != null) {
+                        onTab(page);
+                        return;
                       }
+                      widget.onBackToAi?.call();
+                      try {
+                        ref
+                            .read(currentPageLabelProvider.notifier)
+                            .toPage(page);
+                      } catch (_) {}
                     },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 3),
                       child: Container(
-                        height: 44,
-                        decoration: page == PageLabel.ai
+                        height: 50,
+                        decoration: page == PageLabel.apps
                             ? ShapeDecoration(
                                 color:
                                     context.colorScheme.surfaceContainerHighest,
                                 shape: AppShape.all(22),
                               )
                             : null,
-                        child: Center(
-                          child: GlyphIcon(
-                            glyph,
-                            fill: page == PageLabel.ai ? 1 : 0,
-                            size: 26,
-                            color: page == PageLabel.ai
-                                ? context.colorScheme.onSurface
-                                : context.colorScheme.onSurfaceVariant,
-                          ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            GlyphIcon(
+                              glyph,
+                              fill: page == PageLabel.apps ? 1 : 0,
+                              size: 24,
+                              color: page == PageLabel.apps
+                                  ? context.colorScheme.onSurface
+                                  : context.colorScheme.onSurfaceVariant,
+                            ),
+                            Text(
+                              localizeZh(label),
+                              style:
+                                  AppTextStyle.custom(
+                                    context,
+                                    size: 11,
+                                    leading: 14,
+                                  ).copyWith(
+                                    color: page == PageLabel.apps
+                                        ? context.colorScheme.onSurface
+                                        : context.colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

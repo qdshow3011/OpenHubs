@@ -8,13 +8,13 @@ import 'package:shtong/views/main_tabs/home_view.dart';
 
 void main() {
   group('plan11 internal apps', () {
-    test('eight apps, 拍照识题 fourth, words eighth, slogans present', () {
+    test('seven apps （方案十二取消联网搜索）, 拍照识题 third, words last', () {
       final apps = aiMergeInternalApps(const []);
       expect(apps.map((app) => app.key), aiInternalAppKeys);
-      expect(apps[3].name, '拍照识题');
+      expect(apps[2].name, '拍照识题');
       expect(apps.last.name, '英语背单词');
       expect(apps.every((app) => app.slogan.isNotEmpty), isTrue);
-      expect(apps.last.slogan, '每天十分钟，单词记得牢。');
+      expect(apps.last.slogan, '每日十分钟，单词记得牢');
     });
 
     test('old server name for learn does not resurrect', () {
@@ -27,7 +27,7 @@ void main() {
     test('recommended slogans latest first, whole-card targets', () {
       final recommended = aiRecommendedApps(aiMergeInternalApps(const []));
       expect(recommended.first.key, 'words');
-      expect(recommended.length, 8);
+      expect(recommended.length, 7);
       final hidden = aiRecommendedApps(const [
         XboardAiInternalApp(key: 'words', name: '英语背单词', recommended: false),
         XboardAiInternalApp(key: 'image', name: '图像生成', slogan: ''),
@@ -47,7 +47,7 @@ void main() {
       XboardAiAppModel(id: 'free-1', category: 'free', allowed: true),
       XboardAiAppModel(id: 'free-2', category: 'free', allowed: true),
     ];
-    const app = XboardAiInternalApp(key: 'search', name: '联网搜索');
+    const app = XboardAiInternalApp(key: 'translate', name: '翻译助手');
 
     test('free first, manual remembered,顺延 when free rotates', () {
       expect(aiAppDefaultModel(app, pool)?.id, 'free-1');

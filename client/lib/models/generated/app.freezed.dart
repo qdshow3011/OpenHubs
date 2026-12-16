@@ -236,7 +236,7 @@ return $default(_that.isInit,_that.pageLabel,_that.packages,_that.sortNum,_that.
 
 
 class _AppState implements AppState {
-  const _AppState({this.isInit = false, this.pageLabel = PageLabel.dashboard,  List<Package> packages = const [], this.sortNum = 0, required this.viewSize, this.sideWidth = 0,  DelayMap delayMap = const {},  List<Group> groups = const [], required this.brightness, this.runTime,  List<ExternalProvider> providers = const [], this.localIp, required this.requests, required this.version, required this.logs, required this.traffics, required this.totalTraffic, this.authorizedTunEnable = TunAuthorizationState.none, this.loading = false, required this.systemUiOverlayStyle, this.coreStatus = CoreStatus.connecting}): _packages = packages,_delayMap = delayMap,_groups = groups,_providers = providers;
+  const _AppState({this.isInit = false, this.pageLabel = PageLabel.ai,  List<Package> packages = const [], this.sortNum = 0, required this.viewSize, this.sideWidth = 0,  DelayMap delayMap = const {},  List<Group> groups = const [], required this.brightness, this.runTime,  List<ExternalProvider> providers = const [], this.localIp, required this.requests, required this.version, required this.logs, required this.traffics, required this.totalTraffic, this.authorizedTunEnable = TunAuthorizationState.none, this.loading = false, required this.systemUiOverlayStyle, this.coreStatus = CoreStatus.connecting}): _packages = packages,_delayMap = delayMap,_groups = groups,_providers = providers;
   
 
 @override@JsonKey() final  bool isInit;

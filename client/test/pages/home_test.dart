@@ -146,6 +146,9 @@ void main() {
       );
       addTearDown(container.dispose);
       globalState.container = container;
+      container
+          .read(currentPageLabelProvider.notifier)
+          .toPage(PageLabel.dashboard);
       container.read(viewSizeProvider.notifier).value = const Size(1200, 800);
 
       await tester.pumpWidget(

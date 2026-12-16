@@ -7,6 +7,7 @@ import 'package:shtong/common/exception.dart';
 import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/models/profile.dart';
 
+import 'ai_web_chat.dart';
 import 'ai_words.dart';
 import 'latency_report.dart';
 import 'models.dart';
@@ -94,6 +95,9 @@ XboardException xboardExceptionFromBody(Object? body, {int? statusCode}) {
       map['reason'],
       data?['reason'],
       error?['reason'],
+      // 服务端错误码在 error.code（如 402 web_search_insufficient_balance）
+      error?['code'],
+      map['code'],
     ]);
     if (statusCode == 401 &&
         (message.isEmpty ||
@@ -988,10 +992,16 @@ class XboardApiClient {
   Future<XboardAiChatSetting> aiUpdateChatSettings({
     bool? memoryEnabled,
     String? customInstruction,
+    bool? webSearchEnabled,
+    bool? autoConnectEnabled,
   }) async {
     final data = await _post('/api/v1/user/ai/chat-settings', {
       'memory_enabled': ?memoryEnabled,
       'custom_instruction': ?customInstruction,
+      'web_search_enabled': ?webSearchEnabled,
+      // 服务端字段 auto_vpn_enabled（方案12第6项）；旧名并行兼容旧面板
+      'auto_vpn_enabled': ?autoConnectEnabled,
+      'auto_connect_enabled': ?autoConnectEnabled,
     });
     return XboardAiChatSetting.fromJson(data);
   }
@@ -1045,13 +1055,13 @@ class XboardApiClient {
   /// arrives so the UI can render the reply while it is still generating.
   /// A non-stream error body (quota exhausted, no entitlement) throws the
   /// panel message, like [aiChat].
-  Stream<String> aiChatStream({
+  Stream<AiChatStreamEvent> aiChatStream({
     String? model,
     required List<XboardAiChatMessage> messages,
     double? temperature,
     double? topP,
     int? maxTokens,
-    bool webSearch = false,
+    AiWebSearchMode webMode = AiWebSearchMode.auto,
     bool temporary = false,
     String? assistantId,
   }) async* {
@@ -1062,18 +1072,18 @@ class XboardApiClient {
     var yielded = false;
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
-        await for (final delta in _aiChatStream(
+        await for (final event in _aiChatStream(
           model: model,
           messages: messages,
           temperature: temperature,
           topP: topP,
           maxTokens: maxTokens,
-          webSearch: webSearch,
+          webMode: webMode,
           temporary: temporary,
           assistantId: assistantId,
         )) {
-          yielded = true;
-          yield delta;
+          if (event.isDelta) yielded = true;
+          yield event;
         }
         return;
       } on XboardException {
@@ -1124,11 +1134,15 @@ class XboardApiClient {
     required String model,
     required String input,
     Map<String, Object?> options = const {},
+    String? sessionId,
   }) async {
     final data = await _post('/api/v1/user/ai/apps/$key/run', {
       'model': model,
       'input': input,
       'options': options,
+      // 方案12计数：run 与 usage 上报共用同一次进入的 session_id，
+      // 服务端同 session 只计 1 次，不重复计数。
+      'session_id': ?sessionId,
     }, receiveTimeout: aiGenerationReceiveTimeout);
     return XboardAiAppRunResult.fromJson(data);
   }
@@ -1146,6 +1160,64 @@ class XboardApiClient {
 
   Future<void> aiDeleteInternalAppHistory(int id) async {
     await _postBool('/api/v1/user/ai/apps/history/$id/delete', const {});
+  }
+
+  /// 方案十二第3项： one effective use of [key] in this entry,
+  /// counted on the account so ordering syncs across devices.
+  /// 服务端契约 POST ai/apps/{key}/usage {session_id}：同一次进入
+  /// （含 run 已计数）只计 1 次。返回是否成功上报。
+  Future<bool> aiRecordAppUsage(String key, {String? sessionId}) async {
+    try {
+      await _postBool('/api/v1/user/ai/apps/$key/usage', {
+        'session_id': ?sessionId,
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 未登录/本机计数登录后合并到账号：POST ai/apps/usage/merge
+  /// {items:[{key,count,last_used_at}]}，服务端累加——调用方只传
+  /// 尚未合并的增量，避免重复合并双计。
+  Future<bool> aiMergeAppUsage(
+    List<({String key, int count, int lastUsedAtMs})> items,
+  ) async {
+    if (items.isEmpty) return true;
+    try {
+      await _postBool('/api/v1/user/ai/apps/usage/merge', {
+        'items': [
+          for (final item in items)
+            {
+              'key': item.key,
+              'count': item.count,
+              if (item.lastUsedAtMs > 0)
+                'last_used_at': DateTime.fromMillisecondsSinceEpoch(
+                  item.lastUsedAtMs,
+                ).toUtc().toIso8601String(),
+            },
+        ],
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// AI 历史会话（含服务端已迁移的原联网搜索记录，
+  /// source_label=原联网搜索）：GET ai/chat-history。
+  Future<List<Map<String, Object?>>> aiChatHistory() async {
+    final data = await _get('/api/v1/user/ai/chat-history');
+    final items = data['items'];
+    if (items is! List) return const [];
+    return [
+      for (final item in items)
+        if (xboardAsMap(item) case final map?) map,
+    ];
+  }
+
+  Future<void> aiDeleteChatHistory(int id) async {
+    await _postBool('/api/v1/user/ai/chat-history/$id/delete', const {});
   }
 
   Future<List<XboardAiRecommendation>> aiRecommendations() async {
@@ -1250,13 +1322,13 @@ class XboardApiClient {
     }
   }
 
-  Stream<String> _aiChatStream({
+  Stream<AiChatStreamEvent> _aiChatStream({
     String? model,
     required List<XboardAiChatMessage> messages,
     double? temperature,
     double? topP,
     int? maxTokens,
-    bool webSearch = false,
+    AiWebSearchMode webMode = AiWebSearchMode.auto,
     bool temporary = false,
     String? assistantId,
   }) async* {
@@ -1269,7 +1341,7 @@ class XboardApiClient {
         temperature: temperature,
         topP: topP,
         maxTokens: maxTokens,
-        webSearch: webSearch,
+        webMode: webMode,
         temporary: temporary,
         assistantId: assistantId,
       ),
@@ -1303,7 +1375,14 @@ class XboardApiClient {
             : body;
         final content = xboardAiChatContent(data);
         if (content.isNotEmpty) {
-          yield content;
+          final meta = aiChatWebMetaFromJson(data);
+          yield AiChatStreamEvent(
+            delta: content,
+            sources: meta.sources,
+            webSearchUsed: meta.used,
+            modelCostCents: meta.modelCost,
+            webCostCents: meta.webCost,
+          );
           return;
         }
       }
@@ -1312,6 +1391,8 @@ class XboardApiClient {
     var buffer = '';
     var yielded = false;
     var generated = false;
+    // 流式末尾 event: besthubs 帧：下一行 data 即来源/分列账单对象
+    var pendingBesthubs = false;
     await for (final chunk in response.data.stream.cast<List<int>>().transform(
       utf8.decoder,
     )) {
@@ -1320,13 +1401,22 @@ class XboardApiClient {
       while (index >= 0) {
         final line = buffer.substring(0, index);
         buffer = buffer.substring(index + 1);
+        if (line.trim() == 'event: besthubs') pendingBesthubs = true;
         final error = aiChatStreamError(line);
         if (error != null) throw XboardException(error);
         generated = generated || aiChatStreamGenerated(line);
+        final webEvent = aiChatStreamWebEvent(
+          line,
+          besthubsFrame: pendingBesthubs,
+        );
+        if (webEvent != null) {
+          pendingBesthubs = false;
+          yield webEvent;
+        }
         final delta = aiChatStreamDelta(line);
         if (delta != null) {
           yielded = true;
-          yield delta;
+          yield AiChatStreamEvent(delta: delta);
         }
         index = buffer.indexOf('\n');
       }
@@ -1334,10 +1424,15 @@ class XboardApiClient {
     final error = aiChatStreamError(buffer);
     if (error != null) throw XboardException(error);
     generated = generated || aiChatStreamGenerated(buffer);
+    final webEvent = aiChatStreamWebEvent(
+      buffer,
+      besthubsFrame: pendingBesthubs,
+    );
+    if (webEvent != null) yield webEvent;
     final delta = aiChatStreamDelta(buffer);
     if (delta != null) {
       yielded = true;
-      yield delta;
+      yield AiChatStreamEvent(delta: delta);
     }
     // Content-free but already generated/billed (usage or finish chunk):
     // error instead of an empty stream, so the caller never retries
@@ -1371,13 +1466,13 @@ class XboardApiClient {
 
   /// Built-in chat. The reply may arrive in the panel envelope or as a
   /// bare OpenAI-shaped body, so this reads the raw response.
-  Future<String> aiChat({
+  Future<AiChatReply> aiChat({
     String? model,
     required List<XboardAiChatMessage> messages,
     double? temperature,
     double? topP,
     int? maxTokens,
-    bool webSearch = false,
+    AiWebSearchMode webMode = AiWebSearchMode.auto,
     bool temporary = false,
     String? assistantId,
   }) async {
@@ -1391,7 +1486,7 @@ class XboardApiClient {
             temperature: temperature,
             topP: topP,
             maxTokens: maxTokens,
-            webSearch: webSearch,
+            webMode: webMode,
             temporary: temporary,
             assistantId: assistantId,
           ),
@@ -1421,7 +1516,14 @@ class XboardApiClient {
           if (content.isEmpty) {
             throw const XboardException('AI returned no content');
           }
-          return content;
+          final meta = aiChatWebMetaFromJson(data);
+          return AiChatReply(
+            content: content,
+            sources: meta.sources,
+            webSearchUsed: meta.used,
+            modelCostCents: meta.modelCost,
+            webCostCents: meta.webCost,
+          );
         },
       );
     } on XboardException {
@@ -1587,9 +1689,12 @@ Map<String, Object?> aiChatPayload({
   double? topP,
   int? maxTokens,
   bool webSearch = false,
+  AiWebSearchMode? webMode,
   bool temporary = false,
   String? assistantId,
 }) {
+  final mode =
+      webMode ?? (webSearch ? AiWebSearchMode.force : AiWebSearchMode.off);
   return {
     if (model != null && model.isNotEmpty) 'model': model,
     'messages': [for (final message in messages) message.toJson()],
@@ -1597,11 +1702,60 @@ Map<String, Object?> aiChatPayload({
     'temperature': ?temperature,
     'top_p': ?topP,
     if (maxTokens != null && maxTokens > 0) 'max_tokens': maxTokens,
-    if (webSearch) 'web_search': true,
+    // 方案十二第4项服务端契约：只认布尔 web_search——force 传 true
+    // 必须检索，off 传 false 本次不检索（开关关/明示不要联网），
+    // auto 不传，由服务端按开关+问题是否需外部信息自动判定。
+    // web_search_mode 并行下发兼容旧面板。
+    'web_search_mode': mode.wire,
+    if (mode == AiWebSearchMode.force) 'web_search': true,
+    if (mode == AiWebSearchMode.off) 'web_search': false,
     if (temporary) 'temporary': true,
     if (assistantId != null && assistantId.isNotEmpty)
       'assistant_id': assistantId,
   };
+}
+
+/// Web-search process/meta event carried by one SSE line, or null.
+/// Shapes: `data: {"type":"web_search","status":"searching"}`,
+/// a settled `{"type":"web_search","status":"done","sources":[…]}`,
+/// or a usage chunk carrying sources/costs beside the delta.
+AiChatStreamEvent? aiChatStreamWebEvent(
+  String line, {
+  bool besthubsFrame = false,
+}) {
+  final trimmed = line.trim();
+  if (!trimmed.startsWith('data:')) return null;
+  final payload = trimmed.substring('data:'.length).trim();
+  if (payload.isEmpty || payload == '[DONE]') return null;
+  Object? parsed;
+  try {
+    parsed = jsonDecode(payload);
+  } catch (_) {
+    return null;
+  }
+  if (parsed is! Map<String, Object?>) return null;
+  final web = xboardAsMap(parsed['web_search']);
+  final isWebEvent =
+      parsed['type'] == 'web_search' || parsed['event'] == 'web_search';
+  // 服务端 event: besthubs 帧 data={web_searched,sources,billing}，
+  // 无来源时 sources 为空也要结算分列账单，不能丢帧。
+  final isBesthubs =
+      besthubsFrame ||
+      parsed['besthubs'] != null ||
+      parsed['web_searched'] != null ||
+      parsed['billing'] != null;
+  if (!isWebEvent && !isBesthubs && web == null && parsed['sources'] == null) {
+    return null;
+  }
+  final meta = aiChatWebMetaFromJson(parsed);
+  final status = xboardAsString(parsed['status'] ?? web?['status']);
+  return AiChatStreamEvent(
+    webStatus: status.isEmpty ? null : status,
+    sources: meta.sources,
+    webSearchUsed: meta.used,
+    modelCostCents: meta.modelCost,
+    webCostCents: meta.webCost,
+  );
 }
 
 /// 图片生成结果：图片 data URI 列表与本次结算（人民币分）。

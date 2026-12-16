@@ -28,6 +28,7 @@ class AiSkydiveAppPage extends AiInternalPage {
     super.trialLocked,
     super.balanceCents,
     super.onBackToAi,
+    super.onTabSelected,
   });
 
   @override

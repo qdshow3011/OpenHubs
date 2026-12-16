@@ -1820,6 +1820,8 @@
   "navHome": "首页",
   "navConfig": "配置",
   "navMine": "我的",
+  "navConnect": "联网",
+  "navApps": "应用",
   "homeRouteScene": "场景",
   "homeRouteConfig": "配置",
   "homeRouteProxy": "代理",

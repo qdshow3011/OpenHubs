@@ -1820,6 +1820,8 @@
   "navHome": "Inicio",
   "navConfig": "Configuración",
   "navMine": "Yo",
+  "navConnect": "Conexión",
+  "navApps": "Apps",
   "homeRouteScene": "Escena",
   "homeRouteConfig": "Reglas",
   "homeRouteProxy": "Proxy",

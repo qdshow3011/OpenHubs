@@ -5793,6 +5793,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navMine => 'マイ';
 
   @override
+  String get navConnect => '接続';
+
+  @override
+  String get navApps => 'アプリ';
+
+  @override
   String get homeRouteScene => 'シーン';
 
   @override
