@@ -11,6 +11,7 @@ import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/ui/icons/app_glyphs.dart';
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shtong/providers/providers.dart';
 
 void main() {
@@ -410,6 +411,169 @@ void main() {
       expect(e.statusCode, 402);
       expect(e.reason, 'web_search_insufficient_balance');
       expect(e.message, contains('余额不足'));
+    });
+  });
+
+  group('plan12 usage store merge delta', () {
+    test('pending merge is local minus merged snapshot', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = AiAppUsageStore();
+      await store.recordUse('words', atMs: 1765900000000);
+      await store.recordUse('words', atMs: 1765900001000);
+      await store.recordUse('ppt', atMs: 1765900002000);
+      var pending = await store.pendingMergeItems();
+      expect(pending.length, 2);
+      expect(pending.firstWhere((e) => e.key == 'words').count, 2);
+      // 单次上报成功只推进 1，剩余增量仍待 merge
+      await store.markMerged('words');
+      pending = await store.pendingMergeItems();
+      expect(pending.firstWhere((e) => e.key == 'words').count, 1);
+      await store.markAllMerged();
+      expect(await store.pendingMergeItems(), isEmpty);
+      final merged = await store.loadMerged();
+      expect(merged['words'], 2);
+      expect(merged['ppt'], 1);
+      final loaded = await store.load();
+      expect(loaded['words']?.count, 2);
+      expect(loaded['words']?.lastUsedAt, 1765900001000);
+    });
+
+    test('recommended ordering uses server rec counts', () {
+      const apps = [
+        XboardAiInternalApp(
+          key: 'words',
+          name: '英语背单词',
+          slogan: '每日十分钟，单词记得牢',
+          releasedAt: 300,
+        ),
+        XboardAiInternalApp(
+          key: 'ppt',
+          name: 'PPT助手',
+          slogan: '给个主题，还你一份 PPT',
+          releasedAt: 200,
+        ),
+        XboardAiInternalApp(
+          key: 'data',
+          name: '数据分析助手',
+          slogan: '上传表格，结论自己说话',
+          releasedAt: 100,
+        ),
+      ];
+      final shown = aiRecommendedApps(
+        apps,
+        server: const [
+          XboardAiRecommendation(
+            key: 'words',
+            name: '英语背单词',
+            line: '英语背单词：每日十分钟，单词记得牢',
+            usageCount: 1,
+            lastUsedAt: 10,
+          ),
+          XboardAiRecommendation(
+            key: 'ppt',
+            name: 'PPT助手',
+            line: 'PPT助手：给个主题，还你一份 PPT',
+            usageCount: 5,
+            lastUsedAt: 20,
+          ),
+          XboardAiRecommendation(
+            key: 'data',
+            name: '数据分析助手',
+            line: '数据分析助手：上传表格，结论自己说话',
+          ),
+        ],
+      );
+      expect(shown.map((a) => a.key).toList(), ['ppt', 'words', 'data']);
+    });
+
+    test('usage helpers: merge, sort, filter, from result', () {
+      final merged = aiMergeAppUsage(
+        {'words': const AiAppUsage(count: 1, lastUsedAt: 5)},
+        {
+          'words': const AiAppUsage(count: 3, lastUsedAt: 4),
+          'ppt': const AiAppUsage(count: 2, lastUsedAt: 9),
+        },
+      );
+      expect(merged['words']?.count, 3);
+      expect(merged['words']?.lastUsedAt, 5);
+      const apps = [
+        XboardAiInternalApp(key: 'words', name: '英语背单词', releasedAt: 1),
+        XboardAiInternalApp(key: 'ppt', name: 'PPT助手', releasedAt: 2),
+      ];
+      expect(aiSortAppsByUsage(apps, merged).first.key, 'words');
+      expect(aiFilterApps(apps, 'ppt').single.key, 'ppt');
+      expect(aiFilterApps(apps, '不存在'), isEmpty);
+      expect(aiAppMatchesSearch(apps.first, '背单词'), isTrue);
+      final fromResult = aiUsageFromAppsResult(
+        const XboardAiAppsResult(
+          apps: [
+            XboardAiInternalApp(
+              key: 'words',
+              name: '英语背单词',
+              usageCount: 4,
+              lastUsedAt: 7,
+            ),
+          ],
+          usage: {'ppt': (count: 2, lastUsedAt: 8)},
+        ),
+      );
+      expect(fromResult['words']?.count, 4);
+      expect(fromResult['ppt']?.count, 2);
+      expect(aiUsageFromAppsResult(null), isEmpty);
+    });
+
+    test('web meta legacy shapes and status text', () {
+      final legacy = aiChatWebMetaFromJson({
+        'web_search': {
+          'used': true,
+          'sources': [
+            {'title': 'a', 'url': 'https://a.example'},
+          ],
+          'web_cost_cents': 16,
+          'model_cost_cents': 1,
+        },
+      });
+      expect(legacy.used, isTrue);
+      expect(legacy.webCost, 16);
+      final none = aiChatWebMetaFromJson(const {});
+      expect(none.used, isFalse);
+      expect(none.sources, isEmpty);
+      expect(aiWebStatusText('searching'), contains('联网检索'));
+      expect(aiWebStatusText('done'), contains('已联网'));
+      expect(aiWebStatusText('failed'), contains('失败'));
+      expect(aiWebStatusText(null), isNull);
+      expect(aiQuestionNeedsLatest('今天汇率多少'), isTrue);
+      expect(aiQuestionNeedsLatest('写一首诗'), isFalse);
+      expect(aiSourcesFromJson('junk'), isEmpty);
+    });
+
+    test('overview parses chat_setting and tools server names', () {
+      final overview = XboardAiOverview.fromJson({
+        'chat_setting': {
+          'memory_enabled': true,
+          'web_search_enabled': false,
+          'auto_vpn_enabled': false,
+        },
+        'tools': {
+          'web_search_enabled': true,
+          'web_search_price_cents': 16,
+          'web_search_default_enabled': true,
+          'web_search_max_results': 5,
+          'auto_vpn_max_attempts': 3,
+        },
+        'recommendations': [
+          {
+            'key': 'words',
+            'name': '英语背单词',
+            'line': '英语背单词：每日十分钟，单词记得牢',
+            'use_count': 2,
+          },
+        ],
+      });
+      expect(overview.chatSetting.webSearchEnabled, isFalse);
+      expect(overview.chatSetting.autoConnectEnabled, isFalse);
+      expect(overview.tools.webSearchMaxSources, 5);
+      expect(overview.recommendations?.single.usageCount, 2);
     });
   });
 }
