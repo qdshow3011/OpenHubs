@@ -1,0 +1,20 @@
+name: asc-internal-tester
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  add-internal-tester:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "pyjwt[crypto]"
+      - name: Add chendejingyi@gmail.com to TestFlight internal group
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: python3 .github/scripts/asc_internal_tester.py
