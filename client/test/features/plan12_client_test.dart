@@ -862,5 +862,64 @@ void main() {
       expect(empty.used, isFalse);
       expect(empty.sources, isEmpty);
     });
+
+    test('model pool, human error, merge usage', () {
+      const overview = XboardAiOverview();
+      const app = XboardAiInternalApp(
+        key: 'words',
+        name: '英语背单词',
+        models: [
+          XboardAiAppModel(id: 'm1', name: 'M1', category: 'top'),
+          XboardAiAppModel(
+            id: 'm2',
+            name: 'M2',
+            category: 'free',
+            allowed: false,
+          ),
+          XboardAiAppModel(id: 'm1', name: 'dup', category: 'top'),
+          XboardAiAppModel(id: 'm3', name: 'M3', category: 'open'),
+        ],
+      );
+      final pool = aiAppModelPool(app, overview);
+      expect(pool.map((m) => m.id), ['m1', 'm3', 'm2']);
+      expect(aiAppCategoryLabel('free'), '免费模型');
+      expect(aiAppCategoryLabel('open'), '开源模型');
+      expect(aiAppCategoryLabel('top'), '顶级模型');
+      expect(aiAppHumanError(Exception('余额不足')), contains('余额'));
+      expect(aiAppHumanError(Exception('timeout')), isNotEmpty);
+      final merged = aiMergeAppUsage(
+        {'words': const AiAppUsage(count: 5, lastUsedAt: 10)},
+        {'words': const AiAppUsage(count: 3, lastUsedAt: 20)},
+      );
+      expect(merged['words']?.count, 5);
+      expect(merged['words']?.lastUsedAt, 20);
+      final fromNull = aiUsageFromAppsResult(null);
+      expect(fromNull, isEmpty);
+    });
+
+    test('recommended questions fallback', () async {
+      final questions = aiRecommendedQuestions(
+        3,
+        remote: const ['  q1  ', '', 'q2'],
+        count: 2,
+      );
+      expect(questions.length, 2);
+      final builtin = aiRecommendedQuestions(1, count: 3);
+      expect(builtin.length, 3);
+      final loaded = await aiLoadRecommendedQuestions(
+        seed: 1,
+        fetcher: () async => ['s1', 's2'],
+        count: 2,
+      );
+      expect(loaded, ['s1', 's2']);
+      final failed = await aiLoadRecommendedQuestions(
+        seed: 1,
+        fetcher: () async => throw Exception('down'),
+        count: 2,
+      );
+      expect(failed.length, 2);
+      final noFetcher = await aiLoadRecommendedQuestions(seed: 2, count: 2);
+      expect(noFetcher.length, 2);
+    });
   });
 }
