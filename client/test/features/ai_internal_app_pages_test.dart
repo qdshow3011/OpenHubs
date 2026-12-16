@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shtong/features/xboard/ai_app_store_view.dart';
 import 'package:shtong/features/xboard/ai_internal_apps.dart';
 import 'package:shtong/features/xboard/ai_internal_apps_view.dart';
+import 'package:shtong/features/xboard/ai_settings_view.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/state.dart';
@@ -149,6 +150,55 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
+
+  for (final mode in AiSettingsMode.values) {
+    testWidgets('ai settings $mode renders groups', (tester) async {
+      await mockPreferences();
+      tester.view.physicalSize = const Size(1200, 4800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer(
+        overrides: [xboardProvider.overrideWith(() => _FakeXboard())],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            locale: const Locale('zh'),
+            child: AiSettingsView(
+              mode: mode,
+              overview: overview,
+              onClose: () {},
+              onPickModel: (_) {},
+              currentAssistantId: null,
+              onUseAssistant: (_) {},
+              webSearch: false,
+              imageGen: false,
+              onToolsChanged: ({webSearch, imageGen}) {},
+              temporary: false,
+              onTemporaryChanged: (_) {},
+              density: 'comfortable',
+              codeTheme: 'auto',
+              onAppearanceChanged: ({density, codeTheme}) {},
+              onExportHistory: () => '{}',
+              onImportHistory: (_) => 0,
+              onClearHistory: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final scrollables = find.byType(Scrollable);
+      if (scrollables.evaluate().isNotEmpty) {
+        await tester.drag(scrollables.first, const Offset(0, -800));
+        await tester.pump();
+      }
+    });
+  }
 
   test('app glyph and color map every key with a fallback', () {
     for (final icon in const [
