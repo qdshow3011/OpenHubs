@@ -91,6 +91,20 @@ void main() {
           await tester.pump();
         }
       }
+      // Tap through the page's own controls (tabs, chips, toggles).
+      // ppt/data open the file picker; skip their controls.
+      final tapCount = (app.key == 'ppt' || app.key == 'data') ? 0 : 12;
+      for (var i = 0; i < tapCount; i++) {
+        final detectors = find.byType(GestureDetector);
+        if (i >= detectors.evaluate().length) break;
+        await tester.ensureVisible(detectors.at(i));
+        await tester.pump();
+        await tester.tap(detectors.at(i), warnIfMissed: false);
+        await tester.pump();
+        // Dismiss any sheet/dialog a control opened.
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pump();
+      }
       // Scroll the page body so below-the-fold sections build too.
       final scrollables = find.byType(Scrollable);
       if (scrollables.evaluate().isNotEmpty) {
