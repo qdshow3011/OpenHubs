@@ -417,12 +417,23 @@ class XboardTrialInfo {
 
 /// Price parameters the panel maintains (scheme sections 6-7), synced
 /// at startup; null fields mean the panel did not report them.
+/// Field names follow the server pricing structure
+/// (`PricingService::all()`): `traffic_price_cents_per_gb`,
+/// `traffic_price_yuan_per_gb`, `traffic_price_hkd_per_gb`,
+/// `hkd_cny_rate`, `recharge_min_cents`, `recharge_tiers_cents`,
+/// `token_price_multiplier`, `usd_cny_rate`. Legacy spellings stay
+/// readable. Display fallbacks are the current rates only (¥0.35/GB,
+/// ¥100 minimum, 100/200/500/1000 tiers) for panels that send no
+/// pricing at all; a synced value always wins.
 class XboardPricing {
   const XboardPricing({
     this.trafficCnyPerGb,
+    this.trafficHkdPerGb,
+    this.hkdCnyRate,
     this.tokenMultiplier,
     this.exchangeRate,
     this.minRechargeCents,
+    this.rechargeTiersCents = const [],
     this.balanceWarnCents,
   });
 
@@ -430,26 +441,95 @@ class XboardPricing {
     final nested =
         xboardAsMap(json['pricing']) ?? xboardAsMap(json['price_params']);
     if (nested == null) return null;
+    final trafficCents = xboardAsNullableInt(
+      nested['traffic_price_cents_per_gb'],
+    );
+    final tiersRaw = nested['recharge_tiers_cents'];
+    final tiersYuanRaw = nested['recharge_tiers_yuan'];
     return XboardPricing(
-      trafficCnyPerGb: xboardAsNullableDouble(
-        nested['traffic_cny_per_gb'] ?? nested['traffic_price_per_gb'],
+      trafficCnyPerGb:
+          xboardAsNullableDouble(
+            nested['traffic_price_yuan_per_gb'] ??
+                nested['traffic_cny_per_gb'] ??
+                nested['traffic_price_per_gb'],
+          ) ??
+          (trafficCents == null ? null : trafficCents / 100),
+      trafficHkdPerGb: xboardAsNullableDouble(
+        nested['traffic_price_hkd_per_gb'],
       ),
+      hkdCnyRate: xboardAsNullableDouble(nested['hkd_cny_rate']),
       tokenMultiplier: xboardAsNullableDouble(
-        nested['token_multiplier'] ?? nested['token_price_multiplier'],
+        nested['token_price_multiplier'] ?? nested['token_multiplier'],
       ),
       exchangeRate: xboardAsNullableDouble(
-        nested['exchange_rate'] ?? nested['usd_cny_rate'],
+        nested['usd_cny_rate'] ?? nested['exchange_rate'],
       ),
-      minRechargeCents: xboardAsNullableInt(nested['min_recharge_cents']),
+      minRechargeCents: xboardAsNullableInt(
+        nested['recharge_min_cents'] ?? nested['min_recharge_cents'],
+      ),
+      rechargeTiersCents: [
+        if (tiersRaw is List)
+          for (final tier in tiersRaw)
+            if (xboardAsNullableInt(tier) case final cents? when cents > 0)
+              cents
+            else if (tiersYuanRaw is List)
+              for (final tier in tiersYuanRaw)
+                if (xboardAsNullableDouble(tier) case final yuan? when yuan > 0)
+                  (yuan * 100).round(),
+      ],
       balanceWarnCents: xboardAsNullableInt(nested['balance_warn_cents']),
     );
   }
 
   final double? trafficCnyPerGb;
+  final double? trafficHkdPerGb;
+
+  /// CNY per HKD, for the HKD reference conversion.
+  final double? hkdCnyRate;
   final double? tokenMultiplier;
+
+  /// CNY per USD, for Token price conversion.
   final double? exchangeRate;
   final int? minRechargeCents;
+  final List<int> rechargeTiersCents;
   final int? balanceWarnCents;
+
+  /// Display unit price: synced value, else the current ¥0.35/GB.
+  double get trafficCnyPerGbOrDefault => trafficCnyPerGb ?? 0.35;
+
+  /// HKD reference unit price: synced value, else converted from the
+  /// CNY price at the synced rate; null when neither is known.
+  double? get trafficHkdPerGbOrNull {
+    if (trafficHkdPerGb != null) return trafficHkdPerGb;
+    final rate = hkdCnyRate;
+    if (rate == null || rate <= 0) return null;
+    return trafficCnyPerGbOrDefault / rate;
+  }
+
+  int get minRechargeCentsOrDefault => minRechargeCents ?? 10000;
+
+  List<int> get rechargeTiersCentsOrDefault => rechargeTiersCents.isNotEmpty
+      ? rechargeTiersCents
+      : const [10000, 20000, 50000, 100000];
+
+  /// HKD reference for a CNY cents amount; null without a synced rate.
+  double? hkdOfCents(int cents) {
+    final rate = hkdCnyRate;
+    if (rate == null || rate <= 0) return null;
+    return cents / 100 / rate;
+  }
+}
+
+/// One-line traffic price for home / mine / recharge display, always
+/// from synced pricing (current-rate fallback only when unsynced):
+/// `流量 ¥0.35/GB · 约 HK$0.38/GB（港币汇算，扣费以人民币为准）`.
+String xboardTrafficPriceLine(XboardPricing? pricing) {
+  final cny = pricing?.trafficCnyPerGbOrDefault ?? 0.35;
+  final hkd = pricing?.trafficHkdPerGbOrNull;
+  final base = '流量 ¥${cny.toStringAsFixed(2)}/GB';
+  if (hkd == null) return base;
+  return '$base · 约 HK\$${hkd.toStringAsFixed(2)}/GB'
+      '（港币汇算，扣费以人民币为准）';
 }
 
 class XboardUserInfo {
@@ -1657,7 +1737,14 @@ class XboardAiModel {
         json['model_group'] ??
             json['group'] ??
             json['category_group'] ??
-            json['model_category'],
+            json['model_category'] ??
+            // 方案十： the synced `category` field itself carries
+            // top / open / free when it is one of those spellings.
+            (const {'top', 'open', 'free', '顶级', '开源', '免费'}.contains(
+                  xboardAsString(json['category']).trim().toLowerCase(),
+                )
+                ? json['category']
+                : null),
       ),
       groupRank: xboardAsInt(
         json['group_rank'] ?? json['category_rank'] ?? json['group_sort'],

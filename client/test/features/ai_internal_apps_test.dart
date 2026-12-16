@@ -41,27 +41,32 @@ void main() {
       );
     }
 
-    test('ten models capped top 6 / free 4, allowed first in group', () {
+    test('ten models capped top 5 / open 2 / free 3, allowed first', () {
       final models = <XboardAiAppModel>[
         for (var i = 0; i < 8; i++)
           XboardAiAppModel(
             id: 'top-$i',
             name: 'Top $i',
             category: 'top',
-            allowed: i >= 2,
+            allowed: i >= 6,
           ),
+        for (var i = 0; i < 4; i++)
+          XboardAiAppModel(id: 'open-$i', category: 'open', allowed: i > 0),
         for (var i = 0; i < 6; i++)
           XboardAiAppModel(id: 'free-$i', category: 'free', allowed: i > 0),
       ];
       final pool = aiAppModelPool(appWith(models), const XboardAiOverview());
       expect(pool.length, 10);
-      expect(pool.where((m) => m.category == 'top').length, 6);
-      expect(pool.where((m) => m.category == 'free').length, 4);
+      expect(pool.where((m) => m.category == 'top').length, 5);
+      expect(pool.where((m) => m.category == 'open').length, 2);
+      expect(pool.where((m) => m.category == 'free').length, 3);
       expect(pool.first.allowed, isTrue);
       expect(pool.where((m) => m.category == 'free').first.id, 'free-1');
+      // Greyed-out (not allowed) models stay in the pool.
+      expect(pool.any((m) => !m.allowed), isTrue);
     });
 
-    test('legacy 开源 rows backfill 顶级 only, never a third group', () {
+    test('three groups labelled, short category not backfilled', () {
       final models = <XboardAiAppModel>[
         for (var i = 0; i < 4; i++)
           XboardAiAppModel(id: 'top-$i', category: 'top', allowed: true),
@@ -71,19 +76,12 @@ void main() {
           XboardAiAppModel(id: 'free-$i', category: 'free', allowed: true),
       ];
       final pool = aiAppModelPool(appWith(models), const XboardAiOverview());
-      expect(pool.map((m) => m.category).toSet(), {'top', 'free'});
-      expect(pool.where((m) => m.category == 'top').length, 6);
-      // Synced 顶级 rows keep their places; 开源 fills the last two,
-      // allowed one first among the backfill.
-      expect(pool.take(4).map((m) => m.id), [
-        'top-0',
-        'top-1',
-        'top-2',
-        'top-3',
-      ]);
-      expect(pool[4].id, 'open-3');
-      expect(aiAppModelCategory('开源模型组'), 'top');
+      expect(pool.map((m) => m.category).toSet(), {'top', 'open', 'free'});
+      expect(pool.where((m) => m.category == 'top').length, 4);
+      expect(pool.where((m) => m.category == 'open').length, 2);
+      expect(aiAppModelCategory('开源模型组'), 'open');
       expect(aiAppCategoryLabel('free'), '免费模型');
+      expect(aiAppCategoryLabel('open'), '开源模型');
       expect(aiAppCategoryLabel('top'), '顶级模型');
     });
 

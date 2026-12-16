@@ -203,7 +203,12 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.addCircle),
               title: Text(localizeZh('充值开通')),
-              subtitle: Text(localizeZh('最低充值 ¥100，到账后 VPN 与 AI 全部开通')),
+              subtitle: Text(
+                localizeZh(
+                  '最低充值 ${formatCents(state.rechargeMinCents)}，'
+                  '到账后 VPN 与 AI 全部开通',
+                ),
+              ),
               onPressed: () async {
                 await BaseNavigator.push(context, const XboardBalanceView());
                 if (mounted) await _refresh();

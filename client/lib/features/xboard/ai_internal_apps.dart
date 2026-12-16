@@ -138,22 +138,23 @@ List<XboardAiInternalApp> aiMergeInternalApps(
   return apps;
 }
 
-/// Normalizes a panel category spelling to the two client groups
-/// （方案第6项）: 免费 stays free, everything else — legacy 开源
-/// included — is 顶级.
-String aiAppModelCategory(String raw) =>
-    aiModelCategoryKey(raw) == 'free' ? 'free' : 'top';
+/// Normalizes a panel category spelling to the three client groups
+/// （方案十）: 顶级 / 开源 / 免费.
+String aiAppModelCategory(String raw) => aiModelCategoryKey(raw);
 
-String aiAppCategoryLabel(String category) =>
-    category == 'free' ? '免费模型' : '顶级模型';
+String aiAppCategoryLabel(String category) => switch (category) {
+  'free' => '免费模型',
+  'open' => '开源模型',
+  _ => '顶级模型',
+};
 
-/// The ten-model pool for one app （方案第6项）: 顶级 6 / 免费 4,
-/// allowed models first inside each group. The app's own synced rows
-/// win; on an older panel the pool is built from the overview
-/// categories (or the classified catalog) and allowed is derived
-/// from the app's capability need. Legacy three-category rows stay
-/// readable: 开源 rows fold into 顶级 behind synced 顶级 rows as
-/// backfill only, never displacing the new pool.
+/// The ten-model pool for one app （方案十）: 顶级 5 / 开源 2 / 免费 3,
+/// allowed models first inside each group; models the app cannot
+/// run stay in the pool greyed out, never hidden. The app's own
+/// synced rows win; on an older panel the pool is built from the
+/// overview categories (or the classified catalog) and allowed is
+/// derived from the app's capability need. A short category stays
+/// short — no backfill from another category.
 List<XboardAiAppModel> aiAppModelPool(
   XboardAiInternalApp app,
   XboardAiOverview overview,
@@ -163,27 +164,21 @@ List<XboardAiAppModel> aiAppModelPool(
       if (model.id.isNotEmpty) model,
   ];
   if (rows.isEmpty) rows = _poolFromOverview(app, overview);
-  final top = <XboardAiAppModel>[];
-  final openBackfill = <XboardAiAppModel>[];
-  final free = <XboardAiAppModel>[];
+  final buckets = <String, List<XboardAiAppModel>>{
+    'top': [],
+    'open': [],
+    'free': [],
+  };
   final seen = <String>{};
   for (final row in rows) {
     if (!seen.add(row.id)) continue;
-    switch (aiModelCategoryKey(row.category)) {
-      case 'free':
-        free.add(row.copyWith(category: 'free'));
-      case 'open':
-        openBackfill.add(row.copyWith(category: 'top'));
-      default:
-        top.add(row.copyWith(category: 'top'));
-    }
+    final category = aiModelCategoryKey(row.category);
+    buckets[category]!.add(row.copyWith(category: category));
   }
-  final topRows = _allowedFirst(top).take(aiTopModelCap).toList();
   return [
-    ...topRows,
-    if (topRows.length < aiTopModelCap)
-      ..._allowedFirst(openBackfill).take(aiTopModelCap - topRows.length),
-    ..._allowedFirst(free).take(aiFreeModelCap),
+    ..._allowedFirst(buckets['top']!).take(aiTopModelCap),
+    ..._allowedFirst(buckets['open']!).take(aiOpenModelCap),
+    ..._allowedFirst(buckets['free']!).take(aiFreeModelCap),
   ];
 }
 
@@ -213,7 +208,7 @@ List<XboardAiAppModel> _poolFromOverview(
   }
 
   String hintOf(XboardAiModel model) {
-    final cny = aiModelCnyPrice(model);
+    final cny = aiModelCnyPrice(model, overview.pricing);
     if (cny != null) return '¥${cny.toStringAsFixed(2)}/百万Token';
     if (model.priceTier == 'free') return '免费';
     return '';
@@ -241,9 +236,11 @@ List<XboardAiAppModel> _poolFromOverview(
     return rows;
   }
   for (final model in overview.models) {
-    final category = aiModelGroupOf(model) == AiModelGroup.free
-        ? 'free'
-        : 'top';
+    final category = switch (aiModelGroupOf(model)) {
+      AiModelGroup.free => 'free',
+      AiModelGroup.open => 'open',
+      AiModelGroup.top => 'top',
+    };
     rows.add(rowOf(model, category));
   }
   return rows;
@@ -251,8 +248,11 @@ List<XboardAiAppModel> _poolFromOverview(
 
 /// Which pooled model an app page starts on: the remembered pick
 /// while it stays allowed, else the panel default, else the first
-/// allowed free model, else the first allowed model at all.
-XboardAiAppModel? aiAppDefaultModel(
+/// allowed free model, else the first allowed model at all. A
+/// remembered/panel default rotated out of the pool rolls over to
+/// the highest-ranked allowed model of the same category （方案十）;
+/// [replacedFrom] names the rotated-out model so the page can提示.
+({XboardAiAppModel? model, String? replacedFrom}) aiAppDefaultResolution(
   XboardAiInternalApp app,
   List<XboardAiAppModel> pool, {
   String? storedId,
@@ -265,11 +265,51 @@ XboardAiAppModel? aiAppDefaultModel(
     return null;
   }
 
-  return allowedById(storedId) ??
-      allowedById(app.defaultModel) ??
-      pool.where((m) => m.allowed && m.category == 'free').firstOrNull ??
-      pool.where((m) => m.allowed).firstOrNull;
+  final stored = allowedById(storedId);
+  if (stored != null) return (model: stored, replacedFrom: null);
+  final panelDefault = allowedById(app.defaultModel);
+  if (panelDefault != null) {
+    return (
+      model: panelDefault,
+      replacedFrom: (storedId != null && storedId.isNotEmpty) ? storedId : null,
+    );
+  }
+  // Default rotated out: same-category highest allowed in the pool.
+  // The rotated-out row's category comes from the app's synced rows
+  // when present (it may sit beyond the client cap there).
+  String? categoryOf(String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final row in app.models) {
+      if (row.id == id) return aiModelCategoryKey(row.category);
+    }
+    return null;
+  }
+
+  final wantedCategory = categoryOf(app.defaultModel) ?? categoryOf(storedId);
+  if (wantedCategory != null) {
+    final rollover = pool
+        .where((m) => m.allowed && m.category == wantedCategory)
+        .firstOrNull;
+    if (rollover != null) {
+      return (
+        model: rollover,
+        replacedFrom: app.defaultModel.isNotEmpty ? app.defaultModel : storedId,
+      );
+    }
+  }
+  return (
+    model:
+        pool.where((m) => m.allowed && m.category == 'free').firstOrNull ??
+        pool.where((m) => m.allowed).firstOrNull,
+    replacedFrom: null,
+  );
 }
+
+XboardAiAppModel? aiAppDefaultModel(
+  XboardAiInternalApp app,
+  List<XboardAiAppModel> pool, {
+  String? storedId,
+}) => aiAppDefaultResolution(app, pool, storedId: storedId).model;
 
 /// A cents figure hiding in a price hint (`¥0.35`, `35分/次`), for
 /// pre-run estimates; null when the hint carries no usable number.

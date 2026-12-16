@@ -74,8 +74,8 @@ void main() {
     });
   });
 
-  group('aiCategorizedModels （方案第6项两分类）', () {
-    test('top 6 / free 4 from synced categories, by group rank', () {
+  group('aiCategorizedModels （方案十：三分类 5/2/3)', () {
+    test('top 5 / open 2 / free 3 from synced categories, by group rank', () {
       final overview = XboardAiOverview(
         models: [
           for (var i = 1; i <= 8; i++)
@@ -87,6 +87,7 @@ void main() {
           'top': [
             for (var i = 1; i <= 8; i++) _model('top$i', groupRank: 9 - i),
           ],
+          'open': [for (var i = 1; i <= 4; i++) _model('open$i', groupRank: i)],
           'free': [for (var i = 1; i <= 6; i++) _model('free$i', groupRank: i)],
         },
       );
@@ -97,12 +98,12 @@ void main() {
         'top6',
         'top5',
         'top4',
-        'top3',
       ]);
-      expect(board.free.map((m) => m.id), ['free1', 'free2', 'free3', 'free4']);
+      expect(board.open.map((m) => m.id), ['open1', 'open2']);
+      expect(board.free.map((m) => m.id), ['free1', 'free2', 'free3']);
     });
 
-    test('legacy three-category data folds 开源 into 顶级 backfill', () {
+    test('short category stays short, no backfill from another', () {
       final overview = XboardAiOverview(
         models: [
           for (var i = 1; i <= 5; i++)
@@ -124,30 +125,31 @@ void main() {
         },
       );
       final board = aiCategorizedModels(overview);
-      // Synced 顶级 first; only one 开源 backfill fits the cap of 6.
+      // Caps are 5/2/3; 开源 keeps its own two, 免费 stays at two.
       expect(board.top.map((m) => m.id), [
         'top5',
         'top4',
         'top3',
         'top2',
         'top1',
-        'open1',
       ]);
+      expect(board.open.map((m) => m.id), ['open1', 'open2']);
       expect(board.free.map((m) => m.id), ['free1', 'free2']);
     });
 
     test('classifies locally when the panel sends no group', () {
-      expect(aiModelGroupOf(_model('a', open: true)), AiModelGroup.top);
+      expect(aiModelGroupOf(_model('a', open: true)), AiModelGroup.open);
       expect(
         aiModelGroupOf(_model('b', prompt: 0, completion: 0)),
         AiModelGroup.free,
       );
       expect(aiModelGroupOf(_model('c', tier: 'free')), AiModelGroup.free);
       expect(aiModelGroupOf(_model('d', open: false)), AiModelGroup.top);
-      expect(aiModelGroupOf(_model('e', group: '开源模型组')), AiModelGroup.top);
+      expect(aiModelGroupOf(_model('e', group: '开源模型组')), AiModelGroup.open);
+      // Synced category wins even when the model is free-priced.
       expect(
         aiModelGroupOf(_model('f', group: 'open', prompt: 0, completion: 0)),
-        AiModelGroup.free,
+        AiModelGroup.open,
       );
     });
 

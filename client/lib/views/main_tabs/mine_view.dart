@@ -75,10 +75,14 @@ class _MineViewState extends ConsumerState<MineView> {
                 leading: const GlyphIcon(AppGlyphs.addCircle),
                 title: Text(l10n.mineBalanceRecharge),
                 subtitle: Text(
-                  state.balanceCents == null
-                      ? l10n.accountStatusInsufficient
-                      : '${l10n.xboardBalance} '
-                            '${formatCents(state.balanceCents!)}',
+                  [
+                    if (state.balanceCents == null)
+                      l10n.accountStatusInsufficient
+                    else
+                      '${l10n.xboardBalance} ${formatCents(state.balanceCents!)}',
+                    // 方案十： unit price + HKD from synced pricing.
+                    localizeZh(xboardTrafficPriceLine(state.pricing)),
+                  ].join(' · '),
                 ),
                 widget: const XboardBalanceView(),
               ),

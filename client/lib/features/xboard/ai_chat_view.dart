@@ -326,9 +326,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   }
 
   /// Effective model for the current session. A manual pick is
-  /// remembered while it stays in the ten-model pool （顶级6+免费4）;
-  /// rotated out of the pool it falls back to the default model
-  /// （方案第6项）, and a pick that left the catalog entirely
+  /// remembered while it stays in the ten-model pool （顶级5/开源2/
+  /// 免费3); rotated out of the pool it rolls over to the highest-
+  /// ranked available model of the same category with a提示
+  /// （方案十）, and a pick that left the catalog entirely
   /// downgrades to a same-provider balanced model. An empty pool
   /// (catalog not loaded yet) never forces a fallback.
   ({XboardAiModel? model, bool manual, String? downgradedFrom})
@@ -338,14 +339,19 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       final manual = _overview.modelById(manualId);
       if (manual != null) {
         final board = aiCategorizedModels(_overview);
-        final pool = [...board.top, ...board.free];
+        final pool = [...board.top, ...board.open, ...board.free];
         if (pool.isEmpty || pool.any((model) => model.id == manual.id)) {
           return (model: manual, manual: true, downgradedFrom: null);
         }
+        final sameCategory = switch (aiModelGroupOf(manual)) {
+          AiModelGroup.top => board.top,
+          AiModelGroup.open => board.open,
+          AiModelGroup.free => board.free,
+        };
         return (
-          model: _defaultModel(),
+          model: sameCategory.firstOrNull ?? _defaultModel(),
           manual: false,
-          downgradedFrom: manualId,
+          downgradedFrom: manual.name,
         );
       }
       final provider = manualId.contains('/') ? manualId.split('/').first : '';
@@ -1363,9 +1369,20 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   ) {
     final l10n = context.appLocalizations;
     final model = effective.model;
+    final defaultResolution = aiDefaultModelResolution(
+      _overview,
+      storedDefaultId: _defaultModelId,
+      storedManual: _defaultModelManual,
+    );
     final notes = [
       if (effective.downgradedFrom != null && model != null)
-        l10n.aiChatDowngraded(effective.downgradedFrom!, model.name),
+        l10n.aiChatDowngraded(effective.downgradedFrom!, model.name)
+      else if (defaultResolution.replacedFrom != null &&
+          defaultResolution.model != null)
+        localizeZh(
+          '默认模型 ${defaultResolution.replacedFrom!.name} 已不在展示名单，'
+          '已自动顺延为同类最高可用模型 ${defaultResolution.model!.name}',
+        ),
       if (_overview.assistantById(_session?.assistantId) case final assistant?)
         '${l10n.aiAssistantCurrent}: ${assistant.name}',
       if (_temporary) l10n.aiChatTemporary,
@@ -2417,12 +2434,13 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   Widget _modelPickerPanel(BuildContext context) {
     final l10n = context.appLocalizations;
     final query = _modelSearchController.text.trim();
-    // 方案第6项： two categories only — 顶级 6 / 免费 4, ten in
-    // all, search included. Legacy 开源 data folds into 顶级.
+    // 方案十： three categories — 顶级 5 / 开源 2 / 免费 3, ten in
+    // all, search included; group titles carry the actual count.
     final board = aiCategorizedModels(_overview);
     final groups = [
-      (localizeZh('顶级模型'), board.top),
-      (localizeZh('免费模型'), board.free),
+      (localizeZh(aiModelGroupTitle('顶级模型', board.top.length)), board.top),
+      (localizeZh(aiModelGroupTitle('开源模型', board.open.length)), board.open),
+      (localizeZh(aiModelGroupTitle('免费模型', board.free.length)), board.free),
     ];
     final searching = query.isNotEmpty;
     final matches = [

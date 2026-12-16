@@ -154,7 +154,8 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
     final query = _searchController.text.trim();
-    // 方案第6项： two categories, not companies — 顶级 6 / 免费 4.
+    // 方案十： three categories — 顶级 5 / 开源 2 / 免费 3, titles
+    // carry the actual count.
     final board = aiCategorizedModels(_overview);
     Widget featured(String title, List<XboardAiModel> models) {
       return generateSection(
@@ -191,8 +192,18 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
               ],
             ),
             if (query.isEmpty) ...[
-              featured(localizeZh('顶级模型'), board.top),
-              featured(localizeZh('免费模型'), board.free),
+              featured(
+                localizeZh(aiModelGroupTitle('顶级模型', board.top.length)),
+                board.top,
+              ),
+              featured(
+                localizeZh(aiModelGroupTitle('开源模型', board.open.length)),
+                board.open,
+              ),
+              featured(
+                localizeZh(aiModelGroupTitle('免费模型', board.free.length)),
+                board.free,
+              ),
             ] else
               generateSection(
                 title: l10n.aiAllModels,
@@ -214,12 +225,23 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
   }
 
   String _priceLine(XboardAiModel model) {
+    // Token prices read the synced rate （方案十）: panel CNY price
+    // when present, else USD base x multiplier x USD/CNY.
+    final pricing = _overview.pricing;
+    final input = aiModelCnySidePrice(
+      model.promptPriceCnyPer1m,
+      model.promptPrice,
+      pricing,
+    );
+    final output = aiModelCnySidePrice(
+      model.completionPriceCnyPer1m,
+      model.completionPrice,
+      pricing,
+    );
     return localizeZh(
       [
-        if (model.promptPriceCnyPer1m != null)
-          '输入 ¥${model.promptPriceCnyPer1m!.toStringAsFixed(2)}/百万',
-        if (model.completionPriceCnyPer1m != null)
-          '输出 ¥${model.completionPriceCnyPer1m!.toStringAsFixed(2)}/百万',
+        if (input != null) '输入 ¥${input.toStringAsFixed(2)}/百万',
+        if (output != null) '输出 ¥${output.toStringAsFixed(2)}/百万',
       ].join(' · '),
     );
   }
@@ -556,9 +578,9 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     );
   }
 
-  /// Default-model picker （方案第6项）: the same two categories as
-  /// the chat selector — 顶级 6 / 免费 4 — unit prices shown,
-  /// current default checked.
+  /// Default-model picker （方案十）: the same three categories as
+  /// the chat selector — 顶级 5 / 开源 2 / 免费 3 — unit prices
+  /// shown, current default checked.
   void _showDefaultModelPicker(BuildContext context) {
     final board = aiCategorizedModels(_overview);
     showNestedSheet<void>(
@@ -570,8 +592,18 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
           padding: sheetContext.listInsets.page().copyWith(top: 12, bottom: 20),
           children: [
             for (final (title, models) in [
-              (localizeZh('顶级模型'), board.top),
-              (localizeZh('免费模型'), board.free),
+              (
+                localizeZh(aiModelGroupTitle('顶级模型', board.top.length)),
+                board.top,
+              ),
+              (
+                localizeZh(aiModelGroupTitle('开源模型', board.open.length)),
+                board.open,
+              ),
+              (
+                localizeZh(aiModelGroupTitle('免费模型', board.free.length)),
+                board.free,
+              ),
             ])
               generateSection(
                 title: title,

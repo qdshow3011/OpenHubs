@@ -482,6 +482,26 @@ class _HomeViewState extends ConsumerState<HomeView> {
                             ? _cancelConnectivityTest
                             : () => unawaited(_connectivityTest(nodeName)),
                       ),
+                      // 方案十： traffic unit price + HKD reference,
+                      // always from synced pricing; tap to recharge.
+                      DecorationListItem(
+                        leading: const GlyphIcon(AppGlyphs.exchanges),
+                        title: Text(localizeZh('流量价格')),
+                        subtitle: Text(
+                          localizeZh(
+                            xboardTrafficPriceLine(
+                              ref.watch(xboardProvider).pricing,
+                            ),
+                          ),
+                        ),
+                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                        onPressed: () => unawaited(
+                          BaseNavigator.push(
+                            context,
+                            const XboardBalanceView(),
+                          ),
+                        ),
+                      ),
                       for (final result in _testResults)
                         DecorationListItem(
                           leading: GlyphIcon(
@@ -539,6 +559,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final subtitle = [
       if (state.balanceCents != null)
         '${l10n.xboardBalance} ${formatCents(state.balanceCents!)}',
+      // 方案十： unit price + HKD reference from synced pricing.
+      localizeZh(xboardTrafficPriceLine(state.pricing)),
       if (state.aiLocked && trial != null && trial.trafficTotalBytes > 0)
         '${localizeZh('试用流量剩余 ')}${formatBytes(trial.remainingBytes)} / ${formatBytes(trial.trafficTotalBytes)}',
       if (days != null) localizeZh('剩余 $days 天'),

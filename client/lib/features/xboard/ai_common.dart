@@ -258,11 +258,38 @@ final aiDrawerOpenProvider = NotifierProvider<AiDrawerOpenNotifier, bool>(
   AiDrawerOpenNotifier.new,
 );
 
+/// CNY price per 1M tokens for one side: the panel's CNY price when
+/// synced, else the USD base price converted at the synced Token
+/// rate (multiplier x USD/CNY, 方案十 Token费率下发）; null when
+/// neither is known. Free models stay ¥0.
+double? aiModelCnySidePrice(
+  double? cnyPer1m,
+  double? usdPerToken,
+  XboardPricing? pricing,
+) {
+  if (cnyPer1m != null) return cnyPer1m;
+  if (usdPerToken == null) return null;
+  if (usdPerToken == 0) return 0;
+  final multiplier = pricing?.tokenMultiplier;
+  final rate = pricing?.exchangeRate;
+  if (multiplier == null || rate == null) return null;
+  return usdPerToken * multiplier * rate * 1000000;
+}
+
 /// Combined CNY price per 1M tokens (input + output), null when the
-/// panel has not priced the model in CNY yet.
-double? aiModelCnyPrice(XboardAiModel model) {
-  final input = model.promptPriceCnyPer1m;
-  final output = model.completionPriceCnyPer1m;
+/// panel has not priced the model in CNY yet and no synced Token
+/// rate can convert the USD base price.
+double? aiModelCnyPrice(XboardAiModel model, [XboardPricing? pricing]) {
+  final input = aiModelCnySidePrice(
+    model.promptPriceCnyPer1m,
+    model.promptPrice,
+    pricing,
+  );
+  final output = aiModelCnySidePrice(
+    model.completionPriceCnyPer1m,
+    model.completionPrice,
+    pricing,
+  );
   if (input == null && output == null) return null;
   return (input ?? 0) + (output ?? 0);
 }
@@ -300,23 +327,55 @@ XboardAiModel? aiCheapestBoardModel(XboardAiOverview overview) {
 
 /// The model the chat starts on (plan6 item 6): manual selection only,
 /// never a scene/task pick. A default the user picked by hand wins
-/// while it stays in the catalog; otherwise the cheapest featured
-/// model is the default until the user picks by hand, then the panel
-/// default, then the balanced featured model. Null only when the
-/// catalog has no chat model at all.
-XboardAiModel? aiManualOrCheapestModel(
+/// while it stays in the client pool （顶级5/开源2/免费3); rotated out
+/// of the pool it rolls over to the highest-ranked available model
+/// of the same category and the caller提示s the swap （方案十）.
+/// Otherwise the cheapest featured model is the default until the
+/// user picks by hand, then the panel default, then the balanced
+/// featured model. Null only when the catalog has no chat model.
+({XboardAiModel? model, XboardAiModel? replacedFrom}) aiDefaultModelResolution(
   XboardAiOverview overview, {
   String? storedDefaultId,
   bool storedManual = false,
 }) {
   if (storedManual) {
     final manual = overview.modelById(storedDefaultId);
-    if (manual != null) return manual;
+    if (manual != null) {
+      final board = aiCategorizedModels(overview);
+      final pool = [...board.top, ...board.open, ...board.free];
+      if (pool.isEmpty || pool.any((model) => model.id == manual.id)) {
+        return (model: manual, replacedFrom: null);
+      }
+      final sameCategory = switch (aiModelGroupOf(manual)) {
+        AiModelGroup.top => board.top,
+        AiModelGroup.open => board.open,
+        AiModelGroup.free => board.free,
+      };
+      final rollover =
+          sameCategory.firstOrNull ??
+          aiCheapestBoardModel(overview) ??
+          pool.firstOrNull;
+      return (model: rollover, replacedFrom: manual);
+    }
   }
-  return aiCheapestBoardModel(overview) ??
-      overview.modelById(overview.chatSettings.defaultModel) ??
-      aiBalancedModel(overview.chatModels);
+  return (
+    model:
+        aiCheapestBoardModel(overview) ??
+        overview.modelById(overview.chatSettings.defaultModel) ??
+        aiBalancedModel(overview.chatModels),
+    replacedFrom: null,
+  );
 }
+
+XboardAiModel? aiManualOrCheapestModel(
+  XboardAiOverview overview, {
+  String? storedDefaultId,
+  bool storedManual = false,
+}) => aiDefaultModelResolution(
+  overview,
+  storedDefaultId: storedDefaultId,
+  storedManual: storedManual,
+).model;
 
 /// Next auto key name (plan3 item 9): BH-001, BH-002, ... continuing
 /// after the highest existing BH number so names never collide.
@@ -332,9 +391,10 @@ String nextBhKeyName(Iterable<String> existingNames) {
   return 'BH-${(highest + 1).toString().padLeft(3, '0')}';
 }
 
-/// 方案第6项 model categories: two groups only — 顶级 / 免费
-/// （开源组取消）. Managed by category, never by company.
-enum AiModelGroup { top, free }
+/// 方案十 model categories: three groups — 顶级 / 开源 / 免费.
+/// Managed by category, never by company; inside one category a
+/// company appears at most once in the client pool.
+enum AiModelGroup { top, open, free }
 
 bool _aiModelFreePriced(XboardAiModel model) {
   final prompt = model.promptPrice;
@@ -346,14 +406,15 @@ bool _aiModelFreePriced(XboardAiModel model) {
           model.promptPriceCnyPer1m != null);
 }
 
-/// The synced category wins; on a panel that does not send one yet
-/// the model is classified locally: free-priced is 免费， everything
-/// else 顶级. Legacy three-category data stays readable: an old
-/// 开源 row folds into 免费 when free-priced, else into 顶级.
+/// The synced category wins (`category` / `model_group` spellings).
+/// On a panel that sends none the model is classified locally:
+/// free-priced is 免费， open-weights is 开源， everything else 顶级.
 AiModelGroup aiModelGroupOf(XboardAiModel model) {
   switch (model.modelGroup.trim().toLowerCase()) {
     case 'free' || '免费' || '免费模型' || '免费模型组':
       return AiModelGroup.free;
+    case 'open' || 'open_source' || 'opensource' || '开源' || '开源模型' || '开源模型组':
+      return AiModelGroup.open;
     case 'top' ||
         'flagship' ||
         'premium' ||
@@ -362,14 +423,13 @@ AiModelGroup aiModelGroupOf(XboardAiModel model) {
         '顶级模型' ||
         '顶级模型组':
       return AiModelGroup.top;
-    case 'open' || 'open_source' || 'opensource' || '开源' || '开源模型' || '开源模型组':
-      return _aiModelFreePriced(model) ? AiModelGroup.free : AiModelGroup.top;
   }
-  return _aiModelFreePriced(model) ? AiModelGroup.free : AiModelGroup.top;
+  if (_aiModelFreePriced(model)) return AiModelGroup.free;
+  if (model.openSource == true) return AiModelGroup.open;
+  return AiModelGroup.top;
 }
 
-/// Normalizes a synced category key to top/free; legacy 开源 keys
-/// return 'open' so callers can use them only as 顶级 backfill.
+/// Normalizes a synced category key to top/open/free.
 String aiModelCategoryKey(String raw) {
   return switch (raw.trim().toLowerCase()) {
     'free' || '免费' || '免费模型' || '免费模型组' => 'free',
@@ -383,6 +443,11 @@ String aiModelCategoryKey(String raw) {
   };
 }
 
+/// Group heading with category and actual count （方案十）:
+/// `顶级模型（5）`; a short category shows its real count, never
+/// backfilled from another category or a second same-company model.
+String aiModelGroupTitle(String label, int count) => '$label（$count）';
+
 /// A model is slow when its probed first-token latency passes this;
 /// slow models sort behind faster peers in the same category and are
 /// labelled, never silently dropped （方案九第7项）.
@@ -391,47 +456,47 @@ const aiSlowFirstTokenMs = 8000;
 bool aiModelIsSlow(XboardAiModel model) =>
     (model.firstTokenMs ?? 0) > aiSlowFirstTokenMs;
 
-/// Client caps per category （方案第6项）: 顶级 6 + 免费 4 = 10.
-const aiTopModelCap = 6;
-const aiFreeModelCap = 4;
+/// Client caps per category （方案十）: 顶级 5 + 开源 2 + 免费 3 = 10.
+const aiTopModelCap = 5;
+const aiOpenModelCap = 2;
+const aiFreeModelCap = 3;
 
-/// The client model board （方案第6项）: 顶级 6 / 免费 4. The panel's
-/// synced `model_categories` (top 10 / free 10) wins in synced
-/// order; legacy 开源 rows only backfill 顶级 behind synced 顶级
-/// rows, so old three-category data never crashes or displaces the
-/// new pool. Without synced categories the catalog is classified
-/// locally. Order inside a category is the synced group rank, then
-/// board rank / intelligence; a probed-slow model sinks behind the
-/// rest of its category.
-({List<XboardAiModel> top, List<XboardAiModel> free}) aiCategorizedModels(
-  XboardAiOverview overview,
-) {
-  final top = <XboardAiModel>[];
-  final openBackfill = <XboardAiModel>[];
-  final free = <XboardAiModel>[];
+/// The client model board （方案十）: 顶级 5 / 开源 2 / 免费 3, one
+/// model per company inside each category (the highest-ranked one;
+/// a short category stays short and is shown with its real count).
+/// The panel's synced `model_categories` wins in synced order;
+/// without synced categories the catalog is classified locally.
+/// Order inside a category is the synced group rank, then board
+/// rank / intelligence; a probed-slow model sinks behind the rest
+/// of its category.
+({List<XboardAiModel> top, List<XboardAiModel> open, List<XboardAiModel> free})
+aiCategorizedModels(XboardAiOverview overview) {
+  final buckets = <AiModelGroup, List<XboardAiModel>>{
+    AiModelGroup.top: [],
+    AiModelGroup.open: [],
+    AiModelGroup.free: [],
+  };
   final seen = <String>{};
-  void add(List<XboardAiModel> bucket, XboardAiModel model) {
+  void add(AiModelGroup group, XboardAiModel model) {
     if (model.id.isEmpty || !seen.add(model.id)) return;
-    bucket.add(overview.modelById(model.id) ?? model);
+    buckets[group]!.add(overview.modelById(model.id) ?? model);
   }
 
   if (overview.modelCategories.isNotEmpty) {
     for (final entry in overview.modelCategories.entries) {
-      final bucket = switch (aiModelCategoryKey(entry.key)) {
-        'free' => free,
-        'open' => openBackfill,
-        _ => top,
+      final group = switch (aiModelCategoryKey(entry.key)) {
+        'free' => AiModelGroup.free,
+        'open' => AiModelGroup.open,
+        _ => AiModelGroup.top,
       };
       for (final model in entry.value) {
         if (model.isEmbedding) continue;
-        add(bucket, model);
+        add(group, model);
       }
     }
-    // Sorted separately below so legacy 开源 rows stay behind
-    // synced 顶级 rows whatever their old group ranks say.
   } else {
     for (final model in overview.chatModels) {
-      add(aiModelGroupOf(model) == AiModelGroup.free ? free : top, model);
+      add(aiModelGroupOf(model), model);
     }
   }
 
@@ -441,7 +506,7 @@ const aiFreeModelCap = 4;
     return 1 << 30;
   }
 
-  void sortBucket(List<XboardAiModel> models) {
+  List<XboardAiModel> finish(List<XboardAiModel> models, int cap) {
     final indexed = models.indexed.toList();
     indexed.sort((a, b) {
       final slow = (aiModelIsSlow(a.$2) ? 1 : 0).compareTo(
@@ -456,17 +521,23 @@ const aiFreeModelCap = 4;
       if (index != 0) return index;
       return a.$1.compareTo(b.$1);
     });
-    models
-      ..clear()
-      ..addAll([for (final (_, model) in indexed) model]);
+    // One company, one model per category: keep the highest-ranked.
+    final companies = <String>{};
+    final result = <XboardAiModel>[];
+    for (final (_, model) in indexed) {
+      final company = model.company.trim().isNotEmpty
+          ? model.company.trim().toLowerCase()
+          : model.provider.trim().toLowerCase();
+      if (company.isNotEmpty && !companies.add(company)) continue;
+      result.add(model);
+      if (result.length >= cap) break;
+    }
+    return result;
   }
 
-  sortBucket(top);
-  sortBucket(openBackfill);
-  top.addAll(openBackfill);
-  sortBucket(free);
   return (
-    top: top.take(aiTopModelCap).toList(),
-    free: free.take(aiFreeModelCap).toList(),
+    top: finish(buckets[AiModelGroup.top]!, aiTopModelCap),
+    open: finish(buckets[AiModelGroup.open]!, aiOpenModelCap),
+    free: finish(buckets[AiModelGroup.free]!, aiFreeModelCap),
   );
 }

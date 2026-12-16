@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'ai_chat_store.dart';
+import 'ai_common.dart';
 import 'ai_internal_apps.dart';
 import 'ai_markdown.dart';
 import 'balance_view.dart';
@@ -73,6 +74,18 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       prefs = loaded;
       final stored = loaded['aiAppModel_${app.key}'];
       _storedModelId = stored is String ? stored : null;
+      // 方案十： a default rotated out of the pool rolls over to the
+      // same-category highest available model, and says so.
+      final resolution = aiAppDefaultResolution(
+        app,
+        pool,
+        storedId: _storedModelId,
+      );
+      if (resolution.replacedFrom != null && resolution.model != null) {
+        status =
+            '原默认模型已不在展示名单，已自动顺延为同类最高可用模型 '
+            '${resolution.model!.name}';
+      }
     });
     onPrefsLoaded(loaded);
   }
@@ -164,7 +177,10 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
                   child: Text(
-                    aiAppCategoryLabel(category),
+                    aiModelGroupTitle(
+                      aiAppCategoryLabel(category),
+                      rows.length,
+                    ),
                     style: AppTextStyle.footnote
                         .of(dialogContext)
                         .copyWith(
@@ -252,6 +268,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     group('top'),
+                    group('open'),
                     group('free'),
                     const SizedBox(height: 8),
                     Text(

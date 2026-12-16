@@ -85,7 +85,12 @@ class XboardBalanceView extends ConsumerStatefulWidget {
 }
 
 class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
-  static const _quickAmounts = [10000, 20000, 50000, 100000];
+  // 方案十： tiers and unit price read the synced pricing config;
+  // the current 100/200/500/1000 tiers are only the unsynced
+  // fallback inside XboardPricing.
+  List<int> get _quickAmounts =>
+      ref.read(xboardProvider).pricing?.rechargeTiersCentsOrDefault ??
+      const [10000, 20000, 50000, 100000];
 
   late final TextEditingController _amountController;
   int? _selectedCents;
@@ -100,7 +105,11 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
     _amountController = TextEditingController(
       text: initial == null ? '' : (initial / 100).toStringAsFixed(2),
     );
-    _selectedCents = initial == null ? _quickAmounts.first : null;
+    _selectedCents = initial == null
+        ? (ref.read(xboardProvider).pricing?.rechargeTiersCentsOrDefault ??
+                  const [10000])
+              .first
+        : null;
     final notifier = ref.read(xboardProvider.notifier);
     unawaited(notifier.refreshBalance().catchError((Object _) {}));
     unawaited(notifier.refreshPaymentMethods().catchError((Object _) {}));
@@ -222,6 +231,18 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
                 ),
             ],
           ),
+          generateSection(
+            items: [
+              DecorationListItem(
+                title: Text(localizeZh(xboardTrafficPriceLine(state.pricing))),
+                subtitle: Text(
+                  localizeZh(
+                    '最低充值 ${formatCents(state.pricing?.minRechargeCentsOrDefault ?? state.rechargeMinCents)}',
+                  ),
+                ),
+              ),
+            ],
+          ),
           if (checkout == null) ...[
             generateSection(
               title: appLocalizations.xboardRechargeAmount,
@@ -229,6 +250,13 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
                 for (final cents in _quickAmounts)
                   DecorationListItem(
                     title: Text(formatCents(cents)),
+                    subtitle: state.pricing?.hkdOfCents(cents) == null
+                        ? null
+                        : Text(
+                            localizeZh(
+                              '约 HK\$${state.pricing!.hkdOfCents(cents)!.toStringAsFixed(2)}（港币汇算）',
+                            ),
+                          ),
                     trailing: _selectedCents == cents
                         ? const GlyphIcon(AppGlyphs.check)
                         : null,
