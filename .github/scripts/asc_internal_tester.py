@@ -38,9 +38,10 @@ def show(label, status, payload):
     print(json.dumps(payload, ensure_ascii=False)[:3000])
 
 # 1. Current state: team user? pending invitation? beta tester?
-s, users = api("GET", f"/v1/users?filter[email]={EMAIL}&limit=5")
-show("users", s, users)
-user = (users.get("data") or [None])[0]
+s, users = api("GET", "/v1/users?limit=200")
+show("users", s, {"count": len(users.get("data", []))})
+user = next((u for u in users.get("data", [])
+             if u.get("attributes", {}).get("username", "").lower() == EMAIL), None)
 
 s, invites = api("GET", f"/v1/userInvitations?filter[email]={EMAIL}&limit=5")
 show("userInvitations", s, invites)
@@ -82,10 +83,13 @@ if user:
         tester = created.get("data")
         result["tester_created"] = s in (200, 201)
     if tester:
-        body = {"data": [{"type": "betaTesters", "id": tester["id"]}]}
-        s, added = api("POST", f"/v1/betaGroups/{group['id']}/relationships/betaTesters", body)
-        show("add to internal group", s, added)
-        result["added_to_internal_group"] = s in (200, 201, 204)
+        ok = True
+        for g in internal:
+            body = {"data": [{"type": "betaTesters", "id": tester["id"]}]}
+            s, added = api("POST", f"/v1/betaGroups/{g['id']}/relationships/betaTesters", body)
+            show(f"add to internal group {g['attributes'].get('name')}", s, added)
+            ok = ok and s in (200, 201, 204)
+        result["added_to_internal_group"] = ok
         result["needs_accept_invitation"] = False
 elif invite:
     result["added_to_internal_group"] = False
