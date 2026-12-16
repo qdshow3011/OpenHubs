@@ -1,7 +1,7 @@
 import os, sys, time, json, urllib.request, urllib.error
 import jwt  # PyJWT
 
-EMAIL = "chendejingyi@gmail.com"
+EMAIL = os.environ.get("TESTER_EMAIL","chendejingyi@gmail.com").strip().lower()
 APP_ID = "6846349258"
 KEY_ID = os.environ["ASC_KEY_ID"]
 ISSUER_ID = os.environ["ASC_ISSUER_ID"]
@@ -97,8 +97,8 @@ elif invite:
     result["note"] = "team invitation already pending; add to internal group after acceptance"
 else:
     body = {"data": {"type": "userInvitations",
-                     "attributes": {"email": EMAIL, "firstName": "Dejingyi",
-                                    "lastName": "Chen", "roles": ["DEVELOPER"],
+                     "attributes": {"email": EMAIL, "firstName": os.environ.get("TESTER_FIRST_NAME","BestHubs"),
+                                    "lastName": os.environ.get("TESTER_LAST_NAME","Tester"), "roles": ["DEVELOPER"],
                                     "allAppsVisible": False,
                                     "provisioningAllowed": False},
                      "relationships": {"visibleApps": {"data": [
