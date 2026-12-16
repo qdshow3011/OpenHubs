@@ -25,11 +25,16 @@ import UIKit
 /// and in Info.plist, restoring the exact 2026110437 startup sequence
 /// on iOS 27.3 and every other version.
 ///
-/// The one retained item-10 idea, mounting the window before running
-/// the engine, is isolated to iOS 27.2.x (the black-screen version)
-/// by a runtime version check, so it cannot affect 27.3. The
-/// systemBackground window colour and the duplicate-connect guard are
-/// inert on the normal single-scene path.
+/// Build 2026110452 crashed on launch on iOS 27.2.1 (fine on 27.3):
+/// the retained item-10 idea had been isolated to 27.2.x by a runtime
+/// version check -- mounting the window before running the engine --
+/// but FlutterViewController(engine:) and plugin registration still
+/// happened before run(), violating FlutterEngine's contract that
+/// run() must precede setViewController: (which the VC initializer
+/// calls). That deferred-run path is now removed for every version;
+/// 27.2.x uses the same device-verified run-first sequence as 27.3.
+/// The systemBackground window colour and the duplicate-connect guard
+/// are inert on the normal single-scene path.
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private var engine: FlutterEngine?
@@ -43,18 +48,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
         guard engine == nil else { return }
 
-        // iOS 27.2.x only: mount the window before running the engine
-        // so first-frame surface creation happens against a visible
-        // window. Every other version keeps the device-verified
-        // run-first sequence from build 2026110437.
-        let osVersion = ProcessInfo.processInfo.operatingSystemVersion
-        let deferEngineRunUntilWindowMounted =
-            osVersion.majorVersion == 27 && osVersion.minorVersion == 2
-
+        // Run-first on every iOS version (device-verified sequence
+        // from build 2026110437): run() must precede plugin
+        // registration and FlutterViewController creation.
         let flutterEngine = FlutterEngine(name: "main")
-        if !deferEngineRunUntilWindowMounted {
-            flutterEngine.run()
-        }
+        flutterEngine.run()
         GeneratedPluginRegistrant.register(with: flutterEngine)
         coreChannel = CoreChannel(messenger: flutterEngine.binaryMessenger)
         engine = flutterEngine
@@ -72,10 +70,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         sceneWindow.rootViewController = flutterViewController
         sceneWindow.makeKeyAndVisible()
         window = sceneWindow
-
-        if deferEngineRunUntilWindowMounted {
-            flutterEngine.run()
-        }
 
         for context in connectionOptions.urlContexts {
             coreChannel?.handleLink(context.url)
