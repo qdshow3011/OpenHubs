@@ -921,5 +921,65 @@ void main() {
       final noFetcher = await aiLoadRecommendedQuestions(seed: 2, count: 2);
       expect(noFetcher.length, 2);
     });
+
+    test('default model resolution branches', () {
+      const pool = [
+        XboardAiAppModel(
+          id: 'paid',
+          name: 'P',
+          category: 'top',
+          allowed: true,
+          priceHint: '¥0.50',
+        ),
+        XboardAiAppModel(
+          id: 'free1',
+          name: 'F',
+          category: 'free',
+          allowed: true,
+        ),
+        XboardAiAppModel(
+          id: 'img',
+          name: 'I',
+          category: 'top',
+          allowed: true,
+          supportsImage: true,
+          priceHint: '¥0.20',
+        ),
+      ];
+      const app = XboardAiInternalApp(key: 'words', name: '英语背单词');
+      expect(aiAppDefaultModel(app, pool, storedId: 'paid')?.id, 'paid');
+      expect(aiAppDefaultModel(app, pool)?.id, 'free1');
+      final replaced = aiAppDefaultResolution(app, pool, storedId: 'gone');
+      expect(replaced.model?.id, 'free1');
+      expect(replaced.replacedFrom, 'gone');
+      expect(replaced.noFree, isFalse);
+      final imageOnly = aiAppDefaultResolution(app, pool, requireImage: true);
+      expect(imageOnly.model?.id, 'img');
+      expect(imageOnly.noFree, isTrue);
+      const panelApp = XboardAiInternalApp(
+        key: 'ppt',
+        name: 'PPT助手',
+        defaultModel: 'paid',
+        defaultMode: 'specified',
+      );
+      expect(aiAppDefaultModel(panelApp, pool)?.id, 'paid');
+      expect(aiAppDefaultModel(app, const []), isNull);
+    });
+
+    test('chat store prefs roundtrip', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = AiChatStore();
+      expect(await store.loadDefaultModel(), isNull);
+      await store.saveDefaultModel('model-a');
+      expect(await store.loadDefaultModel(), 'model-a');
+      expect(await store.loadDefaultModelManual(), isTrue);
+      await store.saveDefaultModel(null, manual: false);
+      expect(await store.loadDefaultModel(), isNull);
+      expect(await store.loadDefaultParams(), isNull);
+      await store.savePrefs({'web_search': true, 'n': 3});
+      final prefs = await store.loadPrefs();
+      expect(prefs['web_search'], isTrue);
+      expect(prefs['n'], 3);
+    });
   });
 }
