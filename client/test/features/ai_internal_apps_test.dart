@@ -8,11 +8,13 @@ import 'package:shtong/features/xboard/models.dart';
 
 void main() {
   group('internal app list merge', () {
-    test('built-in seven in shelf order, skydive desktop only', () {
+    test('built-in eight in shelf order, skydive desktop only', () {
       final apps = aiMergeInternalApps(const []);
       expect(apps.map((app) => app.key), aiInternalAppKeys);
       expect(apps.first.name, '图像生成');
-      expect(apps.last.desktopOnly, isTrue);
+      expect(apps[6].desktopOnly, isTrue);
+      expect(apps.last.key, 'words');
+      expect(apps[3].name, '拍照识题');
       expect(apps.first.placeholder, '输入图像描述');
     });
 
@@ -26,7 +28,7 @@ void main() {
         ]);
         expect(apps.map((app) => app.key), isNot(contains('external')));
         expect(apps.map((app) => app.key), isNot(contains('ppt')));
-        expect(apps.last.name, '桌面助手');
+        expect(apps.firstWhere((app) => app.key == 'skydive').name, '桌面助手');
       },
     );
   });
@@ -105,7 +107,8 @@ void main() {
       ];
       final app = appWith(const []);
       expect(aiAppDefaultModel(app, pool, storedId: 'free-1')?.id, 'free-1');
-      expect(aiAppDefaultModel(app, pool, storedId: 'off')?.id, 'top-default');
+      // 方案十一 1.10: no manual pick -> first available free model.
+      expect(aiAppDefaultModel(app, pool, storedId: 'off')?.id, 'free-1');
     });
 
     test('fallback pool from overview categories derives allowed', () {

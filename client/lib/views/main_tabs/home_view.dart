@@ -26,6 +26,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// list (no region grouping or folding), exactly one checked. The
 /// routing rule （智能分流 / 全局代理 / 直连） is the core mode itself,
 /// independent of the scene; blocks are focusable in visual order.
+/// 方案十一 1.7: connectivity results render as one paragraph —
+/// fragments joined with规范标点 (full-width for Chinese, half-width
+/// inside English/numbers), one final full stop, no doubled marks.
+String homeConnectivityParagraph(
+  List<String> fragments, {
+  bool chinese = true,
+}) {
+  final cleaned = [
+    for (final fragment in fragments)
+      if (fragment.trim().isNotEmpty)
+        fragment.trim().replaceAll(RegExp(r'[。；;，,、]+$'), ''),
+  ];
+  if (cleaned.isEmpty) return '';
+  if (chinese) return '${cleaned.join('；')}。';
+  return '${cleaned.join('; ')}.';
+}
+
 class HomeView extends ConsumerStatefulWidget {
   const HomeView({super.key});
 
@@ -462,7 +479,14 @@ class _HomeViewState extends ConsumerState<HomeView> {
                         title: Text(l10n.homeConnectivityTest),
                         subtitle: Text(
                           _testing
-                              ? '${l10n.homeConnectivityTesting} $_testStep'
+                              ? homeConnectivityParagraph(
+                                  ['${l10n.homeConnectivityTesting}：$_testStep'],
+                                  chinese:
+                                      Localizations.localeOf(
+                                        context,
+                                      ).languageCode ==
+                                      'zh',
+                                )
                               : l10n.actionDelayTest,
                         ),
                         trailing: _testing
@@ -482,42 +506,32 @@ class _HomeViewState extends ConsumerState<HomeView> {
                             ? _cancelConnectivityTest
                             : () => unawaited(_connectivityTest(nodeName)),
                       ),
-                      // 方案十： traffic unit price + HKD reference,
-                      // always from synced pricing; tap to recharge.
-                      DecorationListItem(
-                        leading: const GlyphIcon(AppGlyphs.exchanges),
-                        title: Text(localizeZh('流量价格')),
-                        subtitle: Text(
-                          localizeZh(
-                            xboardTrafficPriceLine(
-                              ref.watch(xboardProvider).pricing,
-                            ),
-                          ),
-                        ),
-                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                        onPressed: () => unawaited(
-                          BaseNavigator.push(
-                            context,
-                            const XboardBalanceView(),
-                          ),
-                        ),
-                      ),
-                      for (final result in _testResults)
+                      if (_testResults.isNotEmpty)
                         DecorationListItem(
                           leading: GlyphIcon(
-                            result.ok
+                            _testResults.every((result) => result.ok)
                                 ? AppGlyphs.checkCircle
                                 : AppGlyphs.warning,
-                            color: result.ok
+                            color: _testResults.every((result) => result.ok)
                                 ? context.colorScheme.primary
                                 : context.colorScheme.error,
                           ),
+                          // One paragraph, wraps naturally, never
+                          // truncated or shrunk to fit one line.
                           title: Text(
-                            result.text,
+                            homeConnectivityParagraph(
+                              [for (final result in _testResults) result.text],
+                              chinese:
+                                  Localizations.localeOf(
+                                    context,
+                                  ).languageCode ==
+                                  'zh',
+                            ),
                             style: AppTextStyle.caption1
                                 .of(context)
                                 .copyWith(
-                                  color: result.ok
+                                  color:
+                                      _testResults.every((result) => result.ok)
                                       ? null
                                       : context.colorScheme.error,
                                 ),
@@ -559,8 +573,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final subtitle = [
       if (state.balanceCents != null)
         '${l10n.xboardBalance} ${formatCents(state.balanceCents!)}',
-      // 方案十： unit price + HKD reference from synced pricing.
-      localizeZh(xboardTrafficPriceLine(state.pricing)),
       if (state.aiLocked && trial != null && trial.trafficTotalBytes > 0)
         '${localizeZh('试用流量剩余 ')}${formatBytes(trial.remainingBytes)} / ${formatBytes(trial.trafficTotalBytes)}',
       if (days != null) localizeZh('剩余 $days 天'),

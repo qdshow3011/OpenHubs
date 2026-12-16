@@ -7,6 +7,7 @@ import 'package:shtong/common/exception.dart';
 import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/models/profile.dart';
 
+import 'ai_words.dart';
 import 'latency_report.dart';
 import 'models.dart';
 import 'traffic_report.dart';
@@ -1145,6 +1146,69 @@ class XboardApiClient {
 
   Future<void> aiDeleteInternalAppHistory(int id) async {
     await _postBool('/api/v1/user/ai/apps/history/$id/delete', const {});
+  }
+
+  /// 英语背单词（方案十一 1.12）服务端契约：词库在管理后台统一
+  /// 管理，客户端选择之后下载；进度与账号绑定同步。服务端未就绪
+  /// 时调用方回落本地试用词包/本地进度，不假装已同步。
+  Future<List<AiWordBook>> aiWordBooks() async {
+    final data = await _get('/api/v1/user/ai/apps/words/books');
+    final items = data['books'] ?? data['items'] ?? data['list'];
+    if (items is! List) return const [];
+    return [
+      for (final item in items)
+        if (xboardAsMap(item) case final map?) AiWordBook.fromJson(map),
+    ];
+  }
+
+  Future<({String version, List<AiWord> words, List<String> deleted})>
+  aiWordBookWords(String bookId, {String sinceVersion = ''}) async {
+    final data = await _get('/api/v1/user/ai/apps/words/books/$bookId/words', {
+      if (sinceVersion.isNotEmpty) 'since_version': sinceVersion,
+    });
+    final items = data['words'] ?? data['items'] ?? data['list'];
+    return (
+      version: xboardAsString(data['version']),
+      words: items is List
+          ? [
+              for (final item in items)
+                if (xboardAsMap(item) case final map?) AiWord.fromJson(map),
+            ]
+          : const <AiWord>[],
+      deleted: xboardAsStringList(data['deleted']),
+    );
+  }
+
+  Future<({String version, List<AiWord> words})> aiTrialWordPack() async {
+    final data = await _get('/api/v1/user/ai/apps/words/trial');
+    final items = data['words'] ?? data['items'];
+    return (
+      version: xboardAsString(data['version']),
+      words: items is List
+          ? [
+              for (final item in items)
+                if (xboardAsMap(item) case final map?) AiWord.fromJson(map),
+            ]
+          : const <AiWord>[],
+    );
+  }
+
+  Future<Map<String, AiWordProgress>> aiWordProgress() async {
+    final data = await _get('/api/v1/user/ai/apps/words/progress');
+    final raw = xboardAsMap(data['progress']) ?? data;
+    return {
+      for (final entry in raw.entries)
+        if (xboardAsMap(entry.value) case final map?)
+          entry.key: AiWordProgress.fromJson(map),
+    };
+  }
+
+  Future<void> aiSaveWordProgress(Map<String, AiWordProgress> progress) async {
+    await _postBool('/api/v1/user/ai/apps/words/progress', {
+      'progress': {
+        for (final entry in progress.entries) entry.key: entry.value.toJson(),
+      },
+    });
   }
 
   Stream<String> _aiChatStream({

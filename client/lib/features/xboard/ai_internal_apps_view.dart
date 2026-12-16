@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/ui/icons/icons.dart';
@@ -14,6 +15,7 @@ import 'ai_internal_app_framework.dart';
 import 'ai_internal_apps.dart';
 import 'ai_ppt_data_view.dart';
 import 'ai_skydive_view.dart';
+import 'ai_words_view.dart';
 import 'models.dart';
 
 /// Opens one internal app page by key; unknown keys never render.
@@ -97,6 +99,16 @@ Widget aiInternalAppPage({
         onBackToAi: onBackToAi,
       ),
     ),
+    'words' => page(
+      () => AiWordsAppPage(
+        app: app,
+        overview: overview,
+        onClose: onClose,
+        trialLocked: trialLocked,
+        balanceCents: balanceCents,
+        onBackToAi: onBackToAi,
+      ),
+    ),
     _ => const SizedBox.shrink(),
   };
 }
@@ -149,6 +161,164 @@ List<int>? aiImageBytes(String source) {
   } catch (_) {
     return null;
   }
+}
+
+/// One uploaded picture for search / 拍照识题 (方案十一 1.8/1.9).
+typedef AiUploadImage = ({String dataUri, List<int> bytes, String name});
+
+const aiUploadImageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'];
+
+/// Validates format/size in plain language; null means acceptable.
+String? aiUploadImageProblem(String name, int byteLength, int maxMb) {
+  final lower = name.toLowerCase();
+  final ext = lower.contains('.') ? lower.split('.').last : '';
+  if (ext.isNotEmpty && !aiUploadImageExtensions.contains(ext)) {
+    return '不支持该图片格式，请选择 JPG、PNG、WebP 或 HEIC 图片。';
+  }
+  if (byteLength > maxMb * 1024 * 1024) {
+    return '图片超过 ${maxMb}MB 上限，请换一张较小的图片。';
+  }
+  return null;
+}
+
+Future<AiUploadImage?> _uploadOf(dynamic picked, int maxMb) async {
+  final bytes = await picked.readAsBytes() as List<int>;
+  final name = picked.name as String;
+  final problem = aiUploadImageProblem(name, bytes.length, maxMb);
+  if (problem != null) {
+    dialogs.showBanner(problem, level: BannerLevel.warning);
+    return null;
+  }
+  final lower = name.toLowerCase();
+  final mime = lower.endsWith('.png')
+      ? 'image/png'
+      : lower.endsWith('.webp')
+      ? 'image/webp'
+      : 'image/jpeg';
+  return (
+    dataUri: 'data:$mime;base64,${base64Encode(bytes)}',
+    bytes: bytes,
+    name: name,
+  );
+}
+
+/// Camera one shot, or gallery multi-pick up to [room] more.
+Future<List<AiUploadImage>> aiPickUploadImages(
+  ImageSource source, {
+  required int room,
+  required int maxMb,
+}) async {
+  if (room <= 0) {
+    dialogs.showBanner('已达图片张数上限', level: BannerLevel.warning);
+    return const [];
+  }
+  final picker = ImagePicker();
+  final picked = source == ImageSource.camera
+      ? [
+          ?await picker.pickImage(
+            source: source,
+            maxWidth: 1568,
+            imageQuality: 85,
+          ),
+        ]
+      : await picker.pickMultiImage(maxWidth: 1568, imageQuality: 85);
+  final result = <AiUploadImage>[];
+  for (final item in picked.take(room)) {
+    final upload = await _uploadOf(item, maxMb);
+    if (upload != null) result.add(upload);
+  }
+  if (picked.length > room) {
+    dialogs.showBanner('最多上传 $room 张，已取前 $room 张', level: BannerLevel.warning);
+  }
+  return result;
+}
+
+/// Thumbnail strip with delete + tap-to-enlarge, above the composer.
+Widget aiUploadPreviewStrip(
+  BuildContext context,
+  List<AiUploadImage> images,
+  void Function(int index) onDelete,
+) {
+  if (images.isEmpty) return const SizedBox.shrink();
+  return Padding(
+    padding: EdgeInsets.fromLTRB(
+      context.listInsets.margin,
+      4,
+      context.listInsets.margin,
+      0,
+    ),
+    child: Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final (index, image) in images.indexed)
+          Stack(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => unawaited(
+                  dialogs.showCommonDialog<void>(
+                    child: Builder(
+                      builder: (dialogContext) => AlertDialog(
+                        title: image.name,
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(dialogContext).pop(),
+                            child: const Text('关闭'),
+                          ),
+                        ],
+                        child: SizedBox(
+                          width: 520,
+                          child: aiResultImage(image.dataUri),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                child: ClipRSuperellipse(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.memory(
+                    Uint8List.fromList(image.bytes),
+                    width: 72,
+                    height: 72,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 2,
+                right: 2,
+                child: Semantics(
+                  button: true,
+                  label: '删除图片',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onDelete(index),
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      decoration: const ShapeDecoration(
+                        color: Color(0xcc000000),
+                        shape: RoundedSuperellipseBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
+                        ),
+                      ),
+                      child: const Center(
+                        child: GlyphIcon(
+                          AppGlyphs.close,
+                          size: 14,
+                          color: Color(0xffffffff),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+      ],
+    ),
+  );
 }
 
 /// 图像生成：文生图 + 图生图，比例/张数，预估费用，保存/分享/历史。
@@ -344,7 +514,8 @@ class _AiImageState extends AiInternalPageState<_AiImageAppPage> {
   }
 }
 
-/// 联网搜索：过程状态、编号引用、来源列表、检索时间、追问。
+/// 联网搜索（方案十一 1.8）：文字、图片+文字、只发图片均可搜；
+/// 图片先识别再联网检索，答案带编号引用与来源，引用不编造。
 class _AiSearchAppPage extends AiInternalPage {
   const _AiSearchAppPage({
     required super.app,
@@ -362,9 +533,29 @@ class _AiSearchAppPage extends AiInternalPage {
 class _AiSearchState extends AiInternalPageState<_AiSearchAppPage> {
   final _input = TextEditingController();
   var _turns =
-      const <({String question, XboardAiAppRunResult result, String at})>[];
+      const <
+        ({
+          String question,
+          List<AiUploadImage> images,
+          XboardAiAppRunResult result,
+          String at,
+        })
+      >[];
+  var _images = const <AiUploadImage>[];
   var _cancelled = false;
   Timer? _stageTimer;
+
+  int get _maxImages => xboardAsNullableInt(app.config['max_images']) ?? 4;
+  int get _maxImageMb => xboardAsNullableInt(app.config['max_image_mb']) ?? 10;
+
+  @override
+  bool modelUsable(XboardAiAppModel row) =>
+      row.allowed && (_images.isEmpty || row.supportsImage);
+
+  @override
+  String get modelDisabledHint => _images.isEmpty
+      ? '置灰模型不支持本应用；切换后会记住选择。'
+      : '已上传图片：不支持图片输入的模型已置灰，请选择支持图片的模型。';
 
   @override
   void dispose() {
@@ -373,11 +564,63 @@ class _AiSearchState extends AiInternalPageState<_AiSearchAppPage> {
     super.dispose();
   }
 
+  Future<void> _addImages(ImageSource source) async {
+    if (prefs['aiImagePrivacySeen'] != true) {
+      await dialogs.showCommonDialog<void>(
+        child: Builder(
+          builder: (dialogContext) => AlertDialog(
+            title: '图片搜索说明',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('知道了'),
+              ),
+            ],
+            child: const Text(
+              '图片将发送至所选模型供应商识别内容，识别出的关键词将发送至'
+              '搜索服务检索；图片不用于其他用途。证件、票据等敏感图片请谨慎上传。',
+            ),
+          ),
+        ),
+      );
+      await savePref('aiImagePrivacySeen', true);
+    }
+    try {
+      final picked = await aiPickUploadImages(
+        source,
+        room: _maxImages - _images.length,
+        maxMb: _maxImageMb,
+      );
+      if (picked.isEmpty || !mounted) return;
+      setState(() => _images = [..._images, ...picked]);
+      final current = model;
+      if (current != null && !current.supportsImage) {
+        final recommended = pool
+            .where((row) => row.allowed && row.supportsImage)
+            .firstOrNull;
+        dialogs.showBanner(
+          recommended == null
+              ? '当前模型不支持图片输入，且暂无支持图片的可用模型'
+              : '当前模型不支持图片输入，已推荐支持图片的 ${recommended.name}，请点顶部模型切换',
+          level: BannerLevel.warning,
+        );
+      }
+    } catch (_) {
+      dialogs.showBanner('无法读取图片，请检查相册/相机权限后重试', level: BannerLevel.warning);
+    }
+  }
+
   Future<void> _search([String? reuse]) async {
     final question = (reuse ?? _input.text).trim();
-    if (question.isEmpty) return;
+    if (question.isEmpty && _images.isEmpty) return;
+    if (_images.isNotEmpty && !(model?.supportsImage ?? false)) {
+      setAppError('当前模型不支持图片输入，请点顶部模型切换到支持图片的模型后再搜；本次未扣费。');
+      return;
+    }
     _cancelled = false;
-    final stages = ['正在联网检索…', '正在阅读来源…', '正在生成答案…'];
+    final stages = _images.isEmpty
+        ? ['正在联网检索…', '正在阅读来源…', '正在生成答案…']
+        : ['正在上传图片…', '正在识别图片内容…', '正在联网检索…', '正在生成答案…'];
     var stage = 0;
     _stageTimer?.cancel();
     _stageTimer = Timer.periodic(const Duration(seconds: 4), (_) {
@@ -385,9 +628,14 @@ class _AiSearchState extends AiInternalPageState<_AiSearchAppPage> {
       stage = (stage + 1).clamp(0, stages.length - 1);
       setState(() => status = stages[stage]);
     });
+    final sentImages = _images;
     final result = await runInternalApp(
-      question,
+      question.isEmpty ? '请识别图片内容并联网搜索相关信息' : question,
       options: {
+        if (sentImages.isNotEmpty) 'mode': 'image_search',
+        if (sentImages.isNotEmpty)
+          'images': [for (final image in sentImages) image.dataUri],
+        if (sentImages.isNotEmpty) 'image': sentImages.first.dataUri,
         'history': [
           for (final turn in _turns)
             {'question': turn.question, 'answer': turn.result.text},
@@ -402,8 +650,12 @@ class _AiSearchState extends AiInternalPageState<_AiSearchAppPage> {
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} '
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     setState(() {
-      _turns = [..._turns, (question: question, result: result, at: at)];
+      _turns = [
+        ..._turns,
+        (question: question, images: sentImages, result: result, at: at),
+      ];
       _input.clear();
+      _images = const [];
     });
   }
 
@@ -418,7 +670,14 @@ class _AiSearchState extends AiInternalPageState<_AiSearchAppPage> {
       body: pageList([
         smallNote(
           '问题会发送至搜索服务检索，并随检索结果发送至所选模型生成答案；'
+          '上传图片时图片先由支持图片的模型识别，再以识别结果联网检索。'
           '查询词不用于广告、不出售。',
+        ),
+        smallNote(
+          _images.isEmpty
+              ? '预估费用：按模型 Token 与搜索调用分列计费，失败不扣费。'
+              : '预估费用：图片搜索按模型 Token（含图片输入）与搜索调用分列计费，'
+                    '只发图片与图片加文字同一口径，失败不扣费。',
         ),
         if (_turns.isNotEmpty)
           actionButtons([
@@ -427,12 +686,15 @@ class _AiSearchState extends AiInternalPageState<_AiSearchAppPage> {
               () => setState(() {
                 _turns = const [];
                 _input.clear();
+                _images = const [];
               }),
             ),
           ]),
         const SizedBox(height: 8),
         for (final turn in _turns) ...[
-          userBubble(turn.question),
+          if (turn.images.isNotEmpty)
+            aiUploadPreviewStrip(context, turn.images, (_) {}),
+          userBubble(turn.question.isEmpty ? '（图片搜索）' : turn.question),
           if (turn.result.text.isEmpty && turn.result.sources.isEmpty)
             replyBlock('未检索到相关公开信息。可以改写关键词或缩小范围再试。')
           else
@@ -455,10 +717,37 @@ class _AiSearchState extends AiInternalPageState<_AiSearchAppPage> {
             ),
           ]),
       ]),
-      bottom: inputBar(
-        controller: _input,
-        sendLabel: '搜索',
-        onSend: () => unawaited(_search()),
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          aiUploadPreviewStrip(
+            context,
+            _images,
+            (index) => setState(
+              () => _images = [
+                for (final (i, image) in _images.indexed)
+                  if (i != index) image,
+              ],
+            ),
+          ),
+          inputBar(
+            controller: _input,
+            sendLabel: '搜索',
+            leading: [
+              barIconButton(
+                AppGlyphs.photos,
+                '上传图片搜索',
+                () => unawaited(_addImages(ImageSource.gallery)),
+              ),
+              barIconButton(
+                AppGlyphs.camera,
+                '拍照搜索',
+                () => unawaited(_addImages(ImageSource.camera)),
+              ),
+            ],
+            onSend: () => unawaited(_search()),
+          ),
+        ],
       ),
     );
   }
@@ -881,8 +1170,9 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
   }
 }
 
-/// 学习助手：年级/学科/难度、步骤讲解、拍照识题、练习批改、
-/// 错题本（本地）、学习计划与复习提醒（本地）。
+/// 拍照识题（方案十一 1.9）：只拍照/选图识题，
+/// 识别题干先核对修改，确认后分步讲解，可围绕该题追问。
+/// 无提问讲解、练习、错题本、学习计划等其他入口。
 class _AiLearnAppPage extends AiInternalPage {
   const _AiLearnAppPage({
     required super.app,
@@ -899,329 +1189,119 @@ class _AiLearnAppPage extends AiInternalPage {
 
 class _AiLearnState extends AiInternalPageState<_AiLearnAppPage> {
   final _input = TextEditingController();
-  var _grade = '初中';
-  var _subject = '数学';
-  var _difficulty = '基础';
+  final _recognizedController = TextEditingController();
+  var _images = const <AiUploadImage>[];
   var _turns = const <({String question, String answer})>[];
-  String? _recognized;
-  var _reminderOn = false;
+  var _hasRecognized = false;
 
-  List<Map<String, Object?>> get _wrongBook {
-    final raw = prefs['aiLearnWrongBook'];
-    if (raw is! List) return const [];
-    return [for (final item in raw) ?xboardAsMap(item)];
-  }
-
-  @override
-  void onPrefsLoaded(Map<String, Object?> prefs) {
-    if (!mounted) return;
-    setState(() {
-      if (prefs['aiLearnGrade'] is String) {
-        _grade = prefs['aiLearnGrade']! as String;
-      }
-      if (prefs['aiLearnSubject'] is String) {
-        _subject = prefs['aiLearnSubject']! as String;
-      }
-      if (prefs['aiLearnDifficulty'] is String) {
-        _difficulty = prefs['aiLearnDifficulty']! as String;
-      }
-      _reminderOn = prefs['aiLearnReminder'] == true;
-    });
-  }
+  int get _maxImages => xboardAsNullableInt(app.config['max_images']) ?? 4;
+  int get _maxImageMb => xboardAsNullableInt(app.config['max_image_mb']) ?? 10;
 
   @override
   void dispose() {
     _input.dispose();
+    _recognizedController.dispose();
     super.dispose();
   }
 
-  Map<String, Object?> get _options => {
-    'grade': _grade,
-    'subject': _subject,
-    'difficulty': _difficulty,
-  };
+  Future<void> _addImages(ImageSource source) async {
+    if (prefs['aiImagePrivacySeen'] != true) {
+      await dialogs.showCommonDialog<void>(
+        child: Builder(
+          builder: (dialogContext) => AlertDialog(
+            title: '拍照识题说明',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('知道了'),
+              ),
+            ],
+            child: const Text(
+              '题目图片将发送至所选模型供应商识别题干，不用于其他用途；'
+              '历史中的图片可查看与删除。',
+            ),
+          ),
+        ),
+      );
+      await savePref('aiImagePrivacySeen', true);
+    }
+    try {
+      final picked = await aiPickUploadImages(
+        source,
+        room: _maxImages - _images.length,
+        maxMb: _maxImageMb,
+      );
+      if (picked.isEmpty || !mounted) return;
+      setState(() => _images = [..._images, ...picked]);
+    } catch (_) {
+      dialogs.showBanner('无法读取图片，请检查相册/相机权限后重试', level: BannerLevel.warning);
+    }
+  }
 
-  Future<void> _ask(String mode, [String? reuse]) async {
-    final question = (reuse ?? _input.text).trim();
-    if (question.isEmpty) return;
-    final prompt = switch (mode) {
-      'practice' =>
-        '按$_grade$_subject「$question」知识点生成练习题，先出题、解析折叠在后，难度$_difficulty。',
-      'grade_answers' => '批改我的作答，指出对错、错因与正确步骤：$question',
-      _ =>
-        '请按步骤讲解（先点明知识点，再分步推导，最后结论与易错点），'
-            '年级$_grade、学科$_subject、难度$_difficulty；超纲请明示。题目：$question',
-    };
+  Future<void> _recognize() async {
+    if (_images.isEmpty) {
+      dialogs.showBanner('先拍照或从相册选择题目图片', level: BannerLevel.warning);
+      return;
+    }
     final result = await runInternalApp(
-      prompt,
-      options: {..._options, 'mode': mode},
+      '只识别图片中的题干文字与公式，原样输出题干；一图多题逐题编号拆分；'
+      '识别不清处用〔不清〕标明，不要讲解，不要给答案。',
+      options: {
+        'mode': 'recognize',
+        'images': [for (final image in _images) image.dataUri],
+        'image': _images.first.dataUri,
+      },
+      runningStatus: '正在上传图片并识别题干…',
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _hasRecognized = true;
+      _recognizedController.text = result.text;
+    });
+  }
+
+  Future<void> _explain() async {
+    final stem = _recognizedController.text.trim();
+    if (!_hasRecognized || stem.isEmpty) {
+      dialogs.showBanner('先拍照识题并核对题干，再开始讲解', level: BannerLevel.warning);
+      return;
+    }
+    final supplement = _input.text.trim();
+    final result = await runInternalApp(
+      '请讲解这道题：先点明知识点，再分步推导，最后给出结论与易错点，'
+      '不要只给结果。题目：$stem'
+      '${supplement.isEmpty ? '' : '\n补充说明：$supplement'}',
+      options: {
+        'mode': 'explain',
+        'images': [for (final image in _images) image.dataUri],
+        if (_images.isNotEmpty) 'image': _images.first.dataUri,
+      },
+      runningStatus: '正在生成讲解…',
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _turns = [..._turns, (question: stem, answer: result.text)];
+      _input.clear();
+    });
+  }
+
+  Future<void> _followUp() async {
+    final question = _input.text.trim();
+    if (question.isEmpty) return;
+    if (_turns.isEmpty) {
+      await _explain();
+      return;
+    }
+    final result = await runInternalApp(
+      '围绕这道题继续讲解，只回答追问：${_turns.last.question}\n追问：$question',
+      options: {'mode': 'follow_up'},
       runningStatus: '正在讲解…',
     );
     if (result == null || !mounted) return;
     setState(() {
       _turns = [..._turns, (question: question, answer: result.text)];
       _input.clear();
-      _recognized = null;
     });
-  }
-
-  Future<void> _photoRecognize() async {
-    final picked = await aiPickImageData(
-      ImageSource.camera,
-    ).catchError((_) => null);
-    final image = picked ?? await aiPickImageData(ImageSource.gallery);
-    if (image == null || !mounted) return;
-    final result = await runInternalApp(
-      '只识别图片中的题干文字与公式，原样输出题干；识别不清处用〔不清〕标明，不要讲解。',
-      options: {..._options, 'mode': 'recognize', 'image': image.dataUri},
-      runningStatus: '正在识别题干…',
-    );
-    if (result == null || !mounted) return;
-    setState(() {
-      _recognized = result.text;
-      _input.text = result.text;
-    });
-  }
-
-  Future<void> _addWrong(String question, String answer) async {
-    final book = [
-      {
-        'question': question,
-        'answer': answer,
-        'subject': _subject,
-        'mastered': false,
-        'at': DateTime.now().toIso8601String(),
-      },
-      ..._wrongBook,
-    ];
-    await savePref('aiLearnWrongBook', book);
-    if (mounted) setState(() {});
-    dialogs.showBanner('已加入错题本');
-  }
-
-  Future<void> _showWrongBook() async {
-    await dialogs.showCommonDialog<void>(
-      child: Builder(
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) {
-            final book = _wrongBook;
-            return AlertDialog(
-              title: '错题本',
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('关闭'),
-                ),
-              ],
-              child: SizedBox(
-                width: 520,
-                child: book.isEmpty
-                    ? const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
-                        child: Text('暂无错题', textAlign: TextAlign.center),
-                      )
-                    : SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final (index, item) in book.indexed)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 8,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${item['subject'] ?? ''} · '
-                                      '${item['question'] ?? ''}',
-                                      style: AppTextStyle.subheadline.of(
-                                        context,
-                                      ),
-                                    ),
-                                    Wrap(
-                                      spacing: 8,
-                                      children: [
-                                        TextButton(
-                                          onPressed: () {
-                                            Navigator.of(dialogContext).pop();
-                                            setState(
-                                              () => _input.text =
-                                                  '${item['question'] ?? ''}',
-                                            );
-                                          },
-                                          child: const Text('重做'),
-                                        ),
-                                        TextButton(
-                                          onPressed: () async {
-                                            final next = [...book];
-                                            next[index] = {
-                                              ...item,
-                                              'mastered':
-                                                  item['mastered'] != true,
-                                            };
-                                            await savePref(
-                                              'aiLearnWrongBook',
-                                              next,
-                                            );
-                                            setDialogState(() {});
-                                          },
-                                          child: Text(
-                                            item['mastered'] == true
-                                                ? '已掌握'
-                                                : '标记已掌握',
-                                          ),
-                                        ),
-                                        TextButton(
-                                          onPressed: () async {
-                                            final next = [...book]
-                                              ..removeAt(index);
-                                            await savePref(
-                                              'aiLearnWrongBook',
-                                              next,
-                                            );
-                                            setDialogState(() {});
-                                          },
-                                          child: const Text('删除'),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _showPlan() async {
-    final goal = TextEditingController(text: '$_subject复习');
-    var days = 7;
-    final plan = prefs['aiLearnPlan'];
-    final done = prefs['aiLearnPlanDone'];
-    final doneSet = done is List
-        ? {for (final item in done) item.toString()}
-        : <String>{};
-    await dialogs.showCommonDialog<void>(
-      child: Builder(
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) {
-            final items = plan is List
-                ? [for (final item in plan) item.toString()]
-                : const <String>[];
-            return AlertDialog(
-              title: '学习计划',
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('关闭'),
-                ),
-              ],
-              child: SizedBox(
-                width: 520,
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextField(
-                        controller: goal,
-                        decoration: const InputDecoration.collapsed(
-                          hintText: '学习目标',
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final option in const [3, 7, 14, 30])
-                            _ChoiceChipButton(
-                              label: '$option 天',
-                              selected: days == option,
-                              onTap: () => setDialogState(() => days = option),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      TonalButton(
-                        size: TonalButtonSize.bar,
-                        label: '生成分日计划',
-                        onPressed: () async {
-                          final generated = [
-                            for (var day = 1; day <= days; day++)
-                              '第$day天：${goal.text.trim()} · ${day == days ? '综合复习与错题重做' : '知识点学习+练习（$_difficulty）'}',
-                          ];
-                          await savePref('aiLearnPlan', generated);
-                          await savePref('aiLearnPlanDone', const []);
-                          if (dialogContext.mounted) {
-                            Navigator.of(dialogContext).pop();
-                          }
-                          dialogs.showBanner('计划已生成，再打开学习计划打卡');
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      for (final item in items)
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () async {
-                            if (doneSet.contains(item)) {
-                              doneSet.remove(item);
-                            } else {
-                              doneSet.add(item);
-                            }
-                            await savePref('aiLearnPlanDone', doneSet.toList());
-                            setDialogState(() {});
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 7),
-                            child: Row(
-                              children: [
-                                GlyphIcon(
-                                  doneSet.contains(item)
-                                      ? AppGlyphs.checkCircle
-                                      : AppGlyphs.clock,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(child: Text(item)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Expanded(child: Text('复习提醒（应用内）')),
-                          Switch(
-                            value: _reminderOn,
-                            onChanged: (value) async {
-                              setState(() => _reminderOn = value);
-                              setDialogState(() {});
-                              await savePref('aiLearnReminder', value);
-                            },
-                          ),
-                        ],
-                      ),
-                      const Text(
-                        '系统通知需在系统设置中授权；未授权时仅在应用内提示。',
-                        style: TextStyle(color: Color(0xff6b7280)),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-    goal.dispose();
   }
 
   @override
@@ -1229,113 +1309,74 @@ class _AiLearnState extends AiInternalPageState<_AiLearnAppPage> {
     return appScaffold(
       onHistory: () => unawaited(
         showHistory(
-          onReuse: (item) => setState(() => _input.text = item.title),
+          onReuse: (item) => setState(() {
+            _hasRecognized = true;
+            _recognizedController.text = item.title;
+          }),
         ),
       ),
       body: pageList([
         smallNote(
           '建议在家长/教师指导下使用；讲解用于理解，不代做作业与考试。'
-          '问题与题目图片会发送至所选模型供应商完成讲解。',
+          '题目图片会发送至所选模型供应商识别。',
         ),
-        sectionTitle('年级'),
-        choiceChips(
-          options: const ['小学', '初中', '高中', '大学', '成人自学'],
-          selected: _grade,
-          onChanged: (value) {
-            setState(() => _grade = value);
-            unawaited(savePref('aiLearnGrade', value));
-          },
-        ),
-        sectionTitle('学科'),
-        choiceChips(
-          options: const ['语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理'],
-          selected: _subject,
-          onChanged: (value) {
-            setState(() => _subject = value);
-            unawaited(savePref('aiLearnSubject', value));
-          },
-        ),
-        sectionTitle('难度'),
-        choiceChips(
-          options: const ['基础', '进阶', '拔高'],
-          selected: _difficulty,
-          onChanged: (value) {
-            setState(() => _difficulty = value);
-            unawaited(savePref('aiLearnDifficulty', value));
-          },
-        ),
-        const SizedBox(height: 12),
+        smallNote('预估费用：按模型 Token（含图片输入）计费，余额不足不识别不扣费，失败不扣费。'),
         actionButtons([
-          ('拍照识题', () => unawaited(_photoRecognize())),
-          ('错题本', () => unawaited(_showWrongBook())),
-          ('学习计划', () => unawaited(_showPlan())),
-          ('生成练习', () => unawaited(_ask('practice'))),
-          ('提交批改', () => unawaited(_ask('grade_answers'))),
+          ('拍照识题', () => unawaited(_addImages(ImageSource.camera))),
+          ('从相册选图', () => unawaited(_addImages(ImageSource.gallery))),
+          if (_images.isNotEmpty)
+            ('识别题干', busy ? null : () => unawaited(_recognize())),
         ]),
         const SizedBox(height: 12),
-        if (_recognized != null) smallNote('已识别题干并填入输入框，请核对修改后再发送讲解。'),
-        for (final turn in _turns) ...[
-          userBubble(turn.question),
-          replyBlock(turn.answer),
+        if (_images.isNotEmpty)
+          aiUploadPreviewStrip(
+            context,
+            _images,
+            (index) => setState(
+              () => _images = [
+                for (final (i, image) in _images.indexed)
+                  if (i != index) image,
+              ],
+            ),
+          ),
+        if (_hasRecognized) ...[
+          sectionTitle('识别题干（请核对修改）'),
+          TextField(
+            controller: _recognizedController,
+            minLines: 2,
+            maxLines: 8,
+            decoration: const InputDecoration.collapsed(
+              hintText: '识别结果显示在这里，可修改',
+            ),
+          ),
+          const SizedBox(height: 10),
           actionButtons([
-            ('加入错题本', () => unawaited(_addWrong(turn.question, turn.answer))),
-            ('收藏讲解', () => unawaited(dialogs.copy(turn.answer))),
-            ('换难度重讲', () => unawaited(_ask('explain', turn.question))),
+            ('确认题干，开始讲解', busy ? null : () => unawaited(_explain())),
+            ('重新识别', busy ? null : () => unawaited(_recognize())),
           ]),
           const SizedBox(height: 12),
         ],
+        for (final turn in _turns) ...[
+          userBubble(turn.question),
+          replyBlock(turn.answer),
+          actionButtons([('复制讲解', () => unawaited(dialogs.copy(turn.answer)))]),
+          const SizedBox(height: 12),
+        ],
+        if (lastCostCents != null && lastCostCents! > 0)
+          smallNote('本次扣费 ${formatCents(lastCostCents!)}'),
       ]),
       bottom: inputBar(
         controller: _input,
-        sendLabel: '讲解',
+        sendLabel: '发送',
+        placeholder: '补充说明或追问（先拍照识题）',
         leading: [
           barIconButton(
             AppGlyphs.camera,
             '拍照识题',
-            () => unawaited(_photoRecognize()),
+            () => unawaited(_addImages(ImageSource.camera)),
           ),
         ],
-        onSend: () => unawaited(_ask('explain')),
-      ),
-    );
-  }
-}
-
-/// Small selectable chip used inside dialogs.
-class _ChoiceChipButton extends StatelessWidget {
-  const _ChoiceChipButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: ShapeDecoration(
-          color: selected
-              ? const Color(0xff0a84ff)
-              : context.colorScheme.surfaceContainer,
-          shape: AppShape.all(18),
-        ),
-        child: Text(
-          label,
-          style: AppTextStyle.subheadline
-              .of(context)
-              .copyWith(
-                color: selected
-                    ? const Color(0xffffffff)
-                    : context.colorScheme.onSurface,
-              ),
-        ),
+        onSend: () => unawaited(_followUp()),
       ),
     );
   }

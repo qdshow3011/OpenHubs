@@ -20,7 +20,7 @@ abstract final class AiBubbleColors {
   static const replyText = Color(0xff1c1c1e);
 }
 
-/// The seven internal apps in shelf order, with the plan's own
+/// The eight internal apps in shelf order, with the plan's own
 /// placeholder wording. The server list renames/reorders these; it
 /// can never add an external entry because unknown keys are dropped.
 const aiInternalAppKeys = [
@@ -31,9 +31,27 @@ const aiInternalAppKeys = [
   'ppt',
   'data',
   'skydive',
+  'words',
 ];
 
-List<XboardAiInternalApp> aiBuiltInInternalApps() => const [
+/// 方案十一 1.11 拟定宣传语（后台可改，服务端下发优先）。
+const aiInternalAppSlogans = <String, String>{
+  'image': '一句话，生成你想要的图。',
+  'search': '问一句，答案带出处；发张图，也能搜。',
+  'translate': '说中文，通天下。',
+  'learn': '拍下题目，讲清每一步。',
+  'ppt': '给个主题，还你一份 PPT。',
+  'data': '上传表格，结论自己说话。',
+  'skydive': '开口吩咐，电脑自己干活。',
+  'words': '每天十分钟，单词记得牢。',
+};
+
+List<XboardAiInternalApp> aiBuiltInInternalApps() => [
+  for (final app in _aiBuiltInApps)
+    app.copyWith(slogan: aiInternalAppSlogans[app.key] ?? ''),
+];
+
+const _aiBuiltInApps = <XboardAiInternalApp>[
   XboardAiInternalApp(
     key: 'image',
     name: '图像生成',
@@ -60,11 +78,11 @@ List<XboardAiInternalApp> aiBuiltInInternalApps() => const [
   ),
   XboardAiInternalApp(
     key: 'learn',
-    name: '学习助手',
-    description: '提问讲解、拍照识题、练习批改与错题本',
-    icon: 'sparkle',
+    name: '拍照识题',
+    description: '拍下题目，识别题干后分步讲解',
+    icon: 'camera',
     sort: 4,
-    placeholder: '输入题目或问题，我来讲解',
+    placeholder: '补充说明或追问（先拍照识题）',
   ),
   XboardAiInternalApp(
     key: 'ppt',
@@ -91,6 +109,14 @@ List<XboardAiInternalApp> aiBuiltInInternalApps() => const [
     desktopOnly: true,
     placeholder: '说出或输入指令，如：打开浏览器搜索今天的天气',
   ),
+  XboardAiInternalApp(
+    key: 'words',
+    name: '英语背单词',
+    description: '试用词包打开即背，词书选择后下载',
+    icon: 'book',
+    sort: 8,
+    placeholder: '输入单词查词，或添加生词',
+  ),
 ];
 
 /// Server list over the built-ins: known keys only, enabled only,
@@ -111,7 +137,10 @@ List<XboardAiInternalApp> aiMergeInternalApps(
     }
     merged[app.key] = XboardAiInternalApp(
       key: app.key,
-      name: app.name.isEmpty ? base.name : app.name,
+      // 方案十一 1.9: 旧名称已改名拍照识题，旧服务端名称不复活。
+      name: app.key == 'learn'
+          ? base.name
+          : (app.name.isEmpty ? base.name : app.name),
       description: app.description.isEmpty ? base.description : app.description,
       icon: app.icon.isEmpty ? base.icon : app.icon,
       sort: app.sort == 0 ? base.sort : app.sort,
@@ -125,6 +154,9 @@ List<XboardAiInternalApp> aiMergeInternalApps(
       defaultModel: app.defaultModel,
       models: app.models,
       config: app.config,
+      slogan: app.slogan.isEmpty ? base.slogan : app.slogan,
+      recommended: app.recommended,
+      recommendSort: app.recommendSort,
     );
   }
   final apps = merged.values.toList()
@@ -161,7 +193,18 @@ List<XboardAiAppModel> aiAppModelPool(
 ) {
   var rows = [
     for (final model in app.models)
-      if (model.id.isNotEmpty) model,
+      if (model.id.isNotEmpty)
+        model.copyWith(
+          supportsImage:
+              model.supportsImage ||
+              (overview.modelById(model.id)?.supportsVision ?? false),
+          // 拍照识题只认支持图片的模型（方案十一 1.9）。
+          allowed: app.key == 'learn'
+              ? model.allowed &&
+                    (model.supportsImage ||
+                        (overview.modelById(model.id)?.supportsVision ?? false))
+              : model.allowed,
+        ),
   ];
   if (rows.isEmpty) rows = _poolFromOverview(app, overview);
   final buckets = <String, List<XboardAiAppModel>>{
@@ -203,6 +246,7 @@ List<XboardAiAppModel> _poolFromOverview(
               (item) => item.toLowerCase().contains('image'),
             ),
       'skydive' => model.supportsVision && model.supportsTools,
+      'learn' => model.supportsVision && !model.isEmbedding,
       _ => !model.isEmbedding,
     };
   }
@@ -222,6 +266,7 @@ List<XboardAiAppModel> _poolFromOverview(
       category: category,
       allowed: allowedOf(catalog),
       priceHint: hintOf(catalog),
+      supportsImage: catalog.supportsVision,
     );
   }
 
@@ -246,62 +291,67 @@ List<XboardAiAppModel> _poolFromOverview(
   return rows;
 }
 
-/// Which pooled model an app page starts on: the remembered pick
-/// while it stays allowed, else the panel default, else the first
-/// allowed free model, else the first allowed model at all. A
-/// remembered/panel default rotated out of the pool rolls over to
-/// the highest-ranked allowed model of the same category （方案十）;
-/// [replacedFrom] names the rotated-out model so the page can提示.
-({XboardAiAppModel? model, String? replacedFrom}) aiAppDefaultResolution(
+/// Which pooled model an app page starts on （方案十一 1.10): the
+/// remembered manual pick while it stays usable, else — when the
+/// panel explicitly specifies a default (`default_mode: specified`)
+/// — that model, else the first usable free model in rank order
+/// (顺延 as free models rotate), else the cheapest usable model.
+/// [requireImage] narrows usable to image-capable models.
+/// [replacedFrom] names a rotated-out manual/panel pick so the page
+/// can提示； [noFree] is true when the fallback is a paid model
+/// because no usable free model exists (page must明示扣费）.
+({XboardAiAppModel? model, String? replacedFrom, bool noFree})
+aiAppDefaultResolution(
   XboardAiInternalApp app,
   List<XboardAiAppModel> pool, {
   String? storedId,
+  bool requireImage = false,
 }) {
-  XboardAiAppModel? allowedById(String? id) {
+  bool usable(XboardAiAppModel model) =>
+      model.allowed && (!requireImage || model.supportsImage);
+  XboardAiAppModel? usableById(String? id) {
     if (id == null || id.isEmpty) return null;
     for (final model in pool) {
-      if (model.id == id && model.allowed) return model;
+      if (model.id == id && usable(model)) return model;
     }
     return null;
   }
 
-  final stored = allowedById(storedId);
-  if (stored != null) return (model: stored, replacedFrom: null);
-  final panelDefault = allowedById(app.defaultModel);
-  if (panelDefault != null) {
-    return (
-      model: panelDefault,
-      replacedFrom: (storedId != null && storedId.isNotEmpty) ? storedId : null,
-    );
+  final stored = usableById(storedId);
+  if (stored != null) {
+    return (model: stored, replacedFrom: null, noFree: false);
   }
-  // Default rotated out: same-category highest allowed in the pool.
-  // The rotated-out row's category comes from the app's synced rows
-  // when present (it may sit beyond the client cap there).
-  String? categoryOf(String? id) {
-    if (id == null || id.isEmpty) return null;
-    for (final row in app.models) {
-      if (row.id == id) return aiModelCategoryKey(row.category);
-    }
-    return null;
-  }
-
-  final wantedCategory = categoryOf(app.defaultModel) ?? categoryOf(storedId);
-  if (wantedCategory != null) {
-    final rollover = pool
-        .where((m) => m.allowed && m.category == wantedCategory)
-        .firstOrNull;
-    if (rollover != null) {
+  final mode = '${app.config['default_mode'] ?? ''}';
+  if (mode == 'specified' || mode == 'manual') {
+    final panel = usableById(app.defaultModel);
+    if (panel != null) {
       return (
-        model: rollover,
-        replacedFrom: app.defaultModel.isNotEmpty ? app.defaultModel : storedId,
+        model: panel,
+        replacedFrom: (storedId != null && storedId.isNotEmpty)
+            ? storedId
+            : null,
+        noFree: false,
       );
     }
   }
+  final free = pool.where((m) => usable(m) && m.category == 'free').firstOrNull;
+  if (free != null) {
+    return (
+      model: free,
+      replacedFrom: (storedId != null && storedId.isNotEmpty) ? storedId : null,
+      noFree: false,
+    );
+  }
+  final usablePool = pool.where(usable).toList()
+    ..sort((a, b) {
+      final centsA = aiPriceHintCents(a.priceHint) ?? 1 << 30;
+      final centsB = aiPriceHintCents(b.priceHint) ?? 1 << 30;
+      return centsA.compareTo(centsB);
+    });
   return (
-    model:
-        pool.where((m) => m.allowed && m.category == 'free').firstOrNull ??
-        pool.where((m) => m.allowed).firstOrNull,
-    replacedFrom: null,
+    model: usablePool.firstOrNull,
+    replacedFrom: (storedId != null && storedId.isNotEmpty) ? storedId : null,
+    noFree: usablePool.isNotEmpty,
   );
 }
 
@@ -309,7 +359,13 @@ XboardAiAppModel? aiAppDefaultModel(
   XboardAiInternalApp app,
   List<XboardAiAppModel> pool, {
   String? storedId,
-}) => aiAppDefaultResolution(app, pool, storedId: storedId).model;
+  bool requireImage = false,
+}) => aiAppDefaultResolution(
+  app,
+  pool,
+  storedId: storedId,
+  requireImage: requireImage,
+).model;
 
 /// A cents figure hiding in a price hint (`¥0.35`, `35分/次`), for
 /// pre-run estimates; null when the hint carries no usable number.

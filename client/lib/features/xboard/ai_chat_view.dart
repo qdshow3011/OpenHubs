@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
@@ -100,9 +101,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   AiDrawerOpenNotifier? _drawerNotifier;
   var _modelPickerOpen = false;
   final _modelSearchController = TextEditingController();
-  var _recommendSeed = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-  List<String>? _remoteQuestions;
-  int? _remoteSeed;
+  var _internalApps = aiBuiltInInternalApps();
   AiSettingsMode? _settingsMode;
 
   /// 「更多」内部应用列表全屏打开；抽屉「图像」直达图像生成页。
@@ -277,6 +276,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       _loaded = true;
     });
     _migrateAutoSessions();
+    unawaited(_loadInternalApps());
     if (_hasQueuedPick) {
       _hasQueuedPick = false;
       _pickModel(_queuedPickModel!);
@@ -287,10 +287,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   }
 
   AiChatSession _newSession() {
-    _recommendSeed++;
-    _remoteQuestions = null;
-    _remoteSeed = null;
-    unawaited(_loadRemoteQuestions(_recommendSeed));
     return AiChatSession(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       updatedAt: DateTime.now().millisecondsSinceEpoch,
@@ -301,15 +297,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     );
   }
 
-  Future<void> _loadRemoteQuestions(int seed) async {
-    final remote = await ref
-        .read(xboardProvider.notifier)
-        .aiSuggestedQuestions(seed);
-    if (!mounted || remote.isEmpty || seed != _recommendSeed) return;
-    setState(() {
-      _remoteQuestions = remote;
-      _remoteSeed = seed;
-    });
+  Future<void> _loadInternalApps() async {
+    final result = await ref.read(xboardProvider.notifier).aiInternalApps();
+    if (!mounted || result == null) return;
+    setState(() => _internalApps = aiMergeInternalApps(result.apps));
   }
 
   XboardAiOverview get _overview => widget.overview;
@@ -1603,20 +1594,15 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     }
   }
 
-  /// 新会话空状态（方案五第13、14项）：取消「帮我写/解释一下」
-  /// 等建议卡，改为输入框上方左对齐「为你推荐」约4条问题胶囊，
-  /// 宽度随文字收缩，点击即发送；发送后消息列表接管、推荐消失。
-  /// 问题先用内置轮换，服务端拉取接入后经
-  /// aiLoadRecommendedQuestions 传入，失败自动回落内置。
+  /// 新会话空状态（方案十一 1.11）：「为你推荐」是最新应用的
+  /// 宣传语整卡，点击直达对应具体应用页，不填输入框、不新建对话。
   Widget _emptyState(BuildContext context) {
     final l10n = context.appLocalizations;
     final chinese = Localizations.localeOf(context).languageCode == 'zh';
-    final questions = aiRecommendedQuestions(
-      _recommendSeed,
-      chinese: chinese,
-      remote: _remoteSeed == _recommendSeed ? _remoteQuestions : null,
-    );
+    final apps = aiRecommendedApps(_internalApps);
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final isDesktop =
+        Platform.isMacOS || Platform.isWindows || Platform.isLinux;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         context.listInsets.margin,
@@ -1642,7 +1628,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
             ),
           ),
           if (_error != null) _errorNote(context, _error!),
-          if (!keyboardOpen) ...[
+          if (!keyboardOpen && apps.isNotEmpty) ...[
             Text(
               chinese ? localizeZh('为你推荐') : 'Recommended for you',
               style: AppTextStyle.custom(
@@ -1652,51 +1638,95 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
               ).copyWith(color: context.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
-            for (final question in questions) ...[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Semantics(
-                  button: true,
-                  label: question,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _sending
-                        ? null
-                        : () {
-                            _inputController.text = question;
-                            unawaited(_send());
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final app in apps) ...[
+                      Semantics(
+                        button: true,
+                        label: '${app.name} ${app.slogan}',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            if (app.desktopOnly && !isDesktop) {
+                              dialogs.showBanner(
+                                '${app.name} 请到电脑端使用',
+                                level: BannerLevel.warning,
+                              );
+                              return;
+                            }
+                            _setStore(true, initialApp: app.key);
                           },
-                    child: Container(
-                      constraints: BoxConstraints(
-                        maxWidth: MediaQuery.sizeOf(context).width * 0.88,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: ShapeDecoration(
-                        color: context.colorScheme.surface,
-                        shape: RoundedSuperellipseBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: context.colorScheme.outlineVariant,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            decoration: ShapeDecoration(
+                              color: context.colorScheme.surface,
+                              shape: RoundedSuperellipseBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                side: BorderSide(
+                                  color: context.colorScheme.outlineVariant,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                GlyphIcon(
+                                  aiInternalAppGlyph(app.icon),
+                                  size: 24,
+                                  color: aiInternalAppColor(app.key),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        localizeZh(app.name),
+                                        style: AppTextStyle.custom(
+                                          context,
+                                          size: 15,
+                                          leading: 20,
+                                          weight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Text(
+                                        localizeZh(app.slogan),
+                                        style:
+                                            AppTextStyle.custom(
+                                              context,
+                                              size: 14,
+                                              leading: 19,
+                                            ).copyWith(
+                                              color: context
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                GlyphIcon(
+                                  AppGlyphs.chevronForward,
+                                  size: 18,
+                                  color: context.colorScheme.onSurfaceVariant,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                      child: Text(
-                        question,
-                        style: AppTextStyle.custom(
-                          context,
-                          size: 15,
-                          leading: 21,
-                        ),
-                      ),
-                    ),
-                  ),
+                      const SizedBox(height: 10),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(height: 10),
-            ],
+            ),
           ],
         ],
       ),

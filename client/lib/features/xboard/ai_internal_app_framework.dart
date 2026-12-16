@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:shtong/common/common.dart';
+import 'package:shtong/enum/enum.dart';
+import 'package:shtong/providers/providers.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/services.dart';
@@ -16,7 +18,7 @@ import 'balance_view.dart';
 import 'models.dart';
 import 'state.dart';
 
-/// Shared shell for the seven internal AI apps: top-center model
+/// Shared shell for the eight internal AI apps: top-center model
 /// selector over the ten-model pool, trial/balance guards, human
 /// errors with retry, and the history sheet. Each app page supplies
 /// its body and bottom bar only.
@@ -54,10 +56,34 @@ abstract class AiInternalPageState<T extends AiInternalPage>
   Map<String, Object?> prefs = const {};
 
   XboardAiInternalApp get app => widget.app;
+
+  /// 方案十一 1.8: a page may narrow which pooled models are
+  /// selectable right now (search with images attached greys
+  /// models without image input). Default: the pool's allowed.
+  bool modelUsable(XboardAiAppModel row) => row.allowed;
+
+  String get modelDisabledHint => '置灰模型不支持本应用；切换后会记住选择。';
+
+  /// 英语背单词本体免费：试用锁定不拦本体，只拦 AI 功能
+  /// （runInternalApp 仍按试用/余额守卫）。
+  bool get bodyTrialExempt => false;
+
+  bool get requireImageModel => app.key == 'learn';
   List<XboardAiAppModel> get pool =>
       aiAppModelPool(widget.app, widget.overview);
-  XboardAiAppModel? get model =>
-      aiAppDefaultModel(widget.app, pool, storedId: _storedModelId);
+  XboardAiAppModel? get model => aiAppDefaultModel(
+    widget.app,
+    pool,
+    storedId: _storedModelId,
+    requireImage: requireImageModel,
+  );
+
+  bool get defaultNoFree => aiAppDefaultResolution(
+    widget.app,
+    pool,
+    storedId: _storedModelId,
+    requireImage: requireImageModel,
+  ).noFree;
   bool get balanceBlocked =>
       widget.balanceCents != null && widget.balanceCents! <= 0;
 
@@ -80,10 +106,11 @@ abstract class AiInternalPageState<T extends AiInternalPage>
         app,
         pool,
         storedId: _storedModelId,
+        requireImage: requireImageModel,
       );
       if (resolution.replacedFrom != null && resolution.model != null) {
         status =
-            '原默认模型已不在展示名单，已自动顺延为同类最高可用模型 '
+            '原选择模型已不可用，已自动顺延为可用模型 '
             '${resolution.model!.name}';
       }
     });
@@ -192,9 +219,11 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
-                      if (!row.allowed) {
+                      if (!modelUsable(row)) {
                         dialogs.showBanner(
-                          '该模型不支持${app.name}',
+                          row.allowed
+                              ? '该模型不支持图片输入，请选择支持图片的模型'
+                              : '该模型不支持${app.name}',
                           level: BannerLevel.warning,
                         );
                         return;
@@ -216,7 +245,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                               style: AppTextStyle.body
                                   .of(dialogContext)
                                   .copyWith(
-                                    color: row.allowed
+                                    color: modelUsable(row)
                                         ? dialogContext.colorScheme.onSurface
                                         : dialogContext
                                               .colorScheme
@@ -272,7 +301,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                     group('free'),
                     const SizedBox(height: 8),
                     Text(
-                      '置灰模型不支持本应用；切换后会记住选择。',
+                      modelDisabledHint,
                       style: AppTextStyle.caption1
                           .of(dialogContext)
                           .copyWith(
@@ -483,54 +512,32 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                   ),
                 ),
                 for (final action in actions) action,
-                // 方案十追加： no history icon on top, and the
-                // 「AI应用」 text button becomes a bare home icon
-                // (no text) back to the AI应用 home. History lives
-                // in the in-page row below the header.
-                if (widget.onBackToAi != null)
-                  _iconButton(AppGlyphs.home, '回到AI应用', widget.onBackToAi!),
+                // 方案十一 1.4: top right is the history icon only,
+                // no text, no home icon (the bottom tab bar carries
+                // the way back to AI应用）.
+                if (onHistory != null)
+                  _iconButton(AppGlyphs.clock, '历史记录', onHistory)
+                else
+                  const SizedBox(width: 44, height: 44),
               ],
             ),
           ),
-          if (onHistory != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 12, 2),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Semantics(
-                    button: true,
-                    label: '历史记录',
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onHistory,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const GlyphIcon(AppGlyphs.clock, size: 18),
-                            const SizedBox(width: 6),
-                            Text(
-                              '历史记录',
-                              style: AppTextStyle.footnote.of(context),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (widget.trialLocked)
+          if (widget.trialLocked && !bodyTrialExempt)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
               child: Text(
                 '试用期暂不可用，充值后即可使用',
+                textAlign: TextAlign.center,
+                style: AppTextStyle.caption1
+                    .of(context)
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          if (defaultNoFree)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+              child: Text(
+                '当前无可用免费模型，已选最便宜的可用模型，将按量扣费。',
                 textAlign: TextAlign.center,
                 style: AppTextStyle.caption1
                     .of(context)
@@ -551,7 +558,89 @@ abstract class AiInternalPageState<T extends AiInternalPage>
             ),
           if (error != null) _errorNote(),
           ?bottom,
+          // 方案十一 1.2/1.3: input sits on the tab bar's top edge;
+          // the keyboard covers the bar while it floats the input.
+          if (MediaQuery.viewInsetsOf(context).bottom == 0) _tabBar(),
         ],
+      ),
+    );
+  }
+
+  /// Bottom four-icon menu, no text, same icons/order/selected
+  /// style as the AI应用 page; AI应用 is the selected tab here.
+  Widget _tabBar() {
+    final tabs = <(Glyph, String, PageLabel)>[
+      (AppGlyphs.dashboard, '首页', PageLabel.dashboard),
+      (AppGlyphs.sparkle, 'AI应用', PageLabel.ai),
+      (AppGlyphs.profiles, '配置', PageLabel.config),
+      (AppGlyphs.account, '我的', PageLabel.mine),
+    ];
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final margin = safeBottom * 0.4 > 8 ? safeBottom * 0.4 : 8.0;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        context.listInsets.margin + 4,
+        2,
+        context.listInsets.margin + 4,
+        margin,
+      ),
+      child: Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: ShapeDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
+        ),
+        child: Row(
+          children: [
+            for (final (glyph, label, page) in tabs)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: page == PageLabel.ai,
+                  label: label,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      widget.onBackToAi?.call();
+                      if (page != PageLabel.ai) {
+                        try {
+                          ref
+                              .read(currentPageLabelProvider.notifier)
+                              .toPage(page);
+                        } catch (_) {}
+                      }
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Container(
+                        height: 44,
+                        decoration: page == PageLabel.ai
+                            ? ShapeDecoration(
+                                color:
+                                    context.colorScheme.surfaceContainerHighest,
+                                shape: AppShape.all(22),
+                              )
+                            : null,
+                        child: Center(
+                          child: GlyphIcon(
+                            glyph,
+                            fill: page == PageLabel.ai ? 1 : 0,
+                            size: 26,
+                            color: page == PageLabel.ai
+                                ? context.colorScheme.onSurface
+                                : context.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -616,10 +705,10 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     String sendLabel = '发送',
   }) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final resting = context.isMobileView
-        ? 12 + context.bottomInset
-        : 8 + context.bottomInset;
-    final bottomPad = keyboard + 8 > resting ? keyboard + 8 : resting;
+    // 方案十一 1.3: resting, the capsule's bottom edge touches the
+    // tab bar's top edge; with the keyboard up it floats on the
+    // keyboard instead and the bar is covered.
+    final bottomPad = keyboard > 0 ? keyboard + 8 : 6.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         context.listInsets.margin,

@@ -133,7 +133,7 @@ void main() {
     expect(find.text('外部应用'), findsNothing);
   });
 
-  testWidgets('more list renders seven internal apps and opens one', (
+  testWidgets('more list renders eight internal apps and opens one', (
     tester,
   ) async {
     await mockPreferences();

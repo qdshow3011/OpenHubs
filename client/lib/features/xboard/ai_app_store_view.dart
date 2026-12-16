@@ -17,7 +17,8 @@ Glyph aiInternalAppGlyph(String icon) => switch (icon.trim().toLowerCase()) {
   'photos' || 'photo' || 'image' => AppGlyphs.photos,
   'search' => AppGlyphs.search,
   'language' || 'translate' => AppGlyphs.language,
-  'sparkle' || 'learn' || 'book' => AppGlyphs.sparkle,
+  'sparkle' || 'learn' => AppGlyphs.camera,
+  'book' || 'words' => AppGlyphs.language,
   'layers' || 'ppt' || 'slides' => AppGlyphs.layers,
   'data' || 'chart' => AppGlyphs.dataUsage,
   'devices' || 'desktop' || 'skydive' => AppGlyphs.devices,
@@ -32,12 +33,13 @@ Color aiInternalAppColor(String key) => switch (key) {
   'ppt' => const Color(0xffff9500),
   'data' => const Color(0xffaf52de),
   'skydive' => const Color(0xff7c5cff),
+  'words' => const Color(0xff00a2a8),
   _ => const Color(0xff0a84ff),
 };
 
-/// 「更多」指向的内部应用列表：只展示 BestHubs 自己开发的七个
+/// 「更多」指向的内部应用列表：只展示 BestHubs 自己开发的八个
 /// 应用，无外部链接、无资讯；旧外部条目缓存与置顶在打开时清除。
-/// 服务端不可达/旧服务端时用本地内置七应用兜底，不白屏。
+/// 服务端不可达/旧服务端时用本地内置八应用兜底，不白屏。
 class AiAppStoreView extends ConsumerStatefulWidget {
   const AiAppStoreView({
     super.key,

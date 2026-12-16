@@ -202,7 +202,7 @@ void main() {
       expect(merged.map((a) => a.key), isNot(contains('ppt')));
     });
 
-    test('empty sync keeps the built-in seven', () {
+    test('empty sync keeps the built-in eight', () {
       expect(
         aiMergeInternalApps(const []).map((a) => a.key),
         aiInternalAppKeys,

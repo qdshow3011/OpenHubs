@@ -409,25 +409,27 @@ void main() {
         expect(find.text('模型试用'), findsNothing);
         await tester.tap(find.text('关闭'));
         await tester.pump();
-        // 更多 carries only the seven internal apps.
+        // 更多 carries only the eight internal apps.
         await tester.tap(find.bySemanticsLabel('会话'));
         await tester.pump();
         await tester.tap(find.text('更多'));
         await tester.pump();
-        for (final app in ['图像生成', '联网搜索', '翻译助手', '学习助手']) {
-          expect(find.text(app), findsOneWidget, reason: app);
+        for (final app in ['图像生成', '联网搜索', '翻译助手', '拍照识题']) {
+          expect(find.text(app), findsWidgets, reason: app);
         }
         expect(find.text('模型试用'), findsNothing);
-        await tester.tap(find.text('图像生成'));
+        await tester.tap(find.text('图像生成').last);
         await tester.pump();
         expect(find.text('输入图像描述'), findsOneWidget);
-        // 方案十追加： top has no 「AI应用」 text button (bare home
-        // icon instead) and no history icon; 历史记录 is in-page.
-        expect(find.text('AI应用'), findsNothing);
-        expect(find.text('历史记录'), findsOneWidget);
-        // 直达 AI应用页按钮（方案第8项）: skips the list, back to chat.
-        expect(find.bySemanticsLabel('回到AI应用'), findsOneWidget);
-        await tester.tap(find.bySemanticsLabel('回到AI应用'));
+        // 方案十一: top right history icon only, no text, no home
+        // icon; bottom four-icon menu carries the way back.
+        expect(find.text('历史记录'), findsNothing);
+        expect(find.bySemanticsLabel('历史记录'), findsOneWidget);
+        expect(find.bySemanticsLabel('回到AI应用'), findsNothing);
+        for (final tab in ['首页', 'AI应用', '配置', '我的']) {
+          expect(find.bySemanticsLabel(tab), findsWidgets, reason: tab);
+        }
+        await tester.tap(find.bySemanticsLabel('AI应用').last);
         await tester.pump();
         expect(find.text('有问题，随便问'), findsOneWidget);
       },
@@ -474,10 +476,10 @@ void main() {
         await tester.pump();
         await tester.tap(find.text('更多'));
         await tester.pump();
-        for (final app in ['图像生成', '联网搜索', '翻译助手', '学习助手']) {
-          expect(find.text(app), findsOneWidget, reason: app);
+        for (final app in ['图像生成', '联网搜索', '翻译助手', '拍照识题']) {
+          expect(find.text(app), findsWidgets, reason: app);
         }
-        await tester.tap(find.text('联网搜索'));
+        await tester.tap(find.text('联网搜索').last);
         await tester.pump();
         expect(find.text('输入问题，实时联网搜索'), findsOneWidget);
       },
@@ -544,7 +546,7 @@ void main() {
       await tester.tap(find.text('更多'));
       await tester.pump();
       expect(find.text('应用仓库'), findsNothing);
-      await tester.tap(find.text('翻译助手'));
+      await tester.tap(find.text('翻译助手').last);
       await tester.pump();
       expect(find.text('输入要翻译的文字'), findsOneWidget);
       expect(copied, isEmpty);

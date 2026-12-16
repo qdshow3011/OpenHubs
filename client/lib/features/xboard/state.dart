@@ -10,6 +10,7 @@ import 'package:shtong/providers/providers.dart';
 import 'package:shtong/ui/ui.dart' show BannerLevel;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'ai_words.dart';
 import 'api_client.dart';
 import 'models.dart';
 
@@ -964,6 +965,53 @@ class Xboard extends _$Xboard {
   Future<void> aiDeleteInternalAppHistory(int id) async {
     await _ensureAiSession();
     await _api().aiDeleteInternalAppHistory(id);
+  }
+
+  Future<List<AiWordBook>?> aiWordBooks() async {
+    try {
+      await _ensureAiSession();
+      return await _api().aiWordBooks();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<({String version, List<AiWord> words, List<String> deleted})?>
+  aiWordBookWords(String bookId, {String sinceVersion = ''}) async {
+    try {
+      await _ensureAiSession();
+      return await _api().aiWordBookWords(bookId, sinceVersion: sinceVersion);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<({String version, List<AiWord> words})?> aiTrialWordPack() async {
+    try {
+      await _ensureAiSession();
+      return await _api().aiTrialWordPack();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, AiWordProgress>?> aiWordProgress() async {
+    try {
+      await _ensureAiSession();
+      return await _api().aiWordProgress();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> aiSaveWordProgress(Map<String, AiWordProgress> progress) async {
+    try {
+      await _ensureAiSession();
+      await _api().aiSaveWordProgress(progress);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<List<XboardAiAppRecommendation>> aiAppRecommendations() {

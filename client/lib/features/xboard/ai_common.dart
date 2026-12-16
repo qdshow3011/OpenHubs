@@ -325,26 +325,28 @@ XboardAiModel? aiCheapestBoardModel(XboardAiOverview overview) {
   return usd.first;
 }
 
-/// The model the chat starts on (plan6 item 6): manual selection only,
-/// never a scene/task pick. A default the user picked by hand wins
-/// while it stays in the client pool （顶级5/开源2/免费3); rotated out
-/// of the pool it rolls over to the highest-ranked available model
-/// of the same category and the caller提示s the swap （方案十）.
-/// Otherwise the cheapest featured model is the default until the
-/// user picks by hand, then the panel default, then the balanced
-/// featured model. Null only when the catalog has no chat model.
-({XboardAiModel? model, XboardAiModel? replacedFrom}) aiDefaultModelResolution(
+/// The model the chat starts on （方案十一 1.10): a manual pick wins
+/// while it stays in the client pool （顶级5/开源2/免费3); rotated
+/// out it rolls over to the highest-ranked model of the same
+/// category and the caller提示s. Otherwise the default is not
+/// pinned: the first available free model in rank order,顺延 as
+/// the free list rotates; only when no free model is available
+/// does it fall to the cheapest board model (caller明示扣费 via
+/// [noFree]). A panel-specified default (`default_mode:
+/// specified`) is honoured between manual and free.
+({XboardAiModel? model, XboardAiModel? replacedFrom, bool noFree})
+aiDefaultModelResolution(
   XboardAiOverview overview, {
   String? storedDefaultId,
   bool storedManual = false,
 }) {
+  final board = aiCategorizedModels(overview);
+  final pool = [...board.top, ...board.open, ...board.free];
   if (storedManual) {
     final manual = overview.modelById(storedDefaultId);
     if (manual != null) {
-      final board = aiCategorizedModels(overview);
-      final pool = [...board.top, ...board.open, ...board.free];
       if (pool.isEmpty || pool.any((model) => model.id == manual.id)) {
-        return (model: manual, replacedFrom: null);
+        return (model: manual, replacedFrom: null, noFree: false);
       }
       final sameCategory = switch (aiModelGroupOf(manual)) {
         AiModelGroup.top => board.top,
@@ -353,18 +355,30 @@ XboardAiModel? aiCheapestBoardModel(XboardAiOverview overview) {
       };
       final rollover =
           sameCategory.firstOrNull ??
+          board.free.firstOrNull ??
           aiCheapestBoardModel(overview) ??
           pool.firstOrNull;
-      return (model: rollover, replacedFrom: manual);
+      return (
+        model: rollover,
+        replacedFrom: manual,
+        noFree: board.free.isEmpty && rollover != null,
+      );
     }
   }
-  return (
-    model:
-        aiCheapestBoardModel(overview) ??
-        overview.modelById(overview.chatSettings.defaultModel) ??
-        aiBalancedModel(overview.chatModels),
-    replacedFrom: null,
-  );
+  if (overview.chatSettings.defaultSpecified) {
+    final panel = overview.modelById(overview.chatSettings.defaultModel);
+    if (panel != null &&
+        (pool.isEmpty || pool.any((model) => model.id == panel.id))) {
+      return (model: panel, replacedFrom: null, noFree: false);
+    }
+  }
+  final free = board.free.firstOrNull;
+  if (free != null) return (model: free, replacedFrom: null, noFree: false);
+  final fallback =
+      aiCheapestBoardModel(overview) ??
+      overview.modelById(overview.chatSettings.defaultModel) ??
+      aiBalancedModel(overview.chatModels);
+  return (model: fallback, replacedFrom: null, noFree: fallback != null);
 }
 
 XboardAiModel? aiManualOrCheapestModel(

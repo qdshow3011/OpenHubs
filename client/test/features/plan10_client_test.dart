@@ -143,7 +143,7 @@ void main() {
       expect(kept.replacedFrom, isNull);
     });
 
-    test('app default rotated out rolls to same-category allowed', () {
+    test('app default is first free model,顺延 (plan11)', () {
       const app = XboardAiInternalApp(
         key: 'search',
         name: '联网搜索',
@@ -166,8 +166,8 @@ void main() {
           if (row.id != 'open-gone') row,
       ];
       final resolution = aiAppDefaultResolution(app, rotated);
-      expect(resolution.model?.id, 'open-1');
-      expect(resolution.replacedFrom, 'open-gone');
+      expect(resolution.model?.id, 'free-1');
+      expect(resolution.noFree, isFalse);
     });
   });
 }

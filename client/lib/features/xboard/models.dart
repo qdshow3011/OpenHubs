@@ -1929,6 +1929,7 @@ class XboardAiChatSettings {
   const XboardAiChatSettings({
     this.imageInputEnabled = true,
     this.defaultModel,
+    this.defaultMode = 'auto_free',
   });
 
   factory XboardAiChatSettings.fromJson(Map<String, Object?> json) {
@@ -1936,6 +1937,10 @@ class XboardAiChatSettings {
     return XboardAiChatSettings(
       imageInputEnabled: xboardAsBool(json['image_input_enabled'], true),
       defaultModel: model is String && model.isNotEmpty ? model : null,
+      defaultMode: xboardAsString(
+        json['default_mode'] ?? json['default_model_mode'],
+        'auto_free',
+      ),
     );
   }
 
@@ -1943,6 +1948,13 @@ class XboardAiChatSettings {
 
   /// Model id or stable alias the panel falls back to, when configured.
   final String? defaultModel;
+
+  /// 方案十一 1.10: `auto_free` (default) picks an available free
+  /// model; `specified` pins [defaultModel] as the panel default.
+  final String defaultMode;
+
+  bool get defaultSpecified =>
+      defaultMode == 'specified' || defaultMode == 'manual';
 }
 
 class XboardAiKey {
@@ -2712,6 +2724,7 @@ class XboardAiAppModel {
     this.category = '',
     this.allowed = false,
     this.priceHint = '',
+    this.supportsImage = false,
   });
 
   factory XboardAiAppModel.fromJson(Map<String, Object?> json) {
@@ -2726,6 +2739,13 @@ class XboardAiAppModel {
       priceHint: xboardAsString(
         json['price_hint'] ?? json['price'] ?? json['pricing_hint'],
       ),
+      supportsImage:
+          xboardAsBool(
+            json['supports_image'] ?? json['supports_vision'] ?? json['vision'],
+          ) ||
+          xboardAsStringList(json['capabilities']).any(
+            (item) => item == 'image' || item.toLowerCase().contains('vision'),
+          ),
     );
   }
 
@@ -2737,13 +2757,22 @@ class XboardAiAppModel {
   final bool allowed;
   final String priceHint;
 
-  XboardAiAppModel copyWith({bool? allowed, String? category}) {
+  /// 方案十一 1.8/1.9: image-input capability, for greying models
+  /// that cannot take an uploaded picture.
+  final bool supportsImage;
+
+  XboardAiAppModel copyWith({
+    bool? allowed,
+    String? category,
+    bool? supportsImage,
+  }) {
     return XboardAiAppModel(
       id: id,
       name: name,
       category: category ?? this.category,
       allowed: allowed ?? this.allowed,
       priceHint: priceHint,
+      supportsImage: supportsImage ?? this.supportsImage,
     );
   }
 }
@@ -2764,6 +2793,9 @@ class XboardAiInternalApp {
     this.defaultModel = '',
     this.models = const [],
     this.config = const {},
+    this.slogan = '',
+    this.recommended = true,
+    this.recommendSort = 0,
   });
 
   factory XboardAiInternalApp.fromJson(Map<String, Object?> json) {
@@ -2792,6 +2824,18 @@ class XboardAiInternalApp {
             ]
           : const [],
       config: xboardAsMap(json['config']) ?? const {},
+      slogan: xboardAsString(
+        json['slogan'] ??
+            json['tagline'] ??
+            (xboardAsMap(json['config']))?['slogan'],
+      ),
+      recommended: json['recommended'] == null
+          ? ((xboardAsMap(json['config']))?['recommended'] != false)
+          : xboardAsBool(json['recommended'], true),
+      recommendSort: xboardAsInt(
+        json['recommend_sort'] ??
+            (xboardAsMap(json['config']))?['recommend_sort'],
+      ),
     );
   }
 
@@ -2807,12 +2851,18 @@ class XboardAiInternalApp {
   final List<XboardAiAppModel> models;
   final Map<String, Object?> config;
 
+  /// 方案十一 1.11: 「为你推荐」宣传语；空则用客户端拟定文案。
+  final String slogan;
+  final bool recommended;
+  final int recommendSort;
+
   XboardAiInternalApp copyWith({
     String? name,
     String? description,
     String? placeholder,
     List<XboardAiAppModel>? models,
     String? defaultModel,
+    String? slogan,
   }) {
     return XboardAiInternalApp(
       key: key,
@@ -2826,6 +2876,9 @@ class XboardAiInternalApp {
       defaultModel: defaultModel ?? this.defaultModel,
       models: models ?? this.models,
       config: config,
+      slogan: slogan ?? this.slogan,
+      recommended: recommended,
+      recommendSort: recommendSort,
     );
   }
 }

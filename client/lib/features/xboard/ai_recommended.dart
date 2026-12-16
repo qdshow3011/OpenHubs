@@ -5,6 +5,9 @@
 
 import 'package:shtong/common/zh_hant_text.dart';
 
+import 'ai_internal_apps.dart';
+import 'models.dart';
+
 typedef AiRecommendedFetcher = Future<List<String>> Function();
 
 const _aiRecommendedPoolZh = <String>[
@@ -82,4 +85,28 @@ Future<List<String>> aiLoadRecommendedQuestions({
     }
   }
   return aiRecommendedQuestions(seed, count: count, chinese: chinese);
+}
+
+/// 方案十一 1.11: 「为你推荐」is the newest apps' slogans, whole
+/// card tappable straight into the app. Server slogan / recommend
+/// flag / order win; apps without a slogan never enter the area.
+/// Latest (highest shelf sort) first unless recommendSort says so.
+List<XboardAiInternalApp> aiRecommendedApps(List<XboardAiInternalApp> apps) {
+  final shown =
+      [
+        for (final app in apps)
+          if (app.recommended &&
+              (app.slogan.isNotEmpty ||
+                  (aiInternalAppSlogans[app.key] ?? '').isNotEmpty))
+            app.slogan.isEmpty
+                ? app.copyWith(slogan: aiInternalAppSlogans[app.key])
+                : app,
+      ]..sort((a, b) {
+        final byRecommend = a.recommendSort.compareTo(b.recommendSort);
+        if (a.recommendSort != 0 && b.recommendSort != 0 && byRecommend != 0) {
+          return byRecommend;
+        }
+        return b.sort.compareTo(a.sort);
+      });
+  return shown;
 }
