@@ -99,11 +99,17 @@ void main() {
     ];
     await pumpProfiles(tester, profiles: profiles);
 
+    // Only profile cards carry a context menu; other cards on the page
+    // (e.g. the permission-group entry) are not profile cards.
     final cards = find
-        .byType(Card)
+        .descendant(
+          of: find.byType(ContextMenuRegion),
+          matching: find.byType(Card),
+        )
         .evaluate()
         .map((element) => element.widget)
         .toList();
+    expect(cards, hasLength(profiles.length));
 
     Future<void> focusCard(int index) async {
       for (var tab = 0; tab < 50; tab++) {
