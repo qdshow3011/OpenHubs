@@ -575,5 +575,68 @@ void main() {
       expect(overview.tools.webSearchMaxSources, 5);
       expect(overview.recommendations?.single.usageCount, 2);
     });
+
+    test('model parsing variants and copyWith', () {
+      final app = XboardAiInternalApp.fromJson({
+        'key': 'image',
+        'name': '图像生成',
+        'launched_at': '2026-12-15T00:00:00+08:00',
+        'use_count': 2,
+        'requires_vpn': true,
+        'vpn_scenes': ['ai', 'office'],
+        'vpn_node_scope': ['group:2'],
+        'search_keywords': ['生图'],
+      });
+      expect(app.vpnScene, 'ai');
+      expect(app.vpnScenes, ['ai', 'office']);
+      final copy = app.copyWith(usageCount: 9, vpnScene: 'office');
+      expect(copy.usageCount, 9);
+      expect(copy.vpnScene, 'office');
+      expect(copy.key, 'image');
+      final legacy = XboardAiChatSetting.fromJson({
+        'auto_connect_enabled': false,
+      });
+      expect(legacy.autoConnectEnabled, isFalse);
+      final legacyTools = XboardAiTools.fromJson({
+        'web_search_max_sources': 7,
+        'auto_connect_max_attempts': 4,
+      });
+      expect(legacyTools.webSearchMaxSources, 7);
+      expect(legacyTools.autoConnectMaxAttempts, 4);
+      final result = XboardAiAppsResult.fromJson({
+        'apps': const [],
+        'usage_stats': {
+          'words': {'use_count': 0, 'last_used_at': null},
+          'ppt': {'use_count': 3, 'last_used_at': '2026-12-16T10:00:00+08:00'},
+        },
+      });
+      expect(aiUsageFromAppsResult(result).containsKey('words'), isFalse);
+      expect(aiUsageFromAppsResult(result)['ppt']?.count, 3);
+      final rec = XboardAiRecommendation.fromJson({
+        'key': 'ppt',
+        'name': 'PPT助手',
+        'line': 'PPT助手：给个主题，还你一份 PPT',
+      });
+      expect(rec.slogan, '给个主题，还你一份 PPT');
+    });
+
+    test('chat payload variants', () {
+      const messages = [XboardAiChatMessage(role: 'user', content: 'hi')];
+      final auto = aiChatPayload(
+        model: 'm',
+        messages: messages,
+        stream: true,
+        webMode: AiWebSearchMode.auto,
+        temporary: true,
+        assistantId: 'preset:x',
+      );
+      expect(auto['stream'], isTrue);
+      expect(auto['temporary'], isTrue);
+      expect(auto['assistant_id'], 'preset:x');
+      expect(auto.containsKey('web_search'), isFalse);
+      final force = aiChatPayload(messages: messages, webSearch: true);
+      expect(force['web_search'], isTrue);
+      expect(force['web_search_mode'], 'force');
+    });
   });
 }
