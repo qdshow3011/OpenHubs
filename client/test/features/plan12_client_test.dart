@@ -707,5 +707,83 @@ void main() {
       final table = aiParseDelimited('a,b\n1,2\n3,4');
       expect(table.rows.length, greaterThan(0));
     });
+
+    test('auto-connect decision branches', () {
+      AutoConnectDecision decide({
+        bool? requiresVpn = true,
+        bool enabled = true,
+        String? manualNode,
+        bool manualDisconnected = false,
+        bool running = false,
+        String? focusedNode,
+        bool focusedKnownInvalid = false,
+        bool directMode = false,
+      }) => autoConnectDecision(
+        requiresVpn: requiresVpn,
+        enabled: enabled,
+        manualNode: manualNode,
+        manualDisconnected: manualDisconnected,
+        running: running,
+        focusedNode: focusedNode,
+        focusedKnownInvalid: focusedKnownInvalid,
+        directMode: directMode,
+      );
+      expect(decide(requiresVpn: false), AutoConnectDecision.notNeeded);
+      expect(decide(requiresVpn: null), AutoConnectDecision.notNeeded);
+      expect(decide(directMode: true), AutoConnectDecision.directModePrompt);
+      expect(
+        decide(running: true, focusedNode: 'n1'),
+        AutoConnectDecision.alreadyConnected,
+      );
+      expect(
+        decide(
+          running: true,
+          focusedNode: 'n1',
+          manualNode: 'n1',
+          focusedKnownInvalid: true,
+        ),
+        AutoConnectDecision.manualBlocked,
+      );
+      expect(
+        decide(manualDisconnected: true),
+        AutoConnectDecision.promptConfirm,
+      );
+      expect(decide(manualNode: 'n2'), AutoConnectDecision.connectManual);
+      expect(decide(enabled: false), AutoConnectDecision.promptConfirm);
+      expect(decide(), AutoConnectDecision.autoPick);
+    });
+
+    test('cost note and mode phrases', () {
+      expect(
+        aiChatCostNote(
+          webSearchUsed: true,
+          modelCostCents: 3,
+          webCostCents: null,
+          webPriceCents: 16,
+        ),
+        contains('联网费'),
+      );
+      expect(
+        aiChatCostNote(
+          webSearchUsed: false,
+          modelCostCents: null,
+          webCostCents: null,
+          webPriceCents: 16,
+          modelFree: true,
+        ),
+        contains('免费模型'),
+      );
+      expect(
+        aiWebSearchModeFor('search the web for prices', switchOn: false),
+        AiWebSearchMode.force,
+      );
+      expect(
+        aiWebSearchModeFor('offline please', switchOn: true),
+        AiWebSearchMode.off,
+      );
+      expect(aiWebStatusText('reading'), contains('来源'));
+      expect(aiWebStatusText('no_result'), contains('未检索'));
+      expect(aiWebStatusText('skipped'), contains('无需联网'));
+    });
   });
 }
