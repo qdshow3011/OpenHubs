@@ -1,0 +1,98 @@
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shtong/features/xboard/ai_internal_apps.dart';
+import 'package:shtong/features/xboard/ai_internal_apps_view.dart';
+import 'package:shtong/features/xboard/models.dart';
+
+import '../helpers/preferences.dart';
+import '../helpers/test_app.dart';
+
+void main() {
+  const overview = XboardAiOverview(
+    models: [
+      XboardAiModel(id: 'top-1', name: 'Top One', category: 'top'),
+      XboardAiModel(id: 'free-1', name: 'Free One', category: 'free'),
+    ],
+  );
+
+  Future<void> pumpPage(
+    WidgetTester tester,
+    XboardAiInternalApp app, {
+    bool trialLocked = false,
+  }) async {
+    await mockPreferences();
+    tester.view.physicalSize = const Size(1200, 4800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var closed = false;
+    await tester.pumpWidget(
+      TestApp(
+        locale: const Locale('zh'),
+        child: aiInternalAppPage(
+          app: app,
+          overview: overview,
+          onClose: () => closed = true,
+          onBackToAi: () {},
+          trialLocked: trialLocked,
+          balanceCents: 8666,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(closed, isFalse);
+  }
+
+  for (final app in aiMergeInternalApps(const [])) {
+    testWidgets('${app.key} page renders its ground and input', (tester) async {
+      await pumpPage(tester, app);
+      expect(tester.takeException(), isNull);
+      expect(
+        find.textContaining(app.placeholder).evaluate().isNotEmpty ||
+            find.byType(EditableText).evaluate().isNotEmpty,
+        isTrue,
+      );
+      final fields = find.byType(EditableText);
+      if (fields.evaluate().isNotEmpty) {
+        await tester.enterText(fields.first, '测试输入');
+        await tester.pump();
+      }
+      // Scroll the page body so below-the-fold sections build too.
+      final scrollables = find.byType(Scrollable);
+      if (scrollables.evaluate().isNotEmpty) {
+        await tester.drag(scrollables.first, const Offset(0, -600));
+        await tester.pump();
+        await tester.drag(scrollables.first, const Offset(0, 600));
+        await tester.pump();
+      }
+    });
+  }
+
+  testWidgets('trial locked page still renders', (tester) async {
+    await pumpPage(
+      tester,
+      aiMergeInternalApps(const []).first,
+      trialLocked: true,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unknown app key renders nothing', (tester) async {
+    await pumpPage(
+      tester,
+      const XboardAiInternalApp(key: 'external', name: '外部应用'),
+    );
+    expect(find.text('外部应用'), findsNothing);
+  });
+
+  test('result image helpers handle data uri and junk', () {
+    final png = base64Encode([137, 80, 78, 71]);
+    expect(aiImageBytes('data:image/png;base64,$png'), [137, 80, 78, 71]);
+    expect(aiImageBytes('https://example.com/a.png'), isNull);
+    expect(aiImageBytes('data:image/png;base64,!!!'), isNull);
+    expect(aiResultImage('data:image/png;base64,$png'), isA<Image>());
+    expect(aiResultImage('https://example.com/a.png'), isA<Image>());
+  });
+}
