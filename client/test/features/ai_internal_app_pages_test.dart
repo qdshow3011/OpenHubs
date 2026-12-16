@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shtong/features/xboard/ai_app_store_view.dart';
 import 'package:shtong/features/xboard/ai_internal_apps.dart';
 import 'package:shtong/features/xboard/ai_internal_apps_view.dart';
 import 'package:shtong/features/xboard/models.dart';
@@ -59,6 +60,25 @@ void main() {
         await tester.enterText(fields.first, '测试输入');
         await tester.pump();
       }
+      // Tap option chips (ratio/count/language/plan days) where present.
+      for (final label in const [
+        '3:4',
+        '16:9',
+        '2',
+        '4',
+        '英文',
+        '中文',
+        '7 天',
+        '14 天',
+        '30 天',
+      ]) {
+        final chip = find.text(label);
+        if (chip.evaluate().isNotEmpty) {
+          await tester.ensureVisible(chip.first);
+          await tester.tap(chip.first, warnIfMissed: false);
+          await tester.pump();
+        }
+      }
       // Scroll the page body so below-the-fold sections build too.
       final scrollables = find.byType(Scrollable);
       if (scrollables.evaluate().isNotEmpty) {
@@ -85,6 +105,36 @@ void main() {
       const XboardAiInternalApp(key: 'external', name: '外部应用'),
     );
     expect(find.text('外部应用'), findsNothing);
+  });
+
+  test('app glyph and color map every key with a fallback', () {
+    for (final icon in const [
+      'photos',
+      'photo',
+      'image',
+      'search',
+      'language',
+      'translate',
+      'sparkle',
+      'learn',
+      'book',
+      'layers',
+      'ppt',
+      'slides',
+      'data',
+      'chart',
+      'devices',
+      'desktop',
+      'skydive',
+      'unknown',
+      '',
+    ]) {
+      expect(aiInternalAppGlyph(icon), isNotNull);
+    }
+    for (final app in aiMergeInternalApps(const [])) {
+      expect(aiInternalAppColor(app.key), isA<Color>());
+    }
+    expect(aiInternalAppColor('unknown'), isA<Color>());
   });
 
   test('result image helpers handle data uri and junk', () {
