@@ -981,5 +981,31 @@ void main() {
       expect(prefs['web_search'], isTrue);
       expect(prefs['n'], 3);
     });
+
+    test('chat params and sources parsing', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = AiChatStore();
+      const params = AiChatParams(temperature: 0.3, topP: 0.9, maxTokens: 512);
+      await store.saveDefaultParams(params);
+      final loaded = await store.loadDefaultParams();
+      expect(loaded?.temperature, 0.3);
+      expect(loaded?.maxTokens, 512);
+      final fromJson = AiChatParams.fromJson({
+        'preset': 'unknown-preset',
+        'temperature': '0.5',
+      });
+      expect(fromJson.temperature, 0.5);
+      final sources = aiSourcesFromJson([
+        {'title': 'A', 'url': 'https://a.example'},
+        {'url': 'https://b.example'},
+        'https://c.example',
+        {'title': 'no url'},
+        42,
+      ]);
+      expect(sources.length, greaterThanOrEqualTo(2));
+      expect(sources.first.url, 'https://a.example');
+      expect(aiSourcesFromJson(null), isEmpty);
+      expect(aiSourcesFromJson('x'), isEmpty);
+    });
   });
 }
