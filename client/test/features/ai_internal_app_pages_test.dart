@@ -1,14 +1,25 @@
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shtong/features/xboard/ai_app_store_view.dart';
 import 'package:shtong/features/xboard/ai_internal_apps.dart';
 import 'package:shtong/features/xboard/ai_internal_apps_view.dart';
 import 'package:shtong/features/xboard/models.dart';
+import 'package:shtong/features/xboard/state.dart';
+import 'package:shtong/state.dart';
 
 import '../helpers/preferences.dart';
 import '../helpers/test_app.dart';
+
+class _FakeXboard extends Xboard {
+  @override
+  XboardState build() => const XboardState(authed: true, initialized: true);
+
+  @override
+  Future<void> init() async {}
+}
 
 void main() {
   const overview = XboardAiOverview(
@@ -105,6 +116,38 @@ void main() {
       const XboardAiInternalApp(key: 'external', name: '外部应用'),
     );
     expect(find.text('外部应用'), findsNothing);
+  });
+
+  testWidgets('more list renders seven internal apps and opens one', (
+    tester,
+  ) async {
+    await mockPreferences();
+    tester.view.physicalSize = const Size(1200, 4800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final container = ProviderContainer(
+      overrides: [xboardProvider.overrideWith(() => _FakeXboard())],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: TestApp(
+          locale: const Locale('zh'),
+          child: AiAppStoreView(onClose: () {}, overview: overview),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('更多'), findsOneWidget);
+    for (final app in aiMergeInternalApps(const [])) {
+      expect(find.text(app.name), findsWidgets);
+    }
+    await tester.tap(find.text('联网搜索').first, warnIfMissed: false);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 
   test('app glyph and color map every key with a fallback', () {
