@@ -421,6 +421,10 @@ void main() {
         await tester.tap(find.text('图像生成'));
         await tester.pump();
         expect(find.text('输入图像描述'), findsOneWidget);
+        // 方案十追加： top has no 「AI应用」 text button (bare home
+        // icon instead) and no history icon; 历史记录 is in-page.
+        expect(find.text('AI应用'), findsNothing);
+        expect(find.text('历史记录'), findsOneWidget);
         // 直达 AI应用页按钮（方案第8项）: skips the list, back to chat.
         expect(find.bySemanticsLabel('回到AI应用'), findsOneWidget);
         await tester.tap(find.bySemanticsLabel('回到AI应用'));

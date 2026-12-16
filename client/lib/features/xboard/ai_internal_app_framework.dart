@@ -483,38 +483,49 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                   ),
                 ),
                 for (final action in actions) action,
-                if (onHistory != null)
-                  _iconButton(AppGlyphs.clock, '历史记录', onHistory),
+                // 方案十追加： no history icon on top, and the
+                // 「AI应用」 text button becomes a bare home icon
+                // (no text) back to the AI应用 home. History lives
+                // in the in-page row below the header.
                 if (widget.onBackToAi != null)
+                  _iconButton(AppGlyphs.home, '回到AI应用', widget.onBackToAi!),
+              ],
+            ),
+          ),
+          if (onHistory != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 2),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
                   Semantics(
                     button: true,
-                    label: '回到AI应用',
+                    label: '历史记录',
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: widget.onBackToAi,
-                      child: Container(
-                        height: 36,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        alignment: Alignment.center,
-                        decoration: ShapeDecoration(
-                          color: context.colorScheme.surfaceContainer,
-                          shape: AppShape.all(18),
+                      onTap: onHistory,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
                         ),
-                        child: ExcludeSemantics(
-                          child: Text(
-                            'AI应用',
-                            style: AppTextStyle.subheadline.of(
-                              context,
-                              emphasized: true,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const GlyphIcon(AppGlyphs.clock, size: 18),
+                            const SizedBox(width: 6),
+                            Text(
+                              '历史记录',
+                              style: AppTextStyle.footnote.of(context),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
-          ),
           if (widget.trialLocked)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
@@ -591,9 +602,12 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     );
   }
 
-  /// Bottom input: placeholder two sizes below the input text and
-  /// vertically centered in the bar （方案第8项）, send button on
-  /// the right, page actions on the left.
+  /// Bottom input （方案十追加）: identical presentation to the
+  /// AI应用 main chat composer — same capsule shape, border,
+  /// background, shadow, button layout and text/placeholder sizes;
+  /// only the placeholder wording is per app. The send button
+  /// stays visible (greyed while busy) because some apps act on
+  /// attachments with an empty input.
   Widget inputBar({
     required TextEditingController controller,
     required VoidCallback onSend,
@@ -601,45 +615,84 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     List<Widget> leading = const [],
     String sendLabel = '发送',
   }) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final resting = context.isMobileView
+        ? 12 + context.bottomInset
+        : 8 + context.bottomInset;
+    final bottomPad = keyboard + 8 > resting ? keyboard + 8 : resting;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        context.listInsets.margin,
         6,
-        16,
-        12 + MediaQuery.paddingOf(context).bottom,
+        context.listInsets.margin,
+        bottomPad,
       ),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+        padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
         decoration: ShapeDecoration(
-          color: context.colorScheme.surfaceContainer,
-          shape: AppShape.all(26),
+          color: context.colorScheme.surfaceContainerHigh,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(28),
+            side: BorderSide(
+              color: context.colorScheme.outlineVariant,
+              width: 1,
+            ),
+          ),
+          shadows: [
+            BoxShadow(
+              color: const Color(0xff000000).withValues(alpha: 0.22),
+              blurRadius: 18,
+              offset: const Offset(0, 5),
+            ),
+          ],
         ),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             for (final item in leading) item,
             Expanded(
-              child: TextField(
-                controller: controller,
-                minLines: 1,
-                maxLines: 5,
-                textInputAction: TextInputAction.send,
-                textAlignVertical: TextAlignVertical.center,
-                style: AppTextStyle.custom(context, size: 17, leading: 23),
-                decoration: InputDecoration(
-                  border: const NoInputBorder(),
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 9),
-                  hintText: placeholder ?? app.placeholder,
-                  // Same line height as the input text so the smaller
-                  // placeholder sits centered, not baseline-shifted.
-                  hintStyle: AppTextStyle.custom(
-                    context,
-                    size: 15,
-                    leading: 23,
-                  ).copyWith(color: context.colorScheme.onSurfaceVariant),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    TextField(
+                      controller: controller,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.send,
+                      textAlign: TextAlign.left,
+                      textAlignVertical: TextAlignVertical.center,
+                      style: AppTextStyle.body.of(context),
+                      minLines: 1,
+                      maxLines: 5,
+                      decoration: const InputDecoration.collapsed(
+                        hintText: null,
+                      ),
+                      onSubmitted: (_) => onSend(),
+                    ),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: controller,
+                      builder: (context, value, _) {
+                        if (value.text.isNotEmpty) {
+                          return const SizedBox.shrink();
+                        }
+                        return IgnorePointer(
+                          child: Text(
+                            placeholder ?? app.placeholder,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: AppTextStyle.body
+                                .of(context)
+                                .copyWith(
+                                  color: context.colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
-                onSubmitted: (_) => onSend(),
               ),
             ),
             Semantics(
@@ -649,21 +702,23 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                 behavior: HitTestBehavior.opaque,
                 onTap: busy ? null : onSend,
                 child: Container(
-                  width: 42,
-                  height: 42,
-                  alignment: Alignment.center,
+                  width: 40,
+                  height: 40,
+                  margin: const EdgeInsets.only(bottom: 2),
                   decoration: ShapeDecoration(
                     color: busy
                         ? context.colorScheme.surfaceContainerHigh
                         : const Color(0xff0a84ff),
-                    shape: AppShape.all(21),
+                    shape: AppShape.all(20),
                   ),
-                  child: GlyphIcon(
-                    AppGlyphs.arrowUp,
-                    size: 22,
-                    color: busy
-                        ? context.colorScheme.onSurfaceVariant
-                        : const Color(0xffffffff),
+                  child: Center(
+                    child: GlyphIcon(
+                      AppGlyphs.arrowUp,
+                      size: 24,
+                      color: busy
+                          ? context.colorScheme.onSurfaceVariant
+                          : const Color(0xffffffff),
+                    ),
                   ),
                 ),
               ),
@@ -682,9 +737,9 @@ abstract class AiInternalPageState<T extends AiInternalPage>
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox(
-          width: 42,
-          height: 42,
-          child: Center(child: GlyphIcon(glyph, size: 23)),
+          width: 40,
+          height: 44,
+          child: Center(child: GlyphIcon(glyph, size: 27)),
         ),
       ),
     );
