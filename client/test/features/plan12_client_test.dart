@@ -785,5 +785,55 @@ void main() {
       expect(aiWebStatusText('no_result'), contains('未检索'));
       expect(aiWebStatusText('skipped'), contains('无需联网'));
     });
+
+    test('chat store persistence and migration', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = AiChatStore();
+      const session = AiChatSession(
+        id: 's9',
+        updatedAt: 1765900000000,
+        title: 'hello',
+        messages: [XboardAiChatMessage(role: 'user', content: 'hi')],
+      );
+      await store.saveSessions([session]);
+      final loaded = await store.loadSessions();
+      expect(loaded.single.id, 's9');
+      final migrated = aiChatMigrateAutoSessions(loaded, 'model-x');
+      expect(migrated.single.modelId, 'model-x');
+      expect(aiChatMigrateAutoSessions(loaded, null).single.modelId, isNull);
+      const models = [
+        XboardAiModel(id: 'a', provider: 'p', priceTier: 'premium'),
+        XboardAiModel(id: 'b', provider: 'p', priceTier: 'standard'),
+        XboardAiModel(id: 'c', provider: 'q', priceTier: 'free'),
+      ];
+      expect(aiChatDowngradeModel(models, models.first)?.id, 'b');
+      expect(aiChatDowngradeModel(models, models.last), isNull);
+    });
+
+    test('data table helpers', () {
+      final table = aiParseDelimited(
+        '日期,金额,手机号\n2026-12-01,100,13800000000\n2026-12-02,,13800000001\n2026-12-02,,13800000001',
+      );
+      expect(aiColumnType(table, 0), '日期');
+      expect(aiColumnType(table, 1), '数值');
+      final quality = aiDataQuality(table);
+      expect(quality.emptyCells, greaterThan(0));
+      expect(quality.duplicateRows, 1);
+      expect(quality.notes, isNotEmpty);
+      expect(aiSensitiveColumns(table), contains('手机号'));
+      expect(aiParseNumber('¥1,200元'), 1200);
+      expect(aiLooksLikeDate('hello'), isFalse);
+    });
+
+    test('usage store corrupt payloads degrade empty', () async {
+      SharedPreferences.setMockInitialValues({
+        'besthubs.ai.appUsage.v1': 'not-json',
+        'besthubs.ai.appUsage.merged.v1': '[1,2]',
+      });
+      final store = AiAppUsageStore();
+      expect(await store.load(), isEmpty);
+      expect(await store.loadMerged(), isEmpty);
+      expect(await store.pendingMergeItems(), isEmpty);
+    });
   });
 }
