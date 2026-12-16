@@ -143,8 +143,9 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     if (widget.section != AiModelsSection.all) return child;
     final scaler = MediaQuery.textScalerOf(context);
     return MediaQuery(
-      data: MediaQuery.of(context)
-          .copyWith(textScaler: TextScaler.linear(scaler.scale(1) * 15 / 17)),
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(scaler.scale(1) * 15 / 17)),
       child: child,
     );
   }

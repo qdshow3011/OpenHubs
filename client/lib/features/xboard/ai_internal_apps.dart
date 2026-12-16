@@ -182,9 +182,7 @@ List<XboardAiAppModel> aiAppModelPool(
   return [
     ...topRows,
     if (topRows.length < aiTopModelCap)
-      ..._allowedFirst(
-        openBackfill,
-      ).take(aiTopModelCap - topRows.length),
+      ..._allowedFirst(openBackfill).take(aiTopModelCap - topRows.length),
     ..._allowedFirst(free).take(aiFreeModelCap),
   ];
 }

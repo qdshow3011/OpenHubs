@@ -210,15 +210,17 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                   height: 52,
                   alignment: Alignment.center,
                   decoration: ShapeDecoration(
-                    color: aiInternalAppColor(app.key)
-                        .withValues(alpha: desktopBlocked ? 0.35 : 0.14),
+                    color: aiInternalAppColor(
+                      app.key,
+                    ).withValues(alpha: desktopBlocked ? 0.35 : 0.14),
                     shape: AppShape.all(16),
                   ),
                   child: GlyphIcon(
                     aiInternalAppGlyph(app.icon),
                     size: 28,
-                    color: aiInternalAppColor(app.key)
-                        .withValues(alpha: desktopBlocked ? 0.45 : 1),
+                    color: aiInternalAppColor(
+                      app.key,
+                    ).withValues(alpha: desktopBlocked ? 0.45 : 1),
                   ),
                 ),
                 const SizedBox(width: 16),

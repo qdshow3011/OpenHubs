@@ -966,8 +966,9 @@ class _AiLearnState extends AiInternalPageState<_AiLearnAppPage> {
   }
 
   Future<void> _photoRecognize() async {
-    final picked = await aiPickImageData(ImageSource.camera)
-        .catchError((_) => null);
+    final picked = await aiPickImageData(
+      ImageSource.camera,
+    ).catchError((_) => null);
     final image = picked ?? await aiPickImageData(ImageSource.gallery);
     if (image == null || !mounted) return;
     final result = await runInternalApp(
