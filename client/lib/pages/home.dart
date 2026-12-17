@@ -513,8 +513,12 @@ class HomeBackScopeContainer extends ConsumerWidget {
         final canPop = Navigator.canPop(realContext);
         if (canPop) {
           Navigator.of(realContext).pop();
-        } else if (system.isTV && pageLabel != PageLabel.ai) {
-          ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.ai);
+        } else if (system.isTV &&
+            pageLabel !=
+                (isPureVpnFlavor ? PageLabel.dashboard : PageLabel.ai)) {
+          ref
+              .read(currentPageLabelProvider.notifier)
+              .toPage(isPureVpnFlavor ? PageLabel.dashboard : PageLabel.ai);
         } else {
           await ref.read(systemActionProvider.notifier).handleClose();
         }

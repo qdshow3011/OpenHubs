@@ -71,7 +71,13 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
         (xboard.bootstrap?.planName.isNotEmpty ?? false);
     if (!hasPlan || ref.read(groupsProvider).isEmpty) return;
     _firstPickAttempted = true;
-    unawaited(ref.read(scenePickProvider.notifier).apply(OverseasScenario.ai));
+    unawaited(
+      ref
+          .read(scenePickProvider.notifier)
+          .apply(
+            isPureVpnFlavor ? OverseasScenario.general : OverseasScenario.ai,
+          ),
+    );
   }
 
   void _pick(OverseasScenario scenario, {AiApp? app}) {

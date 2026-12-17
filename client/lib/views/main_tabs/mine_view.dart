@@ -14,6 +14,8 @@ import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/views/tools.dart';
 
 import 'config_view.dart';
+import 'privacy_view.dart';
+
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -113,17 +115,27 @@ class _MineViewState extends ConsumerState<MineView> {
                 subtitle: Text(localizeZh('客户端使用手册与客服')),
                 widget: const HelpView(),
               ),
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.dashboard),
-                title: Text(localizeZh('自动联网')),
-                subtitle: Text(localizeZh('须 VPN 的模型/应用自动选有效节点连接；手工选节点后按手工走')),
-                trailing: Switch(
-                  value: ref.watch(autoConnectProvider).enabled,
-                  onChanged: (value) => unawaited(
-                    ref.read(autoConnectProvider.notifier).setEnabled(value),
+              if (!isPureVpnFlavor)
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.dashboard),
+                  title: Text(localizeZh('自动联网')),
+                  subtitle: Text(
+                    localizeZh('须 VPN 的模型/应用自动选有效节点连接；手工选节点后按手工走'),
+                  ),
+                  trailing: Switch(
+                    value: ref.watch(autoConnectProvider).enabled,
+                    onChanged: (value) => unawaited(
+                      ref.read(autoConnectProvider.notifier).setEnabled(value),
+                    ),
                   ),
                 ),
-              ),
+              if (isPureVpnFlavor)
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.lock),
+                  title: Text(localizeZh(pureVpnPrivacyTitle)),
+                  subtitle: Text(localizeZh('账号共享、连接互斥与数据收集说明')),
+                  widget: const PureVpnPrivacyView(),
+                ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.settings),
                 title: Text(l10n.settings),

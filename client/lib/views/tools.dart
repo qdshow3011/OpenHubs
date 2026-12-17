@@ -127,12 +127,13 @@ class _ToolViewState extends ConsumerState<ToolsView> {
             trailing: const GlyphIcon(AppGlyphs.chevronForward),
             widget: const _NotificationsPage(),
           ),
-          ListItem.open(
-            leading: const GlyphIcon(AppGlyphs.keyboard),
-            title: Text(l10n.settingsVoice),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            widget: const _VoicePage(),
-          ),
+          if (!isPureVpnFlavor)
+            ListItem.open(
+              leading: const GlyphIcon(AppGlyphs.keyboard),
+              title: Text(l10n.settingsVoice),
+              trailing: const GlyphIcon(AppGlyphs.chevronForward),
+              widget: const _VoicePage(),
+            ),
           ListItem.open(
             leading: const GlyphIcon(AppGlyphs.lock),
             title: Text(l10n.settingsAccountSecurity),

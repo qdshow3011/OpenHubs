@@ -1,6 +1,7 @@
 import Flutter
 import Foundation
 import NetworkExtension
+import UIKit
 
 /// Bridges the Dart core/service channels to the PacketTunnel extension.
 ///
@@ -12,8 +13,8 @@ import NetworkExtension
 /// from Dart and `event`/`stopped` reports back to Dart. The extension
 /// cannot push, so events are polled once a second while it is connected.
 final class CoreChannel: NSObject {
-    private static let providerBundleIdentifier = "io.shtong.app.PacketTunnel"
-    private static let appGroupIdentifier = "group.io.shtong.app"
+    private static let providerBundleIdentifier = "com.getbesthubs.vpn.PacketTunnel"
+    private static let appGroupIdentifier = "group.com.getbesthubs.vpn"
 
     private let coreChannel: FlutterMethodChannel
     private let serviceChannel: FlutterMethodChannel
@@ -63,6 +64,8 @@ final class CoreChannel: NSObject {
                 self.setCapture(call.arguments, result: result)
             case "appGroupPath":
                 result(self.appGroupPath())
+            case "vendorDeviceId":
+                result(UIDevice.current.identifierForVendor?.uuidString)
             default:
                 result(FlutterMethodNotImplemented)
             }

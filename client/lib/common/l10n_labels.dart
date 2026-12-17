@@ -1,3 +1,5 @@
+import 'package:shtong/common/app_flavor.dart';
+import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/color.dart';
@@ -14,7 +16,10 @@ extension PageLabelL10n on PageLabel {
     // 方案十二第5项 menu: 首页 is the AI chat, 联网 the VPN page,
     // 应用 the app list, 我的 carries the old config/rules content.
     return switch (this) {
-      PageLabel.dashboard => appLocalizations.navConnect,
+      PageLabel.dashboard =>
+        isPureVpnFlavor && currentLocale.languageCode == 'zh'
+            ? localizeZh('连接')
+            : appLocalizations.navConnect,
       PageLabel.proxies => appLocalizations.navNodeConfig,
       PageLabel.profiles => appLocalizations.profiles,
       PageLabel.tools => appLocalizations.navSystemSettings,

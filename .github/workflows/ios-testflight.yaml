@@ -233,7 +233,7 @@ jobs:
         if: env.IOS_MODE == 'unsigned'
         uses: actions/upload-artifact@v4
         with:
-          name: besthubs-ios-UNSIGNED-archive-not-installable
+          name: besthubs-vpn-ios-UNSIGNED-archive-not-installable
           path: ./client/build/ios/archive/*.xcarchive
           if-no-files-found: error
           retention-days: 14
@@ -350,8 +350,8 @@ jobs:
             echo "${env_prefix}_PROFILE_UUID=$uuid" >> "$GITHUB_ENV"
             rm -f "$plist"
           }
-          install_profile "$RUNNER_TEMP/main.mobileprovision" 'io.shtong.app' MAIN
-          install_profile "$RUNNER_TEMP/tunnel.mobileprovision" 'io.shtong.app.PacketTunnel' TUNNEL
+          install_profile "$RUNNER_TEMP/main.mobileprovision" 'com.getbesthubs.vpn' MAIN
+          install_profile "$RUNNER_TEMP/tunnel.mobileprovision" 'com.getbesthubs.vpn.PacketTunnel' TUNNEL
           echo 'Certificate and both provisioning profiles imported into the temporary keychain.'
 
       - name: Inject team and manual signing into the CI checkout
@@ -368,8 +368,8 @@ jobs:
           path = 'client/ios/Runner.xcodeproj/project.pbxproj'
           text = open(path).read()
           profiles = {
-              'io.shtong.app': os.environ['MAIN_PROFILE_NAME'],
-              'io.shtong.app.PacketTunnel': os.environ['TUNNEL_PROFILE_NAME'],
+              'com.getbesthubs.vpn': os.environ['MAIN_PROFILE_NAME'],
+              'com.getbesthubs.vpn.PacketTunnel': os.environ['TUNNEL_PROFILE_NAME'],
           }
           team = os.environ['APPLE_TEAM_ID']
           if not re.fullmatch(r'[A-Z0-9]+', team):
@@ -377,7 +377,7 @@ jobs:
           patched = 0
           def patch(block):
               global patched
-              m = re.search(r'PRODUCT_BUNDLE_IDENTIFIER = (io\.shtong\.app(?:\.PacketTunnel)?);', block.group(0))
+              m = re.search(r'PRODUCT_BUNDLE_IDENTIFIER = (com\.getbesthubs\.vpn(?:\.PacketTunnel)?);', block.group(0))
               if not m:
                   return block.group(0)
               name = profiles[m.group(1)].replace('\\', '\\\\').replace('"', '\\"')
@@ -412,8 +412,8 @@ jobs:
               'signingStyle': 'manual',
               'signingCertificate': 'Apple Distribution',
               'provisioningProfiles': {
-                  'io.shtong.app': os.environ['MAIN_PROFILE_NAME'],
-                  'io.shtong.app.PacketTunnel': os.environ['TUNNEL_PROFILE_NAME'],
+                  'com.getbesthubs.vpn': os.environ['MAIN_PROFILE_NAME'],
+                  'com.getbesthubs.vpn.PacketTunnel': os.environ['TUNNEL_PROFILE_NAME'],
               },
               'destination': 'export',
               'uploadSymbols': True,
@@ -445,13 +445,23 @@ jobs:
         if: env.IOS_MODE != 'unsigned'
         uses: actions/upload-artifact@v4
         with:
-          name: besthubs-ios-signed-ipa
+          name: besthubs-vpn-ios-signed-ipa
           path: ${{ env.IPA_PATH }}
           if-no-files-found: error
           retention-days: 14
 
+      - name: Report missing App Store Connect app record
+        if: env.IOS_MODE == 'cloud' && inputs.upload_testflight && env.ASC_APP_RECORD == 'missing'
+        run: |
+          echo '::warning::TestFlight upload skipped: no App Store Connect app record for com.getbesthubs.vpn (the ASC API cannot create one).'
+          {
+            echo '## TestFlight upload blocked: app record missing'
+            echo 'The signed IPA is in the besthubs-vpn-ios-signed-ipa artifact.'
+            echo 'To unblock: in App Store Connect create the app (Apps > + > New App, iOS, name BestHubs, bundle ID com.getbesthubs.vpn, SKU com.getbesthubs.vpn), and in the Developer portal assign App Group group.com.getbesthubs.vpn to both com.getbesthubs.vpn and com.getbesthubs.vpn.PacketTunnel App IDs. Then re-run this workflow with upload_testflight=true.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload to TestFlight
-        if: env.IOS_MODE != 'unsigned' && inputs.upload_testflight
+        if: env.IOS_MODE != 'unsigned' && inputs.upload_testflight && env.ASC_APP_RECORD != 'missing'
         env:
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}

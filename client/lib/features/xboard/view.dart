@@ -531,6 +531,17 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
               ),
             ),
           ),
+        if (isPureVpnFlavor)
+          Text(
+            localizeZh(
+              '$sharedAccountNote\n'
+              '注册或登录即表示你已了解「我的—$pureVpnPrivacyTitle」中的数据收集说明；'
+              '我们承诺不向第三方出售、使用或披露你的数据。',
+            ),
+            style: AppTextStyle.footnote
+                .of(context)
+                .copyWith(color: context.colorScheme.onSurfaceVariant),
+          ),
         _advancedSettings(context),
       ],
     );

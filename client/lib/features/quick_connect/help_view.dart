@@ -68,6 +68,51 @@ class HelpView extends StatelessWidget {
 class ClientManualView extends StatelessWidget {
   const ClientManualView({super.key});
 
+  static const pureSections = <(String, String)>[
+    (
+      '一、注册与登录',
+      '打开 BestHubs 后注册或登录账号，登录后直接进入「连接」页。'
+          '同一账号、同一余额、同一权限组与节点与 OpenHubs 共享，一处充值两处可用；'
+          '设备上限按账号计算，不按 App 分别计算。新账号有免费试用流量，'
+          '试用用完或到期后充值继续使用，充值到账后试用期即作废，无需重新登录。',
+    ),
+    (
+      '二、连接 VPN',
+      '在「连接」页第一行打开开关即可启动连接，关闭开关即取消连接；'
+          '未连接时第一行只显示「未连接」，连接后显示所选节点、时长与上下行速率。'
+          '路由规则可选智能分流（国内直连、境外走节点）、全局代理（全部走节点）或直连。'
+          '同一时刻系统只能运行一个 VPN 连接：若 OpenHubs 或其他 VPN 正在连接，'
+          '在此启动将接管并断开原连接，反之亦然。',
+    ),
+    (
+      '三、场景优选与选择节点',
+      '场景优选可选普通跨境或办公社交，会自动挑当前场景最合适的节点并验证连通；'
+          '选中的节点在列表中钉住位置并打勾，其余节点按延迟从低到高排序。'
+          '点任意节点即手工指定，手工选择优先，场景优选不会擅自改掉手工节点；'
+          '可用搜索框按名称或地区过滤，点节点行右侧图标可查看或编辑节点。'
+          '「连通性测试」会逐步测所选节点延迟与境外域名连通，结果以一段话呈现。',
+    ),
+    (
+      '四、我的、规则与流量',
+      '「我的」页有账号、余额充值、账单、邀请、公告、帮助与设置，'
+          '以及规则、测试规则、规则集、配置、请求、资源与 VPN 流量统计。'
+          '流量以客户端统计为源，按日期与按节点两种口径一致；'
+          'VPN 流量按 ¥0.35/GB×节点倍率从余额扣除。',
+    ),
+    (
+      '五、充值与计费',
+      '按量扣费：只按 VPN 流量计费，从余额扣除。在「我的—余额充值」充值，'
+          '最低 ¥100；余额不足时及时充值，以免连接中断。邀请好友充值可得返佣，'
+          '返佣按账号计算，在哪个 App 充值都一样。',
+    ),
+    ('六、隐私与数据', pureVpnPrivacyContent),
+    (
+      '七、公告与帮助',
+      '公告在「我的—公告」查看，列表只显示标题与发布时间，点开看全文。'
+          '遇到问题先看本手册，再用帮助页的「一键诊断」，或通过客服工单联系我们。',
+    ),
+  ];
+
   static const _sections = <(String, String)>[
     (
       '一、注册与登录',
@@ -113,7 +158,8 @@ class ClientManualView extends StatelessWidget {
           bottom: 20 + context.bottomInset,
         ),
         children: [
-          for (final (title, body) in _sections)
+          for (final (title, body)
+              in isPureVpnFlavor ? pureSections : _sections)
             generateSection(
               title: localizeZh(title),
               items: [DecorationListItem(title: Text(localizeZh(body)))],

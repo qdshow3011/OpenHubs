@@ -38,16 +38,14 @@ void main() {
       if (item.modes.contains(mode)) item.label,
   ];
 
-  test('the main menu is the four fixed entries on desktop and mobile', () {
+  test('the main menu is 连接 / 我的 on desktop and mobile', () {
     for (final capturing in [false, true]) {
       for (final mode in [
         NavigationItemMode.desktop,
         NavigationItemMode.mobile,
       ]) {
         expect(labelsFor(mode, capturing: capturing), [
-          PageLabel.ai,
           PageLabel.dashboard,
-          PageLabel.apps,
           PageLabel.mine,
         ], reason: '$mode capturing=$capturing');
       }
@@ -57,12 +55,8 @@ void main() {
   test('menu labels are unified on mobile and desktop', () {
     loadAppLocalizations(const Locale('zh'));
     addTearDown(() => loadAppLocalizations(const Locale('en')));
-    expect(PageLabel.ai.labelFor(isMobile: true), '首页');
-    expect(PageLabel.ai.labelFor(isMobile: false), '首页');
-    expect(PageLabel.dashboard.labelFor(isMobile: true), '联网');
-    expect(PageLabel.dashboard.labelFor(isMobile: false), '联网');
-    expect(PageLabel.apps.labelFor(isMobile: true), '应用');
-    expect(PageLabel.apps.labelFor(isMobile: false), '应用');
+    expect(PageLabel.dashboard.labelFor(isMobile: true), '连接');
+    expect(PageLabel.dashboard.labelFor(isMobile: false), '连接');
     expect(PageLabel.mine.labelFor(isMobile: true), '我的');
     expect(PageLabel.mine.labelFor(isMobile: false), '我的');
   });

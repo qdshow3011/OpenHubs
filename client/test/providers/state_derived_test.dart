@@ -369,9 +369,7 @@ void main() {
         .update((_) => Size(maxMobileWidth.toDouble(), 800));
     final mobile = container.read(currentNavigationItemsStateProvider).value;
     expect(mobile.map((item) => item.label), [
-      PageLabel.ai,
       PageLabel.dashboard,
-      PageLabel.apps,
       PageLabel.mine,
     ]);
     expect(

@@ -231,6 +231,23 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
                 ),
             ],
           ),
+          if (isPureVpnFlavor)
+            generateSection(
+              items: [
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.lock),
+                  title: Text(localizeZh(pureVpnPrivacyTitle)),
+                  subtitle: Text(
+                    localizeZh(
+                      '购买前明示：我们收集账号、余额流水、所选节点、连接时间、'
+                      '客户端统计的流量字节数、延迟测试与设备标识，用于登录、'
+                      '连接、计费与设备上限；不收集浏览内容，不向第三方出售、'
+                      '使用或披露你的数据。全文见「我的—$pureVpnPrivacyTitle」。',
+                    ),
+                  ),
+                ),
+              ],
+            ),
           generateSection(
             items: [
               DecorationListItem(

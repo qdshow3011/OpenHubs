@@ -551,6 +551,20 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ),
               if (accountStrip != null)
                 HomeFocusBlock(order: 2, child: accountStrip),
+              if (isPureVpnFlavor &&
+                  connection == HomeConnectionState.disconnected)
+                HomeFocusBlock(
+                  order: 2.5,
+                  child: generateSection(
+                    items: [
+                      DecorationListItem(
+                        leading: const GlyphIcon(AppGlyphs.info),
+                        title: Text(localizeZh('连接互斥提示')),
+                        subtitle: Text(localizeZh(connectionExclusionNote)),
+                      ),
+                    ],
+                  ),
+                ),
               HomeFocusBlock(
                 order: 3,
                 child: _nodeSection(context, selection?.node),
@@ -574,7 +588,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final trial = state.trial;
     final days = state.aiLocked ? trial?.daysLeft() : null;
     final title = switch (status) {
-      'trial' => localizeZh('免费试用中 · 试用期仅 VPN，充值后开通 AI'),
+      'trial' => localizeZh(
+        isPureVpnFlavor
+            ? '免费试用中 · 试用流量用完或到期后充值继续使用'
+            : '免费试用中 · 试用期仅 VPN，充值后开通 AI',
+      ),
       'banned' => l10n.accountStatusBanned,
       _ => l10n.accountStatusInsufficient,
     };

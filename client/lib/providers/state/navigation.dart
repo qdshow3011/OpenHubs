@@ -52,6 +52,7 @@ PageLabel shownPageLabelOf(
   // 方案十二第5项 old entries land on the new menu: the retired
   // 配置/规则 tab and everything under it now lives in 我的.
   final parent = switch (pageLabel) {
+    PageLabel.ai || PageLabel.apps => PageLabel.dashboard,
     PageLabel.config ||
     PageLabel.proxies ||
     PageLabel.profiles ||

@@ -74,16 +74,18 @@ List<Widget> configSections(BuildContext context) {
           title: Text(l10n.configVpnStats),
           widget: const VpnTrafficView(),
         ),
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.sparkle),
-          title: Text(l10n.configTokenStats),
-          widget: const TokenTrafficView(),
-        ),
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.key),
-          title: Text(l10n.configAiModel),
-          widget: const AiModelConfigView(),
-        ),
+        if (!isPureVpnFlavor)
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.sparkle),
+            title: Text(l10n.configTokenStats),
+            widget: const TokenTrafficView(),
+          ),
+        if (!isPureVpnFlavor)
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.key),
+            title: Text(l10n.configAiModel),
+            widget: const AiModelConfigView(),
+          ),
       ],
     ),
   ];

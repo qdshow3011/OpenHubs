@@ -52,10 +52,6 @@
 	<string>BestHubs使用相机扫描订阅二维码</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>BestHubs从相册读取订阅二维码图片</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>BestHubs使用麦克风进行 AI 对话语音输入</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>BestHubs使用语音识别把说话转成 AI 对话文字</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>BestHubs连接局域网内的节点与设备</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

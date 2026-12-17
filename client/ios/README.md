@@ -1,12 +1,30 @@
-# iOS / TestFlight 路线说明
+# BestHubs 纯 VPN iOS / TestFlight 路线说明
+
+> 双 App 分工：本分支（feature/dual-besthubs）是新建的 BestHubs 纯 VPN，
+> 新包名 `com.getbesthubs.vpn`（隧道 `com.getbesthubs.vpn.PacketTunnel`，
+> App Group `group.com.getbesthubs.vpn`），菜单只有「连接 / 我的」，无 AI 入口。
+> 现 App 改名 OpenHubs 后保留原包名与 App Store Connect 记录，两线隔离。
+> 同一账号、同一余额、同一权限组与节点双端共享，设备上限按账号计；
+> 同一时刻系统只能运行一个 VPN，启动本 App 连接会接管并断开 OpenHubs 的连接。
+>
+> **Apple 后台卡点（CI 做不了、须人工在门户完成）**：App Store Connect API
+> 不能创建 App 记录，也不能把 App Group 指派给 App ID。CI 会自动创建两个
+> Bundle ID 并启用 Network Extensions / Personal VPN / App Groups 能力，
+> 但以下两步须在门户完成，完成后重跑 ios-testflight 工作流即可上传：
+> 1. Developer 门户：建 App Group `group.com.getbesthubs.vpn`，并指派给
+>    `com.getbesthubs.vpn` 与 `com.getbesthubs.vpn.PacketTunnel` 两个 App ID。
+> 2. App Store Connect：新建 App（iOS，名称 BestHubs，Bundle ID
+>    `com.getbesthubs.vpn`，SKU 建议同 Bundle ID）。
+> 在此之前 CI 仍产出签名 IPA artifact，上传步会明确跳过并报告卡点。
+> 营销版本 1.0.0，构建号沿用全局递增序列（首包 2026110455），与 OpenHubs
+> 记录互不冲突。
 
 本文档是BestHubs iOS 版走 **TestFlight** 分发的完整操作手册：架构、Apple 侧准备、
 GitHub Secrets、CI 触发、测试员与真机验证清单。
 
-> **现状（务必先读）**：iOS 目标至今**没有在 Mac / Xcode 上真正构建过**，也没有
-> 上过 TestFlight、没在真机跑过。CI 流水线（`.github/workflows/ios-testflight.yaml`）
-> 已按本文档设计好，但第一次运行大概率要修工程文件、entitlements 或签名细节。
-> 在真机验证清单全部打勾之前，不要对外承诺 iOS 可用。
+> **现状（务必先读）**：原包名 iOS 已在 TestFlight 出包并真机验证连接；
+> 本纯 VPN 新包名尚未出包，须先完成上方 Apple 后台两步（或先跑 CI 出签名
+> IPA artifact），真机验证清单打勾前不要对外承诺可用。
 >
 > **密钥红线**：`.p8` 私钥、证书（`.p12`）及其密码、Apple ID 密码、App 专用密码
 > **不要发到聊天里，不要提交进仓库，不要写进文档**。它们只应存在于你的本地
@@ -16,11 +34,11 @@ GitHub Secrets、CI 触发、测试员与真机验证清单。
 
 | 组件 | 说明 |
 |---|---|
-| 主 App `Runner` | Flutter 应用，产品名 BestHubs，显示名「BestHubs」，bundle id `io.shtong.app`，iOS 15.0+，Swift 5 |
-| 网络扩展 `PacketTunnel` | `NEPacketTunnelProvider` 扩展，bundle id `io.shtong.app.PacketTunnel`，真正跑代理隧道的进程 |
+| 主 App `Runner` | Flutter 应用，产品名 BestHubs，显示名「BestHubs」，bundle id `com.getbesthubs.vpn`，iOS 15.0+，Swift 5 |
+| 网络扩展 `PacketTunnel` | `NEPacketTunnelProvider` 扩展，bundle id `com.getbesthubs.vpn.PacketTunnel`，真正跑代理隧道的进程 |
 | Go 内核 `Mobile.xcframework` | mihomo 内核经 gomobile 打成的 XCFramework，预期产物路径 `client/ios/Frameworks/Mobile.xcframework`，由 `client/tool/build_ios_core.sh` 在 CI 里现构建（不提交进仓库） |
-| App Group | `group.io.shtong.app`，主 App 与扩展共享配置/状态的通道（两个 entitlements 都已声明） |
-| 平台通道 | Dart 与原生之间经 `io.shtong.app/core` 通道通信（Dart/Swift 侧实现由对应代码负责，本文档不展开） |
+| App Group | `group.com.getbesthubs.vpn`，主 App 与扩展共享配置/状态的通道（两个 entitlements 都已声明） |
+| 平台通道 | Dart 与原生之间经 `com.getbesthubs.vpn/core` 通道通信（Dart/Swift 侧实现由对应代码负责，本文档不展开） |
 
 签名相关现状：
 
@@ -48,17 +66,17 @@ Network Extension，也上不了 TestFlight，这条路走不通。
 1. **记下 Team ID**：developer.apple.com → Membership，10 位字母数字。
    这是 secret `APPLE_TEAM_ID`。
 2. **建 App Group**：Certificates, Identifiers & Profiles → Identifiers →
-   App Groups，新建 `group.io.shtong.app`。
+   App Groups，新建 `group.com.getbesthubs.vpn`。
 3. **建两个 App ID**（Identifiers → App IDs → App，Explicit）：
-   - `io.shtong.app`（主 App）：勾选 **Network Extensions**、
+   - `com.getbesthubs.vpn`（主 App）：勾选 **Network Extensions**、
      **Personal VPN**（对应 entitlements 里的 `allow-vpn`）、
-     **App Groups** 并关联 `group.io.shtong.app`。
-   - `io.shtong.app.PacketTunnel`（扩展）：勾选 **Network Extensions**、
+     **App Groups** 并关联 `group.com.getbesthubs.vpn`。
+   - `com.getbesthubs.vpn.PacketTunnel`（扩展）：勾选 **Network Extensions**、
      **App Groups** 并关联同一 App Group。
    - 能力勾选与 entitlements 对不上，签名或安装时会直接报错；改了能力要
      重新生成 provisioning profile。
 4. **建 App Store Connect App 记录**：appstoreconnect.apple.com → 我的 App →
-   新建 App，平台 iOS，bundle id 选 `io.shtong.app`，名称与 SKU 自定
+   新建 App，平台 iOS，bundle id 选 `com.getbesthubs.vpn`，名称与 SKU 自定
    （名称全店唯一，被占就换）。没有这条记录，IPA 传不上去。
 5. **建分发证书（仅手动签名备选路线需要，云端路线跳过 5/6 两步）**：
    Certificates → 新建 **Apple Distribution** 证书。
@@ -68,8 +86,8 @@ Network Extension，也上不了 TestFlight，这条路走不通。
    且第一次构建本来就需要 Mac 排障，建议借/买一台 Mac 或用云 Mac。）
 6. **建两个 provisioning profile**：Profiles → 新建 **App Store Connect**
    类型（旧名 App Store），分别选：
-   - App ID `io.shtong.app` + 上面的 Apple Distribution 证书；
-   - App ID `io.shtong.app.PacketTunnel` + 同一证书。
+   - App ID `com.getbesthubs.vpn` + 上面的 Apple Distribution 证书；
+   - App ID `com.getbesthubs.vpn.PacketTunnel` + 同一证书。
    下载两个 `.mobileprovision` 文件。注意别选成 Ad Hoc / Development。
 7. **建 App Store Connect API key**：App Store Connect → 用户和访问 →
    集成 → App Store Connect API → 生成密钥。云端自动签名要让 Xcode

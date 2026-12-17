@@ -594,7 +594,7 @@ class CoreIOS extends CoreHandlerInterface {
     if (path == null || path.isEmpty) {
       throw StateError(
         'iOS app group container is unavailable; '
-        'check the group.io.shtong.app entitlement',
+        'check the group.com.getbesthubs.vpn entitlement',
       );
     }
     await Directory(path).create(recursive: true);

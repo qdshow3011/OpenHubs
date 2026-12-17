@@ -48,11 +48,7 @@ void main() {
         OverseasScenarioInfo.fromStorageKey('global'),
         OverseasScenario.general,
       );
-      expect(sceneChoices, [
-        OverseasScenario.general,
-        OverseasScenario.work,
-        OverseasScenario.ai,
-      ]);
+      expect(sceneChoices, [OverseasScenario.general, OverseasScenario.work]);
     });
   });
 

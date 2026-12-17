@@ -5,7 +5,7 @@ import NetworkExtension
 /// Packet tunnel provider for BestHubs.
 ///
 /// The Go core runs in this extension. It reads its home directory from
-/// the shared app group (`group.io.shtong.app`, `home/` inside it), where
+/// the shared app group (`group.com.getbesthubs.vpn`, `home/` inside it), where
 /// the app persists `setup-params.json` with the last init/setup params;
 /// `config.yaml` there is written by the core itself. The tunnel starts
 /// without capturing traffic (no included routes, no DNS) so the app can
@@ -19,7 +19,7 @@ import NetworkExtension
 /// `socket.fileDescriptor` key path returns nil on iOS 16+. The
 /// descriptor is dup'd because the system owns the original.
 final class PacketTunnelProvider: NEPacketTunnelProvider {
-    private static let appGroupIdentifier = "group.io.shtong.app"
+    private static let appGroupIdentifier = "group.com.getbesthubs.vpn"
     private static let ipv4Address = "198.18.0.1"
     private static let ipv4SubnetMask = "255.255.255.252"
     private static let ipv4Dns = "198.18.0.2"
@@ -41,7 +41,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private func failure(_ message: String) -> NSError {
         recordError(message)
         return NSError(
-            domain: "io.shtong.app.PacketTunnel",
+            domain: "com.getbesthubs.vpn.PacketTunnel",
             code: -1,
             userInfo: [NSLocalizedDescriptionKey: message]
         )
@@ -105,7 +105,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             completionHandler(
                 failure(
                     "app group container is unavailable; check the "
-                        + "group.io.shtong.app entitlement"
+                        + "group.com.getbesthubs.vpn entitlement"
                 )
             )
             return

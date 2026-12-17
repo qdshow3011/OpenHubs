@@ -13,6 +13,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'ai_web_chat.dart';
 import 'ai_words.dart';
 import 'api_client.dart';
+import 'device_identity.dart';
 import 'models.dart';
 
 part 'generated/xboard.g.dart';
@@ -556,7 +557,9 @@ class Xboard extends _$Xboard {
       // brand the whole sync failed while the subscription is fine.
       await _registerCurrentDevice().catchError((Object _) {});
       await refreshDevices().catchError((Object _) {});
-      await refreshAiOverview().catchError((Object _) {});
+      if (!isPureVpnFlavor) {
+        await refreshAiOverview().catchError((Object _) {});
+      }
       await refreshBalance().catchError((Object _) {});
       await refreshVpnUsage().catchError((Object _) {});
       final subscribe = state.subscribe;
@@ -644,11 +647,12 @@ class Xboard extends _$Xboard {
   Future<void> _registerCurrentDevice() async {
     try {
       final preferences = Preferences();
-      var deviceId = await preferences.getXboardDeviceId();
+      var deviceId = await sharedDeviceId();
+      deviceId ??= await preferences.getXboardDeviceId();
       if (deviceId == null || deviceId.isEmpty) {
         deviceId = uuidV4;
-        await preferences.saveXboardDeviceId(deviceId);
       }
+      await preferences.saveXboardDeviceId(deviceId);
       final platform = system.isIOS
           ? 'ios'
           : system.isAndroid

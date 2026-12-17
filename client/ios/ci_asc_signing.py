@@ -29,10 +29,13 @@ import urllib.parse
 import urllib.request
 
 API = "https://api.appstoreconnect.apple.com"
-CERT_NAME = "BestHubs CI"
+CERT_NAME = "BestHubs VPN CI"
+MAIN_BUNDLE_ID = "com.getbesthubs.vpn"
 PROFILES = [
-    ("io.shtong.app", "BestHubs CI App", "MAIN"),
-    ("io.shtong.app.PacketTunnel", "BestHubs CI Tunnel", "TUNNEL"),
+    (MAIN_BUNDLE_ID, "BestHubs VPN CI App", "MAIN",
+     ["NETWORK_EXTENSIONS", "PERSONAL_VPN", "APP_GROUPS"]),
+    ("com.getbesthubs.vpn.PacketTunnel", "BestHubs VPN CI Tunnel", "TUNNEL",
+     ["NETWORK_EXTENSIONS", "APP_GROUPS"]),
 ]
 
 
@@ -91,14 +94,57 @@ def main() -> None:
     asc = ASC(token)
 
     bundle_ids = {}
-    for identifier, _, _ in PROFILES:
+    for identifier, _, _, capabilities in PROFILES:
         found = asc.call("GET", f"/v1/bundleIds?filter[identifier]={identifier}")
         rows = [r for r in found.get("data", [])
                 if r["attributes"]["identifier"] == identifier]
         if not rows:
-            raise SystemExit(f"Bundle ID {identifier} not found in App Store Connect")
+            created = asc.call("POST", "/v1/bundleIds", {"data": {
+                "type": "bundleIds",
+                "attributes": {
+                    "name": identifier.replace(".", " "),
+                    "platform": "IOS",
+                    "identifier": identifier,
+                },
+            }})
+            rows = [created["data"]]
+            print(f"Bundle ID {identifier} created via ASC API.")
         bundle_ids[identifier] = rows[0]["id"]
+        existing = asc.call(
+            "GET", f"/v1/bundleIds/{rows[0]['id']}/bundleIdCapabilities")
+        have = {c["attributes"].get("capabilityType")
+                for c in existing.get("data", [])}
+        for capability in capabilities:
+            if capability in have:
+                continue
+            asc.call("POST", "/v1/bundleIdCapabilities", {"data": {
+                "type": "bundleIdCapabilities",
+                "attributes": {"capabilityType": capability},
+                "relationships": {
+                    "bundleId": {"data": {
+                        "type": "bundleIds", "id": rows[0]["id"]}},
+                },
+            }})
+            print(f"Capability {capability} enabled for {identifier}.")
     print("Bundle IDs resolved.")
+    # The ASC API cannot create an app record (no POST /v1/apps) and
+    # cannot assign an App Group to an App ID; both are portal work.
+    # Report the record state so the workflow can still ship the IPA
+    # artifact and name the blocker instead of failing the upload.
+    apps = asc.call(
+        "GET", f"/v1/apps?filter[bundleId]={MAIN_BUNDLE_ID}")
+    record = "present" if apps.get("data") else "missing"
+    print(f"App Store Connect app record for {MAIN_BUNDLE_ID}: {record}.")
+    if record == "missing":
+        print("::warning::No App Store Connect app record for "
+              f"{MAIN_BUNDLE_ID}. Create it in App Store Connect "
+              "(Apps > + > New App, iOS, name BestHubs, bundle ID "
+              f"{MAIN_BUNDLE_ID}), and in the Developer portal assign "
+              "App Group group.com.getbesthubs.vpn to both App IDs. "
+              "The signed IPA artifact is still produced; TestFlight "
+              "upload is skipped until the record exists.")
+    with open(os.environ["GITHUB_ENV"], "a") as fh:
+        fh.write(f"ASC_APP_RECORD={record}\n")
 
     # Revoke previous distribution certificates to stay under the limit.
     # Apple names them "Apple Distribution: <holder> (<team>)", never the
@@ -159,7 +205,7 @@ def main() -> None:
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     env_lines = [f"CERT_P12_PASSWORD={p12_password}"]
-    for identifier, profile_name, prefix in PROFILES:
+    for identifier, profile_name, prefix, _ in PROFILES:
         existing = asc.call("GET", f"/v1/profiles?filter[name]={urllib.parse.quote(profile_name)}&limit=200")
         for prof in existing.get("data", []):
             if prof["attributes"].get("name") == profile_name:

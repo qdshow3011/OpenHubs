@@ -1,3 +1,4 @@
+export 'app_flavor.dart';
 export 'app_localizations.dart';
 export 'app_ports.dart';
 export 'app_update.dart';

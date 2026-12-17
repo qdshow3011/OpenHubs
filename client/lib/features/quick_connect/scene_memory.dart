@@ -80,7 +80,12 @@ class SceneNodeMemories {
       if (node is! String || node.isEmpty) continue;
       final verified = value['verifiedAt'];
       final key = entry.key.toString();
-      final scenario = OverseasScenarioInfo.fromStorageKey(key);
+      final scenario =
+          OverseasScenario.values
+              .where((value) => value.name == key)
+              .firstOrNull
+              ?.canonical ??
+          OverseasScenarioInfo.fromStorageKey(key);
       if (key == 'social' && byScene.containsKey(scenario)) continue;
       byScene[scenario] = SceneNodeMemory(
         nodeName: node,

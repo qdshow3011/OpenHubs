@@ -94,7 +94,7 @@ void main() {
     expect(find.text('办公社交'), findsOneWidget);
     expect(find.text('智能分流'), findsNothing);
     expect(find.text('全局代理'), findsNothing);
-    expect(find.text('AI 应用'), findsOneWidget);
+    expect(find.text('AI 应用'), findsNothing);
 
     await tester.tap(find.text('办公社交'));
     await tester.pump();
@@ -114,7 +114,9 @@ void main() {
     expect(find.text('立即同步'), findsWidgets);
   });
 
-  testWidgets('scene and AI app taps run the shared pick', (tester) async {
+  testWidgets('stored AI scene falls back; scene taps run the pick', (
+    tester,
+  ) async {
     await mockPreferences({'overseasScenario': 'ai', 'aiApp': 'general'});
     await pumpCard(
       tester,
@@ -134,14 +136,10 @@ void main() {
       ],
     );
 
-    expect(find.text('通用 AI'), findsOneWidget);
-    expect(find.text('ChatGPT'), findsOneWidget);
-    // Plan6 item 4: no idle 一键优选 button; the scene chips are the pick.
+    expect(find.text('AI 应用'), findsNothing);
+    expect(find.text('ChatGPT'), findsNothing);
+    expect(find.text('普通跨境'), findsOneWidget);
     expect(find.text('一键优选'), findsNothing);
-
-    await tester.tap(find.text('ChatGPT'));
-    await tester.pump();
-    expect(scenePick.calls, [(OverseasScenario.ai, AiApp.chatgpt)]);
 
     await tester.tap(find.text('办公社交'));
     await tester.pump();

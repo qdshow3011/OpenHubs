@@ -249,8 +249,8 @@ void main() {
   });
 
   group('CurrentPageLabel provider', () {
-    test('default is ai home (plan12 menu first item)', () {
-      expect(container.read(currentPageLabelProvider), PageLabel.ai);
+    test('default is the connect page (pure VPN menu first item)', () {
+      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
     });
 
     test('toPage changes page', () {

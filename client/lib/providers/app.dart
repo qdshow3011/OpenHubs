@@ -370,8 +370,7 @@ class CurrentPageLabel extends _$CurrentPageLabel
     with AutoDisposeNotifierMixin {
   @override
   PageLabel build() {
-    // 方案十二第5项： cold start lands on 首页 (the AI chat).
-    return PageLabel.ai;
+    return isPureVpnFlavor ? PageLabel.dashboard : PageLabel.ai;
   }
 
   void toPage(PageLabel pageLabel) {
