@@ -58,7 +58,7 @@ def distribute(token, build_id):
             call(token, f"/v1/betaGroups/{g['id']}/relationships/builds",
                  method="POST",
                  body={"data": [{"type": "builds", "id": build_id}]},
-                 ok=(409, 422))
+                 ok=(404, 409, 422))
             print("build added to internal group", g["id"], flush=True)
         gb = call(token, f"/v1/betaGroups/{g['id']}/builds?limit=10")
         print("group builds", [(b["attributes"].get("version"),
