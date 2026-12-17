@@ -141,8 +141,9 @@ def main() -> None:
               "(Apps > + > New App, iOS, name BestHubs, bundle ID "
               f"{MAIN_BUNDLE_ID}), and in the Developer portal assign "
               "App Group group.com.getbesthubs.vpn to both App IDs. "
-              "The signed IPA artifact is still produced; TestFlight "
-              "upload is skipped until the record exists.")
+              "TestFlight upload is skipped until the record exists, "
+              "and the signed archive also needs that App Group "
+              "assignment.")
     with open(os.environ["GITHUB_ENV"], "a") as fh:
         fh.write(f"ASC_APP_RECORD={record}\n")
 
