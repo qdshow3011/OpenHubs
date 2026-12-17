@@ -80,6 +80,7 @@ def main():
         # attempt A: create betaTester with internal group relationship
         st,r=call("POST","/v1/betaTesters",{"data":{"type":"betaTesters","attributes":{"email":EMAIL,"firstName":"zukai","lastName":"Chen"},"relationships":{"betaGroups":{"data":[{"type":"betaGroups","id":gid}]}}}})
         show("POST betaTesters with internal group rel",st,r)
+        if st in (200,201) and isinstance(r,dict) and r.get("data"): tester_id=r["data"]["id"]
         # attempt B: relationship add again (capture error detail)
         if tester_id:
             st,r=call("POST",f"/v1/betaGroups/{gid}/relationships/betaTesters",{"data":[{"type":"betaTesters","id":tester_id}]})
