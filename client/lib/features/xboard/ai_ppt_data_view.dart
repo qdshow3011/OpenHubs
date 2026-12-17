@@ -663,9 +663,7 @@ class _AiDataState extends AiInternalPageState<AiDataAppPage> {
               controller: controller,
               minLines: 6,
               maxLines: 12,
-              decoration: const InputDecoration.collapsed(
-                hintText: '从 Excel 复制表格后粘贴到这里（首行是表头）',
-              ),
+              decoration: const InputDecoration.collapsed(hintText: null),
             ),
           ),
         ),

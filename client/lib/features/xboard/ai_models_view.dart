@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'ai_chat_store.dart';
 import 'ai_common.dart';
+import 'ai_shared_ui.dart';
 import 'balance_view.dart';
 import 'models.dart';
 import 'state.dart';
@@ -578,71 +579,57 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     );
   }
 
-  /// Default-model picker （方案十）: the same three categories as
-  /// the chat selector — 顶级 5 / 开源 2 / 免费 3 — unit prices
-  /// shown, current default checked.
+  /// Default-model picker （方案一第15项）: the shared
+  /// [AiModelPickerPanel] — same rows, close button and smaller
+  /// text as 首页/具体应用 — over the three categories.
   void _showDefaultModelPicker(BuildContext context) {
     final board = aiCategorizedModels(_overview);
+    AiModelPickerGroup group(String label, List<XboardAiModel> models) {
+      return AiModelPickerGroup(
+        title: aiModelGroupTitle(label, models.length),
+        items: [
+          for (final model in models)
+            AiModelPickerItem(
+              id: model.id,
+              name: model.name,
+              note: [
+                if (model.company.isNotEmpty) model.company,
+                if (_priceLine(model).isNotEmpty) _priceLine(model),
+              ].join(' · '),
+            ),
+        ],
+      );
+    }
+
     showNestedSheet<void>(
       context,
-      builder: (sheetContext) => _smallerText(
-        sheetContext,
-        ListView(
-          shrinkWrap: true,
-          padding: sheetContext.listInsets.page().copyWith(top: 12, bottom: 20),
-          children: [
-            for (final (title, models) in [
-              (
-                localizeZh(aiModelGroupTitle('顶级模型', board.top.length)),
-                board.top,
-              ),
-              (
-                localizeZh(aiModelGroupTitle('开源模型', board.open.length)),
-                board.open,
-              ),
-              (
-                localizeZh(aiModelGroupTitle('免费模型', board.free.length)),
-                board.free,
-              ),
-            ])
-              generateSection(
-                title: title,
-                items: [
-                  for (final model in models)
-                    DecorationListItem(
-                      isSelected: _defaultModelId == model.id,
-                      leading: GlyphIcon(
-                        _defaultModelId == model.id
-                            ? AppGlyphs.check
-                            : AppGlyphs.sparkle,
-                      ),
-                      title: Text(model.name),
-                      subtitle: Text(
-                        [
-                          if (model.company.isNotEmpty) model.company,
-                          if (_priceLine(model).isNotEmpty) _priceLine(model),
-                        ].join(' · '),
-                      ),
-                      onPressed: () {
-                        Navigator.of(sheetContext).pop();
-                        unawaited(_setDefaultModel(model));
-                      },
-                    ),
-                ],
-              ),
-            generateSection(
-              items: [
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.refresh),
-                  title: Text(localizeZh('恢复最便宜')),
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    unawaited(_restoreCheapestDefault());
-                  },
-                ),
-              ],
-            ),
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * 0.72,
+        child: AiModelPickerPanel(
+          title: '默认模型',
+          searchable: true,
+          groups: [
+            group('顶级模型', board.top),
+            group('开源模型', board.open),
+            group('免费模型', board.free),
           ],
+          selectedId: _defaultModelId,
+          onClose: () => Navigator.of(sheetContext).pop(),
+          onPick: (modelId) {
+            Navigator.of(sheetContext).pop();
+            final model = _overview.modelById(modelId);
+            if (model != null) unawaited(_setDefaultModel(model));
+          },
+          footer: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+            child: TextButton(
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                unawaited(_restoreCheapestDefault());
+              },
+              child: Text(localizeZh('恢复最便宜')),
+            ),
+          ),
         ),
       ),
     );
@@ -803,8 +790,8 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     expiryController.dispose();
   }
 
-  /// Allowed-models dropdown menu: 全部模型 or specific models, checked
-  /// rows, applied on close.
+  /// Allowed-models picker （方案一第15项）: shared
+  /// [AiModelPickerPanel] in multi-select form, applied on 确定.
   void _showAllowedModelsPicker(
     BuildContext context,
     List<String> current,
@@ -814,57 +801,50 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     showNestedSheet<void>(
       context,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) => _smallerText(
-          sheetContext,
-          ListView(
-            shrinkWrap: true,
-            padding: sheetContext.listInsets.page().copyWith(
-              top: 12,
-              bottom: 20,
-            ),
-            children: [
-              generateSection(
-                title: localizeZh('可用模型'),
+        builder: (sheetContext, setSheetState) => SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.72,
+          child: AiModelPickerPanel(
+            title: '可用模型',
+            searchable: true,
+            groups: [
+              AiModelPickerGroup(
+                title: '',
+                items: [AiModelPickerItem(id: '', name: localizeZh('全部模型'))],
+              ),
+              AiModelPickerGroup(
+                title: aiModelGroupTitle('模型', _overview.chatModels.length),
                 items: [
-                  DecorationListItem(
-                    isSelected: selected.isEmpty,
-                    leading: GlyphIcon(
-                      selected.isEmpty ? AppGlyphs.check : AppGlyphs.sparkle,
-                    ),
-                    title: Text(localizeZh('全部模型')),
-                    onPressed: () => setSheetState(() => selected = {}),
-                  ),
                   for (final model in _overview.chatModels)
-                    DecorationListItem(
-                      isSelected: selected.contains(model.id),
-                      leading: GlyphIcon(
-                        selected.contains(model.id)
-                            ? AppGlyphs.check
-                            : AppGlyphs.sparkle,
-                      ),
-                      title: Text(model.name),
-                      subtitle: _priceLine(model).isEmpty
-                          ? null
-                          : Text(_priceLine(model)),
-                      onPressed: () => setSheetState(() {
-                        if (selected.contains(model.id)) {
-                          selected.remove(model.id);
-                        } else {
-                          selected.add(model.id);
-                        }
-                      }),
+                    AiModelPickerItem(
+                      id: model.id,
+                      name: model.name,
+                      note: _priceLine(model),
                     ),
-                  DecorationListItem(
-                    leading: const GlyphIcon(AppGlyphs.check),
-                    title: Text(localizeZh('确定')),
-                    onPressed: () {
-                      onChanged(selected.toList());
-                      Navigator.of(sheetContext).pop();
-                    },
-                  ),
                 ],
               ),
             ],
+            selectedId: selected.isEmpty ? '' : null,
+            selectedIds: selected,
+            onClose: () => Navigator.of(sheetContext).pop(),
+            onPick: (modelId) => setSheetState(() {
+              if (modelId.isEmpty) {
+                selected = {};
+              } else if (selected.contains(modelId)) {
+                selected.remove(modelId);
+              } else {
+                selected.add(modelId);
+              }
+            }),
+            footer: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+              child: TextButton(
+                onPressed: () {
+                  onChanged(selected.toList());
+                  Navigator.of(sheetContext).pop();
+                },
+                child: Text(localizeZh('确定')),
+              ),
+            ),
           ),
         ),
       ),

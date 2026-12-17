@@ -1686,7 +1686,13 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           _store.savePrefs({'density': _density, 'codeTheme': _codeTheme}),
         );
       },
-      onExportHistory: () => aiChatExportJson(_sessions),
+      // 导出与首页历史同口径：普通会话 + 具体应用生成记录。
+      onExportHistory: () => aiChatExportJson(
+        aiMergeHomeHistorySessions(_sessions, [
+          for (final session in _historySessions)
+            if (session.id.startsWith('app:')) session,
+        ]),
+      ),
       onImportHistory: (raw) {
         final imported = aiChatImportJson(raw);
         if (imported == null) return -1;
@@ -1696,12 +1702,26 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         return imported.length;
       },
       onClearHistory: () {
+        // 服务端迁移来的历史同步删除，否则下次打开又迁回来；
+        // 本地普通会话与具体应用记录一并清（clearAllHistory）。
+        final serverIds = <int>{
+          for (final session in [..._sessions, ..._historySessions])
+            if (session.id.startsWith('server-chat-history-'))
+              ?int.tryParse(
+                session.id.substring('server-chat-history-'.length),
+              ),
+        };
+        for (final serverId in serverIds) {
+          unawaited(
+            ref.read(xboardProvider.notifier).aiDeleteChatHistory(serverId),
+          );
+        }
         setState(() {
           _sessions = [];
+          _historySessions = [];
           _session = _newSession();
         });
-        unawaited(_store.saveSessions(_sessions));
-        unawaited(_refreshHistory());
+        unawaited(_store.clearAllHistory());
       },
     );
   }

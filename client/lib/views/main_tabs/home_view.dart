@@ -44,20 +44,25 @@ String homeConnectivityParagraph(
 /// The five scene cards, in display order; AI 应用 is the default.
 enum OpenHubsSceneCard { ai, work, smart, global, direct }
 
-/// Which card reads as selected for a routing mode + scene pair.
-OpenHubsSceneCard openHubsSelectedCard({
+/// 方案一第6项：场景与路由是两个维度，各自独立选中、互不
+/// 顶替。scene 为 null 表示当前场景（普通跨境）不在场景行；
+/// route 恒由路由模式决定，与场景无关。
+({OpenHubsSceneCard? scene, OpenHubsSceneCard route}) openHubsSelectedCards({
   required Mode mode,
   required OverseasScenario scenario,
 }) {
-  return switch (mode) {
-    Mode.direct => OpenHubsSceneCard.direct,
-    Mode.global => OpenHubsSceneCard.global,
-    Mode.rule => switch (scenario.canonical) {
+  return (
+    scene: switch (scenario.canonical) {
       OverseasScenario.ai => OpenHubsSceneCard.ai,
       OverseasScenario.work => OpenHubsSceneCard.work,
-      _ => OpenHubsSceneCard.smart,
+      _ => null,
     },
-  };
+    route: switch (mode) {
+      Mode.direct => OpenHubsSceneCard.direct,
+      Mode.global => OpenHubsSceneCard.global,
+      Mode.rule => OpenHubsSceneCard.smart,
+    },
+  );
 }
 
 /// One-line status for the bar and the AI-home strip. The tunnel
@@ -270,10 +275,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
       case OpenHubsSceneCard.ai ||
           OpenHubsSceneCard.work ||
           OpenHubsSceneCard.smart:
+        // 路由「智能分流」只改路由，场景保持当前选择不变；
+        // 场景卡才切换场景（第6项两维度分开）。
         final scenario = switch (card) {
           OpenHubsSceneCard.ai => OverseasScenario.ai,
           OpenHubsSceneCard.work => OverseasScenario.work,
-          _ => OverseasScenario.general,
+          _ => ref.read(overseasScenarioProvider).canonical,
         };
         if (mode != Mode.rule) setup.changeMode(Mode.rule);
         if (auto.manual) {
@@ -370,7 +377,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
         stopReason,
       if (scenePick.verifying) l10n.sceneVerifying,
     ].join(' · ');
-    final selectedCard = openHubsSelectedCard(mode: mode, scenario: scenario);
+    final selectedCards = openHubsSelectedCards(mode: mode, scenario: scenario);
     final accountStrip = _accountStrip(context);
     final chinese = Localizations.localeOf(context).languageCode == 'zh';
     return Scaffold(
@@ -466,7 +473,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                 HomeFocusBlock(order: 2, child: accountStrip),
               HomeFocusBlock(
                 order: 3,
-                child: _sceneCards(context, selectedCard),
+                child: _sceneCards(context, selectedCards),
               ),
               HomeFocusBlock(
                 order: 4,
@@ -579,7 +586,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
   /// 方案一第6项：场景与路由分开呈现、互不混淆，区块更紧凑。
   /// 场景（AI应用/办公社交）决定自动选哪类节点；路由（智能分流/
   /// 全局代理/直连）决定流量怎么走。点按行为与旧五卡一致。
-  Widget _sceneCards(BuildContext context, OpenHubsSceneCard selected) {
+  Widget _sceneCards(
+    BuildContext context,
+    ({OpenHubsSceneCard? scene, OpenHubsSceneCard route}) selected,
+  ) {
     final l10n = context.appLocalizations;
     final scenes =
         <({OpenHubsSceneCard card, Glyph glyph, String title, String desc})>[
@@ -620,6 +630,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     Widget row(
       List<({OpenHubsSceneCard card, Glyph glyph, String title, String desc})>
       cards,
+      OpenHubsSceneCard? selectedCard,
     ) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -633,7 +644,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                   glyph: item.glyph,
                   title: item.title,
                   description: item.desc,
-                  selected: item.card == selected,
+                  selected: item.card == selectedCard,
                   onTap: () => unawaited(_pickCard(item.card)),
                 ),
               ),
@@ -645,8 +656,14 @@ class _HomeViewState extends ConsumerState<HomeView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        generateSection(title: localizeZh('场景'), items: [row(scenes)]),
-        generateSection(title: localizeZh('路由'), items: [row(routes)]),
+        generateSection(
+          title: localizeZh('场景'),
+          items: [row(scenes, selected.scene)],
+        ),
+        generateSection(
+          title: localizeZh('路由'),
+          items: [row(routes, selected.route)],
+        ),
       ],
     );
   }

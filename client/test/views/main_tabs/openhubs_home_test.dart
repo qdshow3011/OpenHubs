@@ -5,34 +5,35 @@ import 'package:shtong/views/main_tabs/home_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('openHubsSelectedCard', () {
-    test('AI 应用 is the rule-mode default card', () {
-      expect(
-        openHubsSelectedCard(mode: Mode.rule, scenario: OverseasScenario.ai),
-        OpenHubsSceneCard.ai,
+  group('openHubsSelectedCards （方案一第6项）', () {
+    test('scene and route select independently', () {
+      final ai = openHubsSelectedCards(
+        mode: Mode.rule,
+        scenario: OverseasScenario.ai,
       );
-      expect(
-        openHubsSelectedCard(mode: Mode.rule, scenario: OverseasScenario.work),
-        OpenHubsSceneCard.work,
+      expect(ai.scene, OpenHubsSceneCard.ai);
+      expect(ai.route, OpenHubsSceneCard.smart);
+      final workGlobal = openHubsSelectedCards(
+        mode: Mode.global,
+        scenario: OverseasScenario.work,
       );
-      expect(
-        openHubsSelectedCard(
-          mode: Mode.rule,
-          scenario: OverseasScenario.general,
-        ),
-        OpenHubsSceneCard.smart,
+      expect(workGlobal.scene, OpenHubsSceneCard.work);
+      expect(workGlobal.route, OpenHubsSceneCard.global);
+      final direct = openHubsSelectedCards(
+        mode: Mode.direct,
+        scenario: OverseasScenario.ai,
       );
+      expect(direct.scene, OpenHubsSceneCard.ai);
+      expect(direct.route, OpenHubsSceneCard.direct);
     });
 
-    test('routing modes win over the scene', () {
-      expect(
-        openHubsSelectedCard(mode: Mode.global, scenario: OverseasScenario.ai),
-        OpenHubsSceneCard.global,
+    test('general scene has no scene card, route still shows', () {
+      final general = openHubsSelectedCards(
+        mode: Mode.rule,
+        scenario: OverseasScenario.general,
       );
-      expect(
-        openHubsSelectedCard(mode: Mode.direct, scenario: OverseasScenario.ai),
-        OpenHubsSceneCard.direct,
-      );
+      expect(general.scene, isNull);
+      expect(general.route, OpenHubsSceneCard.smart);
     });
   });
 

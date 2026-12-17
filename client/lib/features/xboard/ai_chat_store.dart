@@ -417,6 +417,14 @@ class AiChatStore {
     }
   }
 
+  /// 清空历史：普通会话与具体应用生成记录一并清掉，首页历史
+  /// 不留任何一条（方案一第9项的合并展示口径）。
+  Future<void> clearAllHistory() async {
+    final prefs = await _prefs();
+    await prefs?.remove(_sessionsKey);
+    await prefs?.remove(_appHistoryKey);
+  }
+
   Future<String?> loadDefaultModel() async {
     final prefs = await _prefs();
     final value = prefs?.getString(_defaultModelKey);

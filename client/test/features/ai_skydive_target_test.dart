@@ -66,4 +66,30 @@ void main() {
       expect(aiSkydiveEffectiveType({'type': 'wait'}), 'wait');
     });
   });
+
+  group('skydive home history summary （方案一第9项）', () {
+    test('one task becomes one summary without header duplication', () {
+      final text = aiSkydiveHistoryText(
+        targetName: '本机（Mac）',
+        instruction: '打开浏览器',
+        steps: const ['目标电脑：本机（Mac）', '指令：打开浏览器', '已执行：打开浏览器', '任务完成或无进一步动作。'],
+        stopped: false,
+      );
+      expect(text, contains('目标电脑：本机（Mac）'));
+      expect(text, contains('已执行：打开浏览器'));
+      expect(text, isNot(contains('指令：打开浏览器')));
+    });
+
+    test('no real steps means no history entry', () {
+      expect(
+        aiSkydiveHistoryText(
+          targetName: '本机',
+          instruction: 'x',
+          steps: const ['目标电脑：本机', '指令：x'],
+          stopped: true,
+        ),
+        isEmpty,
+      );
+    });
+  });
 }

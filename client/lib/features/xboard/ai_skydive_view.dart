@@ -110,6 +110,26 @@ String aiSkydiveEffectiveType(Map<String, Object?> action) {
   return type;
 }
 
+/// 首页历史（方案一第9项）里的一条 Skydive 任务记录：整项
+/// 任务汇总一条（目标、指令、每步规划/执行、收尾状态），
+/// 不是每步规划各一条。无实际步骤时返回空、不入历史。
+String aiSkydiveHistoryText({
+  required String targetName,
+  required String instruction,
+  required List<String> steps,
+  required bool stopped,
+}) {
+  final body = [
+    for (final step in steps)
+      if (step.trim().isNotEmpty &&
+          !step.startsWith('目标电脑：') &&
+          !step.startsWith('指令：'))
+        step.trim(),
+  ];
+  if (body.isEmpty) return '';
+  return ['目标电脑：$targetName', ...body, if (stopped) '任务已停止。'].join('\n');
+}
+
 /// Skydive（桌面端专属）: pick a target computer first, then
 /// screenshot -> server plan -> local fixed actions, with the local
 /// safety gate in front of every step. Interaction follows the
@@ -149,6 +169,7 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
   String? _checkNote;
   final _remoteStatus = <String, String>{};
   (int, int)? _screenExtent;
+  var _taskCostCents = 0;
   Process? _currentProcess;
 
   AiSkydiveTarget get _localTarget => AiSkydiveTarget(
@@ -337,25 +358,21 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
                   const Text('名称'),
                   TextField(
                     controller: name,
-                    decoration: const InputDecoration(hintText: '如：办公室台式机'),
+                    decoration: const InputDecoration(),
                   ),
                   const SizedBox(height: 10),
                   const Text('IP 地址或主机名'),
                   TextField(
                     controller: address,
                     autocorrect: false,
-                    decoration: const InputDecoration(
-                      hintText: '如：192.168.1.20',
-                    ),
+                    decoration: const InputDecoration(),
                   ),
                   const SizedBox(height: 10),
                   const Text('代理端口（默认 $aiSkydiveDefaultAgentPort）'),
                   TextField(
                     controller: port,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      hintText: '$aiSkydiveDefaultAgentPort',
-                    ),
+                    decoration: const InputDecoration(),
                   ),
                   if (error != null) ...[
                     const SizedBox(height: 10),
@@ -776,6 +793,7 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
       setAppError('该指令属于禁止动作清单，已直接拒绝。');
       return;
     }
+    _taskCostCents = 0;
     setState(() {
       _running = true;
       _stopped = false;
@@ -820,6 +838,7 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
           runningStatus: '正在感知屏幕并规划下一步…',
         );
         if (result == null || !mounted) break;
+        _taskCostCents += result.costCents;
         if (result.text.isNotEmpty) _log(result.text);
         final rawActions = result.extra['actions'];
         final actions = rawActions is List
@@ -877,6 +896,28 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
         if (failed) break;
       }
     } finally {
+      // 第9项：任务汇总一条进首页历史（框架按步记录已排除
+      // Skydive，避免每步规划刷屏）。
+      final historyText = aiSkydiveHistoryText(
+        targetName: target.name,
+        instruction: instruction,
+        steps: _steps,
+        stopped: _stopped,
+      );
+      if (historyText.isNotEmpty) {
+        unawaited(
+          store.recordAppRun(
+            sessionId: 'app:skydive:${DateTime.now().millisecondsSinceEpoch}',
+            appName: app.name,
+            modelId: model?.id,
+            input: instruction,
+            result: XboardAiAppRunResult(
+              text: historyText,
+              costCents: _taskCostCents,
+            ),
+          ),
+        );
+      }
       if (mounted) {
         setState(() {
           _running = false;

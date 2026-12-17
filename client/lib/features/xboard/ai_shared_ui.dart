@@ -42,15 +42,24 @@ class AiModelPickerPanel extends StatefulWidget {
     this.title = '选择模型',
     this.searchable = false,
     this.onDisabledTap,
+    this.selectedIds = const {},
+    this.footer,
   });
 
   final List<AiModelPickerGroup> groups;
   final String? selectedId;
+
+  /// 多选口径（如密钥可用模型）：与 [selectedId] 并列判选中，
+  /// 点按只回报、由宿主切换并决定何时关闭。
+  final Set<String> selectedIds;
   final void Function(String modelId) onPick;
   final VoidCallback onClose;
   final String title;
   final bool searchable;
   final void Function(AiModelPickerItem item)? onDisabledTap;
+
+  /// 列表下方固定操作（如恢复最便宜、确定），样式由宿主给。
+  final Widget? footer;
 
   @override
   State<AiModelPickerPanel> createState() => _AiModelPickerPanelState();
@@ -154,17 +163,21 @@ class _AiModelPickerPanelState extends State<AiModelPickerPanel> {
               children: [
                 for (final group in widget.groups)
                   if (group.items.any(matches)) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-                      child: Text(
-                        localizeZh(group.title),
-                        style: AppTextStyle.custom(
-                          context,
-                          size: 11,
-                          leading: 14,
-                        ).copyWith(color: context.colorScheme.onSurfaceVariant),
+                    if (group.title.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                        child: Text(
+                          localizeZh(group.title),
+                          style:
+                              AppTextStyle.custom(
+                                context,
+                                size: 11,
+                                leading: 14,
+                              ).copyWith(
+                                color: context.colorScheme.onSurfaceVariant,
+                              ),
+                        ),
                       ),
-                    ),
                     for (final item in group.items)
                       if (matches(item)) _row(context, item),
                   ],
@@ -173,12 +186,14 @@ class _AiModelPickerPanelState extends State<AiModelPickerPanel> {
             ),
           ),
         ),
+        ?widget.footer,
       ],
     );
   }
 
   Widget _row(BuildContext context, AiModelPickerItem item) {
-    final selected = item.id == widget.selectedId;
+    final selected =
+        item.id == widget.selectedId || widget.selectedIds.contains(item.id);
     return Semantics(
       button: true,
       label: item.name,
@@ -226,13 +241,18 @@ class _AiModelPickerPanelState extends State<AiModelPickerPanel> {
                 ),
               ),
               if (item.note.isNotEmpty)
-                Text(
-                  item.note,
-                  style: AppTextStyle.custom(
-                    context,
-                    size: 11,
-                    leading: 14,
-                  ).copyWith(color: context.colorScheme.onSurfaceVariant),
+                Flexible(
+                  child: Text(
+                    item.note,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: AppTextStyle.custom(
+                      context,
+                      size: 11,
+                      leading: 14,
+                    ).copyWith(color: context.colorScheme.onSurfaceVariant),
+                  ),
                 ),
             ],
           ),

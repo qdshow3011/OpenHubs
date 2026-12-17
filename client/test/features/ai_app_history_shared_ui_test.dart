@@ -2,7 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shtong/features/xboard/ai_chat_store.dart';
 import 'package:shtong/features/xboard/ai_shared_ui.dart';
+import 'package:shtong/features/xboard/ai_internal_apps_view.dart';
 import 'package:shtong/features/xboard/models.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_app.dart';
 
@@ -114,5 +116,85 @@ void main() {
     expect(find.text('翻译助手 · 你好'), findsOneWidget);
     await tester.tap(find.text('翻译助手 · 你好'));
     expect(tapped, isTrue);
+  });
+
+  group('clear history （方案一第9项补齐）', () {
+    test('clearAllHistory removes chat and app records alike', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = AiChatStore();
+      await store.saveSessions([
+        const AiChatSession(id: 'chat-1', updatedAt: 1, title: '普通'),
+      ]);
+      await store.recordAppRun(
+        sessionId: 'app:translate:e1',
+        appName: '翻译助手',
+        modelId: 'free-1',
+        input: '你好',
+        result: const XboardAiAppRunResult(text: 'Hello'),
+      );
+      expect(await store.loadHomeHistorySessions(), hasLength(2));
+      await store.clearAllHistory();
+      expect(await store.loadSessions(), isEmpty);
+      expect(await store.loadAppHistorySessions(), isEmpty);
+      expect(await store.loadHomeHistorySessions(), isEmpty);
+    });
+  });
+
+  group('translate auto trigger （方案一第11项）', () {
+    test('empty or unchanged text skips, busy retries later', () {
+      expect(
+        aiTranslateAutoAction(text: ' ', lastAutoText: '', busy: false),
+        AiTranslateAutoAction.skip,
+      );
+      expect(
+        aiTranslateAutoAction(text: '你好', lastAutoText: '你好', busy: false),
+        AiTranslateAutoAction.skip,
+      );
+      expect(
+        aiTranslateAutoAction(text: '谢谢', lastAutoText: '你好', busy: true),
+        AiTranslateAutoAction.retryLater,
+      );
+      expect(
+        aiTranslateAutoAction(text: '谢谢', lastAutoText: '你好', busy: false),
+        AiTranslateAutoAction.schedule,
+      );
+    });
+  });
+
+  testWidgets('model picker multi-select and footer （第15项）', (tester) async {
+    final picked = <String>[];
+    var confirmed = false;
+    await tester.pumpWidget(
+      TestApp(
+        locale: const Locale('zh'),
+        child: AiModelPickerPanel(
+          title: '可用模型',
+          groups: const [
+            AiModelPickerGroup(
+              title: '',
+              items: [AiModelPickerItem(id: '', name: '全部模型')],
+            ),
+            AiModelPickerGroup(
+              title: '模型（1）',
+              items: [AiModelPickerItem(id: 'free-1', name: 'Free One')],
+            ),
+          ],
+          selectedId: null,
+          selectedIds: const {'free-1'},
+          onPick: picked.add,
+          onClose: () {},
+          footer: GestureDetector(
+            onTap: () => confirmed = true,
+            child: const Text('确定'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('可用模型'), findsOneWidget);
+    await tester.tap(find.text('Free One'));
+    await tester.tap(find.text('确定'));
+    expect(picked, ['free-1']);
+    expect(confirmed, isTrue);
   });
 }

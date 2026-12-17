@@ -10,6 +10,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 import 'ai_internal_app_framework.dart';
 import 'ai_internal_apps.dart';
+import 'ai_shared_ui.dart';
 import 'ai_words.dart';
 import 'models.dart';
 import 'state.dart';
@@ -686,29 +687,23 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (days.isEmpty) const Text('暂无学习记录'),
+                    // 第14项：与首页历史同一行样式与行距。
                     for (final day in days)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '$day：新词 ${_history[day]?['new'] ?? 0}，'
-                                '复习 ${_history[day]?['review'] ?? 0}，'
-                                '正确率 ${(_history[day]?['total'] ?? 0) == 0 ? '—' : '${((_history[day]?['correct'] ?? 0) * 100 / (_history[day]?['total'] ?? 1)).round()}%'}',
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () async {
-                                setState(
-                                  () => _history = {..._history}..remove(day),
-                                );
-                                await _persist();
-                                setDialogState(() {});
-                              },
-                              child: const Text('删除'),
-                            ),
-                          ],
+                      AiHistoryRow(
+                        title: day,
+                        subtitle:
+                            '新词 ${_history[day]?['new'] ?? 0}，'
+                            '复习 ${_history[day]?['review'] ?? 0}，'
+                            '正确率 ${(_history[day]?['total'] ?? 0) == 0 ? '—' : '${((_history[day]?['correct'] ?? 0) * 100 / (_history[day]?['total'] ?? 1)).round()}%'}',
+                        trailing: TextButton(
+                          onPressed: () async {
+                            setState(
+                              () => _history = {..._history}..remove(day),
+                            );
+                            await _persist();
+                            setDialogState(() {});
+                          },
+                          child: const Text('删除'),
                         ),
                       ),
                     const SizedBox(height: 8),
@@ -1103,9 +1098,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       if (_mode == _WordsMode.learn) ...[
         TextField(
           controller: _spelling,
-          decoration: const InputDecoration.collapsed(
-            hintText: '跟打拼写一遍（可选），拼错自动进错词本',
-          ),
+          decoration: const InputDecoration.collapsed(hintText: null),
           autocorrect: false,
         ),
         const SizedBox(height: 10),
@@ -1193,7 +1186,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     ]..sort((a, b) => a.word.compareTo(b.word));
     return [
       TextField(
-        decoration: const InputDecoration.collapsed(hintText: '搜索生词本'),
+        decoration: const InputDecoration.collapsed(hintText: null),
         onChanged: (value) => setState(() => _notebookQuery = value.trim()),
       ),
       const SizedBox(height: 10),

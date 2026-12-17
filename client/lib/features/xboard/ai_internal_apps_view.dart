@@ -500,6 +500,24 @@ const _aiTranslateLanguages = [
   '俄语',
 ];
 
+enum AiTranslateAutoAction { schedule, skip, retryLater }
+
+/// 方案一第11项自动翻译判定：空文本或与上次自动翻译相同
+/// 不触发；正忙时不丢弃、稍后重试；其余停顿后触发。
+AiTranslateAutoAction aiTranslateAutoAction({
+  required String text,
+  required String lastAutoText,
+  required bool busy,
+}) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty || trimmed == lastAutoText.trim()) {
+    return AiTranslateAutoAction.skip;
+  }
+  return busy
+      ? AiTranslateAutoAction.retryLater
+      : AiTranslateAutoAction.schedule;
+}
+
 /// 翻译助手：语言互换、自动检测、语气、术语、朗读、图片/语音。
 class _AiTranslateAppPage extends AiInternalPage {
   const _AiTranslateAppPage({
@@ -540,18 +558,43 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
   void _scheduleAutoTranslate() {
     _autoTimer?.cancel();
     final text = _input.text.trim();
-    if (text.isEmpty || text == _lastAutoText) return;
+    if (aiTranslateAutoAction(
+          text: text,
+          lastAutoText: _lastAutoText,
+          busy: false,
+        ) ==
+        AiTranslateAutoAction.skip) {
+      return;
+    }
     _autoTimer = Timer(const Duration(milliseconds: 900), () {
-      if (!mounted || busy) return;
+      if (!mounted) return;
       if (_input.text.trim() != text) return;
+      // 上一轮还在翻译：排队重试，不丢弃这次输入。
+      if (aiTranslateAutoAction(
+            text: text,
+            lastAutoText: _lastAutoText,
+            busy: busy,
+          ) ==
+          AiTranslateAutoAction.retryLater) {
+        _scheduleAutoTranslate();
+        return;
+      }
       _lastAutoText = text;
       unawaited(_translate());
     });
   }
 
+  /// 顶部参数（源/目标语言）变了：已有文本按新参数重译。
+  void _retranslateForParams() {
+    if (_input.text.trim().isEmpty) return;
+    _lastAutoText = '';
+    _scheduleAutoTranslate();
+  }
+
   @override
   void onPrefsLoaded(Map<String, Object?> prefs) {
     if (!mounted) return;
+    final before = (_source, _target);
     setState(() {
       final source = prefs['aiTranslateSource'];
       final target = prefs['aiTranslateTarget'];
@@ -562,6 +605,7 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
         _target = target;
       }
     });
+    if (before != (_source, _target)) _retranslateForParams();
   }
 
   @override
@@ -722,6 +766,7 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
             ),
           );
           if (picked == null || !mounted) return;
+          if (picked == (isSource ? _source : _target)) return;
           setState(() {
             if (isSource) {
               _source = picked;
@@ -733,6 +778,7 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
             isSource ? 'aiTranslateSource' : 'aiTranslateTarget',
             picked,
           );
+          _retranslateForParams();
         },
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -994,9 +1040,7 @@ class _AiLearnState extends AiInternalPageState<_AiLearnAppPage> {
             controller: _recognizedController,
             minLines: 2,
             maxLines: 8,
-            decoration: const InputDecoration.collapsed(
-              hintText: '识别结果显示在这里，可修改',
-            ),
+            decoration: const InputDecoration.collapsed(hintText: null),
           ),
           const SizedBox(height: 10),
           actionButtons([

@@ -196,6 +196,8 @@ abstract class AiInternalPageState<T extends AiInternalPage>
           );
       if (!mounted) return null;
       markEffectiveUse();
+      // Skydive 每步规划不逐条入首页历史，任务结束时汇总一条
+      // （ai_skydive_view 的 aiSkydiveHistoryText）。
       if (app.key != 'skydive') {
         unawaited(
           store.recordAppRun(
@@ -601,7 +603,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
   Widget _tabBar() {
     final tabs = <(Glyph, String, PageLabel)>[
       (AppGlyphs.home, '首页', PageLabel.ai),
-      (AppGlyphs.dashboard, '联网', PageLabel.dashboard),
+      (AppGlyphs.wifi, '联网', PageLabel.dashboard),
       (AppGlyphs.grid, '应用', PageLabel.apps),
       (AppGlyphs.account, '我的', PageLabel.mine),
     ];

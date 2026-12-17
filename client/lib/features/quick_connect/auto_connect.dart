@@ -122,6 +122,7 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
   static const _prefsKey = 'besthubs.autoConnect.v1';
   var _loaded = false;
   var _startupDone = false;
+  var _startupInFlight = false;
   ({bool? requiresVpn, String label, int maxAttempts})? _lastRequest;
 
   @override
@@ -193,7 +194,10 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
   }
 
   /// 手工断开： this session never auto-reconnects on its own.
+  /// An in-flight auto pick is cancelled too, so it cannot turn
+  /// the tunnel back on behind the user's tap.
   void markManualDisconnect() {
+    ref.read(scenePickProvider.notifier).cancel();
     state = state.copyWith(
       manualDisconnected: true,
       phase: AutoConnectPhase.idle,
@@ -340,6 +344,14 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
               .setRunning(true);
         } catch (_) {}
         if (!ref.mounted) return false;
+        if (state.manualDisconnected) {
+          // 手工断开在连接途中发生：以手工为准，不报已联网。
+          state = state.copyWith(
+            phase: AutoConnectPhase.idle,
+            clearMessage: true,
+          );
+          return false;
+        }
         final ok = started || ref.read(isStartProvider);
         state = state.copyWith(
           phase: ok ? AutoConnectPhase.connected : AutoConnectPhase.failed,
@@ -363,6 +375,13 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
               maxCandidates: maxAttempts < 1 ? 1 : maxAttempts,
             );
         if (!ref.mounted) return false;
+        if (state.manualDisconnected) {
+          state = state.copyWith(
+            phase: AutoConnectPhase.idle,
+            clearMessage: true,
+          );
+          return false;
+        }
         if (state.phase == AutoConnectPhase.cancelled) return false;
         if (pick.phase == ScenePickPhase.done && pick.nodeName != null) {
           state = state.copyWith(
@@ -387,20 +406,38 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
   /// no prompt. Manual node connected as-is; direct mode left
   /// alone. Once per launch, silent (no 联网提示 on home).
   Future<void> startupAutoConnect() async {
-    if (_startupDone) return;
-    _startupDone = true;
-    await _load();
-    if (!ref.mounted) return;
-    if (ref.read(patchClashConfigProvider).mode == Mode.direct) return;
-    // Wait (bounded) for node groups from the subscription sync.
-    for (var i = 0; i < 40; i++) {
+    if (_startupDone || _startupInFlight) return;
+    _startupInFlight = true;
+    try {
+      await _load();
       if (!ref.mounted) return;
-      if (ref.read(groupsProvider).isNotEmpty) break;
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (ref.read(patchClashConfigProvider).mode == Mode.direct) {
+        _startupDone = true;
+        return;
+      }
+      // Wait (bounded) for node groups from the subscription sync.
+      for (var i = 0; i < 40; i++) {
+        if (!ref.mounted) return;
+        if (ref.read(groupsProvider).isNotEmpty) break;
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+      if (!ref.mounted) return;
+      if (state.manualDisconnected) {
+        _startupDone = true;
+        return;
+      }
+      // Only a landed connection closes the startup attempt: a
+      // failure (nodes not synced yet, pick failed) stays retryable
+      // by the next trigger instead of being spent for the launch.
+      final ok = await ensure(
+        requiresVpn: true,
+        targetLabel: 'VPN',
+        confirmed: true,
+      );
+      if (ok) _startupDone = true;
+    } finally {
+      _startupInFlight = false;
     }
-    if (!ref.mounted) return;
-    if (state.manualDisconnected) return;
-    await ensure(requiresVpn: true, targetLabel: 'VPN', confirmed: true);
   }
 
   /// User confirmed the prompt: one explicit auto/manual connect.

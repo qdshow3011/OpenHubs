@@ -312,15 +312,19 @@ class _VpnToggleButton extends ConsumerWidget {
           width: 40,
           height: 40,
           decoration: ShapeDecoration(
-            color: connected
+            color: connected || connecting
                 ? context.colorScheme.primaryContainer
                 : context.colorScheme.surfaceContainer,
             shape: AppShape.all(20),
           ),
           child: Center(
             child: GlyphIcon(
-              connected || connecting ? AppGlyphs.vpn : AppGlyphs.wifiOff,
-              color: connected
+              connecting
+                  ? AppGlyphs.sync
+                  : connected
+                  ? AppGlyphs.vpn
+                  : AppGlyphs.wifiOff,
+              color: connected || connecting
                   ? context.colorScheme.primary
                   : context.colorScheme.onSurfaceVariant,
             ),
