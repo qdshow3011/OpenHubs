@@ -11,6 +11,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import 'ai_internal_app_framework.dart';
 import 'ai_internal_apps.dart';
+import 'ai_skydive_remote.dart';
 import 'models.dart';
 
 bool get aiSkydiveIsDesktop =>
@@ -66,6 +67,23 @@ List<AiSkydiveTarget> aiSkydiveDecodeTargets(Object? stored) {
     return [for (final item in decoded) ?AiSkydiveTarget.fromJson(item)];
   } catch (_) {
     return const [];
+  }
+}
+
+/// 配对令牌与目标列表分开存（既有本地偏好存储），删除电脑时
+/// 一并删除令牌；令牌不进目标 JSON、不进历史。
+Map<String, String> aiSkydiveDecodeTokens(Object? stored) {
+  if (stored is! String || stored.trim().isEmpty) return const {};
+  try {
+    final map = xboardAsMap(jsonDecode(stored));
+    if (map == null) return const {};
+    return {
+      for (final entry in map.entries)
+        if (xboardAsString(entry.value).isNotEmpty)
+          entry.key: xboardAsString(entry.value),
+    };
+  } catch (_) {
+    return const {};
   }
 }
 
@@ -168,6 +186,8 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
   bool? _controlOk;
   String? _checkNote;
   final _remoteStatus = <String, String>{};
+  var _tokens = const <String, String>{};
+  AiSkydiveRemoteSession? _remoteSession;
   (int, int)? _screenExtent;
   var _taskCostCents = 0;
   Process? _currentProcess;
@@ -200,6 +220,7 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
   void onPrefsLoaded(Map<String, Object?> prefs) {
     if (!mounted) return;
     final targets = aiSkydiveDecodeTargets(prefs['aiSkydiveTargets']);
+    _tokens = aiSkydiveDecodeTokens(prefs['aiSkydiveTokens']);
     final selected = xboardAsString(prefs['aiSkydiveSelectedTarget']);
     setState(() {
       _targets = targets;
@@ -214,6 +235,7 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
   void dispose() {
     _stopped = true;
     _currentProcess?.kill();
+    unawaited(_remoteSession?.close() ?? Future<void>.value());
     _input.dispose();
     unawaited(_speech.stop());
     super.dispose();
@@ -230,6 +252,9 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
     );
     await savePref('aiSkydiveSelectedTarget', _selectedId);
   }
+
+  Future<void> _persistTokens() =>
+      savePref('aiSkydiveTokens', jsonEncode(_tokens));
 
   void _selectTarget(String id) {
     if (_running) return;
@@ -284,27 +309,13 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
     setState(() => _remoteStatus[target.id] = '正在测试连接…');
     String label;
     try {
-      final socket = await Socket.connect(
-        target.address,
-        target.port,
-        timeout: const Duration(seconds: 4),
+      final health = await aiSkydiveFetchHealth(target.address, target.port);
+      label = aiSkydiveHealthLabel(
+        health,
+        hasToken: (_tokens[target.id] ?? '').isNotEmpty,
       );
-      socket.destroy();
-      label =
-          '端口可达：${target.address}:${target.port} 有服务在监听。'
-          '远程执行还需对方运行 Skydive 桌面代理并完成配对，当前版本尚未接入代理协议，暂不能远程执行。';
-    } on SocketException catch (error) {
-      label = switch (error.osError?.errorCode) {
-        61 || 111 =>
-          '连接被拒绝：对方电脑没在 ${target.port} 端口运行 Skydive 代理，'
-              '或防火墙拦住了。请在对方电脑启动代理后重试。',
-        110 || 60 => '连接超时：多半不在同一网络、地址填错，或对方防火墙未放行 ${target.port} 端口。',
-        _ =>
-          '连不上 ${target.address}:${target.port}：请核对地址，确认两台电脑网络互通、'
-              '对方代理已启动且端口已放行。（${error.message}）',
-      };
-    } on TimeoutException {
-      label = '连接超时：请确认两台电脑网络互通、对方代理已启动且 ${target.port} 端口已放行。';
+    } on AiSkydiveRemoteException catch (error) {
+      label = error.message;
     } catch (error) {
       label = '连接测试失败：$error';
     }
@@ -317,7 +328,12 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
     final port = TextEditingController(
       text: '${existing?.port ?? aiSkydiveDefaultAgentPort}',
     );
+    final pairCode = TextEditingController();
+    final alreadyPaired =
+        existing != null && (_tokens[existing.id] ?? '').isNotEmpty;
     String? error;
+    var pairing = false;
+    String? pairedToken;
     final saved = await dialogs.showCommonDialog<bool>(
       child: Builder(
         builder: (dialogContext) => StatefulBuilder(
@@ -325,23 +341,61 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
             title: existing == null ? '添加电脑' : '编辑电脑',
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
+                onPressed: pairing
+                    ? null
+                    : () => Navigator.of(dialogContext).pop(false),
                 child: const Text('取消'),
               ),
               TextButton(
-                onPressed: () {
-                  final problem = aiSkydiveValidateTarget(
-                    name: name.text,
-                    address: address.text,
-                    portText: port.text,
-                  );
-                  if (problem != null) {
-                    setDialogState(() => error = problem);
-                    return;
-                  }
-                  Navigator.of(dialogContext).pop(true);
-                },
-                child: const Text('保存'),
+                onPressed: pairing
+                    ? null
+                    : () async {
+                        final problem = aiSkydiveValidateTarget(
+                          name: name.text,
+                          address: address.text,
+                          portText: port.text,
+                        );
+                        if (problem != null) {
+                          setDialogState(() => error = problem);
+                          return;
+                        }
+                        final code = pairCode.text.trim();
+                        if (code.isEmpty) {
+                          Navigator.of(dialogContext).pop(true);
+                          return;
+                        }
+                        setDialogState(() {
+                          pairing = true;
+                          error = null;
+                        });
+                        try {
+                          final session = await AiSkydiveRemoteSession.connect(
+                            address: address.text.trim(),
+                            port: int.parse(port.text.trim()),
+                            pairCode: code,
+                          );
+                          pairedToken = session.token;
+                          await session.stop();
+                          if (dialogContext.mounted) {
+                            Navigator.of(dialogContext).pop(true);
+                          }
+                        } on AiSkydiveRemoteException catch (e) {
+                          if (e.token != null) pairedToken = e.token;
+                          setDialogState(() {
+                            pairing = false;
+                            error = e.token == null
+                                ? e.message
+                                : '${e.message}（配对令牌已保存，'
+                                      '清空配对码后点保存即可。）';
+                          });
+                        } catch (e) {
+                          setDialogState(() {
+                            pairing = false;
+                            error = '配对失败：$e';
+                          });
+                        }
+                      },
+                child: Text(pairing ? '配对中…' : '保存'),
               ),
             ],
             child: SizedBox(
@@ -352,7 +406,7 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
                 children: [
                   const Text(
                     '填写要控制的那台电脑。对方需运行 Skydive 桌面代理；'
-                    '只保存地址不会控制对方，执行前还会再确认。',
+                    '填配对码保存即完成配对，之后可远程执行。',
                   ),
                   const SizedBox(height: 12),
                   const Text('名称'),
@@ -372,6 +426,17 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
                   TextField(
                     controller: port,
                     keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    alreadyPaired
+                        ? '配对码（已配对，留空保持；填新码重新配对）'
+                        : '配对码（对方代理窗口显示，如 123-456）',
+                  ),
+                  TextField(
+                    controller: pairCode,
+                    autocorrect: false,
                     decoration: const InputDecoration(),
                   ),
                   if (error != null) ...[
@@ -401,8 +466,13 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
             ];
       _selectedId = target.id;
       _remoteStatus.remove(target.id);
+      if (pairedToken != null) {
+        _tokens = {..._tokens, target.id: pairedToken!};
+        _remoteStatus[target.id] = '已配对，可远程执行。';
+      }
     });
     await _persistTargets();
+    if (pairedToken != null) await _persistTokens();
     unawaited(_probeRemote(target));
   }
 
@@ -417,8 +487,10 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
         _selectedId = aiSkydiveLocalTargetId;
       }
       _remoteStatus.remove(target.id);
+      _tokens = {..._tokens}..remove(target.id);
     });
     unawaited(_persistTargets());
+    unawaited(_persistTokens());
   }
 
   Future<void> _voice() async {
@@ -766,6 +838,33 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
     }
   }
 
+  /// 远程执行单个动作：高风险已确认带 confirmed:true；代理若
+  /// 仍回 confirm_required（其判定更严），逐项确认后重发一次。
+  Future<(bool, String?)> _executeRemoteAction(
+    AiSkydiveRemoteSession session,
+    Map<String, Object?> action,
+    String description, {
+    required bool confirmed,
+  }) async {
+    final payload = aiSkydiveRemoteActionPayload(
+      action,
+      effectiveType: aiSkydiveEffectiveType(action),
+      confirmed: confirmed,
+      dryRun: _dryRun,
+    );
+    var (ok, problem, code) = await session.action(payload);
+    if (!ok && code == 'confirm_required' && !confirmed && !_dryRun) {
+      if (mounted) setState(() => _stateLabel = '等待确认');
+      final userConfirmed = await _confirmHighRisk(description);
+      if (!userConfirmed) return (false, '用户取消高风险动作，任务停止。');
+      (ok, problem, code) = await session.action({
+        ...payload,
+        'confirmed': true,
+      });
+    }
+    return (ok, problem);
+  }
+
   Future<void> _runTask() async {
     final instruction = _input.text.trim();
     if (instruction.isEmpty || _running) return;
@@ -774,25 +873,85 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
       return;
     }
     final target = _selected;
-    if (!target.isLocal) {
-      setAppError(
-        '已选择「${target.name}」（${target.address}:${target.port}），但远程执行'
-        '尚未接入：对方电脑需运行 Skydive 桌面代理并完成配对。为避免误控本机，'
-        '本次没有执行任何动作。想控制这台电脑，请先在上方选择「本机」。',
-      );
-      return;
-    }
-    if (!_localReady && !_checking) {
-      await _probeLocal();
-      if (!_localReady) {
-        setAppError('本机还不能被控制：${_checkNote ?? '权限检测未通过'} 处理后点「重新检测」。');
-        return;
-      }
-    }
     if (aiSkydiveIsForbidden(instruction)) {
       setAppError('该指令属于禁止动作清单，已直接拒绝。');
       return;
     }
+    AiSkydiveRemoteSession? session;
+    if (target.isLocal) {
+      if (!_localReady && !_checking) {
+        await _probeLocal();
+        if (!_localReady) {
+          setAppError('本机还不能被控制：${_checkNote ?? '权限检测未通过'} 处理后点「重新检测」。');
+          return;
+        }
+      }
+    } else {
+      final token = _tokens[target.id] ?? '';
+      if (token.isEmpty) {
+        setAppError(
+          '「${target.name}」还没配对：请点它的「编辑」，'
+          '填对方代理窗口显示的配对码完成配对。为避免误控本机，本次没有执行任何动作。',
+        );
+        return;
+      }
+      setState(() {
+        _running = true;
+        _stopped = false;
+        _stateLabel = '正在连接 ${target.name}…';
+      });
+      try {
+        session = await AiSkydiveRemoteSession.connect(
+          address: target.address,
+          port: target.port,
+          token: token,
+        );
+      } on AiSkydiveRemoteException catch (error) {
+        if (mounted) {
+          setState(() {
+            _running = false;
+            _stateLabel = '待命';
+            _remoteStatus[target.id] = error.message;
+          });
+          setAppError(error.message);
+        }
+        return;
+      }
+      final permissionProblem = session.ready.permissionProblem;
+      if (permissionProblem != null || session.ready.dryRun) {
+        final problem =
+            permissionProblem ??
+            '对方代理处于演练模式（--dry-run），不截图也不执行；'
+                '请在对方电脑去掉 --dry-run 重启代理。';
+        await session.stop();
+        if (mounted) {
+          setState(() {
+            _running = false;
+            _stateLabel = '待命';
+            _remoteStatus[target.id] = problem;
+          });
+          setAppError(problem);
+        }
+        return;
+      }
+      _remoteSession = session;
+      session.onDisconnected = () {
+        if (_running && mounted) {
+          setState(() {
+            _stopped = true;
+            _stateLabel = '已断开';
+          });
+          _log('与「${target.name}」的连接已断开，任务已停止（不会转而控制本机）。');
+        }
+      };
+      if (mounted) {
+        setState(
+          () => _remoteStatus[target.id] =
+              '已连接：${session!.ready.name}（${session.ready.platform}）',
+        );
+      }
+    }
+    final targetPlatform = session?.ready.platform ?? Platform.operatingSystem;
     _taskCostCents = 0;
     setState(() {
       _running = true;
@@ -808,13 +967,25 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
       for (var step = 1; step <= 12; step++) {
         if (_stopped || !mounted) break;
         setState(() => _stateLabel = '感知中（第 $step 步）');
-        final png = await _capturePng();
+        List<int>? png;
+        (int, int)? extent;
+        if (session != null) {
+          try {
+            png = await session.screenshot();
+          } on AiSkydiveRemoteException catch (error) {
+            _log('远程截图失败：${error.message}');
+            break;
+          }
+          extent = (session.ready.width, session.ready.height);
+        } else {
+          png = await _capturePng();
+          extent = await _loadScreenExtent();
+        }
         if (png == null) {
           _log('截图失败：${_checkNote ?? '请确认已授予屏幕录制权限。'}');
           break;
         }
         if (_stopped || !mounted) break;
-        final extent = await _loadScreenExtent();
         setState(() => _stateLabel = '规划中（第 $step 步）');
         final result = await runInternalApp(
           instruction,
@@ -824,7 +995,7 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
             'screenshot': 'data:image/png;base64,${base64Encode(png)}',
             'dry_run': _dryRun,
             'step': step,
-            'platform': Platform.operatingSystem,
+            'platform': targetPlatform,
             'history': _steps,
             'coordinate_space': 'normalized_0_1000',
             'screen': {'width': extent?.$1, 'height': extent?.$2},
@@ -832,7 +1003,7 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
               'id': target.id,
               'name': target.name,
               'local': target.isLocal,
-              'platform': Platform.operatingSystem,
+              'platform': targetPlatform,
             },
           },
           runningStatus: '正在感知屏幕并规划下一步…',
@@ -860,19 +1031,21 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
               '$description ${xboardAsString(action['text'])} '
               '${xboardAsString(action['app'])}';
           if (aiSkydiveIsForbidden(fullText)) {
-            _log('已拒绝禁止动作：$description');
+            _log('已拒绝禁止动作（未下发）：$description');
             failed = true;
             break;
           }
           final needsConfirm =
               xboardAsString(action['type']) == 'confirm_needed' ||
+              action['confirm'] == true ||
               aiSkydiveIsHighRisk(
                 fullText,
                 risk: xboardAsString(action['risk']),
               );
+          var confirmed = false;
           if (needsConfirm && !_dryRun) {
             setState(() => _stateLabel = '等待确认');
-            final confirmed = await _confirmHighRisk(
+            confirmed = await _confirmHighRisk(
               '$description${xboardAsString(action['text']).isEmpty ? '' : '\n内容：${xboardAsString(action['text'])}'}',
             );
             if (!confirmed) {
@@ -881,8 +1054,24 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
               break;
             }
           }
+          if (_stopped || !mounted) break;
           setState(() => _stateLabel = '执行中（第 $step 步）');
-          final (ok, problem) = await _executeAction(action);
+          final (bool, String?) outcome;
+          try {
+            outcome = session != null
+                ? await _executeRemoteAction(
+                    session,
+                    action,
+                    description,
+                    confirmed: confirmed,
+                  )
+                : await _executeAction(action);
+          } on AiSkydiveRemoteException catch (error) {
+            _log('远程执行中断：${error.message}');
+            failed = true;
+            break;
+          }
+          final (ok, problem) = outcome;
           _log(
             ok
                 ? '已执行：$description'
@@ -896,6 +1085,11 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
         if (failed) break;
       }
     } finally {
+      if (session != null) {
+        session.onDisconnected = null;
+        await session.stop();
+        if (identical(_remoteSession, session)) _remoteSession = null;
+      }
       // 第9项：任务汇总一条进首页历史（框架按步记录已排除
       // Skydive，避免每步规划刷屏）。
       final historyText = aiSkydiveHistoryText(
@@ -933,6 +1127,11 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
       _stateLabel = '已停止';
     });
     _currentProcess?.kill();
+    final session = _remoteSession;
+    if (session != null) {
+      session.onDisconnected = null;
+      unawaited(session.stop());
+    }
     _log('用户停止：后续动作已作废，已执行步骤保留记录。');
   }
 
@@ -954,7 +1153,10 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
               : _localReady
               ? '已就绪：可控制这台电脑'
               : '未就绪：${_checkNote ?? '点重新检测查看原因'}')
-        : (_remoteStatus[target.id] ?? '未测试连接');
+        : (_remoteStatus[target.id] ??
+              ((_tokens[target.id] ?? '').isNotEmpty
+                  ? '已配对，未测试连接'
+                  : '未配对：点「编辑」填配对码'));
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
@@ -1041,8 +1243,8 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
           _selected.isLocal
               ? '当前将控制：${_selected.name}。截图与指令经 OpenHubs 网关发给所选模型规划，'
                     '动作只在这台电脑上执行；高风险动作逐项确认、不可关闭，随时可停止。'
-              : '当前选择：${_selected.name}。远程执行需对方运行 Skydive 桌面代理并配对，'
-                    '当前版本尚未接入代理协议，选它时不会误控本机。',
+              : '当前将控制：${_selected.name}（远程）。截图经代理回传供规划、动作逐个下发，'
+                    '高风险逐项确认；断连即停，绝不会转而控制本机。',
         ),
         Row(
           children: [
