@@ -12,7 +12,7 @@ import 'package:shtong/views/views.dart';
 class Navigation implements NavigationPort {
   static Navigation? _instance;
 
-  /// Pure VPN menu: 首页 / 配置 / 数据 / 我的. The full flavor keeps 首页 / 联网 /
+  /// Pure VPN menu: 首页 / 导入节点 / 数据 / 我的. The full flavor keeps 首页 / 联网 /
   /// 应用 / 我的.
   @override
   List<NavigationItem> getItems({

@@ -72,7 +72,7 @@ void main() {
     expect(text, contains('手工选择优先'));
   });
 
-  test('pure VPN bottom menu is home config data mine', () {
+  test('pure VPN bottom menu is home import-nodes data mine', () {
     final labels = navigation
         .getItems()
         .map((item) => item.label)

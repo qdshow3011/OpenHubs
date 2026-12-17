@@ -122,7 +122,11 @@ class _ConfigViewState extends ConsumerState<ConfigView> {
       patchClashConfigProvider.select((state) => state.mode),
     );
     return Scaffold(
-      title: l10n.navConfig,
+      title: isPureVpnFlavor
+          ? (currentLocale.languageCode == 'zh'
+                ? localizeZh('导入节点')
+                : 'Import Nodes')
+          : l10n.navConfig,
       body: ListView(
         padding: context.listInsets.page().copyWith(
           top: context.sectionsTopPadding,
