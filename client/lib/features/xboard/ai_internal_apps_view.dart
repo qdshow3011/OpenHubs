@@ -12,7 +12,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import 'ai_internal_app_framework.dart';
-import 'ai_internal_apps.dart';
 import 'ai_ppt_data_view.dart';
 import 'ai_skydive_view.dart';
 import 'ai_words_view.dart';
@@ -338,7 +337,6 @@ class _AiImageAppPage extends AiInternalPage {
 class _AiImageState extends AiInternalPageState<_AiImageAppPage> {
   final _input = TextEditingController();
   var _ratio = '1:1';
-  var _count = '1';
   String? _reference;
   String? _prompt;
   var _images = const <String>[];
@@ -348,16 +346,6 @@ class _AiImageState extends AiInternalPageState<_AiImageAppPage> {
   void dispose() {
     _input.dispose();
     super.dispose();
-  }
-
-  int? get _estimateCents {
-    final config = app.config;
-    final perImage =
-        xboardAsNullableInt(config['price_cents_per_image']) ??
-        xboardAsNullableInt(config['image_price_cents']) ??
-        (model == null ? null : aiPriceHintCents(model!.priceHint));
-    if (perImage == null) return null;
-    return perImage * int.parse(_count);
   }
 
   Future<void> _pickReference(ImageSource source) async {
@@ -383,7 +371,7 @@ class _AiImageState extends AiInternalPageState<_AiImageAppPage> {
       options: {
         'ratio': _ratio,
         'size': _ratio,
-        'count': int.parse(_count),
+        'count': 1,
         if (_reference != null) 'reference_image': _reference,
         if (_reference != null) 'image': _reference,
       },
@@ -406,7 +394,6 @@ class _AiImageState extends AiInternalPageState<_AiImageAppPage> {
 
   @override
   Widget build(BuildContext context) {
-    final estimate = _estimateCents;
     return appScaffold(
       onHistory: () => unawaited(
         showHistory(
@@ -420,24 +407,11 @@ class _AiImageState extends AiInternalPageState<_AiImageAppPage> {
         ),
       ),
       body: pageList([
-        smallNote('参考图仅用于本次生成；生成失败不扣费，删除历史只删记录不退费。'),
         sectionTitle('比例'),
         choiceChips(
           options: const ['1:1', '3:4', '4:3', '9:16', '16:9'],
           selected: _ratio,
           onChanged: (value) => setState(() => _ratio = value),
-        ),
-        sectionTitle('张数'),
-        choiceChips(
-          options: const ['1', '2', '4'],
-          selected: _count,
-          onChanged: (value) => setState(() => _count = value),
-        ),
-        const SizedBox(height: 10),
-        smallNote(
-          estimate == null
-              ? '预估费用：按所选模型与张数计费，生成前以余额流水口径为准'
-              : '预估费用：${formatCents(estimate)}（$_count 张）',
         ),
         if (_reference != null) ...[
           sectionTitle('参考图（图生图）'),
@@ -544,16 +518,36 @@ class _AiTranslateAppPage extends AiInternalPage {
 
 class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
   final _input = TextEditingController();
-  final _terms = TextEditingController();
+  Timer? _autoTimer;
+  String _lastAutoText = '';
   final _tts = FlutterTts();
   final _speech = SpeechToText();
   var _source = '自动检测';
   var _target = '英语';
-  var _tone = '默认';
   var _listening = false;
   String? _original;
   String? _translation;
   String? _detected;
+
+  @override
+  void initState() {
+    super.initState();
+    _input.addListener(_scheduleAutoTranslate);
+  }
+
+  /// 方案一第11项：输入文字后按顶部默认参数（源/目标语言）
+  /// 自动翻译，停顿片刻触发；发送按钮仍可立即翻译。
+  void _scheduleAutoTranslate() {
+    _autoTimer?.cancel();
+    final text = _input.text.trim();
+    if (text.isEmpty || text == _lastAutoText) return;
+    _autoTimer = Timer(const Duration(milliseconds: 900), () {
+      if (!mounted || busy) return;
+      if (_input.text.trim() != text) return;
+      _lastAutoText = text;
+      unawaited(_translate());
+    });
+  }
 
   @override
   void onPrefsLoaded(Map<String, Object?> prefs) {
@@ -572,8 +566,9 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
 
   @override
   void dispose() {
+    _autoTimer?.cancel();
+    _input.removeListener(_scheduleAutoTranslate);
     _input.dispose();
-    _terms.dispose();
     unawaited(_tts.stop());
     unawaited(_speech.stop());
     super.dispose();
@@ -581,6 +576,7 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
 
   Future<void> _translate({String? imageDataUri}) async {
     final text = _input.text.trim();
+    if (imageDataUri == null) _lastAutoText = text;
     if (imageDataUri == null && text.isEmpty) return;
     if (_source != '自动检测' && _source == _target) {
       dialogs.showBanner('源语言与目标语言相同，无需翻译', level: BannerLevel.warning);
@@ -605,8 +601,6 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
         options: {
           'source_language': _source,
           'target_language': _target,
-          'tone': _tone,
-          if (_terms.text.trim().isNotEmpty) 'terms': _terms.text.trim(),
           'image': ?imageDataUri,
           if (imageDataUri != null) 'mode': 'image_translate',
           if (chunks.length > 1) 'chunk': '${index + 1}/${chunks.length}',
@@ -769,6 +763,7 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
       onHistory: () => unawaited(
         showHistory(
           onReuse: (item) => setState(() {
+            _lastAutoText = item.title.trim();
             _input.text = item.title;
             _translation = item.result?.text;
             _original = item.title;
@@ -776,7 +771,6 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
         ),
       ),
       body: pageList([
-        smallNote('原文（及图片、语音）会发送至所选模型供应商完成翻译，不用于广告、不出售。'),
         Row(
           children: [
             _languagePicker('源语言', _source, true),
@@ -793,7 +787,10 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
                 final original = _original;
                 _original = _translation;
                 _translation = original;
-                if (_original != null) _input.text = _original!;
+                if (_original != null) {
+                  _lastAutoText = _original!.trim();
+                  _input.text = _original!;
+                }
               });
               unawaited(savePref('aiTranslateSource', _source));
               unawaited(savePref('aiTranslateTarget', _target));
@@ -801,24 +798,7 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
             _languagePicker('目标语言', _target, false),
           ],
         ),
-        sectionTitle('语气'),
-        choiceChips(
-          options: const ['默认', '正式', '口语'],
-          selected: _tone,
-          onChanged: (value) => setState(() => _tone = value),
-        ),
-        sectionTitle('术语对照（可选，如：OpenHubs=OpenHubs）'),
-        TextField(
-          controller: _terms,
-          style: AppTextStyle.subheadline.of(context),
-          decoration: InputDecoration.collapsed(
-            hintText: '每行一条，翻译时强制采用',
-            hintStyle: AppTextStyle.caption1
-                .of(context)
-                .copyWith(color: context.colorScheme.onSurfaceVariant),
-          ),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         if (_detected != null) smallNote('检测到原文语言：$_detected'),
         if (_original != null) userBubble(_original!),
         if (_translation != null) ...[
@@ -899,26 +879,6 @@ class _AiLearnState extends AiInternalPageState<_AiLearnAppPage> {
   }
 
   Future<void> _addImages(ImageSource source) async {
-    if (prefs['aiImagePrivacySeen'] != true) {
-      await dialogs.showCommonDialog<void>(
-        child: Builder(
-          builder: (dialogContext) => AlertDialog(
-            title: '拍照识题说明',
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('知道了'),
-              ),
-            ],
-            child: const Text(
-              '题目图片将发送至所选模型供应商识别题干，不用于其他用途；'
-              '历史中的图片可查看与删除。',
-            ),
-          ),
-        ),
-      );
-      await savePref('aiImagePrivacySeen', true);
-    }
     try {
       final picked = await aiPickUploadImages(
         source,
@@ -1010,11 +970,6 @@ class _AiLearnState extends AiInternalPageState<_AiLearnAppPage> {
         ),
       ),
       body: pageList([
-        smallNote(
-          '建议在家长/教师指导下使用；讲解用于理解，不代做作业与考试。'
-          '题目图片会发送至所选模型供应商识别。',
-        ),
-        smallNote('预估费用：按模型 Token（含图片输入）计费，余额不足不识别不扣费，失败不扣费。'),
         actionButtons([
           ('拍照识题', () => unawaited(_addImages(ImageSource.camera))),
           ('从相册选图', () => unawaited(_addImages(ImageSource.gallery))),
@@ -1062,7 +1017,6 @@ class _AiLearnState extends AiInternalPageState<_AiLearnAppPage> {
       bottom: inputBar(
         controller: _input,
         sendLabel: '发送',
-        placeholder: '补充说明或追问（先拍照识题）',
         leading: [
           barIconButton(
             AppGlyphs.camera,

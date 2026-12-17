@@ -42,9 +42,9 @@ class AiPptAppPage extends AiInternalPage {
 class _AiPptState extends AiInternalPageState<AiPptAppPage> {
   final _input = TextEditingController();
   var _pages = '10';
-  var _template = '商务';
-  var _ratio = '16:9';
-  var _withImages = false;
+  final _template = '商务';
+  final _ratio = '16:9';
+  final _withImages = false;
   String? _documentName;
   String? _documentText;
   var _outline = const <XboardAiAppSlide>[];
@@ -300,37 +300,11 @@ class _AiPptState extends AiInternalPageState<AiPptAppPage> {
         ),
       ),
       body: pageList([
-        smallNote(
-          '主题/大纲与上传文档正文会发送至所选模型供应商完成生成；'
-          '文档仅用于本次生成，不用于广告、不出售。',
-        ),
         sectionTitle('页数（含封面与结尾）'),
         choiceChips(
           options: const ['5', '10', '15', '20'],
           selected: _pages,
           onChanged: (value) => setState(() => _pages = value),
-        ),
-        sectionTitle('风格模板'),
-        choiceChips(
-          options: _pptTemplates.keys.toList(),
-          selected: _template,
-          onChanged: (value) => setState(() => _template = value),
-        ),
-        sectionTitle('比例'),
-        choiceChips(
-          options: const ['16:9', '4:3'],
-          selected: _ratio,
-          onChanged: (value) => setState(() => _ratio = value),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            const Expanded(child: Text('AI 配图（按张另计费，生成前明示）')),
-            Switch(
-              value: _withImages,
-              onChanged: (value) => setState(() => _withImages = value),
-            ),
-          ],
         ),
         if (_documentName != null) smallNote('已上传文档：$_documentName'),
         actionButtons([
@@ -803,10 +777,6 @@ class _AiDataState extends AiInternalPageState<AiDataAppPage> {
         ),
       ),
       body: pageList([
-        smallNote(
-          '上传数据会发送至所选模型供应商完成分析（本页先本地计算，'
-          '发送汇总与口径）；请勿上传身份证号、银行卡号、密码等敏感数据。',
-        ),
         actionButtons([
           ('上传 CSV/Excel', () => unawaited(_upload())),
           ('粘贴表格', () => unawaited(_pasteTable())),

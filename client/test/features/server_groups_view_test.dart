@@ -1,6 +1,6 @@
 import 'package:shtong/common/common.dart';
 import 'package:shtong/features/xboard/ai_common.dart';
-import 'package:shtong/features/xboard/ai_view.dart';
+import 'package:shtong/features/xboard/openhubs_home_page.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/server_groups_view.dart';
 import 'package:shtong/features/xboard/state.dart';
@@ -229,7 +229,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const TestApp(locale: Locale('en'), child: XboardAiView()),
+          child: const TestApp(locale: Locale('en'), child: OpenHubsHomePage()),
         ),
       );
       await tester.pump();

@@ -1,7 +1,7 @@
 import 'package:shtong/common/app_ports.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/xboard/ai_app_store_view.dart';
-import 'package:shtong/features/xboard/ai_view.dart';
+import 'package:shtong/features/xboard/openhubs_home_page.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/ui/icons/app_glyphs.dart';
 import 'package:shtong/views/views.dart';
@@ -22,10 +22,11 @@ class Navigation implements NavigationPort {
       NavigationItem(
         glyph: AppGlyphs.home,
         label: PageLabel.ai,
-        builder: (_) => const XboardAiView(),
+        builder: (_) => const OpenHubsHomePage(),
       ),
+      // Item 5: wifi arcs vs the apps grid, clearly apart.
       NavigationItem(
-        glyph: AppGlyphs.dashboard,
+        glyph: AppGlyphs.wifi,
         label: PageLabel.dashboard,
         builder: (_) => const HomeView(),
       ),

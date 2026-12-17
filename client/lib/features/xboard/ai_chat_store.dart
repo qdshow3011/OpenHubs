@@ -301,6 +301,7 @@ class AiChatStore {
   static const _defaultModelManualKey = 'besthubs.ai.chat.defaultModelManual';
   static const _defaultParamsKey = 'besthubs.ai.chat.defaultParams';
   static const _prefsKey = 'besthubs.ai.chat.prefs.v1';
+  static const _appHistoryKey = 'besthubs.ai.appHistory.v1';
 
   Future<SharedPreferences?> _prefs() async {
     try {
@@ -335,6 +336,85 @@ class AiChatStore {
       _sessionsKey,
       jsonEncode([for (final session in kept) session.toJson()]),
     );
+  }
+
+  /// 方案一第9项：具体应用生成内容的历史，与首页会话分开存，
+  /// 首页历史列表用 [loadHomeHistorySessions] 合并展示。分开存是
+  /// 因为首页页常驻内存、整表回写会盖掉应用刚写入的记录。
+  Future<List<AiChatSession>> loadAppHistorySessions() async {
+    final prefs = await _prefs();
+    final raw = prefs?.getString(_appHistoryKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return [
+        for (final item in decoded)
+          if (xboardAsMap(item) case final map?) AiChatSession.fromJson(map),
+      ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _saveAppHistorySessions(List<AiChatSession> sessions) async {
+    final prefs = await _prefs();
+    await prefs?.setString(
+      _appHistoryKey,
+      jsonEncode([for (final session in sessions.take(100)) session.toJson()]),
+    );
+  }
+
+  /// Records one internal-app run into the app history. Runs from
+  /// the same app entry share [sessionId] and append to one history
+  /// item (chunked translation, outline then slides, follow-ups).
+  Future<void> recordAppRun({
+    required String sessionId,
+    required String appName,
+    required String? modelId,
+    required String input,
+    required XboardAiAppRunResult result,
+    int? nowMs,
+  }) async {
+    final messages = aiAppRunHistoryMessages(input, result);
+    if (messages.isEmpty) return;
+    final incoming = AiChatSession(
+      id: sessionId,
+      updatedAt: nowMs ?? DateTime.now().millisecondsSinceEpoch,
+      title: aiChatTitleFor(messages),
+      modelId: modelId,
+      messages: messages,
+      origin: appName,
+    );
+    final existing = await loadAppHistorySessions();
+    await _saveAppHistorySessions(aiMergeAppHistorySession(existing, incoming));
+  }
+
+  /// 首页历史（方案一第9项接口）：普通会话 + 具体应用记录，
+  /// 按更新时间倒序。应用记录 origin 为应用名，标题为首条输入。
+  Future<List<AiChatSession>> loadHomeHistorySessions() async {
+    final sessions = await loadSessions();
+    final appSessions = await loadAppHistorySessions();
+    return aiMergeHomeHistorySessions(sessions, appSessions);
+  }
+
+  /// Deletes one history item from whichever store holds it, so a
+  /// 首页 delete of an app record does not resurrect on next load.
+  Future<void> deleteHomeHistorySession(String id) async {
+    final sessions = await loadSessions();
+    if (sessions.any((session) => session.id == id)) {
+      await saveSessions([
+        for (final session in sessions)
+          if (session.id != id) session,
+      ]);
+    }
+    final appSessions = await loadAppHistorySessions();
+    if (appSessions.any((session) => session.id == id)) {
+      await _saveAppHistorySessions([
+        for (final session in appSessions)
+          if (session.id != id) session,
+      ]);
+    }
   }
 
   Future<String?> loadDefaultModel() async {
@@ -438,6 +518,133 @@ List<AiChatSession> aiChatMergeSessions(
     ...local,
     for (final session in imported)
       if (!ids.contains(session.id)) session,
+  ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  return merged.take(100).toList();
+}
+
+/// Messages one internal-app run contributes to 首页历史： the input,
+/// generated text, slides/outline as text, each image, and any
+/// file/audio/video links the panel returned in `extra`.
+List<XboardAiChatMessage> aiAppRunHistoryMessages(
+  String input,
+  XboardAiAppRunResult result,
+) {
+  final messages = <XboardAiChatMessage>[];
+  if (input.trim().isNotEmpty) {
+    messages.add(XboardAiChatMessage(role: 'user', content: input.trim()));
+  }
+  if (result.text.trim().isNotEmpty) {
+    messages.add(
+      XboardAiChatMessage(
+        role: 'assistant',
+        content: result.text.trim(),
+        modelCostCents: result.costCents > 0 ? result.costCents : null,
+      ),
+    );
+  }
+  String slideText(List<XboardAiAppSlide> slides) => [
+    for (final (index, slide) in slides.indexed)
+      [
+        '${index + 1}. ${slide.title}',
+        for (final point in slide.points) '   $point',
+      ].join('\n'),
+  ].join('\n');
+  if (result.slides.isNotEmpty) {
+    messages.add(
+      XboardAiChatMessage(role: 'assistant', content: slideText(result.slides)),
+    );
+  } else if (result.outline.isNotEmpty) {
+    messages.add(
+      XboardAiChatMessage(
+        role: 'assistant',
+        content: slideText(result.outline),
+      ),
+    );
+  }
+  for (final image in result.images) {
+    if (image.startsWith('data:')) {
+      // Cap inline images so history cannot grow without bound;
+      // oversized ones keep a placeholder line instead.
+      messages.add(
+        XboardAiChatMessage(
+          role: 'assistant',
+          content: image.length > 1500000 ? '（生成的图片）' : '',
+          imageDataUri: image.length > 1500000 ? null : image,
+        ),
+      );
+    } else {
+      messages.add(XboardAiChatMessage(role: 'assistant', content: image));
+    }
+  }
+  final media = <String>[];
+  void collect(Object? value, String key) {
+    if (value is String &&
+        (value.startsWith('http://') || value.startsWith('https://')) &&
+        RegExp(
+          r'\.(pdf|pptx?|docx?|xlsx?|csv|txt|mp3|wav|m4a|mp4|mov|webm)(\?|$)',
+          caseSensitive: false,
+        ).hasMatch(value)) {
+      media.add(value);
+    } else if (value is List) {
+      for (final item in value) {
+        collect(item, key);
+      }
+    } else if (value is Map) {
+      for (final entry in value.entries) {
+        collect(entry.value, '${entry.key}');
+      }
+    }
+  }
+
+  collect(result.extra, '');
+  if (media.isNotEmpty) {
+    messages.add(
+      XboardAiChatMessage(role: 'assistant', content: media.join('\n')),
+    );
+  }
+  return messages;
+}
+
+/// Appends [incoming] to the app-history item with the same id, or
+/// inserts it as a new item; newest first, capped at 100 items.
+List<AiChatSession> aiMergeAppHistorySession(
+  List<AiChatSession> existing,
+  AiChatSession incoming,
+) {
+  final merged = <AiChatSession>[];
+  var found = false;
+  for (final session in existing) {
+    if (session.id == incoming.id) {
+      found = true;
+      merged.add(
+        session.copyWith(
+          updatedAt: incoming.updatedAt > session.updatedAt
+              ? incoming.updatedAt
+              : session.updatedAt,
+          title: session.title.isEmpty ? incoming.title : session.title,
+          messages: [...session.messages, ...incoming.messages],
+        ),
+      );
+    } else {
+      merged.add(session);
+    }
+  }
+  if (!found) merged.add(incoming);
+  merged.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  return merged.take(100).toList();
+}
+
+/// 首页历史合并：普通会话与应用记录按 id 去重（应用记录优先，
+/// 其 id 带 app: 前缀不会与普通会话撞），更新时间倒序。
+List<AiChatSession> aiMergeHomeHistorySessions(
+  List<AiChatSession> sessions,
+  List<AiChatSession> appSessions,
+) {
+  final appIds = {for (final session in appSessions) session.id};
+  final merged = [
+    for (final session in sessions)
+      if (!appIds.contains(session.id)) session,
+    ...appSessions,
   ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   return merged.take(100).toList();
 }

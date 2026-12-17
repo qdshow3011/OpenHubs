@@ -1,3 +1,4 @@
+import 'package:shtong/features/quick_connect/auto_connect.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/view.dart';
 import 'package:shtong/state.dart';
@@ -43,6 +44,24 @@ class _FakeXboard extends Xboard {
   }
 }
 
+/// Login fires startup auto-connect, which polls on a 500ms
+/// timer; inject a no-op so no timer outlives the test.
+class _FakeAutoConnect extends AutoConnectNotifier {
+  @override
+  AutoConnectState build() => const AutoConnectState();
+
+  @override
+  Future<void> startupAutoConnect() async {}
+
+  @override
+  Future<bool> ensure({
+    required bool? requiresVpn,
+    required String targetLabel,
+    int maxAttempts = 3,
+    bool confirmed = false,
+  }) async => true;
+}
+
 void main() {
   late _FakeXboard xboard;
 
@@ -56,7 +75,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     xboard = _FakeXboard();
     final container = ProviderContainer(
-      overrides: [xboardProvider.overrideWith(() => xboard)],
+      overrides: [
+        xboardProvider.overrideWith(() => xboard),
+        autoConnectProvider.overrideWith(_FakeAutoConnect.new),
+      ],
     );
     addTearDown(container.dispose);
     globalState.container = container;

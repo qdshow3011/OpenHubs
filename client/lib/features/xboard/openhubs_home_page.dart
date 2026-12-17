@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/quick_connect/auto_connect.dart';
+import 'package:shtong/features/quick_connect/logic.dart';
+import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/providers/providers.dart';
-import 'package:shtong/views/main_tabs/home_view.dart'
-    show OpenHubsNetStatusStrip;
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -23,18 +24,16 @@ export 'ai_models_view.dart'
         parseAiKeyExpiryDays,
         parseAiKeySubquota;
 
-/// AI应用 page (v0.2.0 阶段2): a single ChatGPT-style conversation.
-/// History lives in the left drawer, model trial / assistants / tools /
-/// memory / data / access / appearance in its seven-group settings.
-/// 应用推荐入口已取消（服务端清单保留）。
-class XboardAiView extends ConsumerStatefulWidget {
-  const XboardAiView({super.key});
+/// 首页 (方案一第3/4项): new page; OpenHubs title, icon-only VPN
+/// toggle top-right, AI conversation below, no 联网提示 (item 1).
+class OpenHubsHomePage extends ConsumerStatefulWidget {
+  const OpenHubsHomePage({super.key});
 
   @override
-  ConsumerState<XboardAiView> createState() => _XboardAiViewState();
+  ConsumerState<OpenHubsHomePage> createState() => _OpenHubsHomePageState();
 }
 
-class _XboardAiViewState extends ConsumerState<XboardAiView> {
+class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
   String? _loadError;
 
   @override
@@ -44,11 +43,11 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
   }
 
   Future<void> _init() async {
-    // 方案九第7项： cached overview paints first and input is usable
-    // at once; connection prewarm and config sync run behind it.
     ref.read(xboardProvider.notifier).prewarmAiConnection();
     await ref.read(xboardProvider.notifier).init();
     if (!mounted || !ref.read(xboardProvider).authed) return;
+    // Item 2: auto-connect on open, best node, manual node kept.
+    unawaited(ref.read(autoConnectProvider.notifier).startupAutoConnect());
     await _refresh();
   }
 
@@ -63,8 +62,6 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
       await ref.read(xboardProvider.notifier).refreshAiOverview();
       if (mounted) setState(() => _loadError = null);
     } catch (e) {
-      // With a cached overview the chat already works; a failed
-      // background refresh must not banner over it.
       if (mounted && ref.read(xboardProvider).aiOverview == null) {
         setState(
           () =>
@@ -77,8 +74,6 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(xboardProvider);
-    // No title bar text (ChatGPT-style); the chat header carries the
-    // drawer button, model name and voice entry.
     return aiSmallerText(
       context,
       SafeArea(
@@ -86,10 +81,10 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const OpenHubsNetStatusStrip(),
+            _topBar(context),
             Expanded(
               child: NullStatusSwitcher(
-          isLoading: !state.initialized,
+                isLoading: !state.initialized,
                 child: !state.authed
                     ? _loginFirst(context)
                     : _content(context, state),
@@ -97,6 +92,27 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _topBar(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        context.listInsets.margin,
+        8,
+        context.listInsets.margin,
+        0,
+      ),
+      child: Row(
+        children: [
+          Text(
+            appDisplayName,
+            style: AppTextStyle.title2.of(context, emphasized: true),
+          ),
+          const Spacer(),
+          const _VpnToggleButton(),
+        ],
       ),
     );
   }
@@ -193,9 +209,6 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
     );
   }
 
-  /// Trial period (plan3 item 4): the AI page itself, no chat UI and
-  /// no trial interstitial; a small note says Token is locked, with a
-  /// recharge entry. Recharging unlocks in place on return.
   Widget _trialLocked(BuildContext context, XboardState state) {
     return ListView(
       padding: context.listInsets.page().copyWith(
@@ -227,6 +240,93 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Item 8: icon-only VPN switch; state shown by glyph and fill.
+/// On picks the best node (manual node kept); off is a manual
+/// disconnect auto-connect never overrides this session.
+class _VpnToggleButton extends ConsumerWidget {
+  const _VpnToggleButton();
+
+  Future<void> _toggle(BuildContext context, WidgetRef ref) async {
+    final connection = homeConnectionStateOf(
+      isStart: ref.read(isStartProvider),
+      coreStatus: ref.read(coreStatusProvider),
+    );
+    if (connection != HomeConnectionState.disconnected) {
+      ref.read(autoConnectProvider.notifier).markManualDisconnect();
+      await _setRunning(context, ref, false);
+      return;
+    }
+    ref.read(autoConnectProvider.notifier).markManualConnect();
+    if (ref.read(patchClashConfigProvider).mode == Mode.direct) {
+      ref.read(scenePickProvider.notifier).syncFocusSelection();
+      await _setRunning(context, ref, true);
+      return;
+    }
+    await ref
+        .read(autoConnectProvider.notifier)
+        .ensure(requiresVpn: true, targetLabel: 'VPN', confirmed: true);
+  }
+
+  Future<void> _setRunning(
+    BuildContext context,
+    WidgetRef ref,
+    bool value,
+  ) async {
+    if (system.isAndroid) {
+      ref
+          .read(vpnSettingProvider.notifier)
+          .update((state) => state.copyWith(enable: value));
+      return;
+    }
+    final lifecycleReports =
+        value && ref.read(coreStatusProvider) == CoreStatus.disconnected;
+    try {
+      await ref.read(setupActionProvider.notifier).setRunning(value);
+    } catch (error) {
+      if (context.mounted && !lifecycleReports) {
+        dialogs.showBanner(error.toString(), level: BannerLevel.error);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final connection = homeConnectionStateOf(
+      isStart: ref.watch(isStartProvider),
+      coreStatus: ref.watch(coreStatusProvider),
+    );
+    final connected = connection == HomeConnectionState.connected;
+    final connecting = connection == HomeConnectionState.connecting;
+    return Semantics(
+      button: true,
+      selected: connected || connecting,
+      label: localizeZh(connected || connecting ? '关闭 VPN' : '开启 VPN'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => unawaited(_toggle(context, ref)),
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: ShapeDecoration(
+            color: connected
+                ? context.colorScheme.primaryContainer
+                : context.colorScheme.surfaceContainer,
+            shape: AppShape.all(20),
+          ),
+          child: Center(
+            child: GlyphIcon(
+              connected || connecting ? AppGlyphs.vpn : AppGlyphs.wifiOff,
+              color: connected
+                  ? context.colorScheme.primary
+                  : context.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

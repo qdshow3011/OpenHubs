@@ -1,5 +1,5 @@
 export 'ai_usage_view.dart';
-export 'ai_view.dart';
+export 'openhubs_home_page.dart';
 export 'api_client.dart';
 export 'balance_view.dart';
 export 'invite_view.dart';

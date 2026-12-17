@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:shtong/features/xboard/ai_view.dart';
+import 'package:shtong/features/quick_connect/auto_connect.dart';
+import 'package:shtong/features/xboard/openhubs_home_page.dart';
 import 'package:shtong/features/xboard/api_client.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
@@ -128,6 +129,24 @@ class _FakeXboard extends Xboard {
   Future<void> syncAccount({bool importProfile = true}) async {
     syncCalls++;
   }
+}
+
+/// Startup auto-connect polls for node groups on a 500ms timer;
+/// these view tests inject a no-op so no timer outlives the test.
+class _FakeAutoConnect extends AutoConnectNotifier {
+  @override
+  AutoConnectState build() => const AutoConnectState();
+
+  @override
+  Future<void> startupAutoConnect() async {}
+
+  @override
+  Future<bool> ensure({
+    required bool? requiresVpn,
+    required String targetLabel,
+    int maxAttempts = 3,
+    bool confirmed = false,
+  }) async => true;
 }
 
 void main() {
@@ -329,14 +348,17 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final container = ProviderContainer(
-        overrides: [xboardProvider.overrideWith(() => _FakeXboard(state))],
+        overrides: [
+          xboardProvider.overrideWith(() => _FakeXboard(state)),
+          autoConnectProvider.overrideWith(_FakeAutoConnect.new),
+        ],
       );
       addTearDown(container.dispose);
       globalState.container = container;
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const TestApp(locale: Locale('zh'), child: XboardAiView()),
+          child: const TestApp(locale: Locale('zh'), child: OpenHubsHomePage()),
         ),
       );
       await tester.pump();
@@ -429,7 +451,9 @@ void main() {
         await tester.pump();
         await tester.tap(find.text('图像'));
         await tester.pump();
-        expect(find.text('输入图像描述'), findsOneWidget);
+        // 方案一第10项： app composer carries no placeholder prompt.
+        expect(find.text('输入图像描述'), findsNothing);
+        expect(find.byType(EditableText), findsWidgets);
         // 方案十一: top right history icon only, no text, no home
         // icon; bottom four-icon menu carries the way back.
         expect(find.text('历史记录'), findsNothing);
@@ -553,7 +577,9 @@ void main() {
       // 为你推荐一行「应用名：宣传语」，点击直达具体应用。
       await tester.tap(find.textContaining('翻译助手：').last);
       await tester.pump();
-      expect(find.text('输入要翻译的文字'), findsOneWidget);
+      // 方案一第10项： app composer carries no placeholder prompt.
+      expect(find.text('输入要翻译的文字'), findsNothing);
+      expect(find.byType(EditableText), findsWidgets);
       expect(find.text('应用仓库'), findsNothing);
       expect(copied, isEmpty);
     });

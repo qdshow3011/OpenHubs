@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/features/quick_connect/announcements_view.dart';
-import 'package:shtong/features/quick_connect/auto_connect.dart';
 import 'package:shtong/features/quick_connect/help_view.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
 import 'package:shtong/features/xboard/billing_view.dart';
@@ -112,17 +111,6 @@ class _MineViewState extends ConsumerState<MineView> {
                 title: Text(l10n.mineHelp),
                 subtitle: Text(localizeZh('客户端使用手册与客服')),
                 widget: const HelpView(),
-              ),
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.dashboard),
-                title: Text(localizeZh('自动联网')),
-                subtitle: Text(localizeZh('须 VPN 的模型/应用自动选有效节点连接；手工选节点后按手工走')),
-                trailing: Switch(
-                  value: ref.watch(autoConnectProvider).enabled,
-                  onChanged: (value) => unawaited(
-                    ref.read(autoConnectProvider.notifier).setEnabled(value),
-                  ),
-                ),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.settings),

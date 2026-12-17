@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:shtong/features/quick_connect/auto_connect.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/view.dart';
 import 'package:shtong/widgets/widgets.dart';
@@ -40,6 +41,9 @@ class _StartupGateState extends ConsumerState<StartupGate> {
     if (state.authed) {
       await notifier.syncAccount().catchError((Object _) {});
       if (!mounted || _handled) return;
+      // OpenHub新修改方案一第2项： opening the app connects the
+      // VPN automatically on the best node, no manual step.
+      unawaited(ref.read(autoConnectProvider.notifier).startupAutoConnect());
     }
     final gate = startupGateOf(
       initialized: ref.read(xboardProvider).initialized,

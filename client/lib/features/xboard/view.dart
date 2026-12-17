@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:shtong/features/quick_connect/auto_connect.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 
 import 'balance_view.dart';
@@ -333,8 +334,12 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
 
   /// Login/register success lands on the home tab (section 16), even
   /// with zero balance or an expired trial; home shows the status.
+  /// 方案一第2项补齐： an unauthed cold start never ran the startup
+  /// auto-connect, so login success triggers it at once (once per
+  /// launch inside the notifier).
   void _goHome() {
     if (!mounted) return;
+    unawaited(ref.read(autoConnectProvider.notifier).startupAutoConnect());
     ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.ai);
     final navigator = Navigator.of(context);
     if (navigator.canPop()) navigator.popUntil((route) => route.isFirst);

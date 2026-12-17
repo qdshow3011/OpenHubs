@@ -23,7 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// OpenHubs 联网 page (dual-app plan 3.3): AI-first status and scene
 /// page. One compact status bar with the real tunnel state, scene
-/// cards that pick a node and connect on tap, the 自动联网 switch,
+/// cards that pick a node and connect on tap （自动联网全自动，无开关）,
 /// and node operations behind a second-level 节点详情 page. Nothing
 /// from the old professional page is removed; it moved one level in.
 /// Connectivity results render as one paragraph with规范标点.
@@ -73,8 +73,7 @@ String openHubsStatusLine({
 }) {
   return switch (connection) {
     HomeConnectionState.connecting => '正在自动联网…',
-    HomeConnectionState.disconnected =>
-      autoEnabled ? '未连接' : '未连接 · 自动联网已关',
+    HomeConnectionState.disconnected => autoEnabled ? '未连接' : '未连接 · 自动联网已关',
     HomeConnectionState.connected =>
       mode == Mode.direct
           ? '直连中'
@@ -299,9 +298,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     ref.read(sceneNodeMemoryProvider.notifier).clear(scenario);
     await ref.read(autoConnectProvider.notifier).restoreAuto();
     if (!mounted) return;
-    await ref
-        .read(scenePickProvider.notifier)
-        .apply(scenario, forceAuto: true);
+    await ref.read(scenePickProvider.notifier).apply(scenario, forceAuto: true);
   }
 
   @override
@@ -364,8 +361,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
       delayMs: delayMs,
     );
     final statusSubtitle = [
-      if (todayBytes != null)
-        '${localizeZh('今日')} ${formatBytes(todayBytes)}',
+      if (todayBytes != null) '${localizeZh('今日')} ${formatBytes(todayBytes)}',
       if (connection == HomeConnectionState.connected && runTime != null)
         getTimeText(runTime),
       if (connection == HomeConnectionState.disconnected &&
@@ -444,9 +440,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: Text(
-                            localizeZh('自动联网已取消，按手工节点运行'),
-                          ),
+                          subtitle: Text(localizeZh('自动联网已取消，按手工节点运行')),
                           trailing: Text(localizeZh('恢复自动联网')),
                           onPressed: () => unawaited(_restoreAuto()),
                         ),
@@ -478,21 +472,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
                 order: 4,
                 child: generateSection(
                   items: [
-                    ListItem.toggle(
-                      leading: const GlyphIcon(AppGlyphs.bolt),
-                      title: Text(localizeZh('自动联网')),
-                      subtitle: Text(
-                        localizeZh(
-                          '选择模型或应用需要 VPN 时，自动选有效节点并连接',
-                        ),
-                      ),
-                      value: auto.enabled,
-                      onChanged: (value) => unawaited(
-                        ref
-                            .read(autoConnectProvider.notifier)
-                            .setEnabled(value),
-                      ),
-                    ),
                     DecorationListItem(
                       leading: const GlyphIcon(AppGlyphs.proxies),
                       title: Text(localizeZh('节点详情')),
@@ -523,10 +502,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
                       title: Text(l10n.homeConnectivityTest),
                       subtitle: Text(
                         _testing
-                            ? homeConnectivityParagraph(
-                                ['${l10n.homeConnectivityTesting}：$_testStep'],
-                                chinese: chinese,
-                              )
+                            ? homeConnectivityParagraph([
+                                '${l10n.homeConnectivityTesting}：$_testStep',
+                              ], chinese: chinese)
                             : l10n.actionDelayTest,
                       ),
                       trailing: _testing
@@ -557,15 +535,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
                               : context.colorScheme.error,
                         ),
                         title: Text(
-                          homeConnectivityParagraph(
-                            [for (final result in _testResults) result.text],
-                            chinese: chinese,
-                          ),
+                          homeConnectivityParagraph([
+                            for (final result in _testResults) result.text,
+                          ], chinese: chinese),
                           style: AppTextStyle.caption1
                               .of(context)
                               .copyWith(
-                                color:
-                                    _testResults.every((result) => result.ok)
+                                color: _testResults.every((result) => result.ok)
                                     ? null
                                     : context.colorScheme.error,
                               ),
@@ -600,9 +576,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
     );
   }
 
+  /// 方案一第6项：场景与路由分开呈现、互不混淆，区块更紧凑。
+  /// 场景（AI应用/办公社交）决定自动选哪类节点；路由（智能分流/
+  /// 全局代理/直连）决定流量怎么走。点按行为与旧五卡一致。
   Widget _sceneCards(BuildContext context, OpenHubsSceneCard selected) {
     final l10n = context.appLocalizations;
-    final cards =
+    final scenes =
         <({OpenHubsSceneCard card, Glyph glyph, String title, String desc})>[
           (
             card: OpenHubsSceneCard.ai,
@@ -616,6 +595,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
             title: l10n.sceneOfficeSocial,
             desc: localizeZh('办公与社交优先稳定'),
           ),
+        ];
+    final routes =
+        <({OpenHubsSceneCard card, Glyph glyph, String title, String desc})>[
           (
             card: OpenHubsSceneCard.smart,
             glyph: AppGlyphs.split,
@@ -635,34 +617,36 @@ class _HomeViewState extends ConsumerState<HomeView> {
             desc: localizeZh('不走节点，直接连接'),
           ),
         ];
-    return generateSection(
-      title: localizeZh('场景'),
-      items: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final cardWidth = (constraints.maxWidth - 12) / 2;
-              return Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  for (final item in cards)
-                    SizedBox(
-                      width: cardWidth,
-                      child: _SceneCard(
-                        glyph: item.glyph,
-                        title: item.title,
-                        description: item.desc,
-                        selected: item.card == selected,
-                        onTap: () => unawaited(_pickCard(item.card)),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
+    Widget row(
+      List<({OpenHubsSceneCard card, Glyph glyph, String title, String desc})>
+      cards,
+    ) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            for (final item in cards)
+              Expanded(
+                child: _SceneCard(
+                  glyph: item.glyph,
+                  title: item.title,
+                  description: item.desc,
+                  selected: item.card == selected,
+                  onTap: () => unawaited(_pickCard(item.card)),
+                ),
+              ),
+          ],
         ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        generateSection(title: localizeZh('场景'), items: [row(scenes)]),
+        generateSection(title: localizeZh('路由'), items: [row(routes)]),
       ],
     );
   }
@@ -706,7 +690,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
       ],
     );
   }
-
 }
 
 class _SceneCard extends StatelessWidget {
@@ -731,16 +714,14 @@ class _SceneCard extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: ShapeDecoration(
           color: selected
               ? colorScheme.primaryContainer
               : colorScheme.surfaceContainerLow,
-          shape: AppShape.all(16).copyWith(
+          shape: AppShape.all(14).copyWith(
             side: BorderSide(
-              color: selected
-                  ? colorScheme.primary
-                  : const Color(0x00000000),
+              color: selected ? colorScheme.primary : const Color(0x00000000),
               width: 2,
             ),
           ),
@@ -752,28 +733,33 @@ class _SceneCard extends StatelessWidget {
               children: [
                 GlyphIcon(
                   glyph,
+                  size: 18,
                   color: selected ? colorScheme.primary : null,
                 ),
-                const Spacer(),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: AppTextStyle.subheadline.of(
+                      context,
+                      emphasized: true,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 if (selected)
                   GlyphIcon(
                     AppGlyphs.checkCircle,
-                    size: 18,
+                    size: 16,
                     color: colorScheme.primary,
                   ),
               ],
             ),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              style: AppTextStyle.headline.of(context),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               description,
-              style: AppTextStyle.caption1
+              style: AppTextStyle.caption2
                   .of(context)
                   .copyWith(color: colorScheme.onSurfaceVariant),
               maxLines: 2,
@@ -808,9 +794,7 @@ class _OpenHubsNodeDetailViewState
     ref.read(sceneNodeMemoryProvider.notifier).clear(scenario);
     await ref.read(autoConnectProvider.notifier).restoreAuto();
     if (!mounted) return;
-    await ref
-        .read(scenePickProvider.notifier)
-        .apply(scenario, forceAuto: true);
+    await ref.read(scenePickProvider.notifier).apply(scenario, forceAuto: true);
   }
 
   @override
@@ -849,15 +833,9 @@ class _OpenHubsNodeDetailViewState
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                subtitle: Text(
-                  '${l10n.homeRoutingRule} · ${mode.label}',
-                ),
-                trailing: auto.manual
-                    ? Text(localizeZh('恢复自动联网'))
-                    : null,
-                onPressed: auto.manual
-                    ? () => unawaited(_restoreAuto())
-                    : null,
+                subtitle: Text('${l10n.homeRoutingRule} · ${mode.label}'),
+                trailing: auto.manual ? Text(localizeZh('恢复自动联网')) : null,
+                onPressed: auto.manual ? () => unawaited(_restoreAuto()) : null,
               ),
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.bolt),
@@ -1112,69 +1090,6 @@ class _OpenHubsNodeDetailViewState
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// Thin status strip on the AI home page: same truth as the 联网
-/// status bar, one tap straight to the 联网 page.
-class OpenHubsNetStatusStrip extends ConsumerWidget {
-  const OpenHubsNetStatusStrip({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final mode = ref.watch(
-      patchClashConfigProvider.select((state) => state.mode),
-    );
-    final connection = homeConnectionStateOf(
-      isStart: ref.watch(isStartProvider),
-      coreStatus: ref.watch(coreStatusProvider),
-    );
-    final auto = ref.watch(autoConnectProvider);
-    final nodeName = ref.watch(focusedNodeProvider) ?? auto.nodeName;
-    final text = switch (connection) {
-      HomeConnectionState.connected =>
-        mode == Mode.direct
-            ? localizeZh('直连中')
-            : '${localizeZh('已联网')}${nodeName == null ? '' : ' · $nodeName'}',
-      HomeConnectionState.connecting => localizeZh('正在自动联网…'),
-      HomeConnectionState.disconnected =>
-        auto.enabled
-            ? localizeZh('未联网，需要时自动连接')
-            : localizeZh('未联网 · 自动联网已关'),
-    };
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () =>
-          ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Row(
-          children: [
-            GlyphIcon(
-              connection == HomeConnectionState.connected
-                  ? AppGlyphs.checkCircle
-                  : AppGlyphs.vpn,
-              size: 14,
-              color: connection == HomeConnectionState.connected
-                  ? context.colorScheme.primary
-                  : context.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: EmojiText(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyle.caption1
-                    .of(context)
-                    .copyWith(color: context.colorScheme.onSurfaceVariant),
-              ),
-            ),
-            const GlyphIcon(AppGlyphs.chevronForward, size: 14),
-          ],
-        ),
       ),
     );
   }

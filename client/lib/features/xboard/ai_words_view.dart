@@ -59,7 +59,6 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   var _autoSpeak = true;
   var _reminderOn = false;
   var _history = <String, Map<String, int>>{};
-  var _syncNote = '进度保存在本机，联网后自动同步';
   var _downloading = false;
   var _downloadCancelled = false;
 
@@ -230,7 +229,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   }
 
   Future<void> _pushProgress() async {
-    final ok = await ref
+    await ref
         .read(xboardProvider.notifier)
         .aiSaveWordProgress(
           _progress,
@@ -239,7 +238,6 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
           history: _history,
         );
     if (!mounted) return;
-    setState(() => _syncNote = ok ? '进度已同步到账号' : '进度保存在本机，联网后自动同步');
   }
 
   Future<void> _syncFromServer() async {
@@ -288,7 +286,6 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
           }
           _history = {..._history, entry.key: mine};
         }
-        _syncNote = '进度已与账号同步';
       }
     });
     _startQueue();
@@ -851,7 +848,6 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
           '待复习 $_dueCount · 已学 $_learnedCount · 已掌握 $_masteredCount · '
           '连续打卡 $_streak 天',
         ),
-        smallNote('背单词本体免费不扣费，余额为零、试用期也可背；仅 AI 例句/讲解按量扣费。$_syncNote。'),
         if (_bookId == 'trial')
           actionButtons([('选择正式词书', () => unawaited(_showBooks()))]),
         const SizedBox(height: 6),
@@ -956,12 +952,10 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
           if (_downloading)
             ('取消下载', () => setState(() => _downloadCancelled = true)),
         ]),
-        smallNote('发音为本地 TTS，离线可用；$aiWordsLicenseNote'),
       ]),
       bottom: inputBar(
         controller: _input,
         sendLabel: '查词',
-        placeholder: '输入单词查词，或添加生词',
         onSend: () => unawaited(_lookupInput()),
       ),
     );

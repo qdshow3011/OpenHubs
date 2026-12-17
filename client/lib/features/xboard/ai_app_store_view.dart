@@ -424,8 +424,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                         style:
                             AppTextStyle.custom(
                               context,
-                              size: 18,
-                              leading: 23,
+                              size: 17,
+                              leading: 22,
                               weight: FontWeight.w600,
                             ).copyWith(
                               color: desktopBlocked

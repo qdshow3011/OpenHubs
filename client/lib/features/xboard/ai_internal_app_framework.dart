@@ -17,6 +17,7 @@ import 'ai_chat_store.dart';
 import 'ai_common.dart';
 import 'ai_internal_apps.dart';
 import 'ai_markdown.dart';
+import 'ai_shared_ui.dart';
 import 'balance_view.dart';
 import 'models.dart';
 import 'state.dart';
@@ -75,8 +76,6 @@ abstract class AiInternalPageState<T extends AiInternalPage>
   /// selectable right now (search with images attached greys
   /// models without image input). Default: the pool's allowed.
   bool modelUsable(XboardAiAppModel row) => row.allowed;
-
-  String get modelDisabledHint => '置灰模型不支持本应用；切换后会记住选择。';
 
   /// 英语背单词本体免费：试用锁定不拦本体，只拦 AI 功能
   /// （runInternalApp 仍按试用/余额守卫）。
@@ -197,6 +196,17 @@ abstract class AiInternalPageState<T extends AiInternalPage>
           );
       if (!mounted) return null;
       markEffectiveUse();
+      if (app.key != 'skydive') {
+        unawaited(
+          store.recordAppRun(
+            sessionId: 'app:${app.key}:$_entrySessionId',
+            appName: app.name,
+            modelId: picked.id,
+            input: input,
+            result: result,
+          ),
+        );
+      }
       setState(() {
         busy = false;
         status = null;
@@ -260,125 +270,43 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     final picked = await dialogs.showCommonDialog<String>(
       child: Builder(
         builder: (dialogContext) {
-          Widget group(String category) {
+          AiModelPickerGroup group(String category) {
             final rows = [
               for (final row in pool)
                 if (row.category == category) row,
             ];
-            if (rows.isEmpty) return const SizedBox.shrink();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
-                  child: Text(
-                    aiModelGroupTitle(
-                      aiAppCategoryLabel(category),
-                      rows.length,
-                    ),
-                    style: AppTextStyle.footnote
-                        .of(dialogContext)
-                        .copyWith(
-                          color: dialogContext.colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                ),
+            return AiModelPickerGroup(
+              title: aiModelGroupTitle(
+                aiAppCategoryLabel(category),
+                rows.length,
+              ),
+              items: [
                 for (final row in rows)
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      if (!modelUsable(row)) {
-                        dialogs.showBanner(
-                          row.allowed
-                              ? '该模型不支持图片输入，请选择支持图片的模型'
-                              : '该模型不支持${app.name}',
-                          level: BannerLevel.warning,
-                        );
-                        return;
-                      }
-                      Navigator.of(dialogContext).pop(row.id);
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 9,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              row.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyle.body
-                                  .of(dialogContext)
-                                  .copyWith(
-                                    color: modelUsable(row)
-                                        ? dialogContext.colorScheme.onSurface
-                                        : dialogContext
-                                              .colorScheme
-                                              .onSurfaceVariant
-                                              .withValues(alpha: 0.45),
-                                  ),
-                            ),
-                          ),
-                          if (row.priceHint.isNotEmpty)
-                            Text(
-                              row.priceHint,
-                              style: AppTextStyle.caption1
-                                  .of(dialogContext)
-                                  .copyWith(
-                                    color: dialogContext
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                            ),
-                          if (row.id == current?.id)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 8),
-                              child: GlyphIcon(
-                                AppGlyphs.check,
-                                size: 18,
-                                color: dialogContext.colorScheme.primary,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                  AiModelPickerItem(
+                    id: row.id,
+                    name: row.name,
+                    note: row.priceHint,
+                    enabled: modelUsable(row),
                   ),
               ],
             );
           }
 
-          return AlertDialog(
-            title: '选择模型',
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('关闭'),
-              ),
-            ],
-            child: SizedBox(
-              width: 480,
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    group('top'),
-                    group('open'),
-                    group('free'),
-                    const SizedBox(height: 8),
-                    Text(
-                      modelDisabledHint,
-                      style: AppTextStyle.caption1
-                          .of(dialogContext)
-                          .copyWith(
-                            color: dialogContext.colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
+          return SizedBox(
+            width: 480,
+            child: AiModelPickerPanel(
+              groups: [group('top'), group('open'), group('free')],
+              selectedId: current?.id,
+              searchable: true,
+              onClose: () => Navigator.of(dialogContext).pop(),
+              onPick: (id) => Navigator.of(dialogContext).pop(id),
+              onDisabledTap: (item) {
+                final row = pool.firstWhere((row) => row.id == item.id);
+                dialogs.showBanner(
+                  row.allowed ? '该模型不支持图片输入，请选择支持图片的模型' : '该模型不支持${app.name}',
+                  level: BannerLevel.warning,
+                );
+              },
             ),
           );
         },
@@ -433,94 +361,55 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                   child: items.isEmpty
                       ? const Padding(
                           padding: EdgeInsets.symmetric(vertical: 24),
-                          child: Text(
-                            '暂无历史记录（删除只删记录，不退费）',
-                            textAlign: TextAlign.center,
-                          ),
+                          child: Text('暂无历史记录', textAlign: TextAlign.center),
                         )
                       : SingleChildScrollView(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               for (final item in items)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8,
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () {
-                                            Navigator.of(dialogContext).pop();
-                                            onReuse(item);
-                                          },
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                item.title.isEmpty
-                                                    ? app.name
-                                                    : item.title,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: AppTextStyle.subheadline
-                                                    .of(context),
-                                              ),
-                                              Text(
-                                                [
-                                                  if (item.model.isNotEmpty)
-                                                    item.model,
-                                                  if (item.createdAt.isNotEmpty)
-                                                    item.createdAt,
-                                                  if (item.costCents > 0)
-                                                    formatCents(item.costCents),
-                                                ].join(' · '),
-                                                style: AppTextStyle.caption1
-                                                    .of(context)
-                                                    .copyWith(
-                                                      color: context
-                                                          .colorScheme
-                                                          .onSurfaceVariant,
-                                                    ),
-                                              ),
-                                            ],
-                                          ),
+                                AiHistoryRow(
+                                  title: item.title.isEmpty
+                                      ? app.name
+                                      : item.title,
+                                  subtitle: [
+                                    if (item.model.isNotEmpty) item.model,
+                                    if (item.createdAt.isNotEmpty)
+                                      item.createdAt,
+                                    if (item.costCents > 0)
+                                      formatCents(item.costCents),
+                                  ].join(' · '),
+                                  onTap: () {
+                                    Navigator.of(dialogContext).pop();
+                                    onReuse(item);
+                                  },
+                                  trailing: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () async {
+                                      try {
+                                        await ref
+                                            .read(xboardProvider.notifier)
+                                            .aiDeleteInternalAppHistory(
+                                              item.id,
+                                            );
+                                      } catch (_) {}
+                                      setDialogState(() {
+                                        items = [
+                                          for (final entry in items)
+                                            if (entry.id != item.id) entry,
+                                        ];
+                                      });
+                                    },
+                                    child: const SizedBox(
+                                      width: 40,
+                                      height: 40,
+                                      child: Center(
+                                        child: GlyphIcon(
+                                          AppGlyphs.delete,
+                                          size: 20,
                                         ),
                                       ),
-                                      GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () async {
-                                          try {
-                                            await ref
-                                                .read(xboardProvider.notifier)
-                                                .aiDeleteInternalAppHistory(
-                                                  item.id,
-                                                );
-                                          } catch (_) {}
-                                          setDialogState(() {
-                                            items = [
-                                              for (final entry in items)
-                                                if (entry.id != item.id) entry,
-                                            ];
-                                          });
-                                        },
-                                        child: const SizedBox(
-                                          width: 40,
-                                          height: 40,
-                                          child: Center(
-                                            child: GlyphIcon(
-                                              AppGlyphs.delete,
-                                              size: 20,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                             ],
@@ -602,28 +491,6 @@ abstract class AiInternalPageState<T extends AiInternalPage>
               ],
             ),
           ),
-          if (widget.trialLocked && !bodyTrialExempt)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-              child: Text(
-                '试用期暂不可用，充值后即可使用',
-                textAlign: TextAlign.center,
-                style: AppTextStyle.caption1
-                    .of(context)
-                    .copyWith(color: context.colorScheme.onSurfaceVariant),
-              ),
-            ),
-          if (defaultNoFree)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-              child: Text(
-                '当前无可用免费模型，已选最便宜的可用模型，将按量扣费。',
-                textAlign: TextAlign.center,
-                style: AppTextStyle.caption1
-                    .of(context)
-                    .copyWith(color: context.colorScheme.onSurfaceVariant),
-              ),
-            ),
           Expanded(child: body),
           _autoConnectNote(),
           if (status != null)
@@ -874,16 +741,13 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     );
   }
 
-  /// Bottom input （方案十追加）: identical presentation to the
-  /// AI应用 main chat composer — same capsule shape, border,
-  /// background, shadow, button layout and text/placeholder sizes;
-  /// only the placeholder wording is per app. The send button
-  /// stays visible (greyed while busy) because some apps act on
-  /// attachments with an empty input.
+  /// Bottom input: same capsule presentation as the AI应用 main
+  /// chat composer, no placeholder prompt text （方案一第10项）.
+  /// The send button stays visible (greyed while busy) because
+  /// some apps act on attachments with an empty input.
   Widget inputBar({
     required TextEditingController controller,
     required VoidCallback onSend,
-    String? placeholder,
     List<Widget> leading = const [],
     String sendLabel = '发送',
   }) {
@@ -925,45 +789,17 @@ abstract class AiInternalPageState<T extends AiInternalPage>
             Expanded(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 44),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    TextField(
-                      controller: controller,
-                      keyboardType: TextInputType.multiline,
-                      textInputAction: TextInputAction.send,
-                      textAlign: TextAlign.left,
-                      textAlignVertical: TextAlignVertical.center,
-                      style: AppTextStyle.body.of(context),
-                      minLines: 1,
-                      maxLines: 5,
-                      decoration: const InputDecoration.collapsed(
-                        hintText: null,
-                      ),
-                      onSubmitted: (_) => onSend(),
-                    ),
-                    ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: controller,
-                      builder: (context, value, _) {
-                        if (value.text.isNotEmpty) {
-                          return const SizedBox.shrink();
-                        }
-                        return IgnorePointer(
-                          child: Text(
-                            placeholder ?? app.placeholder,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: AppTextStyle.body
-                                .of(context)
-                                .copyWith(
-                                  color: context.colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+                child: TextField(
+                  controller: controller,
+                  keyboardType: TextInputType.multiline,
+                  textInputAction: TextInputAction.send,
+                  textAlign: TextAlign.left,
+                  textAlignVertical: TextAlignVertical.center,
+                  style: AppTextStyle.body.of(context),
+                  minLines: 1,
+                  maxLines: 5,
+                  decoration: const InputDecoration.collapsed(hintText: null),
+                  onSubmitted: (_) => onSend(),
                 ),
               ),
             ),

@@ -76,7 +76,8 @@ class AutoConnectState {
     this.targetLabel = '',
   });
 
-  /// 设置开关（默认开，记住并跨设备同步）.
+  /// 全自动口径（方案一）：恒为 true，无开关；存量 false 在加载、
+  /// 账号同步与 ensure 时一律按 true 处理，不再弹确认。
   final bool enabled;
 
   /// Set once the user hand-picks a node: auto selection is off
@@ -120,6 +121,7 @@ class AutoConnectState {
 class AutoConnectNotifier extends Notifier<AutoConnectState> {
   static const _prefsKey = 'besthubs.autoConnect.v1';
   var _loaded = false;
+  var _startupDone = false;
   ({bool? requiresVpn, String label, int maxAttempts})? _lastRequest;
 
   @override
@@ -138,11 +140,12 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return;
       state = state.copyWith(
-        enabled: decoded['enabled'] != false,
+        enabled: true,
         manualNode: decoded['manual_node'] is String
             ? decoded['manual_node'] as String
             : null,
       );
+      if (decoded['enabled'] == false) unawaited(_persist());
     } catch (_) {}
   }
 
@@ -156,20 +159,22 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
     } catch (_) {}
   }
 
-  /// Account value wins once the panel reports one.
+  /// 全自动口径： an account-side false is legacy and ignored.
   void applyAccountSetting(bool? enabled) {
-    if (enabled == null || enabled == state.enabled) return;
-    state = state.copyWith(enabled: enabled);
+    if (enabled == null || state.enabled) return;
+    state = state.copyWith(enabled: true);
     unawaited(_persist());
   }
 
-  Future<void> setEnabled(bool enabled) async {
-    state = state.copyWith(enabled: enabled);
+  /// Kept for callers of the retired switch; always lands on true
+  /// and syncs that back so the account value converges.
+  Future<void> setEnabled(bool _) async {
+    state = state.copyWith(enabled: true);
     await _persist();
     unawaited(
       ref
           .read(xboardProvider.notifier)
-          .aiUpdateChatSettings(autoConnectEnabled: enabled)
+          .aiUpdateChatSettings(autoConnectEnabled: true)
           .catchError((Object _) {}),
     );
   }
@@ -275,7 +280,9 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
     final focused = ref.read(focusedNodeProvider);
     final decision = autoConnectDecision(
       requiresVpn: requiresVpn,
-      enabled: state.enabled || confirmed,
+      // 全自动口径： ensure connects by itself, never prompts on a
+      // legacy enabled=false. Manual disconnect still prompts.
+      enabled: true,
       manualNode: state.manualNode,
       manualDisconnected: state.manualDisconnected && !confirmed,
       running: ref.read(isStartProvider),
@@ -315,9 +322,7 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
         state = state.copyWith(
           phase: AutoConnectPhase.needsConfirm,
           targetLabel: targetLabel,
-          message: state.enabled
-              ? '$targetLabel 需要联网，是否自动联网？'
-              : '$targetLabel 需要联网。自动联网已关闭，可手动连接，或在设置中开启自动联网。',
+          message: '$targetLabel 需要联网，是否自动联网？',
         );
         return false;
       case AutoConnectDecision.connectManual:
@@ -376,6 +381,26 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
         );
         return false;
     }
+  }
+
+  /// 方案一第2项： on open, connect by itself on the best node,
+  /// no prompt. Manual node connected as-is; direct mode left
+  /// alone. Once per launch, silent (no 联网提示 on home).
+  Future<void> startupAutoConnect() async {
+    if (_startupDone) return;
+    _startupDone = true;
+    await _load();
+    if (!ref.mounted) return;
+    if (ref.read(patchClashConfigProvider).mode == Mode.direct) return;
+    // Wait (bounded) for node groups from the subscription sync.
+    for (var i = 0; i < 40; i++) {
+      if (!ref.mounted) return;
+      if (ref.read(groupsProvider).isNotEmpty) break;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    if (!ref.mounted) return;
+    if (state.manualDisconnected) return;
+    await ensure(requiresVpn: true, targetLabel: 'VPN', confirmed: true);
   }
 
   /// User confirmed the prompt: one explicit auto/manual connect.
