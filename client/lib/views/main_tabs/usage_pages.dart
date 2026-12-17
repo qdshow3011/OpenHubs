@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:shtong/common/common.dart';
 import 'package:shtong/features/form/form.dart';
 import 'package:shtong/features/xboard/ai_usage_view.dart';
+import 'package:shtong/features/xboard/billing_view.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
@@ -179,7 +180,7 @@ class _VpnTrafficViewState extends ConsumerState<VpnTrafficView> {
         ? const <XboardVpnUsageDay>[]
         : _window(usage.daily, (day) => day.date, _range, _from, _to);
     return Scaffold(
-      title: l10n.configVpnTraffic,
+      title: isPureVpnFlavor ? localizeZh('数据') : l10n.configVpnTraffic,
       iconActions: [
         IconButtonData(
           glyph: AppGlyphs.refresh,
@@ -256,6 +257,22 @@ class _VpnTrafficViewState extends ConsumerState<VpnTrafficView> {
               ],
             ],
           ),
+          if (isPureVpnFlavor)
+            generateSection(
+              title: localizeZh('计费'),
+              items: [
+                DecorationListItem(
+                  title: Text(localizeZh(xboardTrafficPriceLine(state.pricing))),
+                  subtitle: Text(localizeZh('价格只影响新扣费')),
+                ),
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.exchanges),
+                  title: Text(l10n.mineBilling),
+                  subtitle: Text(localizeZh('扣费流水逐笔可查')),
+                  widget: const XboardBillingView(),
+                ),
+              ],
+            ),
           if (state.vpnUsageByNode case final byNode?)
             generateSection(
               title: l10n.xboardNodes,

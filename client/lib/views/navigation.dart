@@ -5,12 +5,14 @@ import 'package:shtong/features/xboard/ai_app_store_view.dart';
 import 'package:shtong/features/xboard/ai_view.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/ui/icons/app_glyphs.dart';
+import 'package:shtong/views/main_tabs/config_view.dart';
+import 'package:shtong/views/main_tabs/usage_pages.dart';
 import 'package:shtong/views/views.dart';
 
 class Navigation implements NavigationPort {
   static Navigation? _instance;
 
-  /// Pure VPN menu: 连接 / 我的. The full flavor keeps 首页 / 联网 /
+  /// Pure VPN menu: 首页 / 配置 / 数据 / 我的. The full flavor keeps 首页 / 联网 /
   /// 应用 / 我的.
   @override
   List<NavigationItem> getItems({
@@ -35,6 +37,18 @@ class Navigation implements NavigationPort {
           glyph: AppGlyphs.grid,
           label: PageLabel.apps,
           builder: (_) => const AiAppsTabView(),
+        ),
+      if (isPureVpnFlavor)
+        NavigationItem(
+          glyph: AppGlyphs.settings,
+          label: PageLabel.config,
+          builder: (_) => const ConfigView(),
+        ),
+      if (isPureVpnFlavor)
+        NavigationItem(
+          glyph: AppGlyphs.dataUsage,
+          label: PageLabel.data,
+          builder: (_) => const VpnTrafficView(),
         ),
       NavigationItem(
         glyph: AppGlyphs.account,

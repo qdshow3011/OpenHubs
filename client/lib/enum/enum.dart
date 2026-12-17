@@ -561,6 +561,7 @@ enum PageLabel {
   ai,
   apps,
   config,
+  data,
   mine,
   userCenter,
   account,

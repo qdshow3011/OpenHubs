@@ -153,7 +153,7 @@ class _MineViewState extends ConsumerState<MineView> {
                 ),
             ],
           ),
-          ...configSections(context),
+          if (!isPureVpnFlavor) ...configSections(context),
         ],
       ),
     );

@@ -5,6 +5,7 @@ import 'package:shtong/features/quick_connect/scenario.dart';
 import 'package:shtong/features/xboard/device_identity.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
+import 'package:shtong/views/navigation.dart';
 import 'package:shtong/ui/icons/app_glyphs.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,5 +70,19 @@ void main() {
     expect(text, isNot(contains('Token')));
     expect(text, contains('同一时刻系统只能运行一个 VPN 连接'));
     expect(text, contains('手工选择优先'));
+  });
+
+  test('pure VPN bottom menu is home config data mine', () {
+    final labels = navigation
+        .getItems()
+        .map((item) => item.label)
+        .where((label) => label != PageLabel.logs)
+        .toList();
+    expect(labels, [
+      PageLabel.dashboard,
+      PageLabel.config,
+      PageLabel.data,
+      PageLabel.mine,
+    ]);
   });
 }

@@ -17,9 +17,9 @@ extension PageLabelL10n on PageLabel {
     // 应用 the app list, 我的 carries the old config/rules content.
     return switch (this) {
       PageLabel.dashboard =>
-        isPureVpnFlavor && currentLocale.languageCode == 'zh'
-            ? localizeZh('连接')
-            : appLocalizations.navConnect,
+        isPureVpnFlavor ? appLocalizations.navHome : appLocalizations.navConnect,
+      PageLabel.data =>
+        currentLocale.languageCode == 'zh' ? localizeZh('数据') : 'Data',
       PageLabel.proxies => appLocalizations.navNodeConfig,
       PageLabel.profiles => appLocalizations.profiles,
       PageLabel.tools => appLocalizations.navSystemSettings,
