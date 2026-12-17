@@ -36,6 +36,12 @@ class AiController extends Controller
         'ai_chat_image_input_enabled' => 'chat_image_input_enabled',
         'ai_chat_default_model' => 'chat_default_model',
         'ai_suggested_questions' => 'suggested_questions',
+        // 方案12：联网单价/默认开关/来源上限/自动联网尝试次数（后台可配，记审计）
+        'ai_web_search_enabled' => 'web_search_enabled',
+        'ai_web_search_price_cents' => 'web_search_price_cents',
+        'ai_web_search_default_enabled' => 'web_search_default_enabled',
+        'ai_web_search_max_results' => 'web_search_max_results',
+        'ai_auto_vpn_max_attempts' => 'auto_vpn_max_attempts',
     ];
 
     private const ALIAS_KEYS = ['besthubs/fast', 'besthubs/balanced', 'besthubs/coding', 'besthubs/flagship'];
@@ -71,7 +77,37 @@ class AiController extends Controller
             'chat_default_model' => 'sometimes|nullable|string|max:128',
             'suggested_questions' => 'sometimes|nullable|array|max:64',
             'suggested_questions.*' => 'sometimes',
+            // 方案11 全站默认模型口径：auto_free 自动选可用免费 / specified 指定
+            'default_model_rule' => 'sometimes|array',
+            'default_model_rule.mode' => 'sometimes|in:auto_free,specified',
+            'default_model_rule.model' => 'sometimes|nullable|string|max:191',
+            'web_search_enabled' => 'sometimes|boolean',
+            'web_search_price_cents' => 'sometimes|integer|min:0|max:100000',
+            'web_search_default_enabled' => 'sometimes|boolean',
+            'web_search_max_results' => 'sometimes|integer|min:1|max:20',
+            'auto_vpn_max_attempts' => 'sometimes|integer|min:1|max:10',
         ]);
+        if (array_key_exists('default_model_rule', $validated)) {
+            $rule = ['mode' => $validated['default_model_rule']['mode'] ?? 'auto_free',
+                'model' => $validated['default_model_rule']['model'] ?? null];
+            if ($rule['mode'] === 'specified') {
+                $model = $rule['model'] ? AiModel::where('model_id', $rule['model'])
+                    ->where('enabled', true)->where('kind', 'chat')->first() : null;
+                if (!$model) {
+                    return $this->fail([400, '指定默认模型不可用（不存在/未启用/非对话模型），拒绝保存']);
+                }
+            } else {
+                $rule['model'] = null;
+            }
+            try {
+                admin_setting(['ai_default_model_rule' => json_encode($rule)]);
+            } catch (\Throwable) {
+                \App\Models\Setting::createOrUpdate('ai_default_model_rule', json_encode($rule));
+            }
+            app(\App\Services\Ai\VocabService::class)->audit($request,
+                'ai.default_model_rule.save', $rule);
+            unset($validated['default_model_rule']);
+        }
         $settings = [];
         foreach (self::SETTING_KEYS as $settingKey => $configKey) {
             if (!array_key_exists($configKey, $validated)) {
@@ -109,6 +145,11 @@ class AiController extends Controller
             }
             $settings[$settingKey] = is_bool($value) ? ($value ? '1' : '0') : $value;
             config()->set('ai.' . $configKey, $value);
+        }
+        $webKeys = array_intersect_key($validated, array_flip(
+            ['web_search_enabled','web_search_price_cents','web_search_default_enabled','web_search_max_results','auto_vpn_max_attempts']));
+        if ($webKeys !== []) {
+            app(\App\Services\Ai\VocabService::class)->audit($request, 'ai.web_search.config.save', $webKeys);
         }
         if ($settings) {
             try {
@@ -152,13 +193,26 @@ class AiController extends Controller
         $config['default_reserve_cents'] = (int) $config['default_reserve_cents'];
         $config['default_max_output_tokens'] = (int) $config['default_max_output_tokens'];
         $config['chat_image_input_enabled'] = filter_var($config['chat_image_input_enabled'] ?? true, FILTER_VALIDATE_BOOLEAN);
+        $config['web_search_enabled'] = filter_var($config['web_search_enabled'] ?? true, FILTER_VALIDATE_BOOLEAN);
+        $config['web_search_price_cents'] = (int)($config['web_search_price_cents'] ?? 16);
+        $config['web_search_default_enabled'] = filter_var($config['web_search_default_enabled'] ?? true, FILTER_VALIDATE_BOOLEAN);
+        $config['web_search_max_results'] = (int)($config['web_search_max_results'] ?? 5);
+        $config['auto_vpn_max_attempts'] = (int)($config['auto_vpn_max_attempts'] ?? 3);
         $config['chat_default_model'] = $config['chat_default_model'] ?? null;
+        // 方案11：全站默认模型口径与当前实际默认（自动选可用免费，不写死）
+        $catalog = app(\App\Services\Ai\AiInternalAppService::class);
+        $config['default_model_rule'] = $catalog->globalDefaultRule();
+        $config['main_default_model'] = $catalog->mainChatDefaultModelInfo();
         // 密钥只显示是否已配置，绝不回显
         $config['openrouter_key_configured'] = !empty(config('ai.openrouter_api_key'));
         return $config;
     }
 
-    /** AI模型目录：按公司分类 */
+    /**
+     * AI模型配置：按三分类管理（方案九第 4/6 项：顶级/开源/免费，不按公司），
+     * by_provider 保留兼容旧页面。分类每类前 10、每 12 小时自动同步，
+     * 客户端每类只下发前 3。
+     */
     public function models()
     {
         $models = AiModel::orderBy('provider')->orderBy('sort')->orderBy('model_id')->get()
@@ -166,7 +220,68 @@ class AiController extends Controller
         return $this->success([
             'models' => $models->values(),
             'by_provider' => $models->groupBy('provider')->map->values(),
+            'by_category' => app(\App\Services\Ai\AiModelCategoryService::class)->adminPayload(),
         ]);
+    }
+
+    /** 大模型三分类（后台顶级/开源/免费各全 10，含首字延迟） */
+    public function modelCategories()
+    {
+        return $this->success(app(\App\Services\Ai\AiModelCategoryService::class)->adminPayload());
+    }
+
+    /** 手动同步三分类（category=top|open|free 只同步该类，与调度同逻辑；失败保留旧名单） */
+    public function syncModelCategories(Request $request)
+    {
+        $probe = $request->boolean('probe', true);
+        $category = $request->input('category') ?: null;
+        try {
+            $result = app(\App\Services\Ai\AiModelCategoryService::class)->sync(probe: $probe, onlyCategory: $category);
+        } catch (\Throwable $e) {
+            return $this->fail([502, $e->getMessage()]);
+        }
+        return $this->success($result);
+    }
+
+    /** 手工改类/调序/移除（manual 行同步不无声覆盖，留审计） */
+    public function manualModelCategory(Request $request)
+    {
+        $validated = $request->validate([
+            'model_id' => 'required|string|max:191',
+            'category' => 'required|in:top,open,free',
+            'rank' => 'nullable|integer|min:1|max:10',
+            'action' => 'nullable|in:move,remove',
+        ]);
+        try {
+            $result = app(\App\Services\Ai\AiModelCategoryService::class)->manualAdjust(
+                $validated['model_id'], $validated['category'],
+                $validated['rank'] ?? null, $validated['action'] ?? 'move',
+                $request->user()->id ?? null);
+        } catch (\Throwable $e) {
+            return $this->fail([422, $e->getMessage()]);
+        }
+        return $this->success($result);
+    }
+
+    /** 首字延迟统计（真实流量滚动均值，慢模型靠后提示依据） */
+    public function firstTokenStats()
+    {
+        $stats = [];
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('v2_ai_first_token_stat')) {
+                $stats = \App\Models\AiFirstTokenStat::orderBy('avg_ms')->get()
+                    ->map(fn ($row) => [
+                        'model_id' => $row->model_id,
+                        'samples' => (int) $row->samples,
+                        'avg_ms' => $row->avg_ms !== null ? (int) $row->avg_ms : null,
+                        'last_ms' => $row->last_ms !== null ? (int) $row->last_ms : null,
+                        'min_ms' => $row->min_ms !== null ? (int) $row->min_ms : null,
+                        'updated_at' => $row->updated_at?->timestamp,
+                    ])->values()->all();
+            }
+        } catch (\Throwable) {
+        }
+        return $this->success(['stats' => $stats]);
     }
 
     /** 管理端模型行：公开字段 + 单价 + 计费倍率 + 排序 + 所属渠道 */
@@ -184,8 +299,8 @@ class AiController extends Controller
             'intelligence_index' => isset($model->intelligence_index) ? (int) $model->intelligence_index : null,
             'is_open_source' => (bool) ($model->is_open_source ?? false),
             'admin_disabled' => (bool) ($model->admin_disabled ?? false),
-            'prompt_price_cny_per_1m' => \App\Services\Billing\PricingService::tokenPriceCnyPer1m($model->prompt_price),
-            'completion_price_cny_per_1m' => \App\Services\Billing\PricingService::tokenPriceCnyPer1m($model->completion_price),
+            'prompt_price_cny_per_1m' => \App\Services\Billing\PricingService::tokenPriceCnyPer1m($model->prompt_price, $model->model_id, \App\Services\Billing\PricingService::categoryFor($model->prompt_price, $model->completion_price, (bool) ($model->is_open_source ?? false))),
+            'completion_price_cny_per_1m' => \App\Services\Billing\PricingService::tokenPriceCnyPer1m($model->completion_price, $model->model_id, \App\Services\Billing\PricingService::categoryFor($model->prompt_price, $model->completion_price, (bool) ($model->is_open_source ?? false))),
             'channel_id' => $model->channel_id,
             'display_params_locked' => (bool) $model->display_params_locked,
         ]);
@@ -658,6 +773,12 @@ class AiController extends Controller
             'default_top_p' => 'nullable|numeric|min:0|max:1',
             'tagline' => 'nullable|string|max:128',
             'display_params_locked' => 'sometimes|boolean',
+            // 方案12自动联网标注：null=未标注按连通性自动判断
+            'requires_vpn' => 'sometimes|nullable|boolean',
+            'vpn_scenes' => 'sometimes|nullable|array',
+            'vpn_scenes.*' => 'string|max:64',
+            'vpn_node_scope' => 'sometimes|nullable|array',
+            'vpn_node_scope.*' => 'string|max:64',
         ]);
         $model = AiModel::where('model_id', $validated['model_id'])->first();
         if (!$model) {
@@ -686,7 +807,18 @@ class AiController extends Controller
         } elseif (array_intersect_key($validated, array_flip(['max_output_tokens', 'default_temperature', 'default_top_p', 'tagline'])) !== []) {
             $model->display_params_locked = true;
         }
+        $vpnChanged = [];
+        foreach (['requires_vpn', 'vpn_scenes', 'vpn_node_scope'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $model->$field = $validated[$field];
+                $vpnChanged[$field] = $validated[$field];
+            }
+        }
         $model->save();
+        if ($vpnChanged !== []) {
+            app(\App\Services\Ai\VocabService::class)->audit($request,
+                'ai.model.vpn_annotation.save', ['model_id' => $model->model_id] + $vpnChanged);
+        }
         return $this->success($this->modelAdminArray($model));
     }
 
@@ -702,7 +834,7 @@ class AiController extends Controller
         return $this->success(true);
     }
 
-    // ---------------- 应用推荐管理 ----------------
+    // ---------------- 应用推荐管理（旧外部条目，保留兼容） ----------------
 
     /** 应用推荐清单（管理端，含停用的） */
     public function appRecommendations()
@@ -728,6 +860,13 @@ class AiController extends Controller
             'web_url' => 'nullable|url|max:512',
             'region_note' => 'nullable|string|max:255',
             'scene_key' => 'nullable|string|max:64',
+            // 旧应用仓库扩展字段（外部条目已归档清除，接口保留兼容）
+            'description' => 'nullable|string|max:2000',
+            'icon' => 'nullable|string|max:512',
+            'category' => 'nullable|string|max:32',
+            'action_type' => 'sometimes|in:external,internal',
+            'action_value' => 'nullable|string|max:512',
+            'pinned' => 'sometimes|boolean',
             'sort' => 'sometimes|integer',
             'enabled' => 'sometimes|boolean',
         ]);
@@ -744,6 +883,7 @@ class AiController extends Controller
             array_intersect_key($validated, array_flip([
                 'slug', 'name', 'company', 'tagline', 'icon_url', 'ios_url', 'android_url',
                 'windows_url', 'macos_url', 'web_url', 'region_note', 'scene_key', 'sort', 'enabled',
+                'description', 'icon', 'category', 'action_type', 'action_value', 'pinned',
             ]))
         ));
         return $this->success($app->toPublicArray());
@@ -760,7 +900,7 @@ class AiController extends Controller
             && AiAppRecommendation::where('slug', $validated['slug'])->exists()) {
             return $this->fail([400, '应用标识 slug 已存在']);
         }
-        foreach (['slug', 'name', 'company', 'tagline', 'icon_url', 'ios_url', 'android_url', 'windows_url', 'macos_url', 'web_url', 'region_note', 'scene_key'] as $field) {
+        foreach (['slug', 'name', 'company', 'tagline', 'icon_url', 'ios_url', 'android_url', 'windows_url', 'macos_url', 'web_url', 'region_note', 'scene_key', 'description', 'icon', 'category', 'action_type', 'action_value'] as $field) {
             if (array_key_exists($field, $validated)) {
                 $app->$field = $validated[$field];
             }
@@ -771,8 +911,29 @@ class AiController extends Controller
         if (array_key_exists('enabled', $validated)) {
             $app->enabled = (bool) $validated['enabled'];
         }
+        if (array_key_exists('pinned', $validated)) {
+            $app->pinned = (bool) $validated['pinned'];
+        }
         $app->save();
         return $this->success($app->toPublicArray());
+    }
+
+    /**
+     * 旧应用仓库批量排序（外部条目已归档清除，接口保留兼容）：ids 按新顺序传入，sort 按 10,20,30… 重排；
+     * 未传入的应用保持原 sort。发布/上下架走 toggle（enabled）。
+     */
+    public function sortAppRecommendations(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($validated) {
+            foreach (array_values($validated['ids']) as $i => $id) {
+                AiAppRecommendation::where('id', (int) $id)->update(['sort' => ($i + 1) * 10]);
+            }
+        });
+        return $this->appRecommendations();
     }
 
     public function toggleAppRecommendation(Request $request)
@@ -799,6 +960,178 @@ class AiController extends Controller
         }
         $app->delete();
         return $this->success(true);
+    }
+
+    // ---------------- 内部应用管理（AI应用修改方案） ----------------
+
+    /** 内部应用清单：八应用 + 模型池10 + 每类后台供勾选 + 默认口径/推荐 */
+    public function internalApps()
+    {
+        return $this->success(app(\App\Services\Ai\AiInternalAppService::class)->adminPayload());
+    }
+
+    /**
+     * 更新内部应用：开关/排序/默认模型口径/可用模型勾选/宣传语/是否推荐/推荐排序/config。
+     * 方案11：default_mode=specified 时 default_model 须可用且满足应用能力约束
+     * （拍照识题须支持图片），否则拒绝保存并明示；auto_free 不写死、自动选可用免费。
+     * allowed_models 传 null 恢复默认规则，传 [] 表示明确全不可用。默认口径变更记审计。
+     */
+    public function updateInternalApp(Request $request)
+    {
+        $validated = $request->validate([
+            'key' => 'required|string|max:32', // 方案2第6项：注册表全部应用（含手工添加）
+            'enabled' => 'sometimes|boolean',
+            'sort' => 'sometimes|integer',
+            'default_model' => 'sometimes|nullable|string|max:191',
+            'default_mode' => 'sometimes|in:auto_free,specified',
+            'slogan' => 'sometimes|nullable|string|max:255',
+            'recommended' => 'sometimes|boolean',
+            'recommend_sort' => 'sometimes|integer',
+            'allowed_models' => 'sometimes|nullable|array',
+            'allowed_models.*' => 'string|max:191',
+            'config' => 'sometimes|nullable|array',
+            // 方案12：搜索关键词/上线时间/自动联网标注（后台可配，记审计）
+            'search_keywords' => 'sometimes|nullable|array|max:32',
+            'search_keywords.*' => 'string|max:64',
+            'launched_at' => 'sometimes|nullable|date',
+            'requires_vpn' => 'sometimes|nullable|boolean',
+            'vpn_scenes' => 'sometimes|nullable|array',
+            'vpn_scenes.*' => 'string|max:64',
+            'vpn_node_scope' => 'sometimes|nullable|array',
+            'vpn_node_scope.*' => 'string|max:64',
+        ]);
+        // 方案12：联网搜索已取消，不再可上架为独立应用
+        if (in_array($validated['key'], \App\Models\AiInternalApp::RETIRED_KEYS, true)
+            && (($validated['enabled'] ?? false) === true || ($validated['recommended'] ?? false) === true)) {
+            return $this->fail([400, '联网搜索已融入 AI 应用，不能再上架为独立应用']);
+        }
+        \App\Models\AiInternalApp::seedDefaults();
+        $app = \App\Models\AiInternalApp::where('key', $validated['key'])->first();
+        if (!$app) {
+            return $this->fail([404, '内部应用不存在']);
+        }
+        $allowed = array_key_exists('allowed_models', $validated)
+            ? $validated['allowed_models'] : $app->allowed_models;
+        $default = array_key_exists('default_model', $validated)
+            ? $validated['default_model'] : $app->default_model;
+        if ($default !== null && $default !== '' && $allowed !== null
+            && !in_array($default, (array) $allowed, true)) {
+            return $this->fail([400, '默认模型不在可用模型勾选范围内，请先勾选该模型或改默认模型']);
+        }
+        $defaultMode = $validated['default_mode'] ?? ($app->default_mode ?? 'auto_free');
+        if ($defaultMode === 'specified') {
+            if (!$default) {
+                return $this->fail([400, '指定默认口径须选择一个默认模型']);
+            }
+            $catalog = app(\App\Services\Ai\AiInternalAppService::class);
+            $probe = clone $app;
+            $probe->allowed_models = $allowed;
+            $inPool = null;
+            foreach ($catalog->poolForApp($probe) as $entry) {
+                if ($entry['id'] === $default) {
+                    $inPool = $entry;
+                    break;
+                }
+            }
+            if ($inPool !== null && !$catalog->isAllowed($probe, $inPool)) {
+                return $this->fail([400, $app->key === 'learn'
+                    ? '指定默认模型不支持图片输入或不在可用范围，拍照识题默认模型须支持图片，拒绝保存'
+                    : '指定默认模型不在本应用可用范围，拒绝保存']);
+            }
+            if ($inPool === null) {
+                $model = AiModel::where('model_id', $default)->where('enabled', true)->first();
+                if (!$model) {
+                    return $this->fail([400, '指定默认模型不可用（不存在或未启用），拒绝保存']);
+                }
+                if ($app->key === 'learn' && !$catalog->modelSupportsImage($default, $probe)) {
+                    return $this->fail([400, '指定默认模型不支持图片输入，拍照识题默认模型须支持图片，拒绝保存']);
+                }
+            }
+        }
+        if (array_key_exists('enabled', $validated)) {
+            $app->enabled = (bool) $validated['enabled'];
+        }
+        if (array_key_exists('sort', $validated)) {
+            $app->sort = (int) $validated['sort'];
+        }
+        if (array_key_exists('default_model', $validated)) {
+            $app->default_model = $validated['default_model'] ?: null;
+        }
+        if (array_key_exists('allowed_models', $validated)) {
+            $app->allowed_models = $validated['allowed_models'] === null
+                ? null : array_values(array_unique($validated['allowed_models']));
+        }
+        if (array_key_exists('config', $validated)) {
+            $app->config = $validated['config'] ?? [];
+        }
+        $oldDefault = ['mode' => $app->default_mode ?? 'auto_free', 'model' => $app->default_model];
+        if (array_key_exists('default_mode', $validated)) {
+            $app->default_mode = $validated['default_mode'];
+        }
+        if (array_key_exists('slogan', $validated)) {
+            $app->slogan = $validated['slogan'];
+        }
+        if (array_key_exists('recommended', $validated)) {
+            $app->recommended = (bool) $validated['recommended'];
+        }
+        if (array_key_exists('recommend_sort', $validated)) {
+            $app->recommend_sort = (int) $validated['recommend_sort'];
+        }
+        $plan12Changed = [];
+        foreach (['search_keywords', 'launched_at', 'requires_vpn', 'vpn_scenes', 'vpn_node_scope'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $app->$field = $validated[$field];
+                $plan12Changed[$field] = $validated[$field];
+            }
+        }
+        if (in_array($app->key, \App\Models\AiInternalApp::RETIRED_KEYS, true)) {
+            $app->enabled = false; $app->recommended = false;
+        }
+        $app->save();
+        if ($plan12Changed !== []) {
+            app(\App\Services\Ai\VocabService::class)->audit($request,
+                'ai.internal_app.plan12.save', ['key' => $app->key] + $plan12Changed);
+        }
+        $newDefault = ['mode' => $app->default_mode ?? 'auto_free', 'model' => $app->default_model];
+        if ($oldDefault !== $newDefault) {
+            app(\App\Services\Ai\VocabService::class)->audit($request,
+                'ai.internal_app.default_model.save',
+                ['key' => $app->key, 'from' => $oldDefault, 'to' => $newDefault]);
+        }
+        return $this->success(
+            app(\App\Services\Ai\AiInternalAppService::class)->appPayload($app->fresh())
+        );
+    }
+
+    /** 内部应用批量排序：keys 按新顺序传入，sort 按 10,20,30… 重排 */
+    public function sortInternalApps(Request $request)
+    {
+        $validated = $request->validate([
+            'keys' => 'required|array|min:1',
+            'keys.*' => 'string|max:32',
+        ]);
+        \App\Models\AiInternalApp::seedDefaults();
+        DB::transaction(function () use ($validated) {
+            foreach (array_values($validated['keys']) as $i => $key) {
+                \App\Models\AiInternalApp::where('key', $key)->update(['sort' => ($i + 1) * 10]);
+            }
+        });
+        return $this->internalApps();
+    }
+
+    /** 方案12：原联网搜索历史迁移状态与日志 */
+    public function searchHistoryMigration()
+    {
+        return $this->success(app(\App\Services\Ai\AiSearchHistoryMigrationService::class)->status());
+    }
+
+    /** 方案12：迁移失败/遗漏记录重试（幂等，不重复扣费） */
+    public function retrySearchHistoryMigration(Request $request)
+    {
+        $stats = app(\App\Services\Ai\AiSearchHistoryMigrationService::class)->migrate(null, 20000);
+        app(\App\Services\Ai\VocabService::class)->audit($request,
+            'ai.search_history_migration.retry', $stats);
+        return $this->success($stats + app(\App\Services\Ai\AiSearchHistoryMigrationService::class)->status());
     }
 
     // ---------------- AI虚拟密钥（管理员） ----------------

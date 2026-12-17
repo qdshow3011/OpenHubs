@@ -144,9 +144,8 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     if (widget.section != AiModelsSection.all) return child;
     final scaler = MediaQuery.textScalerOf(context);
     return MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(textScaler: TextScaler.linear(scaler.scale(1) * 15 / 17)),
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scaler.scale(1) * 15 / 17)),
       child: child,
     );
   }
@@ -583,7 +582,6 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
   /// [AiModelPickerPanel] — same rows, close button and smaller
   /// text as 首页/具体应用 — over the three categories.
   void _showDefaultModelPicker(BuildContext context) {
-    final board = aiCategorizedModels(_overview);
     AiModelPickerGroup group(String label, List<XboardAiModel> models) {
       return AiModelPickerGroup(
         title: aiModelGroupTitle(label, models.length),
@@ -605,31 +603,39 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
       context,
       builder: (sheetContext) => SizedBox(
         height: MediaQuery.sizeOf(sheetContext).height * 0.72,
-        child: AiModelPickerPanel(
-          title: '默认模型',
-          searchable: true,
-          groups: [
-            group('顶级模型', board.top),
-            group('开源模型', board.open),
-            group('免费模型', board.free),
-          ],
-          selectedId: _defaultModelId,
-          onClose: () => Navigator.of(sheetContext).pop(),
-          onPick: (modelId) {
-            Navigator.of(sheetContext).pop();
-            final model = _overview.modelById(modelId);
-            if (model != null) unawaited(_setDefaultModel(model));
-          },
-          footer: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-            child: TextButton(
-              onPressed: () {
+        child: Consumer(
+          builder: (context, ref, _) {
+            final overview = ref.watch(xboardProvider).aiOverview ?? _overview;
+            final board = aiCategorizedModels(overview);
+            return AiModelPickerPanel(
+              title: '默认模型',
+              searchable: true,
+              groups: [
+                group('顶级模型', board.top),
+                group('开源模型', board.open),
+                group('免费模型', board.free),
+              ],
+              selectedId: _defaultModelId,
+              onSync: () =>
+                  ref.read(xboardProvider.notifier).refreshAiOverview(),
+              onClose: () => Navigator.of(sheetContext).pop(),
+              onPick: (modelId) {
                 Navigator.of(sheetContext).pop();
-                unawaited(_restoreCheapestDefault());
+                final model = overview.modelById(modelId);
+                if (model != null) unawaited(_setDefaultModel(model));
               },
-              child: Text(localizeZh('恢复最便宜')),
-            ),
-          ),
+              footer: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                child: TextButton(
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_restoreCheapestDefault());
+                  },
+                  child: Text(localizeZh('恢复最便宜')),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -803,48 +809,58 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheetState) => SizedBox(
           height: MediaQuery.sizeOf(sheetContext).height * 0.72,
-          child: AiModelPickerPanel(
-            title: '可用模型',
-            searchable: true,
-            groups: [
-              AiModelPickerGroup(
-                title: '',
-                items: [AiModelPickerItem(id: '', name: localizeZh('全部模型'))],
-              ),
-              AiModelPickerGroup(
-                title: aiModelGroupTitle('模型', _overview.chatModels.length),
-                items: [
-                  for (final model in _overview.chatModels)
-                    AiModelPickerItem(
-                      id: model.id,
-                      name: model.name,
-                      note: _priceLine(model),
-                    ),
+          child: Consumer(
+            builder: (context, ref, _) {
+              final overview =
+                  ref.watch(xboardProvider).aiOverview ?? _overview;
+              return AiModelPickerPanel(
+                title: '可用模型',
+                searchable: true,
+                groups: [
+                  AiModelPickerGroup(
+                    title: '',
+                    items: [
+                      AiModelPickerItem(id: '', name: localizeZh('全部模型')),
+                    ],
+                  ),
+                  AiModelPickerGroup(
+                    title: aiModelGroupTitle('模型', overview.chatModels.length),
+                    items: [
+                      for (final model in overview.chatModels)
+                        AiModelPickerItem(
+                          id: model.id,
+                          name: model.name,
+                          note: _priceLine(model),
+                        ),
+                    ],
+                  ),
                 ],
-              ),
-            ],
-            selectedId: selected.isEmpty ? '' : null,
-            selectedIds: selected,
-            onClose: () => Navigator.of(sheetContext).pop(),
-            onPick: (modelId) => setSheetState(() {
-              if (modelId.isEmpty) {
-                selected = {};
-              } else if (selected.contains(modelId)) {
-                selected.remove(modelId);
-              } else {
-                selected.add(modelId);
-              }
-            }),
-            footer: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-              child: TextButton(
-                onPressed: () {
-                  onChanged(selected.toList());
-                  Navigator.of(sheetContext).pop();
-                },
-                child: Text(localizeZh('确定')),
-              ),
-            ),
+                selectedId: selected.isEmpty ? '' : null,
+                selectedIds: selected,
+                onSync: () =>
+                    ref.read(xboardProvider.notifier).refreshAiOverview(),
+                onClose: () => Navigator.of(sheetContext).pop(),
+                onPick: (modelId) => setSheetState(() {
+                  if (modelId.isEmpty) {
+                    selected = {};
+                  } else if (selected.contains(modelId)) {
+                    selected.remove(modelId);
+                  } else {
+                    selected.add(modelId);
+                  }
+                }),
+                footer: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                  child: TextButton(
+                    onPressed: () {
+                      onChanged(selected.toList());
+                      Navigator.of(sheetContext).pop();
+                    },
+                    child: Text(localizeZh('确定')),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),

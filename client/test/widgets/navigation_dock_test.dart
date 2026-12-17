@@ -647,6 +647,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the dock ground covers the full width to the bottom edge '
+      '（方案2第7项）', (tester) async {
+    await _pumpDock(tester, ['首页', '应用', '联网', '我的']);
+    await tester.pumpAndSettle();
+    final ground = find
+        .descendant(
+          of: find.byType(NavigationDock),
+          matching: find.byType(ColoredBox),
+        )
+        .first;
+    final rect = tester.getRect(ground);
+    expect(rect.left, 0);
+    expect(rect.width, 800);
+    expect(rect.bottom, 600);
+    final context = tester.element(find.byType(NavigationDock));
+    expect(
+      tester.widget<ColoredBox>(ground).color,
+      SurfaceLevel.page.colorOf(context.colorScheme),
+    );
+  });
+
   testWidgets('a tap that just misses the bar still reaches it', (
     tester,
   ) async {

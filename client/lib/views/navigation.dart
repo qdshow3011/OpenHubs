@@ -9,8 +9,8 @@ import 'package:shtong/views/views.dart';
 class Navigation implements NavigationPort {
   static Navigation? _instance;
 
-  /// 方案十二第5项 menu, fixed order: 首页 (AI chat) / 联网 (VPN) /
-  /// 应用 (app list) / 我的 (account + rules). The retired 配置 tab
+  /// Fixed order （方案2第1项）: 首页 (AI chat) / 应用 (app list) /
+  /// 联网 (VPN) / 我的 (account + rules). The retired 配置 tab
   /// is gone; its content lives in 我的.
   @override
   List<NavigationItem> getItems({
@@ -24,16 +24,16 @@ class Navigation implements NavigationPort {
         label: PageLabel.ai,
         builder: (_) => const OpenHubsHomePage(),
       ),
-      // Item 5: wifi arcs vs the apps grid, clearly apart.
-      NavigationItem(
-        glyph: AppGlyphs.wifi,
-        label: PageLabel.dashboard,
-        builder: (_) => const HomeView(),
-      ),
       NavigationItem(
         glyph: AppGlyphs.grid,
         label: PageLabel.apps,
         builder: (_) => const AiAppsTabView(),
+      ),
+      // Wifi arcs vs the apps grid, clearly apart.
+      NavigationItem(
+        glyph: AppGlyphs.wifi,
+        label: PageLabel.dashboard,
+        builder: (_) => const HomeView(),
       ),
       NavigationItem(
         glyph: AppGlyphs.account,

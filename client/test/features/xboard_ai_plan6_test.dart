@@ -79,6 +79,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
+    // 方案2第5项：启动是新建页，经抽屉打开历史会话。
+    expect(find.textContaining('第一段回答'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('会话'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('测试').first);
+    await tester.pump(const Duration(milliseconds: 400));
+
     // AI 正文 16.5pt（方案七第12项），用户气泡保持 17pt。
     final reply = tester.widget<Text>(find.textContaining('第一段回答'));
     expect(reply.style?.fontSize, 16.5);

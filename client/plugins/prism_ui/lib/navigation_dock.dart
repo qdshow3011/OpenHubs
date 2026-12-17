@@ -593,10 +593,14 @@ class NavigationDock extends StatelessWidget {
     );
     // The bar rebuilds every frame its lens or a press moves; a scope of its
     // own keeps that to the dock (.agents/architecture.md, Rebuild Scopes).
-    return SizedBox(
-      width: double.infinity,
-      height: _shadowRoom + height + _bottomMarginOf(context),
-      child: RepaintBoundary(child: LayoutBuilder(builder: (_, _) => dock)),
+    // 方案2第7项：菜单底色全幅延伸到屏幕最底边，不留空隙/异色带。
+    return ColoredBox(
+      color: SurfaceLevel.page.colorOf(context.colorScheme),
+      child: SizedBox(
+        width: double.infinity,
+        height: _shadowRoom + height + _bottomMarginOf(context),
+        child: RepaintBoundary(child: LayoutBuilder(builder: (_, _) => dock)),
+      ),
     );
   }
 }

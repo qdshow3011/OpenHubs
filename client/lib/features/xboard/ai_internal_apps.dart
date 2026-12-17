@@ -117,10 +117,13 @@ const _aiBuiltInApps = <XboardAiInternalApp>[
   ),
 ];
 
-/// Server list over the built-ins: known keys only, enabled only,
-/// server naming/placeholder/models win, shelf order by sort then
-/// built-in order. An empty or unreachable server list is the
-/// built-ins alone, so the page never blanks.
+/// Server registry over the built-ins （方案2第6项 应用仓库化）:
+/// the panel is the app warehouse — built-ins merge as before, and
+/// apps the admin added by hand (unknown keys, program_type=chat)
+/// join the shelf with their synced name/注释/program. Disabled
+/// entries drop out; the retired `search` key never resurrects.
+/// An empty or unreachable server list is the built-ins alone, so
+/// the page never blanks.
 List<XboardAiInternalApp> aiMergeInternalApps(
   List<XboardAiInternalApp> server,
 ) {
@@ -128,7 +131,18 @@ List<XboardAiInternalApp> aiMergeInternalApps(
   final merged = <String, XboardAiInternalApp>{...builtIn};
   for (final app in server) {
     final base = builtIn[app.key];
-    if (base == null) continue;
+    if (base == null) {
+      // Only admin-added chat programs join; stray/external entries
+      // without a stored program still never render.
+      if (!app.enabled ||
+          app.key.isEmpty ||
+          app.key == 'search' ||
+          !app.isGenericChat) {
+        continue;
+      }
+      merged[app.key] = app;
+      continue;
+    }
     if (!app.enabled) {
       merged.remove(app.key);
       continue;
@@ -169,15 +183,18 @@ List<XboardAiInternalApp> aiMergeInternalApps(
       vpnScene: app.vpnScene.isEmpty ? base.vpnScene : app.vpnScene,
       usageCount: app.usageCount,
       lastUsedAt: app.lastUsedAt,
+      programType: app.programType,
+      isBuiltin: app.isBuiltin,
+      programWelcome: app.programWelcome,
     );
   }
   final apps = merged.values.toList()
     ..sort((a, b) {
       final bySort = a.sort.compareTo(b.sort);
       if (bySort != 0) return bySort;
-      return aiInternalAppKeys
-          .indexOf(a.key)
-          .compareTo(aiInternalAppKeys.indexOf(b.key));
+      final ai = aiInternalAppKeys.indexOf(a.key);
+      final bi = aiInternalAppKeys.indexOf(b.key);
+      return (ai < 0 ? 1 << 20 : ai).compareTo(bi < 0 ? 1 << 20 : bi);
     });
   return apps;
 }

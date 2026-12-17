@@ -9,6 +9,7 @@ import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'ai_app_install.dart';
 import 'ai_app_usage.dart';
 import 'ai_common.dart';
 import 'ai_chat_store.dart';
@@ -40,8 +41,10 @@ Color aiInternalAppColor(String key) => switch (key) {
   _ => const Color(0xff0a84ff),
 };
 
-/// 应用列表 （方案十二第3/5/7项）: the seven internal apps only, no
-/// external links, no 联网搜索 entry. Order is the shared usage
+/// 应用页（方案2第6项 应用仓库化）: the catalog syncs from the
+/// panel registry — built-ins plus admin-added programs, name and
+/// 注释 as stored there. Each card shows 安装 when not installed
+/// and 卸载 once installed; only installed apps open. Order is the shared usage
 /// order （初始从新到旧、使用后按次数）, a search box filters by
 /// name/slogan/keywords without disturbing that order, and the
 /// list never re-sorts under the user's finger — it reorders when
@@ -70,6 +73,7 @@ class AiAppStoreView extends ConsumerStatefulWidget {
 
 class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
   var _apps = aiBuiltInInternalApps();
+  var _installed = AiAppInstallStore.resolveInstalled(null);
   var _usage = const <String, AiAppUsage>{};
   List<String>? _orderedKeys;
   bool? _trialLocked;
@@ -92,7 +96,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
           dialogs.showBanner(localizeZh('联网搜索已融入 AI 应用，直接提问即可联网'));
           widget.onClose();
         });
-      } else {
+      } else if (aiInternalAppKeys.contains(initial)) {
         for (final app in _apps) {
           if (app.key == initial) _openApp = app;
         }
@@ -129,6 +133,30 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
       await Preferences().clearAiAppStoreCache();
       await AiChatStore().savePrefs({'pinnedStoreApps': const <String>[]});
     } catch (_) {}
+    final installed = await AiAppInstallStore().load();
+    if (mounted) {
+      setState(() => _installed = installed);
+      final openNow = _openApp;
+      if (openNow != null && !installed.contains(openNow.key)) {
+        setState(() => _openApp = null);
+        _syncShellBar();
+        dialogs.showBanner(localizeZh('该应用尚未安装，请先点「安装」'));
+      }
+      final initial = widget.initialAppKey;
+      if (initial != null &&
+          initial != 'search' &&
+          !aiInternalAppKeys.contains(initial) &&
+          _openApp == null) {
+        if (installed.contains(initial)) {
+          for (final app in _apps) {
+            if (app.key == initial) setState(() => _openApp = app);
+          }
+          _syncShellBar();
+        } else {
+          dialogs.showBanner(localizeZh('该应用尚未安装，请先点「安装」'));
+        }
+      }
+    }
     final localUsage = await AiAppUsageStore().load();
     if (mounted) {
       setState(() {
@@ -156,8 +184,16 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
         for (final app in _apps) {
           if (app.key == open.key) _openApp = app;
         }
+      } else {
+        final initial = widget.initialAppKey;
+        if (initial != null && _installed.contains(initial)) {
+          for (final app in _apps) {
+            if (app.key == initial) _openApp = app;
+          }
+        }
       }
     });
+    _syncShellBar();
   }
 
   /// Sorted snapshot: recomputed on load and on return from an app,
@@ -185,12 +221,31 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
   }
 
   void _open(XboardAiInternalApp app) {
+    if (!_installed.contains(app.key)) {
+      dialogs.showBanner(
+        localizeZh('尚未安装，请先点「安装」'),
+        level: BannerLevel.warning,
+      );
+      return;
+    }
     if (app.desktopOnly && !_isDesktop) {
       dialogs.showBanner('${app.name} 请到电脑端使用', level: BannerLevel.warning);
       return;
     }
     setState(() => _openApp = app);
     _syncShellBar();
+  }
+
+  Future<void> _toggleInstall(XboardAiInternalApp app) async {
+    final install = !_installed.contains(app.key);
+    final updated = await AiAppInstallStore().setInstalled(app.key, install);
+    if (!mounted) return;
+    setState(() {
+      _installed = updated;
+      if (!install && _openApp?.key == app.key) _openApp = null;
+    });
+    _syncShellBar();
+    dialogs.showBanner(install ? '${app.name} 已安装，点开即可使用' : '${app.name} 已卸载');
   }
 
   @override
@@ -378,6 +433,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
 
   Widget _card(BuildContext context, XboardAiInternalApp app) {
     final desktopBlocked = app.desktopOnly && !_isDesktop;
+    final installed = _installed.contains(app.key);
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Semantics(
@@ -447,12 +503,37 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                     ],
                   ),
                 ),
-                if (!desktopBlocked)
-                  GlyphIcon(
-                    AppGlyphs.chevronForward,
-                    size: 20,
-                    color: context.colorScheme.onSurfaceVariant,
+                const SizedBox(width: 12),
+                Semantics(
+                  button: true,
+                  label: localizeZh(installed ? '卸载' : '安装'),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => unawaited(_toggleInstall(app)),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      decoration: ShapeDecoration(
+                        color: installed
+                            ? context.colorScheme.surfaceContainer
+                            : const Color(0xff0a84ff),
+                        shape: AppShape.all(18),
+                      ),
+                      child: Text(
+                        localizeZh(installed ? '卸载' : '安装'),
+                        style: AppTextStyle.subheadline
+                            .of(context)
+                            .copyWith(
+                              color: installed
+                                  ? context.colorScheme.onSurface
+                                  : const Color(0xffffffff),
+                            ),
+                      ),
+                    ),
                   ),
+                ),
               ],
             ),
           ),

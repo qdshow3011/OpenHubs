@@ -451,8 +451,9 @@ void main() {
         await tester.pump();
         await tester.tap(find.text('图像'));
         await tester.pump();
-        // 方案一第10项： app composer carries no placeholder prompt.
-        expect(find.text('输入图像描述'), findsNothing);
+        // 方案2第11项： app composer carries its own placeholder,
+        // same capsule style as the home chat.
+        expect(find.text('输入图像描述'), findsOneWidget);
         expect(find.byType(EditableText), findsWidgets);
         // 方案十一: top right history icon only, no text, no home
         // icon; bottom four-icon menu carries the way back.
@@ -577,8 +578,9 @@ void main() {
       // 为你推荐一行「应用名：宣传语」，点击直达具体应用。
       await tester.tap(find.textContaining('翻译助手：').last);
       await tester.pump();
-      // 方案一第10项： app composer carries no placeholder prompt.
-      expect(find.text('输入要翻译的文字'), findsNothing);
+      // 方案2第11项： app composer carries its own placeholder,
+      // same capsule style as the home chat.
+      expect(find.text('输入要翻译的文字'), findsOneWidget);
       expect(find.byType(EditableText), findsWidgets);
       expect(find.text('应用仓库'), findsNothing);
       expect(copied, isEmpty);

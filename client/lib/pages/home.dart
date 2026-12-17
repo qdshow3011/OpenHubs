@@ -121,7 +121,7 @@ class _HomeShell extends ConsumerWidget {
                     child: BarItemPresence.held(
                       child: _NavigationPadding(
                         // One menu on every page （方案十二第5项）:
-                        // 首页/联网/应用/我的， icon plus label, the
+                        // 首页/应用/联网/我的， icon plus label, the
                         // current item highlighted by the dock lens.
                         child: NavigationDock(
                           destinations: [

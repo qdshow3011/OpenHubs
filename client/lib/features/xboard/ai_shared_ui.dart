@@ -44,6 +44,7 @@ class AiModelPickerPanel extends StatefulWidget {
     this.onDisabledTap,
     this.selectedIds = const {},
     this.footer,
+    this.onSync,
   });
 
   final List<AiModelPickerGroup> groups;
@@ -61,17 +62,95 @@ class AiModelPickerPanel extends StatefulWidget {
   /// 列表下方固定操作（如恢复最便宜、确定），样式由宿主给。
   final Widget? footer;
 
+  /// 方案2第10项：顶部中间「同步」按钮。宿主拉最新模型目录
+  /// （只读接口、不扣费）并以新目录重建本面板；null 不显示。
+  final Future<void> Function()? onSync;
+
   @override
   State<AiModelPickerPanel> createState() => _AiModelPickerPanelState();
 }
 
 class _AiModelPickerPanelState extends State<AiModelPickerPanel> {
   final _searchController = TextEditingController();
+  var _syncing = false;
+  String? _syncStatus;
+  var _syncFailed = false;
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _sync() async {
+    final onSync = widget.onSync;
+    if (onSync == null || _syncing) return;
+    setState(() {
+      _syncing = true;
+      _syncStatus = null;
+      _syncFailed = false;
+    });
+    try {
+      await onSync();
+      if (!mounted) return;
+      setState(() {
+        _syncing = false;
+        _syncStatus = '已同步最新模型';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _syncing = false;
+        _syncFailed = true;
+        _syncStatus = '同步失败，请检查网络后重试';
+      });
+    }
+  }
+
+  Widget _syncButton(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: localizeZh('同步'),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _syncing ? null : () => _sync(),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: ShapeDecoration(
+            color: context.colorScheme.surfaceContainer,
+            shape: AppShape.all(16),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GlyphIcon(
+                AppGlyphs.sync,
+                size: 15,
+                color: _syncing
+                    ? context.colorScheme.onSurfaceVariant
+                    : context.colorScheme.primary,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                localizeZh(_syncing ? '同步中' : '同步'),
+                style:
+                    AppTextStyle.custom(
+                      context,
+                      size: 13,
+                      leading: 17,
+                      weight: FontWeight.w600,
+                    ).copyWith(
+                      color: _syncing
+                          ? context.colorScheme.onSurfaceVariant
+                          : context.colorScheme.primary,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -90,6 +169,8 @@ class _AiModelPickerPanelState extends State<AiModelPickerPanel> {
               Expanded(
                 child: Text(
                   localizeZh(widget.title),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTextStyle.custom(
                     context,
                     size: 15,
@@ -98,6 +179,10 @@ class _AiModelPickerPanelState extends State<AiModelPickerPanel> {
                   ),
                 ),
               ),
+              if (widget.onSync != null) ...[
+                _syncButton(context),
+                const Expanded(child: SizedBox.shrink()),
+              ],
               Semantics(
                 button: true,
                 label: localizeZh('关闭'),
@@ -114,6 +199,20 @@ class _AiModelPickerPanelState extends State<AiModelPickerPanel> {
             ],
           ),
         ),
+        if (_syncStatus != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+            child: Text(
+              localizeZh(_syncStatus!),
+              textAlign: TextAlign.center,
+              style: AppTextStyle.custom(context, size: 12, leading: 16)
+                  .copyWith(
+                    color: _syncFailed
+                        ? context.colorScheme.warning
+                        : context.colorScheme.primary,
+                  ),
+            ),
+          ),
         if (widget.searchable)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
@@ -181,6 +280,24 @@ class _AiModelPickerPanelState extends State<AiModelPickerPanel> {
                     for (final item in group.items)
                       if (matches(item)) _row(context, item),
                   ],
+                if (!widget.groups.any((group) => group.items.any(matches)))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 24,
+                    ),
+                    child: Text(
+                      localizeZh(
+                        query.isEmpty ? '暂无可用模型，点上方「同步」刷新' : '没有匹配的模型',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: AppTextStyle.custom(
+                        context,
+                        size: 13,
+                        leading: 18,
+                      ).copyWith(color: context.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
                 const SizedBox(height: 10),
               ],
             ),
@@ -256,6 +373,52 @@ class _AiModelPickerPanelState extends State<AiModelPickerPanel> {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 顶部下拉框（方案2第4项修复）：具体应用的模型选择此前把裸
+/// [AiModelPickerPanel] 直接塞进浮动对话框路由——无底色、无
+/// 居中、无限高，面板透明铺满整屏压在应用页上。统一套此框：
+/// 顶部居中、实底、限宽限高，与首页下拉同一样式。
+class AiModelPickerFrame extends StatelessWidget {
+  const AiModelPickerFrame({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          context.listInsets.margin,
+          56,
+          context.listInsets.margin,
+          16,
+        ),
+        child: Container(
+          constraints: BoxConstraints(
+            maxWidth: 560,
+            maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+          ),
+          decoration: ShapeDecoration(
+            color: context.colorScheme.surface,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: context.colorScheme.outlineVariant),
+            ),
+            shadows: [
+              BoxShadow(
+                color: const Color(0xff000000).withValues(alpha: 0.25),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: child,
         ),
       ),
     );

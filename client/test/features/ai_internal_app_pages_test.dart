@@ -20,6 +20,9 @@ class _FakeXboard extends Xboard {
 
   @override
   Future<void> init() async {}
+
+  @override
+  Future<void> refreshAiOverview() async {}
 }
 
 void main() {
@@ -42,9 +45,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     var closed = false;
     await tester.pumpWidget(
-      TestApp(
-        locale: const Locale('zh'),
-        child: ProviderScope(
+      ProviderScope(
+        overrides: [xboardProvider.overrideWith(() => _FakeXboard())],
+        child: TestApp(
+          locale: const Locale('zh'),
           child: aiInternalAppPage(
             app: app,
             overview: overview,

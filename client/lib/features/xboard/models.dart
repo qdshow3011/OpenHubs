@@ -2905,6 +2905,9 @@ class XboardAiInternalApp {
     this.vpnNodeScope = const [],
     this.usageCount = 0,
     this.lastUsedAt = 0,
+    this.programType = 'builtin',
+    this.isBuiltin = true,
+    this.programWelcome = '',
   });
 
   factory XboardAiInternalApp.fromJson(Map<String, Object?> json) {
@@ -2992,6 +2995,14 @@ class XboardAiInternalApp {
         json['use_count'] ?? json['usage_count'] ?? json['my_usage_count'],
       ),
       lastUsedAt: xboardAsEpochMs(json['last_used_at']),
+      // 方案2第6项 应用仓库化：程序类型与公开程序定义
+      programType: xboardAsString(json['program_type'], 'builtin'),
+      isBuiltin: json['is_builtin'] == null
+          ? xboardAsString(json['program_type'], 'builtin') == 'builtin'
+          : xboardAsBool(json['is_builtin'], true),
+      programWelcome: xboardAsString(
+        (xboardAsMap(json['program']))?['welcome'],
+      ),
     );
   }
 
@@ -3032,6 +3043,14 @@ class XboardAiInternalApp {
   /// This account's usage of the app as the panel reports it.
   final int usageCount;
   final int lastUsedAt;
+
+  /// 方案2第6项： builtin = 内置应用（专属页），chat = 后台手工
+  /// 添加的通用对话程序（服务端按 system_prompt 真运行）。
+  final String programType;
+  final bool isBuiltin;
+  final String programWelcome;
+
+  bool get isGenericChat => programType == 'chat';
 
   XboardAiInternalApp copyWith({
     String? name,
@@ -3076,6 +3095,9 @@ class XboardAiInternalApp {
       vpnNodeScope: vpnNodeScope ?? this.vpnNodeScope,
       usageCount: usageCount ?? this.usageCount,
       lastUsedAt: lastUsedAt ?? this.lastUsedAt,
+      programType: programType,
+      isBuiltin: isBuiltin,
+      programWelcome: programWelcome,
     );
   }
 }

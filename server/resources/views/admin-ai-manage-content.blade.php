@@ -40,7 +40,7 @@
   <div class="ai-head">
     <div>
       <h1>AI管理</h1>
-      <div class="muted">AI渠道、模型目录、应用推荐、虚拟密钥、用户额度、消费日志、统计、兑换码与系统配置。密钥只显示是否已配置，绝不回显明文。</div>
+      <div class="muted">AI渠道、AI模型配置（顶级/开源/免费三分类）、应用列表、虚拟密钥、用户额度、消费日志、统计、兑换码与系统配置。密钥只显示是否已配置，绝不回显明文。</div>
     </div>
     @unless($embedded ?? false)
     <a class="back" href="/{{ $secure_path }}">返回后台</a>
@@ -48,8 +48,9 @@
   </div>
   <div class="tabs" data-role="tabs">
     <button class="secondary" data-tab="channels">AI渠道管理</button>
-    <button class="secondary" data-tab="models">AI模型目录</button>
-    <button class="secondary" data-tab="apps">应用推荐管理</button>
+    <button class="secondary" data-tab="models">AI模型配置</button>
+    <button class="secondary" data-tab="apps">应用管理</button>
+    <button class="secondary" data-tab="vocab">词库管理</button>
     <button class="secondary" data-tab="keys">AI虚拟密钥</button>
     <button class="secondary" data-tab="quotas">AI用户额度</button>
     <button class="secondary" data-tab="logs">AI消费日志</button>
@@ -84,7 +85,9 @@
   </section>
 
   <section class="card" data-ai-section="models" hidden>
-    <div class="card-head"><h2>AI模型目录</h2><span><button class="secondary" data-role="sync-models">同步AI模型</button> <button class="secondary" data-role="load-models">刷新</button></span></div>
+    <div class="card-head"><h2>AI模型配置（顶级/开源/免费三分类）</h2><span><button class="secondary" data-role="sync-categories">同步三分类</button> <button class="secondary" data-role="sync-models">同步AI模型</button> <button class="secondary" data-role="load-models">刷新</button></span></div>
+    <div class="muted">大模型按三分类管理：顶级=闭源旗舰前20、开源=开源权重前10、免费=价格为0前10，共40个入库；每12小时自动从OpenRouter同步（失败保留旧名单）并探测首字延迟。客户端下发顶级5/开源2/免费3共10个，每类一公司只选排名最高一个、公司不足不补位。手工改类/调序/移除不被同步无声覆盖并留审计。</div>
+    <div data-role="model-categories"></div>
     <div class="grid">
       <div><label>模型 ID</label><input data-field="m-model-id" placeholder="如 openai/gpt-5"></div>
       <div><label>名称</label><input data-field="m-name" placeholder="模型显示名"></div>
@@ -115,32 +118,73 @@
   </section>
 
   <section class="card" data-ai-section="apps" hidden>
-    <div class="card-head"><h2>应用推荐管理</h2><button class="secondary" data-role="load-apps">刷新</button></div>
-    <div class="muted">热门 AI 应用清单，保存后客户端与个人中心“应用推荐”下发即生效、不用出包。各平台填官方下载地址；该平台无官方应用时留空，地区可用性如实标注（如 iOS 需境外 Apple ID）。</div>
+    <div class="card-head"><h2>应用管理（应用仓库）</h2><button class="secondary" data-role="load-apps">刷新</button></div>
+    <div class="muted">每个应用是一段存放在管理后台的程序：内置应用（图像生成/翻译助手/拍照识题/PPT助手/数据分析助手/Skydive/英语背单词）程序指向客户端专属页；下方可手工添加新应用程序（通用对话程序，程序本体=系统提示词，服务端真运行）。应用名称与注释保存后即同步到客户端应用页，用户安装后可打开使用、卸载后不可用。每应用可开关、排序、勾选可用模型、宣传语/推荐；默认模型口径自动选可用免费或指定模型。内置应用不可删除（可停用），手工添加的应用可编辑与删除。保存即生效。</div>
+    <h3>手工添加应用程序</h3>
     <div class="grid">
-      <div><label>应用标识 slug（小写字母/数字/连字符）</label><input data-field="app-slug" placeholder="如 chatgpt"></div>
-      <div><label>应用名</label><input data-field="app-name" placeholder="如 ChatGPT"></div>
-      <div><label>公司</label><input data-field="app-company" placeholder="如 OpenAI"></div>
-      <div><label>一句话用途</label><input data-field="app-tagline" placeholder="如 通用对话与写作助手"></div>
-      <div><label>iOS 下载地址（App Store）</label><input data-field="app-ios-url" placeholder="https://apps.apple.com/..."></div>
-      <div><label>Android 下载地址（Google Play/官网）</label><input data-field="app-android-url" placeholder="https://play.google.com/..."></div>
-      <div><label>Windows 下载地址</label><input data-field="app-windows-url" placeholder="无官方应用留空"></div>
-      <div><label>macOS 下载地址</label><input data-field="app-macos-url" placeholder="无官方应用留空"></div>
-      <div><label>网页版地址</label><input data-field="app-web-url" placeholder="https://..."></div>
-      <div><label>地区可用性标注</label><input data-field="app-region-note" placeholder="如 iOS 需境外 Apple ID；国内网络需加速"></div>
-      <div><label>联动场景 key</label><input data-field="app-scene-key" placeholder="如 ai.chatgpt / ai.general"></div>
-      <div><label>排序（小在前）</label><input data-field="app-sort" type="number" step="1" value="0"></div>
-      <div><label>启用</label><select data-field="app-enabled"><option value="1">启用</option><option value="0">停用</option></select></div>
+      <div><label>应用标识 key（小写字母开头）</label><input data-field="na-key" placeholder="如 poem"></div>
+      <div><label>应用名称</label><input data-field="na-name" placeholder="如 写诗助手"></div>
+      <div><label>注释（应用页展示）</label><input data-field="na-desc" placeholder="一句话说明这个应用做什么"></div>
+      <div><label>宣传语</label><input data-field="na-slogan" placeholder="可选"></div>
+      <div><label>输入框提示</label><input data-field="na-placeholder" placeholder="如 输入主题"></div>
+      <div><label>欢迎语</label><input data-field="na-welcome" placeholder="打开应用时展示，可选"></div>
+      <div><label>排序（留空排最后）</label><input data-field="na-sort" type="number" step="1"></div>
+      <div><label>状态</label><select data-field="na-enabled"><option value="1">启用（同步到应用页）</option><option value="0">停用</option></select></div>
+    </div>
+    <div><label>程序本体（系统提示词，决定这个应用怎么回答）</label>
+      <textarea data-field="na-system-prompt" rows="4" style="width:100%;border:1px solid hsl(var(--input, 214.3 31.8% 91.4%));border-radius:var(--radius, 0.5rem);padding:9px 12px;font:inherit;font-size:14px" placeholder="如：你是写诗助手。用户给主题，你写一首七言绝句并简要赏析。"></textarea></div>
+    <div class="toolbar"><button class="primary" data-role="create-app">添加应用程序</button><span class="muted">添加后名称与注释立即同步到客户端应用页，用户点「安装」后即可打开使用。</span></div>
+    <div class="toolbar"><span class="muted" data-role="default-rule"></span></div>
+    <div data-role="apps"></div>
+  </section>
+
+  <section class="card" data-ai-section="vocab" hidden>
+    <div class="card-head"><h2>词库管理（英语背单词）</h2><button class="secondary" data-role="load-vocab">刷新</button></div>
+    <div class="muted">词库统一在后台管理：词书/单词增删改、批量导入（CSV，含 ECDICT 列名，先预览校验）导出、上下架、版本回滚，操作记审计。客户端选择词书之后才下载；已下载词书增量同步更新。试用词包（100 个简单单词）在此维护。</div>
+    <div data-role="vocab-books"></div>
+    <h3>词书编辑</h3>
+    <div class="grid">
+      <div><label>词书 ID（留空新建）</label><input data-field="v-book-id" type="number"></div>
+      <div><label>key</label><input data-field="v-book-key" placeholder="如 cet4"></div>
+      <div><label>名称</label><input data-field="v-book-name" placeholder="如 四级"></div>
+      <div><label>排序</label><input data-field="v-book-sort" type="number" value="0"></div>
+      <div><label>上下架</label><select data-field="v-book-enabled"><option value="1">上架</option><option value="0">下架</option></select></div>
+      <div><label>说明</label><input data-field="v-book-desc"></div>
+    </div>
+    <div class="toolbar"><button class="primary" data-role="save-vocab-book">保存词书</button></div>
+    <h3>单词管理</h3>
+    <div class="toolbar">
+      <select data-field="v-word-book" style="width:200px"></select>
+      <input data-field="v-word-search" placeholder="搜索单词" style="width:180px">
+      <button class="secondary" data-role="load-vocab-words">查询</button>
+      <button class="secondary" data-role="vocab-words-prev">上一页</button>
+      <button class="secondary" data-role="vocab-words-next">下一页</button>
+      <span class="muted" data-role="vocab-words-page"></span>
+    </div>
+    <div data-role="vocab-words"></div>
+    <div class="grid">
+      <div><label>单词 ID（留空新增）</label><input data-field="v-word-id" type="number"></div>
+      <div><label>单词</label><input data-field="v-word-word"></div>
+      <div><label>音标</label><input data-field="v-word-phonetic"></div>
+      <div><label>词性</label><input data-field="v-word-pos"></div>
+      <div><label>中文释义</label><input data-field="v-word-meaning"></div>
+      <div><label>例句</label><input data-field="v-word-example"></div>
+      <div><label>状态</label><select data-field="v-word-status"><option value="active">上架</option><option value="disabled">下架</option></select></div>
+    </div>
+    <div class="toolbar"><button class="primary" data-role="save-vocab-word">保存单词</button></div>
+    <h3>批量导入 / 导出 / 版本</h3>
+    <div class="grid">
+      <div><label>导入 CSV 文件</label><input data-field="v-import-file" type="file" accept=".csv,text/csv"></div>
+      <div><label>重复词处理</label><select data-field="v-import-dup"><option value="merge">合并更新</option><option value="skip">跳过</option></select></div>
     </div>
     <div class="toolbar">
-      <button class="primary" data-role="save-app">保存应用</button>
-      <button class="secondary" data-role="cancel-app-edit" hidden>取消编辑</button>
-      <span class="muted" data-role="app-edit-hint"></span>
+      <button class="secondary" data-role="preview-vocab-import">预览校验</button>
+      <button class="primary" data-role="do-vocab-import">确认导入</button>
+      <button class="secondary" data-role="export-vocab">导出当前词书 CSV</button>
+      <button class="secondary" data-role="load-vocab-versions">查看版本</button>
+      <span class="muted" data-role="vocab-msg"></span>
     </div>
-    <div class="table-wrap"><table>
-      <thead><tr><th>排序</th><th>应用</th><th>公司</th><th>用途</th><th>平台地址</th><th>地区标注</th><th>状态</th><th>操作</th></tr></thead>
-      <tbody data-role="apps"></tbody>
-    </table></div>
+    <div data-role="vocab-versions"></div>
   </section>
 
   <section class="card" data-ai-section="keys" hidden>
@@ -264,6 +308,11 @@
       <div><label>AI别名 besthubs/flagship</label><input data-alias="besthubs/flagship"></div>
       <div><label>对话图片输入</label><select data-cfg="chat_image_input_enabled"><option value="1">开启</option><option value="0">关闭</option></select></div>
       <div><label>默认对话模型（模型 ID 或别名）</label><input data-cfg="chat_default_model" placeholder="如 besthubs/balanced"></div>
+      <div><label>联网功能（融入AI对话）</label><select data-cfg="web_search_enabled"><option value="1">开启</option><option value="0">关闭</option></select></div>
+      <div><label>联网单价（分/次检索，无结果不收）</label><input data-cfg="web_search_price_cents" type="number" step="1" min="0"></div>
+      <div><label>联网开关默认值（新用户）</label><select data-cfg="web_search_default_enabled"><option value="1">默认开</option><option value="0">默认关</option></select></div>
+      <div><label>单次检索来源条数上限</label><input data-cfg="web_search_max_results" type="number" step="1" min="1" max="20"></div>
+      <div><label>自动联网最大尝试次数</label><input data-cfg="auto_vpn_max_attempts" type="number" step="1" min="1" max="10"></div>
     </div>
     <div class="toolbar"><button class="primary" data-role="save-config">保存AI配置</button><span class="muted">AI密钥不在此保存，请在服务器环境变量 OPENROUTER_API_KEY 中配置；渠道密钥请在“AI渠道管理”中配置。</span></div>
   </section>
@@ -285,7 +334,6 @@
     var redeemPage = 1, redeemLastPage = 1;
     var editingChannelId = null;
     var editingModelId = null;
-    var editingAppId = null;
     var appsCache = [];
     var channelsCache = [];
     function token() {
@@ -381,6 +429,7 @@
       if (key === 'channels') loadChannels();
       else if (key === 'models') { loadChannelsIntoModelForm(); loadModels(); }
       else if (key === 'apps') loadApps();
+      else if (key === 'vocab') loadVocab();
       else if (key === 'keys') loadKeys();
       else if (key === 'quotas') { loadEntitlements(); loadQuotaLogs(); }
       else if (key === 'logs') loadLogs();
@@ -517,8 +566,61 @@
         }).join('');
       }).catch(function () {});
     }
+    function renderCategories(byCategory) {
+      var host = el('model-categories');
+      if (!host) return;
+      var cats = [['top', '顶级模型'], ['open', '开源模型'], ['free', '免费模型']];
+      var clientLimits = { top: 5, open: 2, free: 3 };
+      var updated = byCategory && byCategory.updated_at
+        ? '最近同步 ' + new Date(byCategory.updated_at * 1000).toLocaleString() + '（每12小时自动同步，客户端下发顶级5+开源2+免费3、一公司一模型）'
+        : '尚未同步三分类，点「同步三分类」立即抓取';
+      host.innerHTML = '<div class="muted">' + esc(updated) + '</div>' + cats.map(function (pair) {
+        var list = (byCategory && byCategory[pair[0]]) || [];
+        var seenCompany = {}, clientCount = 0;
+        return '<h3>' + pair[1] + '（' + list.length + '）</h3><div class="table-wrap"><table>'
+          + '<thead><tr><th>名次</th><th>模型</th><th>名称</th><th>公司</th><th>智能指数</th><th>首字延迟</th><th>单价（入/出）</th><th>状态</th><th>手工调整</th></tr></thead><tbody>'
+          + (list.map(function (m) {
+              var company = m.company || m.provider || '';
+              var inClient = !seenCompany[company] && clientCount < clientLimits[pair[0]];
+              if (inClient) { seenCompany[company] = true; clientCount++; }
+              var catOptions = cats.map(function (c) {
+                return '<option value="' + c[0] + '"' + (c[0] === pair[0] ? ' selected' : '') + '>' + c[1] + '</option>';
+              }).join('');
+              return '<tr><td>#' + m.category_rank + (inClient ? ' <span class="badge">客户端</span>' : '')
+                + (m.manual ? ' <span class="badge">手工</span>' : '') + '</td>'
+                + '<td>' + esc(m.id) + '</td><td>' + esc(m.name) + '</td><td>' + esc(company) + '</td>'
+                + '<td>' + (m.intelligence_index != null ? m.intelligence_index : '-') + '</td>'
+                + '<td>' + (m.first_token_ms != null ? m.first_token_ms + 'ms' : '-') + '</td>'
+                + '<td>' + (m.prompt_price != null ? m.prompt_price : '-') + ' / ' + (m.completion_price != null ? m.completion_price : '-') + '</td>'
+                + '<td>' + (m.available ? '可用' : '已停用') + '</td>'
+                + '<td><select data-cat-move="' + esc(m.id) + '">' + catOptions + '</select> '
+                + '<button class="secondary small" data-cat-rank="' + esc(m.id) + '" data-cat="' + pair[0] + '" data-rank="' + Math.max(1, m.category_rank - 1) + '">上移</button>'
+                + '<button class="secondary small" data-cat-rank="' + esc(m.id) + '" data-cat="' + pair[0] + '" data-rank="' + Math.min(pair[0] === 'top' ? 20 : 10, m.category_rank + 1) + '">下移</button>'
+                + '<button class="danger small" data-cat-remove="' + esc(m.id) + '" data-cat="' + pair[0] + '">移除</button></td></tr>';
+            }).join('') || '<tr><td colspan="9" class="empty">暂无，等待同步</td></tr>')
+          + '</tbody></table></div>';
+      }).join('');
+      function manual(body) {
+        api('/ai/model-categories/manual', { method: 'POST', body: JSON.stringify(body) })
+          .then(function (r) { if (r.status !== 'success') alert(failMsg(r, '手工调整失败')); loadModels(); });
+      }
+      host.querySelectorAll('[data-cat-move]').forEach(function (sel) {
+        sel.onchange = function () { manual({ model_id: sel.dataset.catMove, category: sel.value, action: 'move' }); };
+      });
+      host.querySelectorAll('[data-cat-rank]').forEach(function (btn) {
+        btn.onclick = function () { manual({ model_id: btn.dataset.catRank, category: btn.dataset.cat, rank: Number(btn.dataset.rank), action: 'move' }); };
+      });
+      host.querySelectorAll('[data-cat-remove]').forEach(function (btn) {
+        btn.onclick = function () {
+          if (confirm('将该模型移出本类？同步时不会自动回填。')) {
+            manual({ model_id: btn.dataset.catRemove, category: btn.dataset.cat, action: 'remove' });
+          }
+        };
+      });
+    }
     function loadModels() {
       api('/ai/models').then(function (r) {
+        renderCategories(r.data && r.data.by_category);
         var byProvider = (r.data && r.data.by_provider) || {};
         var providers = Object.keys(byProvider);
         el('models').innerHTML = providers.length ? providers.map(function (p) {
@@ -649,94 +751,239 @@
         alert(failMsg(r, 'AI模型同步完成')); loadModels();
       }).catch(function () { alert('AI模型同步失败'); });
     }
+    function syncCategories() {
+      api('/ai/model-categories/sync', { method: 'POST', body: '{}' }).then(function (r) {
+        if (r.status === 'success') {
+          var d = r.data || {};
+          alert('三分类同步完成：顶级 ' + (d.top || []).length + '、开源 ' + (d.open || []).length
+            + '、免费 ' + (d.free || []).length + '，首字探测成功 ' + (d.probed || 0) + ' 个');
+        } else { alert(failMsg(r, '三分类同步失败（保留旧名单）')); }
+        loadModels();
+      }).catch(function () { alert('三分类同步失败（保留旧名单）'); });
+    }
 
-    /* ---- 应用推荐管理 ---- */
+    /* ---- 应用列表管理 ---- */
     function loadApps() {
-      api('/ai/app-recommendations').then(function (r) {
-        var list = (r.data && r.data.apps) || [];
+      api('/ai/internal-apps').then(function (r) {
+        var d = r.data || {};
+        var list = d.apps || [];
         appsCache = list;
-        el('apps').innerHTML = list.map(function (a) {
-          var platforms = [['iOS', a.ios_url], ['Android', a.android_url], ['Windows', a.windows_url], ['macOS', a.macos_url], ['网页版', a.web_url]]
-            .filter(function (pair) { return pair[1]; })
-            .map(function (pair) { return '<a href="' + esc(pair[1]) + '" target="_blank" rel="noopener">' + pair[0] + '</a>'; })
-            .join(' · ') || '-';
-          return '<tr><td>' + a.sort + '</td><td>' + esc(a.name) + '<br><span class="muted">' + esc(a.slug) + '</span></td>'
-            + '<td>' + esc(a.company) + '</td><td>' + esc(a.tagline || '-') + '</td><td>' + platforms + '</td>'
-            + '<td>' + esc(a.region_note || '-') + '</td>'
-            + '<td>' + (a.enabled ? '已启用' : '已停用') + '</td>'
-            + '<td><button class="secondary small" data-app-toggle="' + a.id + '" data-enabled="' + (a.enabled ? '0' : '1') + '">' + (a.enabled ? '停用' : '启用') + '</button>'
-            + '<button class="secondary small" data-app-edit="' + a.id + '">编辑</button>'
-            + '<button class="danger small" data-app-delete="' + a.id + '">删除</button></td></tr>';
-        }).join('') || '<tr><td colspan="8" class="empty">暂无应用推荐</td></tr>';
-        root.querySelectorAll('[data-app-toggle]').forEach(function (btn) {
+        var rule = d.default_model_rule || {}, mainDefault = d.main_default_model || {};
+        el('default-rule').textContent = '全站默认模型口径：' + (rule.mode === 'specified' ? '指定 ' + (rule.model || '') : '自动选可用免费模型')
+          + '；当前主对话默认：' + (mainDefault.model || '无') + (mainDefault.notice ? '（' + mainDefault.notice + '）' : '')
+          + '。改口径走 AI系统配置 default_model_rule 或各应用下方设置。';
+        var catLabels = { top: '顶级', open: '开源', free: '免费' };
+        var adminPool = [];
+        ['top', 'open', 'free'].forEach(function (cat) {
+          (((d.model_categories || {})[cat]) || []).forEach(function (m) {
+            adminPool.push({ id: m.id, name: m.name, category: cat });
+          });
+        });
+        el('apps').innerHTML = list.map(function (a, idx) {
+          var allowedSet = {};
+          (a.allowed_models || []).forEach(function (id) { allowedSet[id] = true; });
+          var poolForApp = adminPool.length ? adminPool : (a.models || []);
+          var models = poolForApp.map(function (m) {
+            var checked = a.allowed_models == null
+              ? (a.models || []).some(function (x) { return x.id === m.id && x.allowed; })
+              : !!allowedSet[m.id];
+            return '<label style="display:inline-block;margin:2px 10px 2px 0"><input type="checkbox" data-app-model="' + esc(a.key) + '" value="' + esc(m.id) + '"' + (checked ? ' checked' : '') + '> '
+              + esc(m.name) + ' <span class="muted">(' + (catLabels[m.category] || m.category) + ')</span></label>';
+          }).join('');
+          var defaultInPool = poolForApp.some(function (m) { return m.id === a.configured_default_model; });
+          var options = '<option value="">未指定（自动选可用免费）</option>'
+            + (a.configured_default_model && !defaultInPool
+              ? '<option value="' + esc(a.configured_default_model) + '" selected>' + esc(a.configured_default_model) + '（专用模型）</option>' : '')
+            + poolForApp.map(function (m) {
+            return '<option value="' + esc(m.id) + '"' + (a.configured_default_model === m.id ? ' selected' : '') + '>' + esc(m.name) + '</option>';
+          }).join('');
+          var prog = a.program || {};
+          var registryRow = '<div style="margin:8px 0">名称 <input data-app-name="' + esc(a.key) + '" value="' + esc(a.name) + '" style="width:160px"> '
+            + '注释 <input data-app-desc="' + esc(a.key) + '" value="' + esc(a.description || '') + '" style="width:340px"> '
+            + '<button class="secondary small" data-app-registry-save="' + esc(a.key) + '">保存名称/注释' + (a.is_builtin ? '' : '/程序') + '</button>'
+            + (a.is_builtin ? ' <span class="muted">内置应用不可删除</span>'
+              : ' <button class="danger small" data-app-delete="' + esc(a.key) + '" data-name="' + esc(a.name) + '">删除应用</button>')
+            + (a.is_builtin ? '' : '<br>欢迎语 <input data-app-welcome="' + esc(a.key) + '" value="' + esc(prog.welcome || '') + '" style="width:340px">'
+              + '<br><label>程序本体（系统提示词）</label><textarea data-app-system-prompt="' + esc(a.key) + '" rows="3" style="width:100%">' + esc(prog.system_prompt || '') + '</textarea>')
+            + '</div>';
+          return '<div style="border:1px solid hsl(var(--border, 214.3 31.8% 91.4%));border-radius:var(--radius, 0.5rem);padding:12px;margin-bottom:12px">'
+            + '<div><b>' + esc(a.name) + '</b> <span class="muted">' + esc(a.key)
+            + ' · ' + (a.is_builtin ? '内置程序' : '后台添加的程序') + (a.desktop_only ? ' · 桌面端专属' : '') + '</span> '
+            + '<span class="muted">' + esc(a.description || '') + '</span></div>'
+            + registryRow
+            + '<div style="margin:8px 0">开关 <select data-app-enabled="' + esc(a.key) + '"><option value="1"' + (a.enabled ? ' selected' : '') + '>启用</option><option value="0"' + (!a.enabled ? ' selected' : '') + '>停用</option></select> '
+            + '默认口径 <select data-app-default-mode="' + esc(a.key) + '"><option value="auto_free"' + (a.default_mode !== 'specified' ? ' selected' : '') + '>自动选可用免费</option><option value="specified"' + (a.default_mode === 'specified' ? ' selected' : '') + '>指定模型</option></select> '
+            + '默认模型 <select data-app-default="' + esc(a.key) + '">' + options + '</select> '
+            + '<span class="muted">当前默认：' + esc(a.default_model || '无') + (a.default_model_notice ? '（' + esc(a.default_model_notice) + '）' : '') + '</span><br>'
+            + '宣传语 <input data-app-slogan="' + esc(a.key) + '" value="' + esc(a.slogan || '') + '" style="width:320px"> '
+            + '为你推荐 <select data-app-recommended="' + esc(a.key) + '"><option value="1"' + (a.recommended ? ' selected' : '') + '>推荐</option><option value="0"' + (!a.recommended ? ' selected' : '') + '>不推荐</option></select> '
+            + '推荐排序 <input data-app-recommend-sort="' + esc(a.key) + '" type="number" value="' + (a.recommend_sort || 0) + '" style="width:70px"> '
+            + '<button class="secondary small" data-app-move="' + esc(a.key) + '" data-dir="-1">上移</button>'
+            + '<button class="secondary small" data-app-move="' + esc(a.key) + '" data-dir="1">下移</button>'
+            + '<button class="primary small" data-app-save="' + esc(a.key) + '">保存</button><br>'
+            + '<span class="muted">总使用次数 ' + (a.total_use_count || 0) + '（' + (a.total_user_count || 0) + ' 人）' + (a.retired ? ' · 已取消（融入AI对话）' : '') + '</span> '
+            + '搜索关键词 <input data-app-keywords="' + esc(a.key) + '" value="' + esc((a.search_keywords || []).join(',')) + '" style="width:260px" placeholder="逗号分隔"> '
+            + '须VPN <select data-app-vpn="' + esc(a.key) + '"><option value=""' + (a.requires_vpn == null ? ' selected' : '') + '>自动判断</option><option value="1"' + (a.requires_vpn === true ? ' selected' : '') + '>必须</option><option value="0"' + (a.requires_vpn === false ? ' selected' : '') + '>不需要</option></select> '
+            + '适合场景 <input data-app-vpn-scenes="' + esc(a.key) + '" value="' + esc((a.vpn_scenes || []).join(',')) + '" style="width:160px" placeholder="如 ai,general"> '
+            + '节点范围 <input data-app-vpn-scope="' + esc(a.key) + '" value="' + esc((a.vpn_node_scope || []).join(',')) + '" style="width:160px" placeholder="地区/组，逗号分隔"></div>'
+            + '<div>可用模型（勾选可用，未勾选置灰）：<br>' + models + '</div>'
+            + '</div>';
+        }).join('') || '<div class="empty">暂无应用</div>';
+        root.querySelectorAll('[data-app-save]').forEach(function (btn) {
           btn.onclick = function () {
-            api('/ai/app-recommendations/toggle', { method: 'POST', body: JSON.stringify({ id: Number(btn.dataset.appToggle), enabled: btn.dataset.enabled === '1' }) })
-              .then(function () { loadApps(); });
+            var key = btn.dataset.appSave;
+            var allowed = [];
+            root.querySelectorAll('[data-app-model="' + key + '"]:checked').forEach(function (box) { allowed.push(box.value); });
+            var cur = (appsCache || []).filter(function (x) { return x.key === key; })[0];
+            var poolIds = {};
+            root.querySelectorAll('[data-app-model="' + key + '"]').forEach(function (box) { poolIds[box.value] = true; });
+            ((cur && cur.allowed_models) || []).forEach(function (id) {
+              if (!poolIds[id] && allowed.indexOf(id) < 0) allowed.push(id);
+            });
+            var body = {
+              key: key,
+              enabled: root.querySelector('[data-app-enabled="' + key + '"]').value === '1',
+              default_mode: root.querySelector('[data-app-default-mode="' + key + '"]').value,
+              default_model: root.querySelector('[data-app-default="' + key + '"]').value || null,
+              slogan: root.querySelector('[data-app-slogan="' + key + '"]').value || null,
+              recommended: root.querySelector('[data-app-recommended="' + key + '"]').value === '1',
+              recommend_sort: Number(root.querySelector('[data-app-recommend-sort="' + key + '"]').value || 0),
+              allowed_models: allowed,
+              search_keywords: root.querySelector('[data-app-keywords="' + key + '"]').value.split(/[,，]/).map(function (x) { return x.trim(); }).filter(Boolean),
+              requires_vpn: root.querySelector('[data-app-vpn="' + key + '"]').value === '' ? null : root.querySelector('[data-app-vpn="' + key + '"]').value === '1',
+              vpn_scenes: root.querySelector('[data-app-vpn-scenes="' + key + '"]').value.split(/[,，]/).map(function (x) { return x.trim(); }).filter(Boolean),
+              vpn_node_scope: root.querySelector('[data-app-vpn-scope="' + key + '"]').value.split(/[,，]/).map(function (x) { return x.trim(); }).filter(Boolean)
+            };
+            api('/ai/internal-apps/update', { method: 'POST', body: JSON.stringify(body) }).then(function (r) {
+              alert(failMsg(r, r.status === 'success' ? '已保存' : '保存失败'));
+              loadApps();
+            }).catch(function () { alert('保存失败'); });
           };
         });
-        root.querySelectorAll('[data-app-edit]').forEach(function (btn) {
+        root.querySelectorAll('[data-app-registry-save]').forEach(function (btn) {
           btn.onclick = function () {
-            var found = null;
-            appsCache.forEach(function (x) { if (String(x.id) === btn.dataset.appEdit) found = x; });
-            if (!found) return;
-            editingAppId = found.id;
-            field('app-slug').value = found.slug || '';
-            field('app-name').value = found.name || '';
-            field('app-company').value = found.company || '';
-            field('app-tagline').value = found.tagline || '';
-            field('app-ios-url').value = found.ios_url || '';
-            field('app-android-url').value = found.android_url || '';
-            field('app-windows-url').value = found.windows_url || '';
-            field('app-macos-url').value = found.macos_url || '';
-            field('app-web-url').value = found.web_url || '';
-            field('app-region-note').value = found.region_note || '';
-            field('app-scene-key').value = found.scene_key || '';
-            field('app-sort').value = found.sort != null ? found.sort : '0';
-            field('app-enabled').value = found.enabled ? '1' : '0';
-            el('app-edit-hint').textContent = '正在编辑应用 ' + found.name;
-            el('cancel-app-edit').hidden = false;
+            var key = btn.dataset.appRegistrySave;
+            var body = {
+              key: key,
+              name: root.querySelector('[data-app-name="' + key + '"]').value,
+              description: root.querySelector('[data-app-desc="' + key + '"]').value
+            };
+            var sp = root.querySelector('[data-app-system-prompt="' + key + '"]');
+            if (sp) body.system_prompt = sp.value;
+            var wc = root.querySelector('[data-app-welcome="' + key + '"]');
+            if (wc) body.welcome = wc.value;
+            api('/ai/internal-apps/registry-update', { method: 'POST', body: JSON.stringify(body) }).then(function (r) {
+              alert(failMsg(r, r.status === 'success' ? '已保存，名称与注释已同步到应用页' : '保存失败'));
+              loadApps();
+            }).catch(function () { alert('保存失败'); });
           };
         });
         root.querySelectorAll('[data-app-delete]').forEach(function (btn) {
           btn.onclick = function () {
-            if (!confirm('确定删除该应用推荐吗？客户端与个人中心将不再下发。')) return;
-            api('/ai/app-recommendations/delete', { method: 'POST', body: JSON.stringify({ id: Number(btn.dataset.appDelete) }) }).then(function (r) {
-              alert(failMsg(r, '应用已删除')); loadApps();
-            }).catch(function () { alert('删除应用失败'); });
+            if (!confirm('删除应用「' + btn.dataset.name + '」（' + btn.dataset.appDelete + '）？删除后应用页不再展示，用户已安装的也不可用。')) return;
+            api('/ai/internal-apps/delete', { method: 'POST', body: JSON.stringify({ key: btn.dataset.appDelete }) }).then(function (r) {
+              alert(failMsg(r, r.status === 'success' ? '已删除' : '删除失败'));
+              loadApps();
+            }).catch(function () { alert('删除失败'); });
+          };
+        });
+        root.querySelectorAll('[data-app-move]').forEach(function (btn) {
+          btn.onclick = function () {
+            var keys = appsCache.map(function (x) { return x.key; });
+            var idx = keys.indexOf(btn.dataset.appMove);
+            var swap = idx + Number(btn.dataset.dir);
+            if (idx < 0 || swap < 0 || swap >= keys.length) return;
+            var tmp = keys[idx]; keys[idx] = keys[swap]; keys[swap] = tmp;
+            api('/ai/internal-apps/sort', { method: 'POST', body: JSON.stringify({ keys: keys }) })
+              .then(function () { loadApps(); });
           };
         });
       }).catch(function () {});
     }
-    function saveApp() {
-      var body = {
-        slug: field('app-slug').value.trim(),
-        name: field('app-name').value.trim(),
-        company: field('app-company').value.trim(),
-        sort: Number(field('app-sort').value || 0),
-        enabled: field('app-enabled').value === '1',
-      };
-      if (!body.slug || !body.name || !body.company) { alert('请填写应用标识 slug、应用名与公司'); return; }
-      [['tagline', 'app-tagline'], ['ios_url', 'app-ios-url'], ['android_url', 'app-android-url'],
-       ['windows_url', 'app-windows-url'], ['macos_url', 'app-macos-url'], ['web_url', 'app-web-url'],
-       ['region_note', 'app-region-note'], ['scene_key', 'app-scene-key']].forEach(function (pair) {
-        var v = field(pair[1]).value.trim();
-        body[pair[0]] = v === '' ? null : v;
-      });
-      var path = '/ai/app-recommendations/create';
-      if (editingAppId) { path = '/ai/app-recommendations/update'; body.id = editingAppId; }
-      api(path, { method: 'POST', body: JSON.stringify(body) }).then(function (r) {
-        if (r.status === 'success') {
-          alert('应用已保存'); resetAppForm(); loadApps();
-        } else { alert(failMsg(r, '保存应用失败')); }
-      }).catch(function () { alert('保存应用失败'); });
+
+    /* ---- 词库管理（方案11 英语背单词） ---- */
+    var vocabBooks = [], vocabWordsPage = 1, vocabWordsLast = 1, vocabImportCsv = '';
+    function vocabBookId() { return Number(field('v-word-book').value || 0); }
+    function loadVocab() {
+      api('/ai/vocab/books').then(function (r) {
+        vocabBooks = r.data && r.data.books || [];
+        el('vocab-books').innerHTML = '<div class="table-wrap"><table><thead><tr><th>ID</th><th>key</th><th>名称</th><th>词数</th><th>版本</th><th>大小</th><th>状态</th><th>操作</th></tr></thead><tbody>'
+          + vocabBooks.map(function (b) {
+            return '<tr><td>' + b.id + '</td><td>' + esc(b.key) + '</td><td>' + esc(b.name) + (b.is_trial ? '（试用）' : '')
+              + '</td><td>' + b.word_count + '</td><td>v' + b.version + '</td><td>' + Math.round(b.download_size / 1024) + 'KB</td><td>'
+              + (b.enabled ? '上架' : '下架') + '</td><td><button class="secondary small" data-vocab-edit="' + b.id + '">编辑</button>'
+              + '<button class="danger small" data-vocab-del="' + b.id + '" data-key="' + esc(b.key) + '">删除</button></td></tr>';
+          }).join('') + '</tbody></table></div>';
+        field('v-word-book').innerHTML = vocabBooks.map(function (b) {
+          return '<option value="' + b.id + '">' + esc(b.name) + '（' + esc(b.key) + '）</option>';
+        }).join('');
+        root.querySelectorAll('[data-vocab-edit]').forEach(function (btn) {
+          btn.onclick = function () {
+            var b = vocabBooks.filter(function (x) { return String(x.id) === btn.dataset.vocabEdit; })[0];
+            if (!b) return;
+            field('v-book-id').value = b.id; field('v-book-key').value = b.key;
+            field('v-book-name').value = b.name; field('v-book-sort').value = b.sort;
+            field('v-book-enabled').value = b.enabled ? '1' : '0'; field('v-book-desc').value = b.description || '';
+            field('v-word-book').value = b.id; vocabWordsPage = 1; loadVocabWords();
+          };
+        });
+        root.querySelectorAll('[data-vocab-del]').forEach(function (btn) {
+          btn.onclick = function () {
+            var confirmKey = prompt('删除词书须二次确认：请输入词书 key（' + btn.dataset.key + '）。用户进度不删除。');
+            if (!confirmKey) return;
+            api('/ai/vocab/books/delete', { method: 'POST', body: JSON.stringify({ id: Number(btn.dataset.vocabDel), confirm: confirmKey }) })
+              .then(function (r) { alert(failMsg(r, '已删除')); loadVocab(); });
+          };
+        });
+        loadVocabWords();
+      }).catch(function () {});
     }
-    function resetAppForm() {
-      editingAppId = null;
-      ['app-slug', 'app-name', 'app-company', 'app-tagline', 'app-ios-url', 'app-android-url', 'app-windows-url', 'app-macos-url', 'app-web-url', 'app-region-note', 'app-scene-key'].forEach(function (n) { field(n).value = ''; });
-      field('app-sort').value = '0';
-      field('app-enabled').value = '1';
-      el('app-edit-hint').textContent = '';
-      el('cancel-app-edit').hidden = true;
+    function loadVocabWords() {
+      if (!vocabBookId()) return;
+      var q = '/ai/vocab/words?book_id=' + vocabBookId() + '&page=' + vocabWordsPage + '&per_page=50'
+        + (field('v-word-search').value ? '&search=' + encodeURIComponent(field('v-word-search').value) : '');
+      api(q).then(function (r) {
+        var d = r.data || {}; vocabWordsLast = d.last_page || 1;
+        el('vocab-words-page').textContent = '第 ' + (d.page || 1) + ' / ' + vocabWordsLast + ' 页，共 ' + (d.total || 0) + ' 词';
+        el('vocab-words').innerHTML = '<div class="table-wrap"><table><thead><tr><th>单词</th><th>音标</th><th>释义</th><th>状态</th><th>操作</th></tr></thead><tbody>'
+          + (d.data || []).map(function (w) {
+            return '<tr><td>' + esc(w.word) + '</td><td>' + esc(w.phonetic) + '</td><td>' + esc((w.meaning || '').slice(0, 60))
+              + '</td><td>' + esc(w.status) + '</td><td><button class="secondary small" data-vword-edit="' + w.id + '">编辑</button>'
+              + '<button class="danger small" data-vword-del="' + w.id + '">删除</button></td></tr>';
+          }).join('') + '</tbody></table></div>';
+        root.querySelectorAll('[data-vword-del]').forEach(function (btn) {
+          btn.onclick = function () {
+            if (!confirm('删除该单词？已学记录保留，增量同步下发墓碑。')) return;
+            api('/ai/vocab/words/delete', { method: 'POST', body: JSON.stringify({ id: Number(btn.dataset.vwordDel) }) })
+              .then(function (r) { alert(failMsg(r, '已删除')); loadVocab(); });
+          };
+        });
+        root.querySelectorAll('[data-vword-edit]').forEach(function (btn) {
+          btn.onclick = function () {
+            var row = btn.closest('tr');
+            field('v-word-id').value = btn.dataset.vwordEdit;
+            field('v-word-word').value = row.children[0].textContent;
+            field('v-word-phonetic').value = row.children[1].textContent;
+          };
+        });
+      }).catch(function () {});
+    }
+    function vocabImport(preview) {
+      var file = field('v-import-file').files[0];
+      var send = function (csv) {
+        api('/ai/vocab/import', { method: 'POST', body: JSON.stringify({
+          book_id: vocabBookId(), csv: csv, duplicate: field('v-import-dup').value, preview: preview }) })
+          .then(function (r) {
+            var d = r.data || {};
+            el('vocab-msg').textContent = failMsg(r, (preview ? '预览：' : '导入完成：')
+              + '新增 ' + (d.created || 0) + '、更新 ' + (d.updated || 0) + '、跳过 ' + (d.skipped || 0)
+              + '、失败 ' + ((d.errors || []).length) + (d.version ? '、新版本 v' + d.version : ''));
+            if (!preview) loadVocab();
+          });
+      };
+      if (file) { var reader = new FileReader(); reader.onload = function () { send(String(reader.result || '')); }; reader.readAsText(file); }
+      else if (vocabImportCsv) send(vocabImportCsv);
+      else alert('请先选择 CSV 文件');
     }
 
     /* ---- AI虚拟密钥 ---- */
@@ -953,7 +1200,7 @@
       var body = { aliases: {} };
       root.querySelectorAll('[data-cfg]').forEach(function (input) {
         var v = input.value;
-        if (input.dataset.cfg === 'chat_image_input_enabled') body[input.dataset.cfg] = v === '1';
+        if (['chat_image_input_enabled','web_search_enabled','web_search_default_enabled'].indexOf(input.dataset.cfg) >= 0) body[input.dataset.cfg] = v === '1';
         else if (input.dataset.cfg === 'chat_default_model') body[input.dataset.cfg] = v.trim() === '' ? null : v.trim();
         else body[input.dataset.cfg] = input.type === 'number' ? Number(v) : v;
       });
@@ -984,9 +1231,79 @@
     el('cancel-model-edit').onclick = resetModelForm;
     el('load-models').onclick = loadModels;
     el('sync-models').onclick = syncModels;
-    el('save-app').onclick = saveApp;
-    el('cancel-app-edit').onclick = resetAppForm;
+    el('sync-categories').onclick = syncCategories;
     el('load-apps').onclick = loadApps;
+    var createAppBtn = el('create-app');
+    if (createAppBtn) createAppBtn.onclick = function () {
+      var body = {
+        key: field('na-key').value.trim(),
+        name: field('na-name').value.trim(),
+        description: field('na-desc').value.trim(),
+        slogan: field('na-slogan').value.trim(),
+        placeholder: field('na-placeholder').value.trim(),
+        welcome: field('na-welcome').value.trim(),
+        system_prompt: field('na-system-prompt').value,
+        enabled: field('na-enabled').value === '1'
+      };
+      var sortVal = field('na-sort').value;
+      if (sortVal !== '') body.sort = Number(sortVal);
+      if (!body.key || !body.name) { alert('请填写应用标识 key 与应用名称'); return; }
+      api('/ai/internal-apps/create', { method: 'POST', body: JSON.stringify(body) }).then(function (r) {
+        alert(failMsg(r, r.status === 'success' ? '已添加，名称与注释已同步到应用页' : '添加失败'));
+        if (r.status === 'success') {
+          ['na-key','na-name','na-desc','na-slogan','na-placeholder','na-welcome','na-sort','na-system-prompt']
+            .forEach(function (f) { field(f).value = ''; });
+        }
+        loadApps();
+      }).catch(function () { alert('添加失败'); });
+    };
+    el('load-vocab').onclick = loadVocab;
+    el('load-vocab-words').onclick = function () { vocabWordsPage = 1; loadVocabWords(); };
+    el('vocab-words-prev').onclick = function () { if (vocabWordsPage > 1) { vocabWordsPage--; loadVocabWords(); } };
+    el('vocab-words-next').onclick = function () { if (vocabWordsPage < vocabWordsLast) { vocabWordsPage++; loadVocabWords(); } };
+    el('save-vocab-book').onclick = function () {
+      api('/ai/vocab/books/save', { method: 'POST', body: JSON.stringify({
+        id: field('v-book-id').value ? Number(field('v-book-id').value) : undefined,
+        key: field('v-book-key').value, name: field('v-book-name').value,
+        sort: Number(field('v-book-sort').value || 0), enabled: field('v-book-enabled').value === '1',
+        description: field('v-book-desc').value }) }).then(function (r) { alert(failMsg(r, '已保存')); loadVocab(); });
+    };
+    el('save-vocab-word').onclick = function () {
+      api('/ai/vocab/words/save', { method: 'POST', body: JSON.stringify({
+        id: field('v-word-id').value ? Number(field('v-word-id').value) : undefined,
+        book_id: vocabBookId(), word: field('v-word-word').value,
+        phonetic: field('v-word-phonetic').value, pos: field('v-word-pos').value,
+        meaning: field('v-word-meaning').value, example: field('v-word-example').value,
+        status: field('v-word-status').value }) }).then(function (r) { alert(failMsg(r, '已保存')); loadVocab(); });
+    };
+    el('preview-vocab-import').onclick = function () { vocabImport(true); };
+    el('do-vocab-import').onclick = function () { vocabImport(false); };
+    el('export-vocab').onclick = function () {
+      fetch('/api/v2/' + securePath + '/ai/vocab/export?book_id=' + vocabBookId(),
+        { headers: { 'Authorization': token() } }).then(function (r) { return r.blob(); })
+        .then(function (blob) {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob); a.download = 'vocab.csv'; a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+        }).catch(function () { alert('导出失败'); });
+    };
+    el('load-vocab-versions').onclick = function () {
+      api('/ai/vocab/versions?book_id=' + vocabBookId()).then(function (r) {
+        var list = (r.data || {}).versions || [];
+        el('vocab-versions').innerHTML = list.map(function (v) {
+          return '<div>v' + v.version + ' ' + esc(v.change_summary || '') + ' <span class="muted">' + esc(v.created_at || '') + '</span> '
+            + '<button class="secondary small" data-vocab-rollback="' + v.version + '">回滚到此版</button></div>';
+        }).join('') || '<div class="empty">暂无版本记录</div>';
+        root.querySelectorAll('[data-vocab-rollback]').forEach(function (btn) {
+          btn.onclick = function () {
+            if (!confirm('回滚到版本 v' + btn.dataset.vocabRollback + '？将生成新版本，记审计。')) return;
+            api('/ai/vocab/rollback', { method: 'POST', body: JSON.stringify({
+              book_id: vocabBookId(), version: Number(btn.dataset.vocabRollback) }) })
+              .then(function (r) { alert(failMsg(r, '已回滚')); loadVocab(); });
+          };
+        });
+      });
+    };
     el('create-key').onclick = createKey;
     el('load-keys').onclick = function () { keysPage = 1; loadKeys(); };
     el('keys-prev').onclick = function () { if (keysPage > 1) { keysPage--; loadKeys(); } };

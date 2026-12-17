@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shtong/features/xboard/ai_chat_store.dart';
@@ -161,6 +163,15 @@ void main() {
     });
   });
 
+  test('translate options carry the server contract keys （方案2第9项）', () {
+    final options = aiTranslateOptions(source: '自动检测', target: '英语');
+    expect(options['source_lang'], 'auto');
+    expect(options['target_lang'], '英语');
+    final named = aiTranslateOptions(source: '中文（简体）', target: '日语');
+    expect(named['source_lang'], '中文（简体）');
+    expect(named['target_lang'], '日语');
+  });
+
   testWidgets('model picker multi-select and footer （第15项）', (tester) async {
     final picked = <String>[];
     var confirmed = false;
@@ -196,5 +207,126 @@ void main() {
     await tester.tap(find.text('确定'));
     expect(picked, ['free-1']);
     expect(confirmed, isTrue);
+  });
+
+  group('model picker sync + frame （方案2第4/10项）', () {
+    AiModelPickerPanel panel({
+      Future<void> Function()? onSync,
+      void Function(String)? onPick,
+      VoidCallback? onClose,
+      List<AiModelPickerGroup> groups = const [
+        AiModelPickerGroup(
+          title: '免费模型（1）',
+          items: [AiModelPickerItem(id: 'free-1', name: 'Free One')],
+        ),
+      ],
+    }) {
+      return AiModelPickerPanel(
+        groups: groups,
+        selectedId: null,
+        searchable: true,
+        onSync: onSync,
+        onPick: onPick ?? (_) {},
+        onClose: onClose ?? () {},
+      );
+    }
+
+    testWidgets('sync button syncs once and reports success', (tester) async {
+      var calls = 0;
+      final gate = Completer<void>();
+      await tester.pumpWidget(
+        TestApp(
+          locale: const Locale('zh'),
+          child: panel(
+            onSync: () {
+              calls++;
+              return gate.future;
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('同步'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('同步'));
+      await tester.pump();
+      expect(find.text('同步中'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('同步'));
+      await tester.pump();
+      expect(calls, 1);
+      gate.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('已同步最新模型'), findsOneWidget);
+      expect(find.text('同步'), findsOneWidget);
+    });
+
+    testWidgets('sync failure is reported, picker stays usable', (
+      tester,
+    ) async {
+      String? picked;
+      await tester.pumpWidget(
+        TestApp(
+          locale: const Locale('zh'),
+          child: panel(
+            onSync: () async => throw Exception('offline'),
+            onPick: (id) => picked = id,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('同步'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('同步失败，请检查网络后重试'), findsOneWidget);
+      await tester.tap(find.text('Free One'));
+      expect(picked, 'free-1');
+    });
+
+    testWidgets('frame is a bounded top dropdown, not full screen', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      String? picked;
+      var closed = false;
+      await tester.pumpWidget(
+        TestApp(
+          locale: const Locale('zh'),
+          child: AiModelPickerFrame(
+            child: panel(
+              onSync: () async {},
+              onPick: (id) => picked = id,
+              onClose: () => closed = true,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final frame = tester.getSize(find.byType(AiModelPickerFrame));
+      final panelSize = tester.getSize(find.byType(AiModelPickerPanel));
+      expect(panelSize.width, lessThan(390));
+      expect(panelSize.height, lessThan(844 * 0.72 + 1));
+      expect(frame.height, 844);
+      final syncCenter = tester.getCenter(find.bySemanticsLabel('同步'));
+      expect((syncCenter.dx - 195).abs(), lessThan(40));
+      await tester.tap(find.text('Free One'));
+      expect(picked, 'free-1');
+      await tester.tap(find.bySemanticsLabel('关闭'));
+      expect(closed, isTrue);
+    });
+
+    testWidgets('empty pool explains itself instead of a blank page', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        TestApp(
+          locale: const Locale('zh'),
+          child: panel(onSync: () async {}, groups: const []),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('暂无可用模型，点上方「同步」刷新'), findsOneWidget);
+    });
   });
 }

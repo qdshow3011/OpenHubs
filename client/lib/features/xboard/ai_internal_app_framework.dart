@@ -8,6 +8,7 @@ import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gal/gal.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:shtong/features/quick_connect/auto_connect.dart';
@@ -15,6 +16,7 @@ import 'package:shtong/features/quick_connect/auto_connect.dart';
 import 'ai_app_usage.dart';
 import 'ai_chat_store.dart';
 import 'ai_common.dart';
+import 'ai_composer_bar.dart';
 import 'ai_internal_apps.dart';
 import 'ai_markdown.dart';
 import 'ai_shared_ui.dart';
@@ -267,53 +269,70 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     });
   }
 
-  Future<void> pickModel() async {
-    final current = model;
-    final picked = await dialogs.showCommonDialog<String>(
-      child: Builder(
-        builder: (dialogContext) {
-          AiModelPickerGroup group(String category) {
-            final rows = [
-              for (final row in pool)
-                if (row.category == category) row,
-            ];
-            return AiModelPickerGroup(
-              title: aiModelGroupTitle(
-                aiAppCategoryLabel(category),
-                rows.length,
-              ),
-              items: [
-                for (final row in rows)
-                  AiModelPickerItem(
-                    id: row.id,
-                    name: row.name,
-                    note: row.priceHint,
-                    enabled: modelUsable(row),
-                  ),
-              ],
-            );
-          }
+  var _modelPickerOpen = false;
 
-          return SizedBox(
-            width: 480,
-            child: AiModelPickerPanel(
-              groups: [group('top'), group('open'), group('free')],
-              selectedId: current?.id,
-              searchable: true,
-              onClose: () => Navigator.of(dialogContext).pop(),
-              onPick: (id) => Navigator.of(dialogContext).pop(id),
-              onDisabledTap: (item) {
-                final row = pool.firstWhere((row) => row.id == item.id);
-                dialogs.showBanner(
-                  row.allowed ? '该模型不支持图片输入，请选择支持图片的模型' : '该模型不支持${app.name}',
-                  level: BannerLevel.warning,
-                );
-              },
-            ),
-          );
-        },
-      ),
-    );
+  Future<void> pickModel() async {
+    if (_modelPickerOpen) return;
+    _modelPickerOpen = true;
+    final current = model;
+    final String? picked;
+    try {
+      picked = await dialogs.showCommonDialog<String>(
+        child: Consumer(
+          builder: (dialogContext, ref, _) {
+            // 同步后目录更新即重建列表（对话框路由不随页面重建）。
+            final overview =
+                ref.watch(xboardProvider).aiOverview ?? widget.overview;
+            final livePool = aiAppModelPool(app, overview);
+            AiModelPickerGroup group(String category) {
+              final rows = [
+                for (final row in livePool)
+                  if (row.category == category) row,
+              ];
+              return AiModelPickerGroup(
+                title: aiModelGroupTitle(
+                  aiAppCategoryLabel(category),
+                  rows.length,
+                ),
+                items: [
+                  for (final row in rows)
+                    AiModelPickerItem(
+                      id: row.id,
+                      name: row.name,
+                      note: row.priceHint,
+                      enabled: modelUsable(row),
+                    ),
+                ],
+              );
+            }
+
+            return AiModelPickerFrame(
+              child: AiModelPickerPanel(
+                groups: [group('top'), group('open'), group('free')],
+                selectedId: current?.id,
+                searchable: true,
+                onSync: () =>
+                    ref.read(xboardProvider.notifier).refreshAiOverview(),
+                onClose: () => Navigator.of(dialogContext).pop(),
+                onPick: (id) => Navigator.of(dialogContext).pop(id),
+                onDisabledTap: (item) {
+                  final rows = livePool.where((row) => row.id == item.id);
+                  final row = rows.isEmpty ? null : rows.first;
+                  dialogs.showBanner(
+                    row?.allowed == true
+                        ? '该模型不支持图片输入，请选择支持图片的模型'
+                        : '该模型不支持${app.name}',
+                    level: BannerLevel.warning,
+                  );
+                },
+              ),
+            );
+          },
+        ),
+      );
+    } finally {
+      _modelPickerOpen = false;
+    }
     if (picked == null || !mounted) return;
     setState(() => _storedModelId = picked);
     await savePref('aiAppModel_${app.key}', picked);
@@ -743,15 +762,18 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     );
   }
 
-  /// Bottom input: same capsule presentation as the AI应用 main
-  /// chat composer, no placeholder prompt text （方案一第10项）.
-  /// The send button stays visible (greyed while busy) because
-  /// some apps act on attachments with an empty input.
+  /// Bottom input: 方案2第11项统一胶囊式样（[AiComposerBar]，
+  /// 与首页对话同一份大小/阴影描边/文字大小色彩），占位文字
+  /// 用本应用的 placeholder 保留原意、居中灰色显示（取代方案一
+  /// 第10项的无占位口径）。The send button stays visible (greyed
+  /// while busy) because some apps act on attachments with an
+  /// empty input.
   Widget inputBar({
     required TextEditingController controller,
     required VoidCallback onSend,
     List<Widget> leading = const [],
     String sendLabel = '发送',
+    String? hintText,
   }) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     // 方案十一 1.3: resting, the capsule's bottom edge touches the
@@ -765,94 +787,20 @@ abstract class AiInternalPageState<T extends AiInternalPage>
         context.listInsets.margin,
         bottomPad,
       ),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
-        decoration: ShapeDecoration(
-          color: context.colorScheme.surfaceContainerHigh,
-          shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(28),
-            side: BorderSide(
-              color: context.colorScheme.outlineVariant,
-              width: 1,
-            ),
-          ),
-          shadows: [
-            BoxShadow(
-              color: const Color(0xff000000).withValues(alpha: 0.22),
-              blurRadius: 18,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (final item in leading) item,
-            Expanded(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: TextField(
-                  controller: controller,
-                  keyboardType: TextInputType.multiline,
-                  textInputAction: TextInputAction.send,
-                  textAlign: TextAlign.left,
-                  textAlignVertical: TextAlignVertical.center,
-                  style: AppTextStyle.body.of(context),
-                  minLines: 1,
-                  maxLines: 5,
-                  decoration: const InputDecoration.collapsed(hintText: null),
-                  onSubmitted: (_) => onSend(),
-                ),
-              ),
-            ),
-            Semantics(
-              button: true,
-              label: sendLabel,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: busy ? null : onSend,
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  margin: const EdgeInsets.only(bottom: 2),
-                  decoration: ShapeDecoration(
-                    color: busy
-                        ? context.colorScheme.surfaceContainerHigh
-                        : const Color(0xff0a84ff),
-                    shape: AppShape.all(20),
-                  ),
-                  child: Center(
-                    child: GlyphIcon(
-                      AppGlyphs.arrowUp,
-                      size: 24,
-                      color: busy
-                          ? context.colorScheme.onSurfaceVariant
-                          : const Color(0xffffffff),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+      child: AiComposerBar(
+        controller: controller,
+        hintText: hintText ?? app.placeholder,
+        onSubmitted: (_) => onSend(),
+        leading: leading,
+        trailing: [
+          AiComposerSendButton(label: sendLabel, onTap: busy ? null : onSend),
+        ],
       ),
     );
   }
 
   Widget barIconButton(Glyph glyph, String label, VoidCallback? onTap) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox(
-          width: 40,
-          height: 44,
-          child: Center(child: GlyphIcon(glyph, size: 27)),
-        ),
-      ),
-    );
+    return AiComposerIconButton(glyph: glyph, label: label, onTap: onTap);
   }
 
   /// User turn: light-blue bubble, dark text （方案 1.2）.
@@ -1000,6 +948,27 @@ Future<void> aiShareBytes(
     );
   } catch (_) {
     dialogs.showBanner('当前平台无法打开系统分享，请改用保存文件', level: BannerLevel.warning);
+  }
+}
+
+/// 方案2第8项：默认先存相册；平台不支持/保存失败时回退文件保存，
+/// 权限被拒则明示去系统设置开启，不假装已保存。
+Future<bool> aiSaveImageToAlbum(List<int> bytes, String name) async {
+  try {
+    await Gal.putImageBytes(Uint8List.fromList(bytes), name: name);
+    dialogs.showBanner('已保存到相册');
+    return true;
+  } on GalException catch (e) {
+    if (e.type == GalExceptionType.permissionDenied) {
+      dialogs.showBanner(
+        '无法保存到相册，请在系统设置中允许相册权限后重试',
+        level: BannerLevel.warning,
+      );
+      return false;
+    }
+    return aiSaveBytes(bytes, '$name.png');
+  } catch (_) {
+    return aiSaveBytes(bytes, '$name.png');
   }
 }
 

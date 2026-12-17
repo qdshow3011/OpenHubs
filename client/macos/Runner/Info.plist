@@ -45,6 +45,10 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>OpenHubs将生成的图片保存到相册</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>OpenHubs从相册读取图片</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>$(PRODUCT_NAME) needs location access to detect WiFi network name for connectivity features.</string>
 </dict>

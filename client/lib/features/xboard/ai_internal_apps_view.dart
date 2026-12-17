@@ -17,7 +17,9 @@ import 'ai_skydive_view.dart';
 import 'ai_words_view.dart';
 import 'models.dart';
 
-/// Opens one internal app page by key; unknown keys never render.
+/// Opens one app page by key: built-ins get their dedicated page;
+/// admin-added chat programs （方案2第6项） get the generic runner
+/// page driven by the program stored in the panel.
 Widget aiInternalAppPage({
   required XboardAiInternalApp app,
   required XboardAiOverview overview,
@@ -106,8 +108,94 @@ Widget aiInternalAppPage({
         onTabSelected: onTabSelected,
       ),
     ),
-    _ => const SizedBox.shrink(),
+    _ =>
+      app.isGenericChat
+          ? page(
+              () => _AiGenericChatAppPage(
+                app: app,
+                overview: overview,
+                onClose: onClose,
+                trialLocked: trialLocked,
+                balanceCents: balanceCents,
+                onBackToAi: onBackToAi,
+                onTabSelected: onTabSelected,
+              ),
+            )
+          : const SizedBox.shrink(),
   };
+}
+
+/// 通用对话程序页（方案2第6项）：后台手工添加的应用，程序本体
+/// （system_prompt）存放在管理后台并在服务端运行；本页只负责
+/// 输入、展示欢迎语与回复，模型选择/计费/历史与内置应用一致。
+class _AiGenericChatAppPage extends AiInternalPage {
+  const _AiGenericChatAppPage({
+    required super.app,
+    required super.overview,
+    required super.onClose,
+    super.trialLocked,
+    super.balanceCents,
+    super.onBackToAi,
+    super.onTabSelected,
+  });
+
+  @override
+  AiInternalPageState<_AiGenericChatAppPage> createState() =>
+      _AiGenericChatState();
+}
+
+class _AiGenericChatState extends AiInternalPageState<_AiGenericChatAppPage> {
+  final _input = TextEditingController();
+  final _turns = <({String input, String reply})>[];
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _input.text.trim();
+    if (text.isEmpty || busy) return;
+    final result = await runInternalApp(text, runningStatus: '正在生成…');
+    if (result == null || !mounted) return;
+    setState(() {
+      _turns.add((input: text, reply: result.text));
+      _input.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final welcome = app.programWelcome.trim();
+    return appScaffold(
+      onHistory: () => unawaited(
+        showHistory(
+          onReuse: (item) {
+            setState(() => _input.text = item.title);
+          },
+        ),
+      ),
+      body: pageList([
+        sectionTitle(app.name),
+        if (app.description.isNotEmpty) smallNote(app.description),
+        if (welcome.isNotEmpty && _turns.isEmpty) replyBlock(welcome),
+        if (welcome.isEmpty && _turns.isEmpty && app.placeholder.isNotEmpty)
+          smallNote(app.placeholder),
+        for (final turn in _turns) ...[
+          userBubble(turn.input),
+          replyBlock(turn.reply),
+        ],
+        if (lastCostCents != null && lastCostCents! > 0)
+          smallNote('本次扣费 ${formatCents(lastCostCents!)}'),
+      ]),
+      bottom: inputBar(
+        controller: _input,
+        sendLabel: '发送',
+        onSend: () => unawaited(_send()),
+      ),
+    );
+  }
 }
 
 Future<({String dataUri, List<int> bytes, String name})?> aiPickImageData(
@@ -463,22 +551,25 @@ class _AiImageState extends AiInternalPageState<_AiImageAppPage> {
           const SizedBox(height: 8),
           actionButtons([
             (
-              '保存到相册/本地',
+              '保存到相册',
               bytes == null
                   ? null
-                  : () => unawaited(aiSaveBytes(bytes, 'besthubs-image.png')),
+                  : () =>
+                        unawaited(aiSaveImageToAlbum(bytes, 'openhubs-image')),
+            ),
+            (
+              '保存到文件',
+              bytes == null
+                  ? null
+                  : () => unawaited(aiSaveBytes(bytes, 'openhubs-image.png')),
             ),
             (
               '系统分享',
               bytes == null
                   ? () => unawaited(aiShareText(image))
                   : () => unawaited(
-                      aiShareBytes(bytes, 'besthubs-image.png', 'image/png'),
+                      aiShareBytes(bytes, 'openhubs-image.png', 'image/png'),
                     ),
-            ),
-            (
-              '同描述再生成',
-              _prompt == null ? null : () => unawaited(_generate(_prompt)),
             ),
           ]),
         ],
@@ -499,6 +590,20 @@ const _aiTranslateLanguages = [
   '西班牙语',
   '俄语',
 ];
+
+/// 服务端契约键名 source_lang/target_lang（自动检测='auto'）；
+/// 旧键名一并发送，兼容只认旧键的服务端版本。
+Map<String, Object?> aiTranslateOptions({
+  required String source,
+  required String target,
+}) {
+  return {
+    'source_lang': source == '自动检测' ? 'auto' : source,
+    'target_lang': target,
+    'source_language': source,
+    'target_language': target,
+  };
+}
 
 enum AiTranslateAutoAction { schedule, skip, retryLater }
 
@@ -643,8 +748,7 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
       final result = await runInternalApp(
         chunk,
         options: {
-          'source_language': _source,
-          'target_language': _target,
+          ...aiTranslateOptions(source: _source, target: _target),
           'image': ?imageDataUri,
           if (imageDataUri != null) 'mode': 'image_translate',
           if (chunks.length > 1) 'chunk': '${index + 1}/${chunks.length}',

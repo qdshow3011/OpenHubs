@@ -9,6 +9,7 @@ import 'package:shtong/features/quick_connect/node_edit_view.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/quick_connect/state.dart';
+import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
@@ -380,7 +381,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final selectedCards = openHubsSelectedCards(mode: mode, scenario: scenario);
     final accountStrip = _accountStrip(context);
     final chinese = Localizations.localeOf(context).languageCode == 'zh';
-    return Scaffold(
+    // 方案2第2项：联网页字号全部缩小一号。
+    final page = Scaffold(
       title: l10n.appDisplayTitle,
       iconActions: [
         IconButtonData(
@@ -581,6 +583,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
         ),
       ),
     );
+    return aiSmallerText(context, page);
   }
 
   /// 方案一第6项：场景与路由分开呈现、互不混淆，区块更紧凑。

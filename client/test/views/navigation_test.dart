@@ -46,8 +46,8 @@ void main() {
       ]) {
         expect(labelsFor(mode, capturing: capturing), [
           PageLabel.ai,
-          PageLabel.dashboard,
           PageLabel.apps,
+          PageLabel.dashboard,
           PageLabel.mine,
         ], reason: '$mode capturing=$capturing');
       }

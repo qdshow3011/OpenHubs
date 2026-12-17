@@ -27,14 +27,43 @@ def make_jwt(key_path, key_id, issuer):
         idx += 2 + ln
     return si + "." + b64url(b"".join(parts))
 
-def call(token, path):
-    req = urllib.request.Request(API + path, method="GET")
+def call(token, path, method="GET", body=None, ok=()):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(API + path, data=data, method=method)
     req.add_header("Authorization", "Bearer " + token)
+    if data:
+        req.add_header("Content-Type", "application/json")
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            return json.loads(r.read() or b"{}")
+            raw = r.read()
+            return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e:
-        raise SystemExit(f"ASC GET {path} HTTP {e.code}\n{e.read().decode('utf-8', 'replace')[:2000]}")
+        detail = e.read().decode('utf-8', 'replace')[:2000]
+        if e.code in ok:
+            print("ASC", method, path, "HTTP", e.code, detail[:300], flush=True)
+            return {}
+        raise SystemExit(f"ASC {method} {path} HTTP {e.code}\n{detail}")
+
+
+def distribute(token, build_id):
+    groups = call(token, f"/v1/apps/{APP_ID}/betaGroups?limit=50")
+    for g in groups.get("data", []):
+        a = g["attributes"]
+        print("group", g["id"], a.get("name"), "internal",
+              a.get("isInternalGroup"), "allBuilds",
+              a.get("hasAccessToAllBuilds"), flush=True)
+        if not a.get("isInternalGroup"):
+            continue
+        if not a.get("hasAccessToAllBuilds"):
+            call(token, f"/v1/betaGroups/{g['id']}/relationships/builds",
+                 method="POST",
+                 body={"data": [{"type": "builds", "id": build_id}]},
+                 ok=(409, 422))
+            print("build added to internal group", g["id"], flush=True)
+        gb = call(token, f"/v1/betaGroups/{g['id']}/builds?limit=10")
+        print("group builds", [(b["attributes"].get("version"),
+              b["attributes"].get("processingState"))
+              for b in gb.get("data", [])], flush=True)
 
 def main():
     tmp = os.environ.get("RUNNER_TEMP", "/tmp")
@@ -60,6 +89,7 @@ def main():
             state = r["data"][0]["attributes"].get("processingState")
             if state == "VALID":
                 print("ASC_BUILD_VALID", BUILD, flush=True)
+                distribute(token, r["data"][0]["id"])
                 return
             if state in ("INVALID", "FAILED"):
                 raise SystemExit(f"build processing {state}")

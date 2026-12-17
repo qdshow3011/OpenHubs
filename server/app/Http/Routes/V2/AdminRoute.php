@@ -24,8 +24,10 @@ use App\Http\Controllers\V2\Admin\SystemController;
 use App\Http\Controllers\V2\Admin\ThemeController;
 use App\Http\Controllers\V2\Admin\TrafficResetController;
 use App\Http\Controllers\V2\Admin\AiController;
+use App\Http\Controllers\V2\Admin\AiAppRegistryController;
 use App\Http\Controllers\V2\Admin\BalanceController;
 use App\Http\Controllers\V2\Admin\BillingController;
+use App\Http\Controllers\V2\Admin\DualAppController;
 use Illuminate\Contracts\Routing\Registrar;
 
 class AdminRoute
@@ -69,6 +71,18 @@ class AdminRoute
                 $router->get('/user-overview', [AiController::class, 'userOverview']);
                 $router->get('/usage-logs', [AiController::class, 'usageLogs']);
                 $router->post('/sync-models', [AiController::class, 'syncModels']);
+                // 方案九：大模型三分类（顶级前20、开源/免费各前10）同步与查看、首字延迟统计
+                $router->get('/model-categories', [AiController::class, 'modelCategories']);
+                $router->post('/model-categories/sync', [AiController::class, 'syncModelCategories']);
+                $router->post('/model-categories/manual', [AiController::class, 'manualModelCategory']);
+                $router->get('/first-token-stats', [AiController::class, 'firstTokenStats']);
+                // 方案九旧应用仓库路由保留兼容（外部条目已归档清除，下发改内部应用）
+                $router->get('/app-store', [AiController::class, 'appRecommendations']);
+                $router->post('/app-store/create', [AiController::class, 'createAppRecommendation']);
+                $router->post('/app-store/update', [AiController::class, 'updateAppRecommendation']);
+                $router->post('/app-store/toggle', [AiController::class, 'toggleAppRecommendation']);
+                $router->post('/app-store/delete', [AiController::class, 'deleteAppRecommendation']);
+                $router->post('/app-store/sort', [AiController::class, 'sortAppRecommendations']);
                 $router->post('/adjust-quota', [AiController::class, 'adjustQuota']);
                 $router->get('/usage-summary', [AiController::class, 'usageSummary']);
                 $router->post('/models/create', [AiController::class, 'createModel']);
@@ -102,6 +116,36 @@ class AdminRoute
                 $router->post('/app-recommendations/update', [AiController::class, 'updateAppRecommendation']);
                 $router->post('/app-recommendations/toggle', [AiController::class, 'toggleAppRecommendation']);
                 $router->post('/app-recommendations/delete', [AiController::class, 'deleteAppRecommendation']);
+                // 内部应用管理（AI应用修改方案+方案11）：八应用开关/排序/可用模型/默认口径/宣传语推荐
+                $router->get('/internal-apps', [AiController::class, 'internalApps']);
+                $router->post('/internal-apps/update', [AiController::class, 'updateInternalApp']);
+                $router->post('/internal-apps/sort', [AiController::class, 'sortInternalApps']);
+                // OpenHubs方案2第6项 应用仓库化：手工添加/编辑/删除应用程序
+                $router->post('/internal-apps/create', [AiAppRegistryController::class, 'create']);
+                $router->post('/internal-apps/registry-update', [AiAppRegistryController::class, 'update']);
+                $router->post('/internal-apps/delete', [AiAppRegistryController::class, 'delete']);
+                // 方案12：原联网搜索历史迁移状态/重试（日志归档）
+                $router->get('/search-history-migration', [AiController::class, 'searchHistoryMigration']);
+                $router->post('/search-history-migration/retry', [AiController::class, 'retrySearchHistoryMigration']);
+                // 方案11 词库管理：词书/单词增删改、导入导出、上下架、版本回滚（记审计）
+                $router->get('/vocab/books', [\App\Http\Controllers\V2\Admin\VocabController::class, 'books']);
+                $router->post('/vocab/books/save', [\App\Http\Controllers\V2\Admin\VocabController::class, 'saveBook']);
+                $router->post('/vocab/books/delete', [\App\Http\Controllers\V2\Admin\VocabController::class, 'deleteBook']);
+                $router->get('/vocab/words', [\App\Http\Controllers\V2\Admin\VocabController::class, 'words']);
+                $router->post('/vocab/words/save', [\App\Http\Controllers\V2\Admin\VocabController::class, 'saveWord']);
+                $router->post('/vocab/words/delete', [\App\Http\Controllers\V2\Admin\VocabController::class, 'deleteWord']);
+                $router->post('/vocab/import', [\App\Http\Controllers\V2\Admin\VocabController::class, 'import']);
+                $router->get('/vocab/export', [\App\Http\Controllers\V2\Admin\VocabController::class, 'export']);
+                $router->get('/vocab/versions', [\App\Http\Controllers\V2\Admin\VocabController::class, 'versions']);
+                $router->post('/vocab/rollback', [\App\Http\Controllers\V2\Admin\VocabController::class, 'rollback']);
+            });
+
+            // 双 App 统一管理：注册/流水/订单/设备来源、公告知识库投放、双站文案版本
+            $router->group(['prefix' => 'dual-app'], function ($router) {
+                $router->get('/overview', [DualAppController::class, 'overview']);
+                $router->get('/recent', [DualAppController::class, 'recent']);
+                $router->post('/site/save', [DualAppController::class, 'saveSite']);
+                $router->post('/target/save', [DualAppController::class, 'saveTarget']);
             });
 
             // Balance / recharge
@@ -132,6 +176,15 @@ class AdminRoute
                 $router->post('/payment-channels/save', [BillingController::class, 'savePaymentChannels']);
                 $router->post('/payment-channels/simulate-webhook', [BillingController::class, 'simulatePaymentWebhook']);
                 $router->get('/payment-reconciliation', [BillingController::class, 'paymentReconciliation']);
+                $router->post('/payment-channels/simulate-full-chain', [BillingController::class, 'simulatePaymentFullChain']);
+                // 财务管理：充值/邀请/返佣/OP余额
+                $router->get('/finance-overview', [BillingController::class, 'financeOverview']);
+                $router->get('/recharge-management', [BillingController::class, 'rechargeManagement']);
+                $router->post('/recharge-management/manual-credit', [BillingController::class, 'manualCreditRecharge']);
+                $router->get('/invite-management', [BillingController::class, 'inviteManagement']);
+                $router->post('/commission-rate/save', [BillingController::class, 'saveCommissionRate']);
+                $router->get('/openrouter-balance', [BillingController::class, 'openRouterBalance']);
+                $router->post('/openrouter-balance/threshold', [BillingController::class, 'openRouterBalance']);
             });
 
             // Mail Templates
@@ -161,6 +214,7 @@ class AdminRoute
                 'prefix' => 'server/group'
             ], function ($router) {
                 $router->get('/fetch', [GroupController::class, 'fetch']);
+                $router->get('/health', [GroupController::class, 'health']);
                 $router->post('/save', [GroupController::class, 'save']);
                 $router->post('/drop', [GroupController::class, 'drop']);
             });
@@ -188,7 +242,7 @@ class AdminRoute
                 $router->get('/generateEchKey', [ManageController::class, 'generateEchKey']);
             });
 
-            // 上游订阅导入接口
+            // 上游节点导入接口
             $router->group([
                 'prefix' => 'server/upstream-subscription'
             ], function ($router) {
