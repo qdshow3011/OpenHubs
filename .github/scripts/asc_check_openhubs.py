@@ -54,12 +54,11 @@ def distribute(token, build_id):
               a.get("hasAccessToAllBuilds"), flush=True)
         if not a.get("isInternalGroup"):
             continue
-        if not a.get("hasAccessToAllBuilds"):
-            call(token, f"/v1/betaGroups/{g['id']}/relationships/builds",
-                 method="POST",
-                 body={"data": [{"type": "builds", "id": build_id}]},
-                 ok=(404, 409, 422))
-            print("build added to internal group", g["id"], flush=True)
+        res = call(token, f"/v1/betaGroups/{g['id']}/relationships/builds",
+             method="POST",
+             body={"data": [{"type": "builds", "id": build_id}]},
+             ok=(404, 409, 422))
+        print("build add POST to internal group", g["id"], "resp", res, flush=True)
         gb = call(token, f"/v1/betaGroups/{g['id']}/builds?limit=10")
         print("group builds", [(b["attributes"].get("version"),
               b["attributes"].get("processingState"))
@@ -89,6 +88,8 @@ def main():
             state = r["data"][0]["attributes"].get("processingState")
             if state == "VALID":
                 print("ASC_BUILD_VALID", BUILD, flush=True)
+                bd = call(token, f"/v1/builds/{r['data'][0]['id']}/buildBetaDetail")
+                print("buildBetaDetail", bd.get("data",{}).get("attributes"), flush=True)
                 distribute(token, r["data"][0]["id"])
                 return
             if state in ("INVALID", "FAILED"):
