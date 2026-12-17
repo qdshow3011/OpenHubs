@@ -1,0 +1,24 @@
+name: asc-beta
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        required: true
+        type: string
+        default: '2026110462'
+permissions:
+  contents: read
+jobs:
+  distribute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Distribute build to internal group
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          TESTER_EMAIL: czk@workbao.net
+        run: python3 client/ios/ci_asc_beta.py
