@@ -311,10 +311,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sendFromPhonePermissionDenied =>
-      'Receiving a link from your phone needs the Nearby devices permission, which lets BestHubs reach the local network. Turn it on in the app\'s settings.';
+      'Receiving a link from your phone needs the Nearby devices permission, which lets OpenHubs reach the local network. Turn it on in the app\'s settings.';
 
   @override
-  String get sendFromPhonePageTitle => 'Send a link to BestHubs';
+  String get sendFromPhonePageTitle => 'Send a link to OpenHubs';
 
   @override
   String get sendFromPhonePageHint => 'Subscription link or proxy share link';
@@ -331,7 +331,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareQrcodeTip =>
-      'Scan with BestHubs on another device to import this profile.';
+      'Scan with OpenHubs on another device to import this profile.';
 
   @override
   String get qrcodeTooLongTip =>
@@ -1201,7 +1201,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get disclaimerDesc =>
-      'Before using BestHubs (\"the Software\"), please read this statement carefully and make sure you understand it. Tapping \"Agree\" means you have read and understood what follows. If you do not want to continue, tap \"Exit\".';
+      'Before using OpenHubs (\"the Software\"), please read this statement carefully and make sure you understand it. Tapping \"Agree\" means you have read and understood what follows. If you do not want to continue, tap \"Exit\".';
 
   @override
   String get disclaimerSoftwareTitle => 'Nature of the software';
@@ -2189,7 +2189,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helperCorruptTip =>
-      'Helper service unavailable; TUN mode cannot be enabled. Reinstall BestHubs to restore it.';
+      'Helper service unavailable; TUN mode cannot be enabled. Reinstall OpenHubs to restore it.';
 
   @override
   String get tunAuthorizationFailed =>
@@ -2200,12 +2200,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows refused to run BestHubsCore.exe (error $code). An app control policy such as Smart App Control or AppLocker blocks unsigned programs; allow BestHubs in that policy or turn it off, then try again.';
+    return 'Windows refused to run ShtongCore.exe (error $code). An app control policy such as Smart App Control or AppLocker blocks unsigned programs; allow OpenHubs in that policy or turn it off, then try again.';
   }
 
   @override
   String get coreBlockedBySmartAppControlTip =>
-      'Windows Smart App Control blocked BestHubsCore.exe because it is not signed. Open Windows Security → App & browser control → Smart App Control settings, choose Off, then start BestHubs again. Smart App Control cannot be turned back on without reinstalling Windows.';
+      'Windows Smart App Control blocked ShtongCore.exe because it is not signed. Open Windows Security → App & browser control → Smart App Control settings, choose Off, then start OpenHubs again. Smart App Control cannot be turned back on without reinstalling Windows.';
 
   @override
   String get hideFromList => 'Hide from list';
@@ -3039,7 +3039,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get initFailedTip =>
-      'BestHubs ran into an error while starting and can\'t continue. Copy the details to report the problem. If it keeps happening, clearing the data usually lets the app start again.';
+      'OpenHubs ran into an error while starting and can\'t continue. Copy the details to report the problem. If it keeps happening, clearing the data usually lets the app start again.';
 
   @override
   String get errorDetails => 'Error details';
@@ -3667,7 +3667,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmEnableTip =>
-      'BestHubs will be able to read everything sent to the decrypted hosts, cookies and passwords included. Turn this on only for hosts you mean to rewrite.';
+      'OpenHubs will be able to read everything sent to the decrypted hosts, cookies and passwords included. Turn this on only for hosts you mean to rewrite.';
 
   @override
   String get generateCertificate => 'Generate certificate';
@@ -3677,7 +3677,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get regenerateCertificateTip =>
-      'The new certificate replaces the current one, which BestHubs takes out of this device\'s trusted roots where it can. Every other device that trusts the current one has to install the new one.';
+      'The new certificate replaces the current one, which OpenHubs takes out of this device\'s trusted roots where it can. Every other device that trusts the current one has to install the new one.';
 
   @override
   String get exportCertificate => 'Export certificate';
@@ -3764,7 +3764,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmInstallSystemCaTip =>
-      'Root was found, so the certificate goes into the system\'s trusted certificates as a BestHubs MITM CA module for Magisk, KernelSU or APatch. Every app on this device will then trust it, and anyone holding its private key could decrypt this device\'s HTTPS traffic. To undo it, regenerate the certificate or remove the module in the root manager and restart. If root is denied, it is installed as a user certificate instead.';
+      'Root was found, so the certificate goes into the system\'s trusted certificates as a OpenHubs MITM CA module for Magisk, KernelSU or APatch. Every app on this device will then trust it, and anyone holding its private key could decrypt this device\'s HTTPS traffic. To undo it, regenerate the certificate or remove the module in the root manager and restart. If root is denied, it is installed as a user certificate instead.';
 
   @override
   String get mitmInstallUserCaTip =>
@@ -3790,7 +3790,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mitmOldSystemCertificateLeftTip(Object name) {
-    return 'The old certificate, $name, is still among the system\'s trusted CAs. Allow BestHubs root access in your root manager and regenerate, or remove the BestHubs MITM CA module there and restart.';
+    return 'The old certificate, $name, is still among the system\'s trusted CAs. Allow OpenHubs root access in your root manager and regenerate, or remove the OpenHubs MITM CA module there and restart.';
   }
 
   @override
@@ -3816,14 +3816,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      'The BestHubs MITM CA root module added the certificate to the system. Allow BestHubs root access in your root manager and try again, or remove the module there and restart.';
+      'The OpenHubs MITM CA root module added the certificate to the system. Allow OpenHubs root access in your root manager and try again, or remove the module there and restart.';
 
   @override
   String get mitmDecryptHost => 'Decrypt this host';
 
   @override
   String mitmDecryptHostTip(Object host) {
-    return 'Add $host to the hostname list? BestHubs can then read what is sent to it, cookies and passwords included.';
+    return 'Add $host to the hostname list? OpenHubs can then read what is sent to it, cookies and passwords included.';
   }
 
   @override
@@ -3914,7 +3914,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mitmClientSourceRisk(Object addresses) {
-    return 'It decrypts only for these clients: $addresses. With TUN on, this device\'s apps reach BestHubs from the TUN\'s address, so they may be left out.';
+    return 'It decrypts only for these clients: $addresses. With TUN on, this device\'s apps reach OpenHubs from the TUN\'s address, so they may be left out.';
   }
 
   @override
@@ -3971,7 +3971,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmSkipDeviceRule =>
-      'This rule needs device or network details BestHubs cannot read';
+      'This rule needs device or network details OpenHubs cannot read';
 
   @override
   String get mitmSkipRequirement =>
@@ -3979,7 +3979,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmSkipManagedCa =>
-      'BestHubs manages the CA certificate; a module cannot change it';
+      'OpenHubs manages the CA certificate; a module cannot change it';
 
   @override
   String get mitmSkipProxies =>
@@ -3987,11 +3987,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmSkipAppOnly =>
-      'A feature of the app this was written for that BestHubs does not have';
+      'A feature of the app this was written for that OpenHubs does not have';
 
   @override
   String get mitmSkipReflect =>
-      'BestHubs cannot send packets back to their sender';
+      'OpenHubs cannot send packets back to their sender';
 
   @override
   String get mitmSkipConditional => 'Conditional rewrites are not supported';
@@ -4149,7 +4149,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateRestartTip =>
-      'BestHubs closes to install the update and opens again when it is done.';
+      'OpenHubs closes to install the update and opens again when it is done.';
 
   @override
   String get updateDownloadFailed => 'The update could not be downloaded.';
@@ -5079,11 +5079,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiModels => 'AI models';
 
   @override
-  String get aiLoginFirst => 'Sign in to your BestHubs account first';
+  String get aiLoginFirst => 'Sign in to your OpenHubs account first';
 
   @override
   String get aiLoginFirstDesc =>
-      'AI quota, models and app keys belong to your BestHubs account.';
+      'AI quota, models and app keys belong to your OpenHubs account.';
 
   @override
   String get aiGoAccount => 'Go to account';
@@ -5254,7 +5254,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navSelectModel => 'AI Apps';
 
   @override
-  String get appDisplayTitle => 'BestHubs';
+  String get appDisplayTitle => 'OpenHubs';
 
   @override
   String get navUserCenter => 'User Center';

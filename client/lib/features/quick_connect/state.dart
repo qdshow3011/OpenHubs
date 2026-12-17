@@ -167,7 +167,9 @@ class OverseasScenarioNotifier extends Notifier<OverseasScenario> {
   OverseasScenario build() {
     _loading = _load();
     unawaited(_loading);
-    return OverseasScenario.general;
+    // OpenHubs: AI 应用 is the default scene card; a stored
+    // selection still wins once it loads.
+    return OverseasScenario.ai;
   }
 
   /// Resolves once the stored selection has loaded, reporting whether one

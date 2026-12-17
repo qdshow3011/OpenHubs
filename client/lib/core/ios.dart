@@ -673,7 +673,7 @@ class CoreIOS extends CoreHandlerInterface {
     await file.safeWriteAsString(json.encode(params));
   }
 
-  /// Geo rules run as per-category .mrs rule sets from the BestHubs
+  /// Geo rules run as per-category .mrs rule sets from the OpenHubs
   /// mirror (the core converts GEOSITE/GEOIP before parsing), so the
   /// extension never builds a GEOSITE matcher. Prefetch the CN sets
   /// here, in the app process, straight into the app group home the

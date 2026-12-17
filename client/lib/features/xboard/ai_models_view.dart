@@ -914,7 +914,7 @@ String aiOneClickConfig(
   return switch (template) {
     'Cherry Studio' =>
       '{\n'
-          '  "name": "BestHubs",\n'
+          '  "name": "OpenHubs",\n'
           '  "type": "openai",\n'
           '  "apiKey": "$apiKey",\n'
           '  "apiHost": "$baseUrl",\n'
@@ -931,7 +931,7 @@ String aiOneClickConfig(
           'Model ID: $model',
     'Continue' =>
       'models:\n'
-          '  - name: BestHubs\n'
+          '  - name: OpenHubs\n'
           '    provider: openai\n'
           '    model: $model\n'
           '    apiBase: $baseUrl\n'

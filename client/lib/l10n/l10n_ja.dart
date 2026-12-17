@@ -306,10 +306,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sendFromPhonePermissionDenied =>
-      'スマートフォンからリンクを受け取るには、BestHubs がローカルネットワークにアクセスするための「付近のデバイス」権限が必要です。アプリの設定でオンにしてください。';
+      'スマートフォンからリンクを受け取るには、OpenHubs がローカルネットワークにアクセスするための「付近のデバイス」権限が必要です。アプリの設定でオンにしてください。';
 
   @override
-  String get sendFromPhonePageTitle => 'BestHubs にリンクを送信';
+  String get sendFromPhonePageTitle => 'OpenHubs にリンクを送信';
 
   @override
   String get sendFromPhonePageHint => 'サブスクリプションリンクまたはプロキシ共有リンク';
@@ -324,7 +324,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sendFromPhoneConfirmTitle => 'スマートフォンから届いたリンクをインポートしますか？';
 
   @override
-  String get shareQrcodeTip => '別のデバイスの BestHubs でスキャンすると、このプロファイルをインポートできます。';
+  String get shareQrcodeTip => '別のデバイスの OpenHubs でスキャンすると、このプロファイルをインポートできます。';
 
   @override
   String get qrcodeTooLongTip => 'このリンクは長すぎて QR コードにできません。「リンクをコピー」を使ってください。';
@@ -1166,7 +1166,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get disclaimerDesc =>
-      'BestHubs（以下「本ソフトウェア」）を使用する前に、本声明をよくお読みのうえ十分に理解してください。「同意する」をタップすると、以下の内容を読み理解したことになります。続行しない場合は「終了」をタップしてください。';
+      'OpenHubs（以下「本ソフトウェア」）を使用する前に、本声明をよくお読みのうえ十分に理解してください。「同意する」をタップすると、以下の内容を読み理解したことになります。続行しない場合は「終了」をタップしてください。';
 
   @override
   String get disclaimerSoftwareTitle => 'ソフトウェアの性質';
@@ -2088,7 +2088,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get helperCorruptTip =>
-      'Helper サービスが利用できないため、TUN モードを有効にできません。BestHubs を再インストールしてください。';
+      'Helper サービスが利用できないため、TUN モードを有効にできません。OpenHubs を再インストールしてください。';
 
   @override
   String get tunAuthorizationFailed => 'TUN の権限を取得できなかったため、オフにしました。';
@@ -2098,12 +2098,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows が BestHubsCore.exe の実行を拒否しました（エラー $code）。スマート アプリ コントロールや AppLocker などのアプリ制御ポリシーは未署名のプログラムをブロックします。ポリシーで BestHubs を許可するか、ポリシーを無効にしてから再試行してください。';
+    return 'Windows が ShtongCore.exe の実行を拒否しました（エラー $code）。スマート アプリ コントロールや AppLocker などのアプリ制御ポリシーは未署名のプログラムをブロックします。ポリシーで OpenHubs を許可するか、ポリシーを無効にしてから再試行してください。';
   }
 
   @override
   String get coreBlockedBySmartAppControlTip =>
-      'Windows のスマート アプリ コントロールが、署名されていない BestHubsCore.exe をブロックしました。Windows セキュリティ → アプリとブラウザーの制御 → スマート アプリ コントロールの設定で「オフ」を選び、BestHubs を再起動してください。一度オフにすると、Windows を再インストールしない限り再度オンにはできません。';
+      'Windows のスマート アプリ コントロールが、署名されていない ShtongCore.exe をブロックしました。Windows セキュリティ → アプリとブラウザーの制御 → スマート アプリ コントロールの設定で「オフ」を選び、OpenHubs を再起動してください。一度オフにすると、Windows を再インストールしない限り再度オンにはできません。';
 
   @override
   String get hideFromList => 'リストから隠す';
@@ -2912,7 +2912,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get initFailedTip =>
-      'BestHubs の起動中にエラーが発生したため、続行できません。詳細をコピーして問題を報告できます。繰り返し発生する場合は、データを消去すると起動できるようになることがあります。';
+      'OpenHubs の起動中にエラーが発生したため、続行できません。詳細をコピーして問題を報告できます。繰り返し発生する場合は、データを消去すると起動できるようになることがあります。';
 
   @override
   String get errorDetails => 'エラーの詳細';
@@ -3486,7 +3486,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mitmEnableTip =>
-      'オンにすると、BestHubs は復号するホストに送られるすべての内容（Cookie やパスワードを含む）を読み取れます。書き換えが必要なホストに限ってオンにしてください。';
+      'オンにすると、OpenHubs は復号するホストに送られるすべての内容（Cookie やパスワードを含む）を読み取れます。書き換えが必要なホストに限ってオンにしてください。';
 
   @override
   String get generateCertificate => '証明書を生成';
@@ -3496,7 +3496,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get regenerateCertificateTip =>
-      '新しい証明書が現在の証明書を置き換えます。BestHubs は可能な場合、現在の証明書をこのデバイスの信頼されたルートから削除します。現在の証明書を信頼している他のデバイスには、新しい証明書をインストールする必要があります。';
+      '新しい証明書が現在の証明書を置き換えます。OpenHubs は可能な場合、現在の証明書をこのデバイスの信頼されたルートから削除します。現在の証明書を信頼している他のデバイスには、新しい証明書をインストールする必要があります。';
 
   @override
   String get exportCertificate => '証明書をエクスポート';
@@ -3579,7 +3579,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mitmInstallSystemCaTip =>
-      'root が見つかったため、証明書は Magisk、KernelSU または APatch のモジュール「BestHubs MITM CA」としてシステムの信頼できる証明書に追加されます。以後この端末のすべてのアプリが信頼し、秘密鍵を持つ人はこの端末の HTTPS 通信を復号できます。元に戻すには証明書を再生成するか、root マネージャーでモジュールを削除して再起動してください。root が拒否された場合はユーザー証明書としてインストールします。';
+      'root が見つかったため、証明書は Magisk、KernelSU または APatch のモジュール「OpenHubs MITM CA」としてシステムの信頼できる証明書に追加されます。以後この端末のすべてのアプリが信頼し、秘密鍵を持つ人はこの端末の HTTPS 通信を復号できます。元に戻すには証明書を再生成するか、root マネージャーでモジュールを削除して再起動してください。root が拒否された場合はユーザー証明書としてインストールします。';
 
   @override
   String get mitmInstallUserCaTip =>
@@ -3605,7 +3605,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String mitmOldSystemCertificateLeftTip(Object name) {
-    return '古い証明書 $name はシステムの信頼された証明書に残っています。root マネージャーで BestHubs に root を許可してから再生成するか、そこで「BestHubs MITM CA」モジュールを削除して再起動してください。';
+    return '古い証明書 $name はシステムの信頼された証明書に残っています。root マネージャーで OpenHubs に root を許可してから再生成するか、そこで「OpenHubs MITM CA」モジュールを削除して再起動してください。';
   }
 
   @override
@@ -3630,14 +3630,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      'この証明書は root モジュール「BestHubs MITM CA」によってシステムに追加されています。root マネージャーで BestHubs に root を許可してからもう一度試すか、そこでモジュールを削除して再起動してください。';
+      'この証明書は root モジュール「OpenHubs MITM CA」によってシステムに追加されています。root マネージャーで OpenHubs に root を許可してからもう一度試すか、そこでモジュールを削除して再起動してください。';
 
   @override
   String get mitmDecryptHost => 'このホストを復号';
 
   @override
   String mitmDecryptHostTip(Object host) {
-    return '$host をホスト名リストに追加しますか？BestHubs は Cookie やパスワードを含め、このホストに送られる内容を読み取れるようになります。';
+    return '$host をホスト名リストに追加しますか？OpenHubs は Cookie やパスワードを含め、このホストに送られる内容を読み取れるようになります。';
   }
 
   @override
@@ -3783,22 +3783,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mitmSkipDeviceRule =>
-      'このルールには BestHubs が読み取れないデバイスやネットワークの情報が必要です';
+      'このルールには OpenHubs が読み取れないデバイスやネットワークの情報が必要です';
 
   @override
   String get mitmSkipRequirement => 'この行の使用条件をこのデバイスは満たしていません';
 
   @override
-  String get mitmSkipManagedCa => 'CA 証明書は BestHubs が管理しており、モジュールからは変更できません';
+  String get mitmSkipManagedCa => 'CA 証明書は OpenHubs が管理しており、モジュールからは変更できません';
 
   @override
   String get mitmSkipProxies => 'モジュールはプロキシやプロキシグループを変更できません';
 
   @override
-  String get mitmSkipAppOnly => '元のアプリ固有の機能で、BestHubs には対応するものがありません';
+  String get mitmSkipAppOnly => '元のアプリ固有の機能で、OpenHubs には対応するものがありません';
 
   @override
-  String get mitmSkipReflect => 'BestHubs はパケットを送信元へ折り返せません';
+  String get mitmSkipReflect => 'OpenHubs はパケットを送信元へ折り返せません';
 
   @override
   String get mitmSkipConditional => '条件付きの書き換えには対応していません';
@@ -3950,7 +3950,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateNotVerified => 'ダウンロードした更新を検証できませんでした。';
 
   @override
-  String get updateRestartTip => '更新をインストールするため BestHubs を終了し、完了後に再び起動します。';
+  String get updateRestartTip => '更新をインストールするため OpenHubs を終了し、完了後に再び起動します。';
 
   @override
   String get updateDownloadFailed => '更新をダウンロードできませんでした。';
@@ -4865,11 +4865,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiModels => 'AI models';
 
   @override
-  String get aiLoginFirst => 'Sign in to your BestHubs account first';
+  String get aiLoginFirst => 'Sign in to your OpenHubs account first';
 
   @override
   String get aiLoginFirstDesc =>
-      'AI quota, models and app keys belong to your BestHubs account.';
+      'AI quota, models and app keys belong to your OpenHubs account.';
 
   @override
   String get aiGoAccount => 'Go to account';
@@ -5040,7 +5040,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navSelectModel => 'AIアプリ';
 
   @override
-  String get appDisplayTitle => 'BestHubs';
+  String get appDisplayTitle => 'OpenHubs';
 
   @override
   String get navUserCenter => 'User Center';

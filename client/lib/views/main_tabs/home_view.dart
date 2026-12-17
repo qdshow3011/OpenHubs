@@ -16,20 +16,17 @@ import 'package:shtong/models/models.dart';
 import 'package:shtong/pages/scan.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/ui/icons/icons.dart';
-import 'package:shtong/views/dashboard/widgets/scene_pick.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// 联网 page (Shadowrocket-style): one top card with node connect, routing
-/// rule, scene pick and connectivity test, then every node in one flat
-/// list (no region grouping or folding), exactly one checked. The
-/// routing rule （智能分流 / 全局代理 / 直连） is the core mode itself,
-/// independent of the scene; blocks are focusable in visual order.
-/// 方案十一 1.7: connectivity results render as one paragraph —
-/// fragments joined with规范标点 (full-width for Chinese, half-width
-/// inside English/numbers), one final full stop, no doubled marks.
+/// OpenHubs 联网 page (dual-app plan 3.3): AI-first status and scene
+/// page. One compact status bar with the real tunnel state, scene
+/// cards that pick a node and connect on tap, the 自动联网 switch,
+/// and node operations behind a second-level 节点详情 page. Nothing
+/// from the old professional page is removed; it moved one level in.
+/// Connectivity results render as one paragraph with规范标点.
 String homeConnectivityParagraph(
   List<String> fragments, {
   bool chinese = true,
@@ -44,6 +41,51 @@ String homeConnectivityParagraph(
   return '${cleaned.join('; ')}.';
 }
 
+/// The five scene cards, in display order; AI 应用 is the default.
+enum OpenHubsSceneCard { ai, work, smart, global, direct }
+
+/// Which card reads as selected for a routing mode + scene pair.
+OpenHubsSceneCard openHubsSelectedCard({
+  required Mode mode,
+  required OverseasScenario scenario,
+}) {
+  return switch (mode) {
+    Mode.direct => OpenHubsSceneCard.direct,
+    Mode.global => OpenHubsSceneCard.global,
+    Mode.rule => switch (scenario.canonical) {
+      OverseasScenario.ai => OpenHubsSceneCard.ai,
+      OverseasScenario.work => OpenHubsSceneCard.work,
+      _ => OpenHubsSceneCard.smart,
+    },
+  };
+}
+
+/// One-line status for the bar and the AI-home strip. The tunnel
+/// state is the only truth: disconnected never reads as connected,
+/// and a hand-picked node always carries its 手工节点 mark.
+String openHubsStatusLine({
+  required HomeConnectionState connection,
+  required Mode mode,
+  required String? nodeName,
+  required bool manual,
+  required bool autoEnabled,
+  int? delayMs,
+}) {
+  return switch (connection) {
+    HomeConnectionState.connecting => '正在自动联网…',
+    HomeConnectionState.disconnected =>
+      autoEnabled ? '未连接' : '未连接 · 自动联网已关',
+    HomeConnectionState.connected =>
+      mode == Mode.direct
+          ? '直连中'
+          : [
+              manual ? '手工节点' : '已自动联网',
+              if (nodeName != null && nodeName.isNotEmpty) nodeName,
+              if (delayMs != null && delayMs > 0) '${delayMs}ms',
+            ].join(' · '),
+  };
+}
+
 class HomeView extends ConsumerStatefulWidget {
   const HomeView({super.key});
 
@@ -53,24 +95,23 @@ class HomeView extends ConsumerStatefulWidget {
 
 class _HomeViewState extends ConsumerState<HomeView> {
   late final ScrollController _scrollController;
-  final _nodeKeys = <String, GlobalKey>{};
-  var _nodeQuery = '';
   var _testing = false;
   var _testGeneration = 0;
   String? _testStep;
   var _testResults = <({String text, bool ok})>[];
 
-  /// 方案九第1项： the selected node's pinned list position, captured
-  /// when the selection lands on it and held across delay re-sorts
-  /// (connectivity test, 10-minute node sync) until another node is
-  /// selected.
-  String? _pinnedNodeName;
-  int? _pinnedNodeIndex;
-
   @override
   void initState() {
     super.initState();
     _scrollController = sheetScrollController(context);
+    unawaited(_refreshTodayTraffic());
+  }
+
+  Future<void> _refreshTodayTraffic() async {
+    final notifier = ref.read(xboardProvider.notifier);
+    await notifier.init().catchError((Object _) {});
+    if (!mounted || !ref.read(xboardProvider).authed) return;
+    await notifier.refreshVpnUsage().catchError((Object _) {});
   }
 
   @override
@@ -79,60 +120,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
     super.dispose();
   }
 
-  /// 方案八第6项： when the focus jumps (scene/routing auto pick or a
-  /// manual tap elsewhere), scroll the node list to it and let the
-  /// checked row show where it landed.
-  void _scrollToNode(String name) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final keyContext = _nodeKeys[name]?.currentContext;
-      if (keyContext != null) {
-        unawaited(
-          Scrollable.ensureVisible(
-            keyContext,
-            alignment: 0.35,
-            duration: const Duration(milliseconds: 300),
-          ),
-        );
-        return;
-      }
-      // The row is beyond the built window: jump near it by index,
-      // then ensureVisible once it exists.
-      final index = _visibleNodeNames.indexOf(name);
-      if (index < 0 || !_scrollController.hasClients) return;
-      final target = (index * 57.0).clamp(
-        0.0,
-        _scrollController.position.maxScrollExtent,
-      );
-      _scrollController.jumpTo(target);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final retryContext = _nodeKeys[name]?.currentContext;
-        if (retryContext != null) {
-          unawaited(
-            Scrollable.ensureVisible(
-              retryContext,
-              alignment: 0.35,
-              duration: const Duration(milliseconds: 300),
-            ),
-          );
-        }
-      });
-    });
-  }
-
-  var _visibleNodeNames = <String>[];
-
   void _setRunning(bool value) {
-    // 方案十二第6项： a manual disconnect is never auto-reconnected;
-    // a manual connect clears that suppression.
     if (value) {
       ref.read(autoConnectProvider.notifier).markManualConnect();
     } else {
       ref.read(autoConnectProvider.notifier).markManualDisconnect();
     }
     if (value) {
-      // 方案八第4项： starting reads the focused node.
       ref.read(scenePickProvider.notifier).syncFocusSelection();
     }
     if (system.isAndroid) {
@@ -141,7 +135,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
           .update((state) => state.copyWith(enable: value));
       return;
     }
-    // The restart lifecycle already banners its own failure.
     final lifecycleReports =
         value && ref.read(coreStatusProvider) == CoreStatus.disconnected;
     unawaited(
@@ -247,68 +240,68 @@ class _HomeViewState extends ConsumerState<HomeView> {
   /// (direct, nothing proxied). changeMode writes the persisted patch
   /// config and pushes it to the running core, so a switch applies at
   /// once and survives a restart.
-  void _openRoutingRule(Mode current) {
-    unawaited(
-      showNestedSheet<void>(
-        context,
-        builder: (sheetContext) => ListView(
-          shrinkWrap: true,
-          padding: context.listInsets.page().copyWith(top: 12, bottom: 20),
-          children: [
-            generateSection(
-              title: context.appLocalizations.homeRoutingRule,
-              items: [
-                for (final mode in Mode.values)
-                  DecorationListItem(
-                    leading: GlyphIcon(
-                      mode == current ? AppGlyphs.checkCircle : AppGlyphs.rules,
-                      color: mode == current
-                          ? context.colorScheme.primary
-                          : null,
-                    ),
-                    title: Text(mode.label),
-                    subtitle: Text(mode.description),
-                    isSelected: mode == current,
-                    onPressed: () {
-                      Navigator.of(sheetContext).pop();
-                      if (mode != current) {
-                        ref.read(setupActionProvider.notifier).changeMode(mode);
-                        // 方案八第6项： the routing rule names the
-                        // same focused node as everywhere else.
-                        ref
-                            .read(scenePickProvider.notifier)
-                            .syncFocusSelection();
-                      }
-                    },
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
+
+  /// Scene card tap: select the scene and connect in one motion.
+  /// A hand-picked node is never replaced behind the user's back:
+  /// the scene runs on it, or the failure says why in plain words.
+  Future<void> _pickCard(OpenHubsSceneCard card) async {
+    final setup = ref.read(setupActionProvider.notifier);
+    final scenePick = ref.read(scenePickProvider.notifier);
+    final auto = ref.read(autoConnectProvider);
+    final mode = ref.read(patchClashConfigProvider).mode;
+    switch (card) {
+      case OpenHubsSceneCard.direct:
+        if (mode != Mode.direct) setup.changeMode(Mode.direct);
+        scenePick.syncFocusSelection();
+        if (!ref.read(isStartProvider)) _setRunning(true);
+      case OpenHubsSceneCard.global:
+        if (auto.manual || ref.read(focusedNodeProvider) != null) {
+          if (mode != Mode.global) setup.changeMode(Mode.global);
+          scenePick.syncFocusSelection();
+          if (!ref.read(isStartProvider)) _setRunning(true);
+        } else {
+          final result = await scenePick.apply(
+            ref.read(overseasScenarioProvider).canonical,
+          );
+          if (result.phase == ScenePickPhase.done) {
+            setup.changeMode(Mode.global);
+            scenePick.syncFocusSelection();
+          }
+        }
+      case OpenHubsSceneCard.ai ||
+          OpenHubsSceneCard.work ||
+          OpenHubsSceneCard.smart:
+        final scenario = switch (card) {
+          OpenHubsSceneCard.ai => OverseasScenario.ai,
+          OpenHubsSceneCard.work => OverseasScenario.work,
+          _ => OverseasScenario.general,
+        };
+        if (mode != Mode.rule) setup.changeMode(Mode.rule);
+        if (auto.manual) {
+          final result = await scenePick.applyManual(
+            scenario,
+            auto.manualNode!,
+          );
+          if (result.phase != ScenePickPhase.failed &&
+              !ref.read(isStartProvider)) {
+            _setRunning(true);
+          }
+        } else {
+          await scenePick.apply(scenario);
+        }
+    }
   }
 
-  void _openScenePick() {
-    unawaited(
-      showNestedSheet<void>(
-        context,
-        builder: (_) => ListView(
-          shrinkWrap: true,
-          padding: context.listInsets.page().copyWith(top: 12, bottom: 20),
-          children: const [ScenePickCard()],
-        ),
-      ),
-    );
-  }
-
-  String _scenarioLabel(OverseasScenario scenario) {
-    final l10n = context.appLocalizations;
-    return switch (scenario.canonical) {
-      OverseasScenario.general => l10n.sceneGeneral,
-      OverseasScenario.work => l10n.sceneOfficeSocial,
-      _ => l10n.overseasScenarioAi,
-    };
+  /// 恢复自动联网: drop the manual pin everywhere it is recorded,
+  /// then let the auto pick run for the current scene at once.
+  Future<void> _restoreAuto() async {
+    final scenario = ref.read(overseasScenarioProvider).canonical;
+    ref.read(sceneNodeMemoryProvider.notifier).clear(scenario);
+    await ref.read(autoConnectProvider.notifier).restoreAuto();
+    if (!mounted) return;
+    await ref
+        .read(scenePickProvider.notifier)
+        .apply(scenario, forceAuto: true);
   }
 
   @override
@@ -326,15 +319,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
       groups: groups,
       selectedMap: selectedMap,
     );
-    final traffic = ref.watch(
-      trafficsProvider.select((state) => state.list.safeLast(const Traffic())),
-    );
     final scenario = ref.watch(overseasScenarioProvider).canonical;
-    // Scheme 5 section 15: the connect row names the current scene's
-    // node, so a scene pick that lands a new node shows here at once
-    // (the group selection updates before the core switch debounces).
-    // Global routing names the GLOBAL selection instead, which is what
-    // actually carries the traffic then.
     final sceneGroup = scenarioGroupFor(
       groups,
       scenario,
@@ -343,9 +328,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final sceneNode = sceneGroup?.getCurrentSelectedName(
       selectedMap[sceneGroup.name] ?? '',
     );
-    // 方案八第4项： one focused node for the whole system. The focus
-    // wins whenever it still exists; group selections only seed it
-    // before the first pick.
     final focused = ref.watch(focusedNodeProvider);
     final focusExists =
         focused != null &&
@@ -357,29 +339,44 @@ class _HomeViewState extends ConsumerState<HomeView> {
         : (sceneNode == null || sceneNode.isEmpty
               ? selection?.node
               : sceneNode);
-    ref.listen(focusedNodeProvider, (previous, next) {
-      if (next != null && next != previous) _scrollToNode(next);
-    });
-    final scenePick = ref.watch(scenePickProvider);
     final connection = homeConnectionStateOf(
       isStart: running,
       coreStatus: ref.watch(coreStatusProvider),
     );
     final stopReason = ref.watch(coreStopReasonProvider);
-    final status = switch (connection) {
-      HomeConnectionState.connected => [
-        l10n.homeConnected,
-        if (mode == Mode.direct) l10n.modeDirectConnection,
-        if (runTime != null) getTimeText(runTime),
-        '↑ ${traffic.up.traffic.show}/s ↓ ${traffic.down.traffic.show}/s',
-      ].join(' · '),
-      HomeConnectionState.connecting => l10n.connecting,
-      HomeConnectionState.disconnected =>
-        stopReason == null || stopReason.isEmpty
-            ? l10n.homeNotConnected
-            : '${l10n.homeNotConnected} · $stopReason',
-    };
+    final auto = ref.watch(autoConnectProvider);
+    final scenePick = ref.watch(scenePickProvider);
+    final todayBytes = ref.watch(
+      xboardProvider.select((state) => state.vpnUsage?.today),
+    );
+    int? delayMs;
+    if (nodeName != null) {
+      for (final byName in ref.watch(delayDataSourceProvider).values) {
+        delayMs ??= byName[nodeName];
+      }
+    }
+    final statusLine = openHubsStatusLine(
+      connection: connection,
+      mode: mode,
+      nodeName: nodeName,
+      manual: auto.manual,
+      autoEnabled: auto.enabled,
+      delayMs: delayMs,
+    );
+    final statusSubtitle = [
+      if (todayBytes != null)
+        '${localizeZh('今日')} ${formatBytes(todayBytes)}',
+      if (connection == HomeConnectionState.connected && runTime != null)
+        getTimeText(runTime),
+      if (connection == HomeConnectionState.disconnected &&
+          stopReason != null &&
+          stopReason.isNotEmpty)
+        stopReason,
+      if (scenePick.verifying) l10n.sceneVerifying,
+    ].join(' · ');
+    final selectedCard = openHubsSelectedCard(mode: mode, scenario: scenario);
     final accountStrip = _accountStrip(context);
+    final chinese = Localizations.localeOf(context).languageCode == 'zh';
     return Scaffold(
       title: l10n.appDisplayTitle,
       iconActions: [
@@ -418,131 +415,53 @@ class _HomeViewState extends ConsumerState<HomeView> {
                 order: 1,
                 onActivate: () =>
                     _setRunning(connection == HomeConnectionState.disconnected),
-                // Scheme 5 section 9: the top block's text runs one
-                // size smaller than the node list below it.
                 child: ListTextScope(
                   scale: ListTextScale.compact,
                   child: generateSection(
                     items: [
                       ListItem.toggle(
                         leading: const GlyphIcon(AppGlyphs.vpn),
-                        // 方案八第4项： the first row is connection
-                        // state only — 未连接 with no node stored in
-                        // it; the node, timer and rates appear once
-                        // connected.
                         title: EmojiText(
-                          switch (connection) {
-                            HomeConnectionState.connected =>
-                              mode == Mode.direct
-                                  ? l10n.modeDirectConnection
-                                  : nodeName ?? l10n.homeConnected,
-                            HomeConnectionState.connecting => l10n.connecting,
-                            HomeConnectionState.disconnected =>
-                              l10n.homeNotConnected,
-                          },
+                          localizeZh(statusLine),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        subtitle: Text(
-                          connection == HomeConnectionState.disconnected &&
-                                  (stopReason == null || stopReason.isEmpty)
-                              ? localizeZh('选好节点后点按开关连接')
-                              : status,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        subtitle: statusSubtitle.isEmpty
+                            ? null
+                            : Text(
+                                statusSubtitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                         value: connection != HomeConnectionState.disconnected,
                         onChanged: _setRunning,
                       ),
-                      DecorationListItem(
-                        leading: const GlyphIcon(AppGlyphs.rules),
-                        title: Text(l10n.homeRoutingRule),
-                        subtitle: Text(
-                          mode == Mode.direct
-                              ? '${mode.label} · ${mode.description}'
-                              : mode.label,
+                      if (auto.manual)
+                        DecorationListItem(
+                          leading: const GlyphIcon(AppGlyphs.pin),
+                          title: Text(
+                            '${localizeZh('手工节点')} · ${auto.manualNode}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            localizeZh('自动联网已取消，按手工节点运行'),
+                          ),
+                          trailing: Text(localizeZh('恢复自动联网')),
+                          onPressed: () => unawaited(_restoreAuto()),
                         ),
-                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                        onPressed: () => _openRoutingRule(mode),
-                      ),
-                      DecorationListItem(
-                        leading: const GlyphIcon(AppGlyphs.target),
-                        title: Text(l10n.homeScenePick),
-                        subtitle: Text(
-                          scenePick.verifying
-                              ? '${_scenarioLabel(scenario)} · '
-                                    '${l10n.sceneVerifying}'
-                              : scenePick.phase == ScenePickPhase.failed
-                              ? '${_scenarioLabel(scenario)} · '
-                                    '${l10n.homeScenePickFailedKeepNode}'
-                              : nodeName == null
-                              ? _scenarioLabel(scenario)
-                              : '${_scenarioLabel(scenario)} · $nodeName',
-                        ),
-                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                        onPressed: _openScenePick,
-                      ),
-                      DecorationListItem(
-                        leading: const GlyphIcon(AppGlyphs.bolt),
-                        title: Text(l10n.homeConnectivityTest),
-                        subtitle: Text(
-                          _testing
-                              ? homeConnectivityParagraph(
-                                  ['${l10n.homeConnectivityTesting}：$_testStep'],
-                                  chinese:
-                                      Localizations.localeOf(
-                                        context,
-                                      ).languageCode ==
-                                      'zh',
-                                )
-                              : l10n.actionDelayTest,
-                        ),
-                        trailing: _testing
-                            ? Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 8,
-                                children: [
-                                  const ActivityIndicator(size: 16),
-                                  Text(
-                                    l10n.homeConnectivityCancel,
-                                    style: AppTextStyle.subheadline.of(context),
-                                  ),
-                                ],
-                              )
-                            : null,
-                        onPressed: _testing
-                            ? _cancelConnectivityTest
-                            : () => unawaited(_connectivityTest(nodeName)),
-                      ),
-                      if (_testResults.isNotEmpty)
+                      if (scenePick.phase == ScenePickPhase.failed &&
+                          scenePick.detail != null)
                         DecorationListItem(
                           leading: GlyphIcon(
-                            _testResults.every((result) => result.ok)
-                                ? AppGlyphs.checkCircle
-                                : AppGlyphs.warning,
-                            color: _testResults.every((result) => result.ok)
-                                ? context.colorScheme.primary
-                                : context.colorScheme.error,
+                            AppGlyphs.warning,
+                            color: context.colorScheme.error,
                           ),
-                          // One paragraph, wraps naturally, never
-                          // truncated or shrunk to fit one line.
                           title: Text(
-                            homeConnectivityParagraph(
-                              [for (final result in _testResults) result.text],
-                              chinese:
-                                  Localizations.localeOf(
-                                    context,
-                                  ).languageCode ==
-                                  'zh',
-                            ),
+                            scenePick.detail!,
                             style: AppTextStyle.caption1
                                 .of(context)
-                                .copyWith(
-                                  color:
-                                      _testResults.every((result) => result.ok)
-                                      ? null
-                                      : context.colorScheme.error,
-                                ),
+                                .copyWith(color: context.colorScheme.error),
                           ),
                         ),
                     ],
@@ -553,12 +472,198 @@ class _HomeViewState extends ConsumerState<HomeView> {
                 HomeFocusBlock(order: 2, child: accountStrip),
               HomeFocusBlock(
                 order: 3,
-                child: _nodeSection(context, selection?.node),
+                child: _sceneCards(context, selectedCard),
+              ),
+              HomeFocusBlock(
+                order: 4,
+                child: generateSection(
+                  items: [
+                    ListItem.toggle(
+                      leading: const GlyphIcon(AppGlyphs.bolt),
+                      title: Text(localizeZh('自动联网')),
+                      subtitle: Text(
+                        localizeZh(
+                          '选择模型或应用需要 VPN 时，自动选有效节点并连接',
+                        ),
+                      ),
+                      value: auto.enabled,
+                      onChanged: (value) => unawaited(
+                        ref
+                            .read(autoConnectProvider.notifier)
+                            .setEnabled(value),
+                      ),
+                    ),
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.proxies),
+                      title: Text(localizeZh('节点详情')),
+                      subtitle: Text(
+                        nodeName == null
+                            ? localizeZh('搜索、延迟与手工选择')
+                            : '${localizeZh('当前')} · $nodeName',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onPressed: () => unawaited(
+                        BaseNavigator.push(
+                          context,
+                          const OpenHubsNodeDetailView(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              HomeFocusBlock(
+                order: 5,
+                child: generateSection(
+                  items: [
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.target),
+                      title: Text(l10n.homeConnectivityTest),
+                      subtitle: Text(
+                        _testing
+                            ? homeConnectivityParagraph(
+                                ['${l10n.homeConnectivityTesting}：$_testStep'],
+                                chinese: chinese,
+                              )
+                            : l10n.actionDelayTest,
+                      ),
+                      trailing: _testing
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 8,
+                              children: [
+                                const ActivityIndicator(size: 16),
+                                Text(
+                                  l10n.homeConnectivityCancel,
+                                  style: AppTextStyle.subheadline.of(context),
+                                ),
+                              ],
+                            )
+                          : null,
+                      onPressed: _testing
+                          ? _cancelConnectivityTest
+                          : () => unawaited(_connectivityTest(nodeName)),
+                    ),
+                    if (_testResults.isNotEmpty)
+                      DecorationListItem(
+                        leading: GlyphIcon(
+                          _testResults.every((result) => result.ok)
+                              ? AppGlyphs.checkCircle
+                              : AppGlyphs.warning,
+                          color: _testResults.every((result) => result.ok)
+                              ? context.colorScheme.primary
+                              : context.colorScheme.error,
+                        ),
+                        title: Text(
+                          homeConnectivityParagraph(
+                            [for (final result in _testResults) result.text],
+                            chinese: chinese,
+                          ),
+                          style: AppTextStyle.caption1
+                              .of(context)
+                              .copyWith(
+                                color:
+                                    _testResults.every((result) => result.ok)
+                                    ? null
+                                    : context.colorScheme.error,
+                              ),
+                        ),
+                      ),
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.rules),
+                      title: Text(localizeZh('规则与流量详情')),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onPressed: () => ref
+                          .read(currentPageLabelProvider.notifier)
+                          .toPage(PageLabel.mine),
+                    ),
+                    if (connection == HomeConnectionState.disconnected)
+                      DecorationListItem(
+                        leading: const GlyphIcon(AppGlyphs.info),
+                        title: Text(
+                          localizeZh(
+                            '系统同时只能一个隧道：若 BestHubs 正在联网，'
+                            '点按开关将由 OpenHubs 接管连接。',
+                          ),
+                          style: AppTextStyle.caption1.of(context),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _sceneCards(BuildContext context, OpenHubsSceneCard selected) {
+    final l10n = context.appLocalizations;
+    final cards =
+        <({OpenHubsSceneCard card, Glyph glyph, String title, String desc})>[
+          (
+            card: OpenHubsSceneCard.ai,
+            glyph: AppGlyphs.sparkle,
+            title: l10n.overseasScenarioAi,
+            desc: localizeZh('为对话与应用选最稳的节点'),
+          ),
+          (
+            card: OpenHubsSceneCard.work,
+            glyph: AppGlyphs.account,
+            title: l10n.sceneOfficeSocial,
+            desc: localizeZh('办公与社交优先稳定'),
+          ),
+          (
+            card: OpenHubsSceneCard.smart,
+            glyph: AppGlyphs.split,
+            title: localizeZh('智能分流'),
+            desc: localizeZh('国内直连，境外走节点'),
+          ),
+          (
+            card: OpenHubsSceneCard.global,
+            glyph: AppGlyphs.connections,
+            title: localizeZh('全局代理'),
+            desc: localizeZh('全部流量走当前节点'),
+          ),
+          (
+            card: OpenHubsSceneCard.direct,
+            glyph: AppGlyphs.wifiOff,
+            title: localizeZh('直连'),
+            desc: localizeZh('不走节点，直接连接'),
+          ),
+        ];
+    return generateSection(
+      title: localizeZh('场景'),
+      items: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cardWidth = (constraints.maxWidth - 12) / 2;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final item in cards)
+                    SizedBox(
+                      width: cardWidth,
+                      child: _SceneCard(
+                        glyph: item.glyph,
+                        title: item.title,
+                        description: item.desc,
+                        selected: item.card == selected,
+                        onTap: () => unawaited(_pickCard(item.card)),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -599,6 +704,181 @@ class _HomeViewState extends ConsumerState<HomeView> {
                 ),
         ),
       ],
+    );
+  }
+
+}
+
+class _SceneCard extends StatelessWidget {
+  const _SceneCard({
+    required this.glyph,
+    required this.title,
+    required this.description,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Glyph glyph;
+  final String title;
+  final String description;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: ShapeDecoration(
+          color: selected
+              ? colorScheme.primaryContainer
+              : colorScheme.surfaceContainerLow,
+          shape: AppShape.all(16).copyWith(
+            side: BorderSide(
+              color: selected
+                  ? colorScheme.primary
+                  : const Color(0x00000000),
+              width: 2,
+            ),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                GlyphIcon(
+                  glyph,
+                  color: selected ? colorScheme.primary : null,
+                ),
+                const Spacer(),
+                if (selected)
+                  GlyphIcon(
+                    AppGlyphs.checkCircle,
+                    size: 18,
+                    color: colorScheme.primary,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              style: AppTextStyle.headline.of(context),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              description,
+              style: AppTextStyle.caption1
+                  .of(context)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Second level: the full node list with search, delay order, the
+/// selected node pinned, manual badge and restore-auto entry.
+class OpenHubsNodeDetailView extends ConsumerStatefulWidget {
+  const OpenHubsNodeDetailView({super.key});
+
+  @override
+  ConsumerState<OpenHubsNodeDetailView> createState() =>
+      _OpenHubsNodeDetailViewState();
+}
+
+class _OpenHubsNodeDetailViewState
+    extends ConsumerState<OpenHubsNodeDetailView> {
+  final _nodeKeys = <String, GlobalKey>{};
+  var _nodeQuery = '';
+  String? _pinnedNodeName;
+  int? _pinnedNodeIndex;
+  var _visibleNodeNames = <String>[];
+
+  Future<void> _restoreAuto() async {
+    final scenario = ref.read(overseasScenarioProvider).canonical;
+    ref.read(sceneNodeMemoryProvider.notifier).clear(scenario);
+    await ref.read(autoConnectProvider.notifier).restoreAuto();
+    if (!mounted) return;
+    await ref
+        .read(scenePickProvider.notifier)
+        .apply(scenario, forceAuto: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.appLocalizations;
+    final mode = ref.watch(
+      patchClashConfigProvider.select((state) => state.mode),
+    );
+    final groups = ref.watch(groupsProvider);
+    final selectedMap = ref.watch(selectedMapProvider);
+    final selection = currentSelectionOf(
+      mode: mode,
+      groups: groups,
+      selectedMap: selectedMap,
+    );
+    final auto = ref.watch(autoConnectProvider);
+    final running = ref.watch(isStartProvider);
+    return Scaffold(
+      title: localizeZh('节点详情'),
+      body: ListView(
+        padding: context.listInsets.page().copyWith(
+          top: context.sectionsTopPadding,
+          bottom: 20 + context.bottomInset,
+        ),
+        children: [
+          generateSection(
+            items: [
+              DecorationListItem(
+                leading: const GlyphIcon(AppGlyphs.vpn),
+                title: Text(
+                  auto.manual
+                      ? '${localizeZh('手工节点')} · ${auto.manualNode}'
+                      : auto.enabled
+                      ? localizeZh('自动联网')
+                      : localizeZh('自动联网已关'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  '${l10n.homeRoutingRule} · ${mode.label}',
+                ),
+                trailing: auto.manual
+                    ? Text(localizeZh('恢复自动联网'))
+                    : null,
+                onPressed: auto.manual
+                    ? () => unawaited(_restoreAuto())
+                    : null,
+              ),
+              DecorationListItem(
+                leading: const GlyphIcon(AppGlyphs.bolt),
+                title: Text(l10n.actionDelayTest),
+                subtitle: Text(
+                  running
+                      ? localizeZh('测全部节点延迟并按延迟重排')
+                      : localizeZh('连接后可测全部节点延迟'),
+                ),
+                onPressed: running
+                    ? () => unawaited(
+                        ref.read(proxiesActionProvider.notifier).testAllNodes(),
+                      )
+                    : null,
+              ),
+            ],
+          ),
+          _nodeSection(context, selection?.node),
+        ],
+      ),
     );
   }
 
@@ -834,6 +1114,69 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Thin status strip on the AI home page: same truth as the 联网
+/// status bar, one tap straight to the 联网 page.
+class OpenHubsNetStatusStrip extends ConsumerWidget {
+  const OpenHubsNetStatusStrip({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(
+      patchClashConfigProvider.select((state) => state.mode),
+    );
+    final connection = homeConnectionStateOf(
+      isStart: ref.watch(isStartProvider),
+      coreStatus: ref.watch(coreStatusProvider),
+    );
+    final auto = ref.watch(autoConnectProvider);
+    final nodeName = ref.watch(focusedNodeProvider) ?? auto.nodeName;
+    final text = switch (connection) {
+      HomeConnectionState.connected =>
+        mode == Mode.direct
+            ? localizeZh('直连中')
+            : '${localizeZh('已联网')}${nodeName == null ? '' : ' · $nodeName'}',
+      HomeConnectionState.connecting => localizeZh('正在自动联网…'),
+      HomeConnectionState.disconnected =>
+        auto.enabled
+            ? localizeZh('未联网，需要时自动连接')
+            : localizeZh('未联网 · 自动联网已关'),
+    };
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () =>
+          ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(
+          children: [
+            GlyphIcon(
+              connection == HomeConnectionState.connected
+                  ? AppGlyphs.checkCircle
+                  : AppGlyphs.vpn,
+              size: 14,
+              color: connection == HomeConnectionState.connected
+                  ? context.colorScheme.primary
+                  : context.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: EmojiText(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.caption1
+                    .of(context)
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ),
+            const GlyphIcon(AppGlyphs.chevronForward, size: 14),
+          ],
+        ),
       ),
     );
   }

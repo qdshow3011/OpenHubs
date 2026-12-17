@@ -199,8 +199,9 @@ final class CoreChannel: NSObject {
             proto.serverAddress = "shtong"
         }
         manager.protocolConfiguration = proto
-        if (manager.localizedDescription ?? "").isEmpty {
-            manager.localizedDescription = "BestHubs"
+        if (manager.localizedDescription ?? "").isEmpty
+            || manager.localizedDescription == "BestHubs" {
+            manager.localizedDescription = "OpenHubs"
         }
         manager.isEnabled = true
         manager.saveToPreferences { [weak self] saveError in

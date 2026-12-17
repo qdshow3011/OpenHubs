@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>BestHubs</string>
+	<string>OpenHubs</string>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
@@ -24,7 +24,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>BestHubs</string>
+	<string>OpenHubs</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -49,15 +49,15 @@
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>BestHubs使用相机扫描订阅二维码</string>
+	<string>OpenHubs使用相机扫描订阅二维码</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>BestHubs从相册读取订阅二维码图片</string>
+	<string>OpenHubs从相册读取订阅二维码图片</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>BestHubs使用麦克风进行 AI 对话语音输入</string>
+	<string>OpenHubs使用麦克风进行 AI 对话语音输入</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>BestHubs使用语音识别把说话转成 AI 对话文字</string>
+	<string>OpenHubs使用语音识别把说话转成 AI 对话文字</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>BestHubs连接局域网内的节点与设备</string>
+	<string>OpenHubs连接局域网内的节点与设备</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

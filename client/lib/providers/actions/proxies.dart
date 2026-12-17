@@ -649,7 +649,7 @@ class ProxiesAction extends _$ProxiesAction {
   }
 
   /// Sends the finished run's measurements to the panel, fire-and-forget.
-  /// Only the BestHubs subscription reports: the current profile must be a
+  /// Only the OpenHubs subscription reports: the current profile must be a
   /// URL profile carrying the saved subscription token, so another
   /// subscription's same-named nodes are never reported as panel nodes.
   /// A failure here never surfaces: the delay results are already shown.

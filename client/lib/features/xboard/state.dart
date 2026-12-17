@@ -1150,7 +1150,7 @@ class Xboard extends _$Xboard {
     final groupName = subscribe.groupName.isNotEmpty
         ? subscribe.groupName
         : (state.bootstrap?.groupName ?? '');
-    return groupName.isNotEmpty ? groupName : 'BestHubs';
+    return groupName.isNotEmpty ? groupName : 'OpenHubs';
   }
 
   /// Imports or updates the URL profile for the panel subscription in

@@ -2874,7 +2874,7 @@ class XboardAiAppModel {
   }
 }
 
-/// One BestHubs internal AI app (`GET /api/v1/user/ai/apps`): image,
+/// One OpenHubs internal AI app (`GET /api/v1/user/ai/apps`): image,
 /// search, translate, learn, ppt, data, skydive. No external entries
 /// exist in this shape by design.
 class XboardAiInternalApp {

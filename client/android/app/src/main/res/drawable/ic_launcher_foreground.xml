@@ -11,7 +11,7 @@
         <path
                 android:pathData="M66,112 a54,54 0 1,1 108,0 a54,54 0 1,1 -108,0"
                 android:strokeWidth="20"
-                android:strokeColor="#0E7490"
+                android:strokeColor="#3730A3"
                 android:strokeLineCap="round" />
         <path
                 android:pathData="M95,85 h50 a6,6 0 0,1 6,6 a6,6 0 0,1 -6,6 h-50 a6,6 0 0,1 -6,-6 a6,6 0 0,1 6,-6 z">
@@ -22,8 +22,8 @@
                         android:startY="85"
                         android:endX="120"
                         android:endY="135"
-                        android:startColor="#0891B2"
-                        android:endColor="#0E7490" />
+                        android:startColor="#4F46E5"
+                        android:endColor="#3730A3" />
             </aapt:attr>
         </path>
         <path
@@ -35,8 +35,8 @@
                         android:startY="85"
                         android:endX="120"
                         android:endY="135"
-                        android:startColor="#0891B2"
-                        android:endColor="#0E7490" />
+                        android:startColor="#4F46E5"
+                        android:endColor="#3730A3" />
             </aapt:attr>
         </path>
         <path
@@ -48,8 +48,8 @@
                         android:startY="85"
                         android:endX="120"
                         android:endY="135"
-                        android:startColor="#0891B2"
-                        android:endColor="#0E7490" />
+                        android:startColor="#4F46E5"
+                        android:endColor="#3730A3" />
             </aapt:attr>
         </path>
         <path
@@ -61,8 +61,8 @@
                         android:startY="176"
                         android:endX="120"
                         android:endY="200"
-                        android:startColor="#2DD4BF"
-                        android:endColor="#14B8A6" />
+                        android:startColor="#FCD34D"
+                        android:endColor="#0D9488" />
             </aapt:attr>
         </path>
     </group>

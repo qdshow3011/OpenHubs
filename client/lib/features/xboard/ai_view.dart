@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/providers/providers.dart';
+import 'package:shtong/views/main_tabs/home_view.dart'
+    show OpenHubsNetStatusStrip;
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -81,11 +83,19 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
       context,
       SafeArea(
         bottom: false,
-        child: NullStatusSwitcher(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const OpenHubsNetStatusStrip(),
+            Expanded(
+              child: NullStatusSwitcher(
           isLoading: !state.initialized,
-          child: !state.authed
-              ? _loginFirst(context)
-              : _content(context, state),
+                child: !state.authed
+                    ? _loginFirst(context)
+                    : _content(context, state),
+              ),
+            ),
+          ],
         ),
       ),
     );

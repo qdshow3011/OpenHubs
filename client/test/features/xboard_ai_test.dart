@@ -344,7 +344,7 @@ void main() {
 
     testWidgets('signed out prompts to sign in first', (tester) async {
       await pumpAi(tester, const XboardState(initialized: true));
-      expect(find.text('请先登录 BestHubs账号'), findsOneWidget);
+      expect(find.text('请先登录 OpenHubs账号'), findsOneWidget);
       expect(find.text('前往账号页'), findsOneWidget);
     });
 

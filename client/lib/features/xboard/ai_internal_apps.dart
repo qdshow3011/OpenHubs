@@ -1009,7 +1009,7 @@ Uint8List aiBuildPptx(
   List<XboardAiAppSlide> slides, {
   bool wide = true,
   String accentHex = '0B4EA2',
-  String title = 'BestHubs PPT',
+  String title = 'OpenHubs PPT',
 }) {
   final width = wide ? 12192000 : 9144000;
   const height = 6858000;
@@ -1068,19 +1068,19 @@ Uint8List aiBuildPptx(
   );
   const theme =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-      '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="BestHubs">'
+      '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="OpenHubs">'
       '<a:themeElements>'
-      '<a:clrScheme name="BestHubs"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>'
+      '<a:clrScheme name="OpenHubs"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>'
       '<a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F3864"/></a:dk2>'
       '<a:lt2><a:srgbClr val="D9E2F3"/></a:lt2><a:accent1><a:srgbClr val="0B4EA2"/></a:accent1>'
       '<a:accent2><a:srgbClr val="ED7D31"/></a:accent2><a:accent3><a:srgbClr val="A5A5A5"/></a:accent3>'
       '<a:accent4><a:srgbClr val="FFC000"/></a:accent4><a:accent5><a:srgbClr val="5B9BD5"/></a:accent5>'
       '<a:accent6><a:srgbClr val="70AD47"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink>'
       '<a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme>'
-      '<a:fontScheme name="BestHubs"><a:majorFont><a:latin typeface="Calibri"/>'
+      '<a:fontScheme name="OpenHubs"><a:majorFont><a:latin typeface="Calibri"/>'
       '<a:ea typeface="Microsoft YaHei"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/>'
       '<a:ea typeface="Microsoft YaHei"/></a:minorFont></a:fontScheme>'
-      '<a:fmtScheme name="BestHubs"><a:fillStyleLst>'
+      '<a:fmtScheme name="OpenHubs"><a:fillStyleLst>'
       '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'
       '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'
       '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>'

@@ -1,4 +1,4 @@
-# BestHubs iOS build -> TestFlight pipeline (manual dispatch only).
+# OpenHubs iOS build -> TestFlight pipeline (manual dispatch only).
 #
 # Three modes, decided by which secrets exist (see client/ios/README.md).
 # The first step self-checks and reports every secret by NAME only
@@ -219,6 +219,12 @@ jobs:
       - name: Install Flutter dependencies
         working-directory: client
         run: flutter pub get
+
+      - name: Analyze and targeted tests
+        working-directory: client
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test test/views/main_tabs/openhubs_home_test.dart test/features/plan11_client_test.dart test/features/xboard_auth_view_test.dart
 
       - name: Install pods
         working-directory: client/ios

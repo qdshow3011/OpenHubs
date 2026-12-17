@@ -645,7 +645,7 @@ class _BrandHeader extends StatelessWidget {
         const _BrandLogo(),
         const SizedBox(height: 4),
         Text(
-          'BestHubs',
+          'OpenHubs',
           style: AppTextStyle.title1.of(context, emphasized: true),
         ),
       ],

@@ -807,7 +807,7 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
           selected: _tone,
           onChanged: (value) => setState(() => _tone = value),
         ),
-        sectionTitle('术语对照（可选，如：BestHubs=BestHubs）'),
+        sectionTitle('术语对照（可选，如：OpenHubs=OpenHubs）'),
         TextField(
           controller: _terms,
           style: AppTextStyle.subheadline.of(context),

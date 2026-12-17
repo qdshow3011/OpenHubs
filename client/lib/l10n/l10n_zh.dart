@@ -304,10 +304,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sendFromPhonePermissionDenied =>
-      '从手机接收链接需要「附近的设备」权限，BestHubs 才能访问局域网。请在应用设置中开启。';
+      '从手机接收链接需要「附近的设备」权限，OpenHubs 才能访问局域网。请在应用设置中开启。';
 
   @override
-  String get sendFromPhonePageTitle => '把链接发送到 BestHubs';
+  String get sendFromPhonePageTitle => '把链接发送到 OpenHubs';
 
   @override
   String get sendFromPhonePageHint => '订阅链接或代理分享链接';
@@ -322,7 +322,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sendFromPhoneConfirmTitle => '导入手机发来的链接？';
 
   @override
-  String get shareQrcodeTip => '在另一台设备上用 BestHubs 扫码即可导入此配置。';
+  String get shareQrcodeTip => '在另一台设备上用 OpenHubs 扫码即可导入此配置。';
 
   @override
   String get qrcodeTooLongTip => '链接过长，无法生成二维码，请改用“复制链接”。';
@@ -1162,7 +1162,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get disclaimerDesc =>
-      '在使用 BestHubs（以下简称“本软件”）前，请仔细阅读并充分理解本声明。点击“同意”表示你已阅读并理解以下内容；如不想继续，可点击“退出”。';
+      '在使用 OpenHubs（以下简称“本软件”）前，请仔细阅读并充分理解本声明。点击“同意”表示你已阅读并理解以下内容；如不想继续，可点击“退出”。';
 
   @override
   String get disclaimerSoftwareTitle => '软件性质';
@@ -2073,7 +2073,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inputProxyGroupName => '输入策略组名称';
 
   @override
-  String get helperCorruptTip => 'Helper 服务不可用，无法启用 TUN 模式，请重新安装 BestHubs。';
+  String get helperCorruptTip => 'Helper 服务不可用，无法启用 TUN 模式，请重新安装 OpenHubs。';
 
   @override
   String get tunAuthorizationFailed => '虚拟网卡授权失败，已关闭。';
@@ -2083,12 +2083,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows 拒绝运行 BestHubsCore.exe（错误 $code）。智能应用控制、AppLocker 等应用控制策略会拦截未签名程序，请在该策略中放行 BestHubs 或关闭策略后重试。';
+    return 'Windows 拒绝运行 ShtongCore.exe（错误 $code）。智能应用控制、AppLocker 等应用控制策略会拦截未签名程序，请在该策略中放行 OpenHubs 或关闭策略后重试。';
   }
 
   @override
   String get coreBlockedBySmartAppControlTip =>
-      'Windows 智能应用控制拦截了未签名的 BestHubsCore.exe。请打开 Windows 安全中心 → 应用和浏览器控制 → 智能应用控制设置，选择「关闭」后重新启动 BestHubs。智能应用控制关闭后无法再开启，除非重装 Windows。';
+      'Windows 智能应用控制拦截了未签名的 ShtongCore.exe。请打开 Windows 安全中心 → 应用和浏览器控制 → 智能应用控制设置，选择「关闭」后重新启动 OpenHubs。智能应用控制关闭后无法再开启，除非重装 Windows。';
 
   @override
   String get hideFromList => '从列表中隐藏';
@@ -2886,7 +2886,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get initFailedTip =>
-      'BestHubs 启动时出错，无法继续运行。可以复制错误详情用于反馈；如果问题反复出现，清除数据后通常可以重新启动。';
+      'OpenHubs 启动时出错，无法继续运行。可以复制错误详情用于反馈；如果问题反复出现，清除数据后通常可以重新启动。';
 
   @override
   String get errorDetails => '错误详情';
@@ -3449,7 +3449,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mitmEnableTip =>
-      '开启后，BestHubs 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。';
+      '开启后，OpenHubs 能读取发往被解密主机的全部内容，包括 Cookie 和密码。请只为需要改写的主机开启。';
 
   @override
   String get generateCertificate => '生成证书';
@@ -3459,7 +3459,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get regenerateCertificateTip =>
-      '新证书会替换当前证书，BestHubs 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。';
+      '新证书会替换当前证书，OpenHubs 会尽量把当前证书从本机信任的根证书中移除。信任当前证书的其他设备都需要安装新证书。';
 
   @override
   String get exportCertificate => '导出证书';
@@ -3540,7 +3540,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mitmInstallSystemCaTip =>
-      '检测到 root，证书将以 Magisk、KernelSU 或 APatch 模块“BestHubs MITM CA”加入系统信任的根证书。之后本机所有应用都会信任它，持有其私钥的人可以解密本机的 HTTPS 流量。如需撤销，可重新生成证书，或在 root 管理器中移除该模块并重启。若拒绝 root 授权，将改为安装用户证书。';
+      '检测到 root，证书将以 Magisk、KernelSU 或 APatch 模块“OpenHubs MITM CA”加入系统信任的根证书。之后本机所有应用都会信任它，持有其私钥的人可以解密本机的 HTTPS 流量。如需撤销，可重新生成证书，或在 root 管理器中移除该模块并重启。若拒绝 root 授权，将改为安装用户证书。';
 
   @override
   String get mitmInstallUserCaTip =>
@@ -3566,7 +3566,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String mitmOldSystemCertificateLeftTip(Object name) {
-    return '旧证书 $name 仍在系统信任的证书中。请在 root 管理器中允许 BestHubs 使用 root 后重新生成，或在其中移除“BestHubs MITM CA”模块并重启。';
+    return '旧证书 $name 仍在系统信任的证书中。请在 root 管理器中允许 OpenHubs 使用 root 后重新生成，或在其中移除“OpenHubs MITM CA”模块并重启。';
   }
 
   @override
@@ -3591,14 +3591,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      '证书由 root 模块“BestHubs MITM CA”加入系统。请在 root 管理器中允许 BestHubs 使用 root 后再试，或在其中移除该模块并重启手机。';
+      '证书由 root 模块“OpenHubs MITM CA”加入系统。请在 root 管理器中允许 OpenHubs 使用 root 后再试，或在其中移除该模块并重启手机。';
 
   @override
   String get mitmDecryptHost => '解密此主机';
 
   @override
   String mitmDecryptHostTip(Object host) {
-    return '要把 $host 加入主机名列表吗？之后 BestHubs 能读取发往它的内容，包括 Cookie 和密码。';
+    return '要把 $host 加入主机名列表吗？之后 OpenHubs 能读取发往它的内容，包括 Cookie 和密码。';
   }
 
   @override
@@ -3687,7 +3687,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String mitmClientSourceRisk(Object addresses) {
-    return '它只为这些客户端解密：$addresses。开启 TUN 时，本机应用经 TUN 地址连入 BestHubs，可能因此不再解密。';
+    return '它只为这些客户端解密：$addresses。开启 TUN 时，本机应用经 TUN 地址连入 OpenHubs，可能因此不再解密。';
   }
 
   @override
@@ -3741,22 +3741,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mitmSkipFinalRule => '模块的规则排在最前面，兜底规则会盖住后面的所有规则';
 
   @override
-  String get mitmSkipDeviceRule => '这类规则依赖 BestHubs 读不到的设备或网络信息';
+  String get mitmSkipDeviceRule => '这类规则依赖 OpenHubs 读不到的设备或网络信息';
 
   @override
   String get mitmSkipRequirement => '这一行的使用条件在本设备上不满足';
 
   @override
-  String get mitmSkipManagedCa => 'CA 证书由 BestHubs 管理，模块不能更改';
+  String get mitmSkipManagedCa => 'CA 证书由 OpenHubs 管理，模块不能更改';
 
   @override
   String get mitmSkipProxies => '模块不能修改节点和策略组';
 
   @override
-  String get mitmSkipAppOnly => '这是原 App 独有的功能，BestHubs 没有对应项';
+  String get mitmSkipAppOnly => '这是原 App 独有的功能，OpenHubs 没有对应项';
 
   @override
-  String get mitmSkipReflect => 'BestHubs 不能把数据包原路弹回';
+  String get mitmSkipReflect => 'OpenHubs 不能把数据包原路弹回';
 
   @override
   String get mitmSkipConditional => '不支持条件重写';
@@ -3905,7 +3905,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateNotVerified => '下载的更新未通过校验。';
 
   @override
-  String get updateRestartTip => 'BestHubs 将关闭以安装更新，完成后自动重新打开。';
+  String get updateRestartTip => 'OpenHubs 将关闭以安装更新，完成后自动重新打开。';
 
   @override
   String get updateDownloadFailed => '无法下载更新。';
@@ -4794,10 +4794,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiModels => 'AI大模型';
 
   @override
-  String get aiLoginFirst => '请先登录 BestHubs账号';
+  String get aiLoginFirst => '请先登录 OpenHubs账号';
 
   @override
-  String get aiLoginFirstDesc => 'AI额度、模型和应用密钥都归属你的 BestHubs账号。';
+  String get aiLoginFirstDesc => 'AI额度、模型和应用密钥都归属你的 OpenHubs账号。';
 
   @override
   String get aiGoAccount => '前往账号页';
@@ -4965,7 +4965,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navSelectModel => 'AI应用';
 
   @override
-  String get appDisplayTitle => 'BestHubs';
+  String get appDisplayTitle => 'OpenHubs';
 
   @override
   String get navUserCenter => '用户中心';
@@ -6504,10 +6504,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get sendFromPhonePermissionDenied =>
-      '從手機接收連結需要「附近的裝置」權限，BestHubs 才能存取局域網。請在應用設定中開啟。';
+      '從手機接收連結需要「附近的裝置」權限，OpenHubs 才能存取局域網。請在應用設定中開啟。';
 
   @override
-  String get sendFromPhonePageTitle => '把連結傳送到 BestHubs';
+  String get sendFromPhonePageTitle => '把連結傳送到 OpenHubs';
 
   @override
   String get sendFromPhonePageHint => '訂閱連結或代理分享連結';
@@ -6522,7 +6522,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get sendFromPhoneConfirmTitle => '匯入手機發來的連結？';
 
   @override
-  String get shareQrcodeTip => '在另一臺裝置上用 BestHubs 掃碼即可匯入此設定。';
+  String get shareQrcodeTip => '在另一臺裝置上用 OpenHubs 掃碼即可匯入此設定。';
 
   @override
   String get qrcodeTooLongTip => '連結過長，無法生成二維碼，請改用「複製連結」。';
@@ -7362,7 +7362,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get disclaimerDesc =>
-      '在使用 BestHubs（以下簡稱「本軟件」）前，請仔細閱讀並充分理解本聲明。點擊「同意」表示你已閱讀並理解以下內容；如不想繼續，可點擊「退出」。';
+      '在使用 OpenHubs（以下簡稱「本軟件」）前，請仔細閱讀並充分理解本聲明。點擊「同意」表示你已閱讀並理解以下內容；如不想繼續，可點擊「退出」。';
 
   @override
   String get disclaimerSoftwareTitle => '軟件性質';
@@ -8273,7 +8273,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get inputProxyGroupName => '輸入策略群組名稱';
 
   @override
-  String get helperCorruptTip => 'Helper 服務不可用，無法啟用 TUN 模式，請重新安裝 BestHubs。';
+  String get helperCorruptTip => 'Helper 服務不可用，無法啟用 TUN 模式，請重新安裝 OpenHubs。';
 
   @override
   String get tunAuthorizationFailed => '虛擬網卡授權失敗，已關閉。';
@@ -8283,12 +8283,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows 拒絕執行 BestHubsCore.exe（錯誤 $code）。智能應用控制、AppLocker 等應用控制策略會攔截未簽署程式，請在該策略中放行 BestHubs 或關閉策略後重試。';
+    return 'Windows 拒絕執行 ShtongCore.exe（錯誤 $code）。智能應用控制、AppLocker 等應用控制策略會攔截未簽署程式，請在該策略中放行 OpenHubs 或關閉策略後重試。';
   }
 
   @override
   String get coreBlockedBySmartAppControlTip =>
-      'Windows 智能應用控制攔截了未簽署的 BestHubsCore.exe。請開啟 Windows 安全中心 → 應用和瀏覽器控制 → 智能應用控制設定，選擇「關閉」後重新啟動 BestHubs。智能應用控制關閉後無法再開啟，除非重裝 Windows。';
+      'Windows 智能應用控制攔截了未簽署的 ShtongCore.exe。請開啟 Windows 安全中心 → 應用和瀏覽器控制 → 智能應用控制設定，選擇「關閉」後重新啟動 OpenHubs。智能應用控制關閉後無法再開啟，除非重裝 Windows。';
 
   @override
   String get hideFromList => '從清單中隱藏';
@@ -9086,7 +9086,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get initFailedTip =>
-      'BestHubs 啟動時出錯，無法繼續執行。可以複製錯誤詳情用於回饋；如果問題反覆出現，清除數據後通常可以重新啟動。';
+      'OpenHubs 啟動時出錯，無法繼續執行。可以複製錯誤詳情用於回饋；如果問題反覆出現，清除數據後通常可以重新啟動。';
 
   @override
   String get errorDetails => '錯誤詳情';
@@ -9649,7 +9649,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get mitmEnableTip =>
-      '開啟後，BestHubs 能讀取發往被解密主機的全部內容，包括 Cookie 和密碼。請只為需要改寫的主機開啟。';
+      '開啟後，OpenHubs 能讀取發往被解密主機的全部內容，包括 Cookie 和密碼。請只為需要改寫的主機開啟。';
 
   @override
   String get generateCertificate => '生成證書';
@@ -9659,7 +9659,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get regenerateCertificateTip =>
-      '新證書會替換當前證書，BestHubs 會儘量把當前證書從本機信任的根證書中移除。信任當前證書的其他裝置都需要安裝新證書。';
+      '新證書會替換當前證書，OpenHubs 會儘量把當前證書從本機信任的根證書中移除。信任當前證書的其他裝置都需要安裝新證書。';
 
   @override
   String get exportCertificate => '匯出證書';
@@ -9740,7 +9740,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get mitmInstallSystemCaTip =>
-      '檢測到 root，證書將以 Magisk、KernelSU 或 APatch 模塊「BestHubs MITM CA」加入系統信任的根證書。之後本機所有應用都會信任它，持有其私鑰的人可以解密本機的 HTTPS 流量。如需撤銷，可重新生成證書，或在 root 管理器中移除該模塊並重啟。若拒絕 root 授權，將改為安裝用戶證書。';
+      '檢測到 root，證書將以 Magisk、KernelSU 或 APatch 模塊「OpenHubs MITM CA」加入系統信任的根證書。之後本機所有應用都會信任它，持有其私鑰的人可以解密本機的 HTTPS 流量。如需撤銷，可重新生成證書，或在 root 管理器中移除該模塊並重啟。若拒絕 root 授權，將改為安裝用戶證書。';
 
   @override
   String get mitmInstallUserCaTip =>
@@ -9766,7 +9766,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String mitmOldSystemCertificateLeftTip(Object name) {
-    return '舊證書 $name 仍在系統信任的證書中。請在 root 管理器中允許 BestHubs 使用 root 後重新生成，或在其中移除「BestHubs MITM CA」模塊並重啟。';
+    return '舊證書 $name 仍在系統信任的證書中。請在 root 管理器中允許 OpenHubs 使用 root 後重新生成，或在其中移除「OpenHubs MITM CA」模塊並重啟。';
   }
 
   @override
@@ -9791,14 +9791,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get mitmRemoveSystemCertificateTip =>
-      '證書由 root 模塊「BestHubs MITM CA」加入系統。請在 root 管理器中允許 BestHubs 使用 root 後再試，或在其中移除該模塊並重啟手機。';
+      '證書由 root 模塊「OpenHubs MITM CA」加入系統。請在 root 管理器中允許 OpenHubs 使用 root 後再試，或在其中移除該模塊並重啟手機。';
 
   @override
   String get mitmDecryptHost => '解密此主機';
 
   @override
   String mitmDecryptHostTip(Object host) {
-    return '要把 $host 加入主機名清單嗎？之後 BestHubs 能讀取發往它的內容，包括 Cookie 和密碼。';
+    return '要把 $host 加入主機名清單嗎？之後 OpenHubs 能讀取發往它的內容，包括 Cookie 和密碼。';
   }
 
   @override
@@ -9887,7 +9887,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String mitmClientSourceRisk(Object addresses) {
-    return '它只為這些客戶端解密：$addresses。開啟 TUN 時，本機應用經 TUN 地址連入 BestHubs，可能因此不再解密。';
+    return '它只為這些客戶端解密：$addresses。開啟 TUN 時，本機應用經 TUN 地址連入 OpenHubs，可能因此不再解密。';
   }
 
   @override
@@ -9941,22 +9941,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get mitmSkipFinalRule => '模塊的規則排在最前面，兜底規則會蓋住後面的所有規則';
 
   @override
-  String get mitmSkipDeviceRule => '這類規則依賴 BestHubs 讀不到的裝置或網絡資訊';
+  String get mitmSkipDeviceRule => '這類規則依賴 OpenHubs 讀不到的裝置或網絡資訊';
 
   @override
   String get mitmSkipRequirement => '這一行的使用條件在本裝置上不滿足';
 
   @override
-  String get mitmSkipManagedCa => 'CA 證書由 BestHubs 管理，模塊不能更改';
+  String get mitmSkipManagedCa => 'CA 證書由 OpenHubs 管理，模塊不能更改';
 
   @override
   String get mitmSkipProxies => '模塊不能修改節點和策略群組';
 
   @override
-  String get mitmSkipAppOnly => '這是原 App 獨有的功能，BestHubs 沒有對應項';
+  String get mitmSkipAppOnly => '這是原 App 獨有的功能，OpenHubs 沒有對應項';
 
   @override
-  String get mitmSkipReflect => 'BestHubs 不能把數據包原路彈回';
+  String get mitmSkipReflect => 'OpenHubs 不能把數據包原路彈回';
 
   @override
   String get mitmSkipConditional => '不支援條件重寫';
@@ -10105,7 +10105,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get updateNotVerified => '下載的更新未通過校驗。';
 
   @override
-  String get updateRestartTip => 'BestHubs 將關閉以安裝更新，完成後自動重新開啟。';
+  String get updateRestartTip => 'OpenHubs 將關閉以安裝更新，完成後自動重新開啟。';
 
   @override
   String get updateDownloadFailed => '無法下載更新。';
@@ -10994,10 +10994,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aiModels => 'AI大模型';
 
   @override
-  String get aiLoginFirst => '請先登入 BestHubs賬戶';
+  String get aiLoginFirst => '請先登入 OpenHubs賬戶';
 
   @override
-  String get aiLoginFirstDesc => 'AI額度、模型和應用密鑰都歸屬你的 BestHubs賬戶。';
+  String get aiLoginFirstDesc => 'AI額度、模型和應用密鑰都歸屬你的 OpenHubs賬戶。';
 
   @override
   String get aiGoAccount => '前往賬戶頁';
@@ -11165,7 +11165,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get navSelectModel => 'AI應用';
 
   @override
-  String get appDisplayTitle => 'BestHubs';
+  String get appDisplayTitle => 'OpenHubs';
 
   @override
   String get navUserCenter => '用戶中心';

@@ -18,7 +18,7 @@ bool get aiSkydiveIsDesktop =>
 
 /// Skydive（桌面端专属）: screenshot -> server plan -> local fixed
 /// actions, with the local safety gate in front of every step.
-/// BestHubs 自有功能，与 OpenAI 无关，非 OpenAI 官方产品。
+/// OpenHubs 自有功能，与 OpenAI 无关，非 OpenAI 官方产品。
 class AiSkydiveAppPage extends AiInternalPage {
   const AiSkydiveAppPage({
     super.key,
@@ -392,8 +392,8 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
       ),
       body: pageList([
         smallNote(
-          'BestHubs 自有功能，与 OpenAI 无关，非 OpenAI 官方产品。'
-          '屏幕截图与语音指令会发送至所选模型供应商（经 BestHubs 网关）'
+          'OpenHubs 自有功能，与 OpenAI 无关，非 OpenAI 官方产品。'
+          '屏幕截图与语音指令会发送至所选模型供应商（经 OpenHubs 网关）'
           '完成感知与规划；截图默认不落盘、不进历史同步。',
         ),
         smallNote(
