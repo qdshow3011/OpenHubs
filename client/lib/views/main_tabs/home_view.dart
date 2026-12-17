@@ -802,7 +802,6 @@ class _OpenHubsNodeDetailViewState
   var _nodeQuery = '';
   String? _pinnedNodeName;
   int? _pinnedNodeIndex;
-  var _visibleNodeNames = <String>[];
 
   Future<void> _restoreAuto() async {
     final scenario = ref.read(overseasScenarioProvider).canonical;
@@ -929,7 +928,6 @@ class _OpenHubsNodeDetailViewState
     );
     final query = _nodeQuery.trim();
     if (query.isNotEmpty) nodes = filterCatalog(nodes, query);
-    _visibleNodeNames = [for (final node in nodes.take(120)) node.name];
     return generateSection(
       title: l10n.homeAllNodes,
       items: [
