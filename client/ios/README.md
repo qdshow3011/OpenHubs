@@ -16,7 +16,7 @@
 > 2. App Store Connect：新建 App（iOS，名称 BestHubs，Bundle ID
 >    `com.getbesthubs.vpn`，SKU 建议同 Bundle ID）。
 > 在此之前 CI 仍产出签名 IPA artifact，上传步会明确跳过并报告卡点。
-> 营销版本 1.0.0，构建号沿用全局递增序列（首包 2026110455），与 OpenHubs
+> 营销版本 0.2.1，构建号沿用全局递增序列（首包 2026110455，本包 2026110461），与 OpenHubs
 > 记录互不冲突。
 
 本文档是BestHubs iOS 版走 **TestFlight** 分发的完整操作手册：架构、Apple 侧准备、
