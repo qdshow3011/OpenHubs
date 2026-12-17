@@ -457,7 +457,7 @@ jobs:
       # IDs in the Developer portal (the ASC API cannot assign it), so
       # the profiles do not carry it yet. Still produce an unsigned
       # package as compile proof, then fail loudly with the blocker.
-      - name: Build unsigned IPA fallback (signed archive blocked)
+      - name: Build unsigned archive fallback (signed archive blocked)
         if: env.IOS_MODE != 'unsigned' && steps.archive.outcome == 'failure'
         run: |
           (cd client && flutter build ipa --release --no-codesign)
@@ -465,15 +465,15 @@ jobs:
             echo '## Signed archive blocked: App Group not assigned'
             echo 'Provisioning profiles do not carry group.com.getbesthubs.vpn yet.'
             echo 'To unblock: in the Developer portal create App Group group.com.getbesthubs.vpn and assign it to both com.getbesthubs.vpn and com.getbesthubs.vpn.PacketTunnel App IDs; in App Store Connect create the app (Apps > + > New App, iOS, name BestHubs, bundle ID com.getbesthubs.vpn, SKU com.getbesthubs.vpn). Then re-run this workflow with upload_testflight=true.'
-            echo 'An UNSIGNED IPA (not installable) is in the besthubs-vpn-ios-unsigned-ipa artifact as compile proof only.'
+            echo 'An UNSIGNED xcarchive (not installable) is in the besthubs-vpn-ios-UNSIGNED-archive-not-installable artifact as compile proof only.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload unsigned IPA artifact (fallback)
+      - name: Upload unsigned archive artifact (fallback)
         if: env.IOS_MODE != 'unsigned' && steps.archive.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
-          name: besthubs-vpn-ios-unsigned-ipa
-          path: client/build/ios/ipa/*.ipa
+          name: besthubs-vpn-ios-UNSIGNED-archive-not-installable
+          path: ./client/build/ios/archive/*.xcarchive
           if-no-files-found: error
           retention-days: 14
 
