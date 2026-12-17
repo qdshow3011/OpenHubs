@@ -111,8 +111,8 @@ void main() {
         ],
       );
       final board = aiCategorizedModels(overview);
-      expect(board.top.map((m) => m.id), ['a1', 'b1', 'c1', 'd1', 'e1']);
-      expect(aiModelGroupTitle('顶级模型', board.top.length), '顶级模型（5）');
+      expect(board.top.map((m) => m.id), ['a1', 'b1', 'c1', 'd1']);
+      expect(aiModelGroupTitle('顶级模型', board.top.length), '顶级模型（4）');
       expect(aiModelGroupTitle('开源模型', board.open.length), '开源模型（0）');
     });
 
@@ -125,7 +125,7 @@ void main() {
           _model('free1', group: 'free', groupRank: 1),
         ],
       );
-      // top6 is in the catalog but beyond the cap of 5.
+      // top6 is in the catalog but beyond the cap of 4.
       final resolution = aiDefaultModelResolution(
         overview,
         storedDefaultId: 'top6',
@@ -158,7 +158,7 @@ void main() {
         ],
       );
       final pool = aiAppModelPool(app, const XboardAiOverview());
-      // Pool caps open at 2: open-gone + open-1 (allowed first, synced
+      // Pool caps open at 3: open-gone + open-1 + open-2 (allowed first, synced
       // order); simulate rotation by resolving against a pool without
       // the default.
       final rotated = [

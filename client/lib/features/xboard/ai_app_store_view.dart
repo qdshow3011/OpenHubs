@@ -63,7 +63,7 @@ class AiAppStoreView extends ConsumerStatefulWidget {
   final VoidCallback onClose;
   final XboardAiOverview overview;
 
-  /// Open straight into one app （为你推荐/抽屉图像直达）.
+  /// Open straight into one app （抽屉图像直达）.
   final String? initialAppKey;
   final bool asTab;
 

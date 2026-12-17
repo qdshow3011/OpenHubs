@@ -387,7 +387,7 @@ class _AiPptState extends AiInternalPageState<AiPptAppPage> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: ShapeDecoration(
-          color: context.colorScheme.surfaceContainerLowest,
+          color: contentBoxColor,
           shape: AppShape.all(14).copyWith(
             side: BorderSide(color: context.colorScheme.outlineVariant),
           ),
@@ -808,7 +808,7 @@ class _AiDataState extends AiInternalPageState<AiDataAppPage> {
                       vertical: 8,
                     ),
                     decoration: ShapeDecoration(
-                      color: context.colorScheme.surfaceContainer,
+                      color: contentBoxColor,
                       shape: AppShape.all(16),
                     ),
                     child: Text(

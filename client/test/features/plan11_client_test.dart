@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/features/xboard/ai_internal_apps.dart';
-import 'package:shtong/features/xboard/ai_recommended.dart';
 import 'package:shtong/features/xboard/ai_words.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/views/main_tabs/home_view.dart';
@@ -22,17 +21,6 @@ void main() {
         XboardAiInternalApp(key: 'learn', name: '旧名称', sort: 4),
       ]);
       expect(apps.firstWhere((app) => app.key == 'learn').name, '拍照识题');
-    });
-
-    test('recommended slogans latest first, whole-card targets', () {
-      final recommended = aiRecommendedApps(aiMergeInternalApps(const []));
-      expect(recommended.first.key, 'words');
-      expect(recommended.length, 7);
-      final hidden = aiRecommendedApps(const [
-        XboardAiInternalApp(key: 'words', name: '英语背单词', recommended: false),
-        XboardAiInternalApp(key: 'image', name: '图像生成', slogan: ''),
-      ]);
-      expect(hidden.map((app) => app.key), ['image']);
     });
   });
 
@@ -163,12 +151,6 @@ void main() {
       expect(result.recommendations!.single.key, 'words');
       expect(result.defaultModel, 'free-1');
       final apps = aiMergeInternalApps(result.apps);
-      final recommended = aiRecommendedApps(
-        apps,
-        server: result.recommendations,
-      );
-      expect(recommended.map((app) => app.key), ['words']);
-      expect(recommended.single.slogan, '每天十分钟，单词记得牢。');
       final words = apps.firstWhere((app) => app.key == 'words');
       expect(words.defaultMode, 'auto_free');
       expect(words.defaultModelSource, 'free');

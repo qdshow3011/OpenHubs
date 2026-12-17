@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shtong/features/xboard/ai_app_store_view.dart';
+import 'package:shtong/features/xboard/ai_composer_bar.dart';
 import 'package:shtong/features/xboard/ai_internal_apps.dart';
 import 'package:shtong/features/xboard/ai_internal_apps_view.dart';
 import 'package:shtong/features/xboard/ai_settings_view.dart';
@@ -121,6 +122,38 @@ void main() {
       }
     });
   }
+
+  testWidgets('tap outside input hides keyboard, boxes match capsule', (
+    tester,
+  ) async {
+    final app = aiMergeInternalApps(
+      const [],
+    ).firstWhere((app) => app.key == 'translate');
+    await pumpPage(tester, app);
+    final field = find.byType(EditableText).first;
+    final focusNode = tester.widget<EditableText>(field).focusNode;
+    await tester.tap(field);
+    await tester.pump();
+    expect(focusNode.hasFocus, isTrue);
+    // 点输入框内不收键盘。
+    await tester.tap(field);
+    await tester.pump();
+    expect(focusNode.hasFocus, isTrue);
+    // 点输入框与键盘外任意处（页面空白区）立即收起。
+    await tester.tapAt(const Offset(600, 2400));
+    await tester.pump();
+    expect(focusNode.hasFocus, isFalse);
+    // 语言文字框底色与底部输入胶囊底色一致。
+    final context = tester.element(field);
+    final boxColors = [
+      for (final container in tester.widgetList<Container>(
+        find.byType(Container),
+      ))
+        if (container.decoration is ShapeDecoration)
+          (container.decoration! as ShapeDecoration).color,
+    ];
+    expect(boxColors, contains(AiComposerStyle.fillColor(context)));
+  });
 
   testWidgets('trial locked page still renders', (tester) async {
     await pumpPage(

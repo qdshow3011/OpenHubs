@@ -548,7 +548,7 @@ void main() {
       expect(find.textContaining('目录排名'), findsNothing);
     });
 
-    testWidgets('应用 goes to apps tab, recommend opens app page', (
+    testWidgets('home empty state keeps greeting, no recommendations', (
       tester,
     ) async {
       final copied = <String>[];
@@ -575,14 +575,9 @@ void main() {
           aiOverview: XboardAiOverview.fromJson(_overviewJson()),
         ),
       );
-      // 为你推荐一行「应用名：宣传语」，点击直达具体应用。
-      await tester.tap(find.textContaining('翻译助手：').last);
-      await tester.pump();
-      // 方案2第11项： app composer carries its own placeholder,
-      // same capsule style as the home chat.
-      expect(find.text('输入要翻译的文字'), findsOneWidget);
-      expect(find.byType(EditableText), findsWidgets);
-      expect(find.text('应用仓库'), findsNothing);
+      expect(find.text('今天想聊点什么？'), findsOneWidget);
+      expect(find.text('为你推荐'), findsNothing);
+      expect(find.textContaining('翻译助手：'), findsNothing);
       expect(copied, isEmpty);
     });
   });

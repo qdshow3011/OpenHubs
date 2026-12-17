@@ -75,6 +75,20 @@ abstract final class AiComposerStyle {
       .copyWith(color: context.colorScheme.onSurfaceVariant);
 }
 
+/// 点文本输入框与键盘外任意处立即隐藏键盘：挂在页面最外层
+/// 监听按下，命中当前聚焦的输入框本身才保留键盘，其余位置
+/// （内容区、空白、标题、按钮）一律收起，不拦其它操作。
+void aiDismissKeyboardOnTapOutside(PointerDownEvent event) {
+  final focus = FocusManager.instance.primaryFocus;
+  if (focus == null || !focus.hasFocus) return;
+  final renderObject = focus.context?.findRenderObject();
+  if (renderObject is RenderBox && renderObject.hasSize) {
+    final local = renderObject.globalToLocal(event.position);
+    if ((Offset.zero & renderObject.size).contains(local)) return;
+  }
+  focus.unfocus();
+}
+
 /// 底部胶囊输入框本体。只画框与输入行；外层定位（距底栏/
 /// 键盘的间距）由各页原有逻辑负责，不在这里改。
 class AiComposerBar extends StatelessWidget {

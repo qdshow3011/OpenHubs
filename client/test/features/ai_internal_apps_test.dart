@@ -45,7 +45,7 @@ void main() {
       );
     }
 
-    test('ten models capped top 5 / open 2 / free 3, allowed first', () {
+    test('ten models capped top 4 / open 3 / free 3, allowed first', () {
       final models = <XboardAiAppModel>[
         for (var i = 0; i < 8; i++)
           XboardAiAppModel(
@@ -61,8 +61,8 @@ void main() {
       ];
       final pool = aiAppModelPool(appWith(models), const XboardAiOverview());
       expect(pool.length, 10);
-      expect(pool.where((m) => m.category == 'top').length, 5);
-      expect(pool.where((m) => m.category == 'open').length, 2);
+      expect(pool.where((m) => m.category == 'top').length, 4);
+      expect(pool.where((m) => m.category == 'open').length, 3);
       expect(pool.where((m) => m.category == 'free').length, 3);
       expect(pool.first.allowed, isTrue);
       expect(pool.where((m) => m.category == 'free').first.id, 'free-1');
@@ -82,7 +82,7 @@ void main() {
       final pool = aiAppModelPool(appWith(models), const XboardAiOverview());
       expect(pool.map((m) => m.category).toSet(), {'top', 'open', 'free'});
       expect(pool.where((m) => m.category == 'top').length, 4);
-      expect(pool.where((m) => m.category == 'open').length, 2);
+      expect(pool.where((m) => m.category == 'open').length, 3);
       expect(aiAppModelCategory('开源模型组'), 'open');
       expect(aiAppCategoryLabel('free'), '免费模型');
       expect(aiAppCategoryLabel('open'), '开源模型');

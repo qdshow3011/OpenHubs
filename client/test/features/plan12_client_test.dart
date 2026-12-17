@@ -42,12 +42,10 @@ void main() {
   group('plan12 ordering: newest first, then usage', () {
     final apps = aiMergeInternalApps(const []);
 
-    test('initial order is newest first in both lists', () {
+    test('initial order is newest first', () {
       final sorted = aiSortAppsByUsage(apps, const {});
       expect(sorted.first.key, 'words');
       expect(sorted.last.key, 'image');
-      final recommended = aiRecommendedApps(apps);
-      expect(recommended.map((app) => app.key), sorted.map((app) => app.key));
     });
 
     test('usage count wins, ties by recent use, unused last', () {
@@ -59,8 +57,6 @@ void main() {
       final sorted = aiSortAppsByUsage(apps, usage);
       expect(sorted.take(3).map((app) => app.key), ['data', 'ppt', 'image']);
       expect(sorted[3].key, 'words');
-      final recommended = aiRecommendedApps(apps, usage: usage);
-      expect(recommended.map((app) => app.key), sorted.map((app) => app.key));
     });
 
     test('released_at from panel drives initial order', () {
@@ -436,54 +432,6 @@ void main() {
       final loaded = await store.load();
       expect(loaded['words']?.count, 2);
       expect(loaded['words']?.lastUsedAt, 1765900001000);
-    });
-
-    test('recommended ordering uses server rec counts', () {
-      const apps = [
-        XboardAiInternalApp(
-          key: 'words',
-          name: '英语背单词',
-          slogan: '每日十分钟，单词记得牢',
-          releasedAt: 300,
-        ),
-        XboardAiInternalApp(
-          key: 'ppt',
-          name: 'PPT助手',
-          slogan: '给个主题，还你一份 PPT',
-          releasedAt: 200,
-        ),
-        XboardAiInternalApp(
-          key: 'data',
-          name: '数据分析助手',
-          slogan: '上传表格，结论自己说话',
-          releasedAt: 100,
-        ),
-      ];
-      final shown = aiRecommendedApps(
-        apps,
-        server: const [
-          XboardAiRecommendation(
-            key: 'words',
-            name: '英语背单词',
-            line: '英语背单词：每日十分钟，单词记得牢',
-            usageCount: 1,
-            lastUsedAt: 10,
-          ),
-          XboardAiRecommendation(
-            key: 'ppt',
-            name: 'PPT助手',
-            line: 'PPT助手：给个主题，还你一份 PPT',
-            usageCount: 5,
-            lastUsedAt: 20,
-          ),
-          XboardAiRecommendation(
-            key: 'data',
-            name: '数据分析助手',
-            line: '数据分析助手：上传表格，结论自己说话',
-          ),
-        ],
-      );
-      expect(shown.map((a) => a.key).toList(), ['ppt', 'words', 'data']);
     });
 
     test('usage helpers: merge, sort, filter, from result', () {

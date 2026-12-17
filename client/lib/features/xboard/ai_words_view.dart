@@ -897,7 +897,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
                   decoration: ShapeDecoration(
                     color: goal == _dailyGoal
                         ? const Color(0xff0a84ff)
-                        : context.colorScheme.surfaceContainer,
+                        : contentBoxColor,
                     shape: AppShape.all(16),
                   ),
                   child: Text(
@@ -1019,7 +1019,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       Container(
         padding: const EdgeInsets.all(20),
         decoration: ShapeDecoration(
-          color: context.colorScheme.surfaceContainerLowest,
+          color: contentBoxColor,
           shape: AppShape.all(22).copyWith(
             side: BorderSide(color: context.colorScheme.outlineVariant),
           ),
@@ -1155,7 +1155,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
                       _answered &&
                           option.word.toLowerCase() == word.word.toLowerCase()
                       ? const Color(0xffdbeafe)
-                      : context.colorScheme.surfaceContainer,
+                      : contentBoxColor,
                   shape: AppShape.all(14),
                 ),
                 child: Text(option.meaning),

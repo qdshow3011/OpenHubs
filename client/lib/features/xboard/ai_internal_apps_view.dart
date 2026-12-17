@@ -887,7 +887,7 @@ class _AiTranslateState extends AiInternalPageState<_AiTranslateAppPage> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: ShapeDecoration(
-            color: context.colorScheme.surfaceContainer,
+            color: contentBoxColor,
             shape: AppShape.all(16),
           ),
           child: Column(

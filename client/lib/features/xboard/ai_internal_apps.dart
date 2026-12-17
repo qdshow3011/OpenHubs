@@ -209,7 +209,7 @@ String aiAppCategoryLabel(String category) => switch (category) {
   _ => '顶级模型',
 };
 
-/// The ten-model pool for one app （方案十）: 顶级 5 / 开源 2 / 免费 3,
+/// The ten-model pool for one app: 顶级 4 / 开源 3 / 免费 3,
 /// allowed models first inside each group; models the app cannot
 /// run stay in the pool greyed out, never hidden. The app's own
 /// synced rows win; on an older panel the pool is built from the

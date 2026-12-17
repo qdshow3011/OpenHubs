@@ -154,7 +154,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
     final query = _searchController.text.trim();
-    // 方案十： three categories — 顶级 5 / 开源 2 / 免费 3, titles
+    // 方案十： three categories — 顶级 4 / 开源 3 / 免费 3, titles
     // carry the actual count.
     final board = aiCategorizedModels(_overview);
     Widget featured(String title, List<XboardAiModel> models) {
@@ -590,10 +590,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
             AiModelPickerItem(
               id: model.id,
               name: model.name,
-              note: [
-                if (model.company.isNotEmpty) model.company,
-                if (_priceLine(model).isNotEmpty) _priceLine(model),
-              ].join(' · '),
+              note: model.company,
             ),
         ],
       );
@@ -827,11 +824,7 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
                     title: aiModelGroupTitle('模型', overview.chatModels.length),
                     items: [
                       for (final model in overview.chatModels)
-                        AiModelPickerItem(
-                          id: model.id,
-                          name: model.name,
-                          note: _priceLine(model),
-                        ),
+                        AiModelPickerItem(id: model.id, name: model.name),
                     ],
                   ),
                 ],

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
@@ -19,13 +18,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:shtong/features/quick_connect/auto_connect.dart';
 
 import 'ai_app_store_view.dart';
-import 'ai_app_usage.dart';
 import 'ai_chat_store.dart';
 import 'ai_common.dart';
 import 'ai_composer_bar.dart';
 import 'ai_internal_apps.dart';
 import 'ai_markdown.dart';
-import 'ai_recommended.dart';
 import 'ai_settings_view.dart';
 import 'ai_shared_ui.dart';
 import 'ai_web_chat.dart';
@@ -111,8 +108,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   var _searchOpen = false;
   AiDrawerOpenNotifier? _drawerNotifier;
   var _modelPickerOpen = false;
-  var _internalApps = aiBuiltInInternalApps();
-  List<XboardAiRecommendation>? _serverRecommendations;
   AiSettingsMode? _settingsMode;
 
   /// 「更多」内部应用列表全屏打开；抽屉「图像」直达图像生成页。
@@ -126,7 +121,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   /// the account; one message may override it by saying so.
   var _webSearch = true;
   String? _webStatus;
-  var _usage = const <String, AiAppUsage>{};
   var _webRetryOffered = false;
   var _webBalanceBlocked = false;
   var _imageGen = false;
@@ -260,12 +254,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       _storeInitialApp = open ? initialApp : null;
     });
     _syncOverlayNotifier();
-    // Returning from an app reorders 为你推荐 by the new counts;
-    // while browsing it never jumps.
-    if (!open) {
-      unawaited(_loadInternalApps());
-      unawaited(_refreshHistory());
-    }
+    if (!open) unawaited(_refreshHistory());
   }
 
   @override
@@ -324,7 +313,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     });
     _migrateAutoSessions();
     unawaited(_refreshHistory());
-    unawaited(_loadInternalApps());
     unawaited(_migrateSearchHistory());
     ref
         .read(autoConnectProvider.notifier)
@@ -357,29 +345,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       modelId: _session?.modelId ?? _defaultModel()?.id,
       params: _defaultParams ?? const AiChatParams(),
     );
-  }
-
-  Future<void> _loadInternalApps() async {
-    final localUsage = await AiAppUsageStore().load();
-    if (mounted) {
-      setState(() => _usage = aiMergeAppUsage(localUsage, _usage));
-    }
-    // 本机未合并计数（未登录/离线）登录后合并到账号，只传增量
-    final pending = await AiAppUsageStore().pendingMergeItems();
-    if (pending.isNotEmpty) {
-      final ok = await ref
-          .read(xboardProvider.notifier)
-          .aiMergeAppUsage(pending);
-      if (ok) await AiAppUsageStore().markAllMerged();
-    }
-    final result = await ref.read(xboardProvider.notifier).aiInternalApps();
-    if (!mounted || result == null) return;
-    setState(() {
-      _internalApps = aiMergeInternalApps(result.apps);
-      _usage = aiMergeAppUsage(_usage, aiUsageFromAppsResult(result));
-      _serverRecommendations =
-          result.recommendations ?? _overview.recommendations;
-    });
   }
 
   /// 方案十二第4项历史迁移：服务端已把原联网搜索历史迁入
@@ -487,7 +452,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   }
 
   /// Effective model for the current session. A manual pick is
-  /// remembered while it stays in the ten-model pool （顶级5/开源2/
+  /// remembered while it stays in the ten-model pool （顶级4/开源3/
   /// 免费3); rotated out of the pool it rolls over to the highest-
   /// ranked available model of the same category with a提示
   /// （方案十）, and a pick that left the catalog entirely
@@ -656,9 +621,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     // 图片提问： a model without vision never receives the picture;
     // roll to a free vision model when one exists, else say so.
     if (_pendingImage != null && !model.supportsVision) {
-      final vision = aiCategorizedModels(_overview).free
-          .where((item) => item.supportsVision)
-          .firstOrNull;
+      final vision = aiCategorizedModels(
+        _overview,
+      ).free.where((item) => item.supportsVision).firstOrNull;
       if (vision == null) {
         setState(
           () => _error = localizeZh('当前模型不支持图片输入，请切换到支持图片的模型后再发送；本次未扣费。'),
@@ -1113,20 +1078,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     }
   }
 
-  /// 方案七第5项：除文本输入框外点任意处立即隐藏键盘。挂在
-  /// 页面最外层监听按下，命中当前聚焦的输入框本身才保留键盘，
-  /// 其余位置（对话区、空白、标题、按钮）一律收起。
-  void _dismissKeyboardOnTapOutside(PointerDownEvent event) {
-    final focus = FocusManager.instance.primaryFocus;
-    if (focus == null || !focus.hasFocus) return;
-    final renderObject = focus.context?.findRenderObject();
-    if (renderObject is RenderBox && renderObject.hasSize) {
-      final local = renderObject.globalToLocal(event.position);
-      if ((Offset.zero & renderObject.size).contains(local)) return;
-    }
-    focus.unfocus();
-  }
-
   void _finishReply(
     List<XboardAiChatMessage> history,
     String reply, {
@@ -1248,8 +1199,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     final model = effective.model;
     final session = _session;
     return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: _dismissKeyboardOnTapOutside,
+      // opaque: blank areas hit no child, yet must dismiss;
+      // children still receive their own pointer events.
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: aiDismissKeyboardOnTapOutside,
       child: Stack(
         children: [
           Column(
@@ -1984,20 +1937,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     }
   }
 
-  /// 新会话空状态（方案十二第2/3项）：「为你推荐」无底框、底色同
-  /// 桌面，一行「应用名：宣传语」，点击直达对应具体应用；顺序与
-  /// 应用列表一致（初始从新到旧、使用后按次数）。
+  /// 新会话空状态：只留问候语（错误提示在下方）。
   Widget _emptyState(BuildContext context) {
     final l10n = context.appLocalizations;
-    final chinese = Localizations.localeOf(context).languageCode == 'zh';
-    final apps = aiRecommendedApps(
-      _internalApps,
-      server: _serverRecommendations ?? _overview.recommendations,
-      usage: _usage,
-    );
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final isDesktop =
-        Platform.isMacOS || Platform.isWindows || Platform.isLinux;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         context.listInsets.margin,
@@ -2023,77 +1965,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
             ),
           ),
           if (_error != null) _errorNote(context, _error!),
-          if (!keyboardOpen && apps.isNotEmpty) ...[
-            Text(
-              chinese ? localizeZh('为你推荐') : 'Recommended for you',
-              style: AppTextStyle.custom(
-                context,
-                size: 14,
-                leading: 19,
-              ).copyWith(color: context.colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 6),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final app in apps)
-                      Semantics(
-                        button: true,
-                        label: '${app.name}：${app.slogan}',
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            if (app.desktopOnly && !isDesktop) {
-                              dialogs.showBanner(
-                                '${app.name} 请到电脑端使用',
-                                level: BannerLevel.warning,
-                              );
-                              return;
-                            }
-                            _setStore(true, initialApp: app.key);
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 7),
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: '${localizeZh(app.name)}：',
-                                    style: AppTextStyle.custom(
-                                      context,
-                                      size: 15,
-                                      leading: 21,
-                                      weight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: localizeZh(app.slogan),
-                                    style:
-                                        AppTextStyle.custom(
-                                          context,
-                                          size: 15,
-                                          leading: 21,
-                                        ).copyWith(
-                                          color: context
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -2225,8 +2096,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
             _imageGen
                 ? l10n.aiChatImageGenerating
                 : _webStatus ?? l10n.aiChatThinking,
-            style: aiChatTextStyle(context)
-                .copyWith(color: context.colorScheme.onSurfaceVariant),
+            style: aiChatTextStyle(
+              context,
+            ).copyWith(color: context.colorScheme.onSurfaceVariant),
           )
         else if (message.content.isEmpty)
           const SizedBox.shrink()
@@ -2803,7 +2675,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   /// 顶部模型下拉（第15项）：共享 [AiModelPickerPanel]，手工点选
   /// 保持不被场景/任务覆盖；点面板外关闭。
   Widget _modelPickerPanel(BuildContext context) {
-    // 方案十： three categories — 顶级 5 / 开源 2 / 免费 3, ten in
+    // 方案十： three categories — 顶级 4 / 开源 3 / 免费 3, ten in
     // all; group titles carry the actual count.
     AiModelPickerGroup group(String label, List<XboardAiModel> models) {
       return AiModelPickerGroup(

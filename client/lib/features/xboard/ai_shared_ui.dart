@@ -15,7 +15,7 @@ class AiModelPickerItem {
   final String id;
   final String name;
 
-  /// Trailing hint such as a price; empty hides it.
+  /// Trailing hint; empty hides it.
   final String note;
   final bool enabled;
 }

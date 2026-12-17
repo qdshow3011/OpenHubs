@@ -299,7 +299,6 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                     AiModelPickerItem(
                       id: row.id,
                       name: row.name,
-                      note: row.priceHint,
                       enabled: modelUsable(row),
                     ),
                 ],
@@ -445,6 +444,10 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     );
   }
 
+  /// 文字框/内容框底色与底部文本输入框胶囊一致
+  /// （[AiComposerStyle.fillColor]），不再纯白或与页面同色。
+  Color get contentBoxColor => AiComposerStyle.fillColor(context);
+
   Widget appScaffold({
     required Widget body,
     Widget? bottom,
@@ -454,83 +457,92 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     final picked = model;
     // 方案第8项： page ground matches the phone screen ground
     // (scaffold, follows light/dark), no surface tint block.
-    return ColoredBox(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
-            child: Row(
-              children: [
-                _iconButton(AppGlyphs.chevronBack, '返回', widget.onClose),
-                Expanded(
-                  child: Center(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => unawaited(pickModel()),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: ShapeDecoration(
-                          color: context.colorScheme.surfaceContainer,
-                          shape: AppShape.all(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 150),
-                              child: Text(
-                                picked?.name ?? '选择模型',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyle.subheadline.of(
-                                  context,
-                                  emphasized: true,
+    // 点输入框与键盘外任意处立即隐藏键盘（各具体应用统一）。
+    return Listener(
+      // opaque: blank areas hit no child, yet must dismiss;
+      // children still receive their own pointer events.
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: aiDismissKeyboardOnTapOutside,
+      child: ColoredBox(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
+              child: Row(
+                children: [
+                  _iconButton(AppGlyphs.chevronBack, '返回', widget.onClose),
+                  Expanded(
+                    child: Center(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => unawaited(pickModel()),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: ShapeDecoration(
+                            color: contentBoxColor,
+                            shape: AppShape.all(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 150,
+                                ),
+                                child: Text(
+                                  picked?.name ?? '选择模型',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyle.subheadline.of(
+                                    context,
+                                    emphasized: true,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            const GlyphIcon(AppGlyphs.chevronDown, size: 16),
-                          ],
+                              const SizedBox(width: 4),
+                              const GlyphIcon(AppGlyphs.chevronDown, size: 16),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                for (final action in actions) action,
-                // 方案十一 1.4: top right is the history icon only,
-                // no text, no home icon (the bottom tab bar carries
-                // the way back to AI应用）.
-                if (onHistory != null)
-                  _iconButton(AppGlyphs.clock, '历史记录', onHistory)
-                else
-                  const SizedBox(width: 44, height: 44),
-              ],
-            ),
-          ),
-          Expanded(child: body),
-          _autoConnectNote(),
-          if (status != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-              child: Row(
-                children: [
-                  const GlyphIcon(AppGlyphs.sync, size: 18),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(status!)),
+                  for (final action in actions) action,
+                  // 方案十一 1.4: top right is the history icon only,
+                  // no text, no home icon (the bottom tab bar carries
+                  // the way back to AI应用）.
+                  if (onHistory != null)
+                    _iconButton(AppGlyphs.clock, '历史记录', onHistory)
+                  else
+                    const SizedBox(width: 44, height: 44),
                 ],
               ),
             ),
-          if (error != null) _errorNote(),
-          ?bottom,
-          // 方案十一 1.2/1.3: input sits on the tab bar's top edge;
-          // the keyboard covers the bar while it floats the input.
-          if (MediaQuery.viewInsetsOf(context).bottom == 0) _tabBar(),
-        ],
+            Expanded(child: body),
+            _autoConnectNote(),
+            if (status != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                child: Row(
+                  children: [
+                    const GlyphIcon(AppGlyphs.sync, size: 18),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(status!)),
+                  ],
+                ),
+              ),
+            if (error != null) _errorNote(),
+            ?bottom,
+            // 方案十一 1.2/1.3: input sits on the tab bar's top edge;
+            // the keyboard covers the bar while it floats the input.
+            if (MediaQuery.viewInsetsOf(context).bottom == 0) _tabBar(),
+          ],
+        ),
       ),
     );
   }
@@ -877,7 +889,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
               decoration: ShapeDecoration(
                 color: option == selected
                     ? const Color(0xff0a84ff)
-                    : context.colorScheme.surfaceContainer,
+                    : contentBoxColor,
                 shape: AppShape.all(18),
               ),
               child: Text(

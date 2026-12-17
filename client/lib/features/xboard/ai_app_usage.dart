@@ -34,7 +34,7 @@ const aiInternalAppKeywords = <String, List<String>>{
 int aiAppReleasedRank(XboardAiInternalApp app) =>
     app.releasedAt > 0 ? app.releasedAt : app.sort;
 
-/// 方案十二第3项 ordering, shared by the 应用 list and 为你推荐：
+/// 方案十二第3项 ordering for the 应用 list:
 /// used apps first by count, ties by most recent use, then unused
 /// apps; inside every tie the newest release comes first.
 int aiAppUsageCompare(

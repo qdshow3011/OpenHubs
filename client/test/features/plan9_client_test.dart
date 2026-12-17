@@ -74,8 +74,8 @@ void main() {
     });
   });
 
-  group('aiCategorizedModels （方案十：三分类 5/2/3)', () {
-    test('top 5 / open 2 / free 3 from synced categories, by group rank', () {
+  group('aiCategorizedModels （三分类 4/3/3)', () {
+    test('top 4 / open 3 / free 3 from synced categories, by group rank', () {
       final overview = XboardAiOverview(
         models: [
           for (var i = 1; i <= 8; i++)
@@ -92,14 +92,8 @@ void main() {
         },
       );
       final board = aiCategorizedModels(overview);
-      expect(board.top.map((m) => m.id), [
-        'top8',
-        'top7',
-        'top6',
-        'top5',
-        'top4',
-      ]);
-      expect(board.open.map((m) => m.id), ['open1', 'open2']);
+      expect(board.top.map((m) => m.id), ['top8', 'top7', 'top6', 'top5']);
+      expect(board.open.map((m) => m.id), ['open1', 'open2', 'open3']);
       expect(board.free.map((m) => m.id), ['free1', 'free2', 'free3']);
     });
 
@@ -125,15 +119,9 @@ void main() {
         },
       );
       final board = aiCategorizedModels(overview);
-      // Caps are 5/2/3; 开源 keeps its own two, 免费 stays at two.
-      expect(board.top.map((m) => m.id), [
-        'top5',
-        'top4',
-        'top3',
-        'top2',
-        'top1',
-      ]);
-      expect(board.open.map((m) => m.id), ['open1', 'open2']);
+      // Caps are 4/3/3; 免费 stays at two, no backfill.
+      expect(board.top.map((m) => m.id), ['top5', 'top4', 'top3', 'top2']);
+      expect(board.open.map((m) => m.id), ['open1', 'open2', 'open3']);
       expect(board.free.map((m) => m.id), ['free1', 'free2']);
     });
 

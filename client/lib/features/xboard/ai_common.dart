@@ -326,7 +326,7 @@ XboardAiModel? aiCheapestBoardModel(XboardAiOverview overview) {
 }
 
 /// The model the chat starts on （方案十一 1.10): a manual pick wins
-/// while it stays in the client pool （顶级5/开源2/免费3); rotated
+/// while it stays in the client pool （顶级4/开源3/免费3); rotated
 /// out it rolls over to the highest-ranked model of the same
 /// category and the caller提示s. Otherwise the default is not
 /// pinned: the first available free model in rank order,顺延 as
@@ -462,7 +462,7 @@ String aiModelCategoryKey(String raw) {
 }
 
 /// Group heading with category and actual count （方案十）:
-/// `顶级模型（5）`; a short category shows its real count, never
+/// `顶级模型（4）`; a short category shows its real count, never
 /// backfilled from another category or a second same-company model.
 String aiModelGroupTitle(String label, int count) => '$label（$count）';
 
@@ -474,12 +474,12 @@ const aiSlowFirstTokenMs = 8000;
 bool aiModelIsSlow(XboardAiModel model) =>
     (model.firstTokenMs ?? 0) > aiSlowFirstTokenMs;
 
-/// Client caps per category （方案十）: 顶级 5 + 开源 2 + 免费 3 = 10.
-const aiTopModelCap = 5;
-const aiOpenModelCap = 2;
+/// Client caps per category: 顶级 4 + 开源 3 + 免费 3 = 10.
+const aiTopModelCap = 4;
+const aiOpenModelCap = 3;
 const aiFreeModelCap = 3;
 
-/// The client model board （方案十）: 顶级 5 / 开源 2 / 免费 3, one
+/// The client model board: 顶级 4 / 开源 3 / 免费 3, one
 /// model per company inside each category (the highest-ranked one;
 /// a short category stays short and is shown with its real count).
 /// The panel's synced `model_categories` wins in synced order;
