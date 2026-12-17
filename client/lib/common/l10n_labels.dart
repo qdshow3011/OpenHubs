@@ -25,11 +25,7 @@ extension PageLabelL10n on PageLabel {
       PageLabel.tools => appLocalizations.navSystemSettings,
       PageLabel.ai => appLocalizations.navHome,
       PageLabel.apps => appLocalizations.navApps,
-      PageLabel.config => isPureVpnFlavor
-          ? (currentLocale.languageCode == 'zh'
-                ? localizeZh('导入节点')
-                : 'Import Nodes')
-          : appLocalizations.navConfig,
+      PageLabel.config => appLocalizations.navConfig,
       PageLabel.mine => appLocalizations.navMine,
       PageLabel.userCenter => appLocalizations.navUserCenter,
       PageLabel.account => appLocalizations.xboardAccount,

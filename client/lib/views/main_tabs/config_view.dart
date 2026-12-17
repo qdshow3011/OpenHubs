@@ -122,11 +122,7 @@ class _ConfigViewState extends ConsumerState<ConfigView> {
       patchClashConfigProvider.select((state) => state.mode),
     );
     return Scaffold(
-      title: isPureVpnFlavor
-          ? (currentLocale.languageCode == 'zh'
-                ? localizeZh('导入节点')
-                : 'Import Nodes')
-          : l10n.navConfig,
+      title: l10n.navConfig,
       body: ListView(
         padding: context.listInsets.page().copyWith(
           top: context.sectionsTopPadding,
@@ -145,7 +141,11 @@ class _ConfigViewState extends ConsumerState<ConfigView> {
                     ),
                     ListItem.open(
                       leading: const GlyphIcon(AppGlyphs.profiles),
-                      title: Text(l10n.profiles),
+                      title: Text(
+                        currentLocale.languageCode == 'zh'
+                            ? localizeZh('导入节点')
+                            : 'Import Nodes',
+                      ),
                       subtitle: Text(localizeZh('订阅与节点来源')),
                       widget: const ProfilesView(),
                     ),
