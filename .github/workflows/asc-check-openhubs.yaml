@@ -1,0 +1,23 @@
+name: asc-check-openhubs
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        required: true
+        type: string
+        default: '2026110464'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check OpenHubs build state (read-only)
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: python3 .github/scripts/asc_check_openhubs.py
