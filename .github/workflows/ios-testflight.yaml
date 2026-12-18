@@ -239,7 +239,7 @@ jobs:
         if: env.IOS_MODE == 'unsigned'
         uses: actions/upload-artifact@v4
         with:
-          name: besthubs-ios-UNSIGNED-archive-not-installable
+          name: openhubs-ios-UNSIGNED-archive-not-installable
           path: ./client/build/ios/archive/*.xcarchive
           if-no-files-found: error
           retention-days: 14
@@ -434,9 +434,9 @@ jobs:
             -scheme Runner \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/BestHubs.xcarchive"
+            -archivePath "$RUNNER_TEMP/OpenHubs.xcarchive"
           xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/BestHubs.xcarchive" \
+            -archivePath "$RUNNER_TEMP/OpenHubs.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
           ipa="$(find "$RUNNER_TEMP/export" -maxdepth 1 -name '*.ipa' | head -n 1)"
@@ -451,7 +451,7 @@ jobs:
         if: env.IOS_MODE != 'unsigned'
         uses: actions/upload-artifact@v4
         with:
-          name: besthubs-ios-signed-ipa
+          name: openhubs-ios-signed-ipa
           path: ${{ env.IPA_PATH }}
           if-no-files-found: error
           retention-days: 14
@@ -515,5 +515,5 @@ jobs:
           if [[ -n "$ASC_KEY_ID" ]]; then
             rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
           fi
-          rm -rf "$RUNNER_TEMP/BestHubs.xcarchive" "$RUNNER_TEMP/export"
+          rm -rf "$RUNNER_TEMP/OpenHubs.xcarchive" "$RUNNER_TEMP/export"
           echo 'Temporary keychain, profiles, API key and archives removed.'
