@@ -278,8 +278,33 @@ void hardenProfileDns(
     dns['fallback-lazy-query'] = true;
   }
   final group = matchTarget?.trim() ?? '';
-  if (directMode ||
-      group.isEmpty ||
+  if (directMode) {
+    // A server-generated profile may already carry the fragment;
+    // direct mode must not depend on a node for DNS either.
+    Object? strip(Object? servers) => switch (servers) {
+      final String server =>
+        _blockedDirectDnsHosts.contains(_dnsServerHost(server))
+            ? server.split('#').first
+            : server,
+      final List list => [
+        for (final server in list)
+          server is String &&
+                  _blockedDirectDnsHosts.contains(_dnsServerHost(server))
+              ? server.split('#').first
+              : server,
+      ],
+      _ => servers,
+    };
+    final policy = dns['nameserver-policy'];
+    if (policy is Map) {
+      dns['nameserver-policy'] = {
+        for (final entry in policy.entries) entry.key: strip(entry.value),
+      };
+    }
+    if (dns['fallback'] != null) dns['fallback'] = strip(dns['fallback']);
+    return;
+  }
+  if (group.isEmpty ||
       group == 'DIRECT' ||
       group == 'REJECT' ||
       group.contains('#') ||

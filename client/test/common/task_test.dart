@@ -113,6 +113,8 @@ void main() {
 
     test('direct mode and foreign profiles are left alone', () {
       final direct = templateDns();
+      (direct['nameserver-policy'] as Map)['+.google.com'] =
+          'https://dns.cloudflare.com/dns-query#OpenHubs';
       hardenProfileDns(direct, matchTarget: 'OpenHubs', directMode: true);
       expect(
         (direct['nameserver-policy'] as Map)['+.google.com'],
