@@ -8,9 +8,9 @@
 
 [English](README.md) · **简体中文**
 
-[![Release](https://img.shields.io/github/v/release/qdshow3011/shtong?style=flat-square&label=release)](https://github.com/qdshow3011/shtong/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/qdshow3011/shtong/total?style=flat-square&logo=github)](https://github.com/qdshow3011/shtong/releases)
-[![License](https://img.shields.io/github/license/qdshow3011/shtong?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/qdshow3011/OpenHubs?style=flat-square&label=release)](https://github.com/qdshow3011/OpenHubs/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/qdshow3011/OpenHubs/total?style=flat-square&logo=github)](https://github.com/qdshow3011/OpenHubs/releases)
+[![License](https://img.shields.io/github/license/qdshow3011/OpenHubs?style=flat-square)](LICENSE)
 
 [下载](#下载) · [更新日志](CHANGELOG.md) · [从源码构建](#从源码构建)
 
@@ -58,7 +58,7 @@ BestHubs基于 [FlClash](https://github.com/chen08209/FlClash) v0.9.5
 
 ## 下载
 
-最新构建请前往 [GitHub Releases](https://github.com/qdshow3011/shtong/releases/latest)。
+最新构建请前往 [GitHub Releases](https://github.com/qdshow3011/OpenHubs/releases/latest)。
 
 | 平台 | 安装包 | 说明 |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ BestHubs基于 [FlClash](https://github.com/chen08209/FlClash) v0.9.5
 | iOS | 暂不提供 | 仅脚手架，内核未集成。见 [ios/README.md](ios/README.md)。 |
 
 <p>
-  <a href="https://github.com/qdshow3011/shtong/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
+  <a href="https://github.com/qdshow3011/OpenHubs/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
 </p>
 
 **macOS 首次启动**
@@ -139,7 +139,7 @@ Xboard 代码在 `lib/features/xboard/`（`api_client.dart`、`models.dart`、`s
 对应宿主机上构建，Android 除外，可在任意平台构建。
 
 ```bash
-git clone https://github.com/qdshow3011/shtong.git
+git clone https://github.com/qdshow3011/OpenHubs.git
 cd shtong/client
 flutter pub get
 dart run tool/package.dart android   # 或 windows、macos、linux
@@ -184,12 +184,12 @@ dart run tool/package.dart android   # 或 windows、macos、linux
 ## 支持
 
 为仓库点 Star 是最简单的支持方式。Bug 与功能请求请提交到
-[GitHub Issues](https://github.com/qdshow3011/shtong/issues)。
+[GitHub Issues](https://github.com/qdshow3011/OpenHubs/issues)。
 
-<a href="https://star-history.com/#qdshow3011/shtong&Date">
+<a href="https://star-history.com/#qdshow3011/OpenHubs&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=qdshow3011/shtong&type=Date&theme=dark">
-    <img alt="Star history" src="https://api.star-history.com/svg?repos=qdshow3011/shtong&type=Date" width="640">
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=qdshow3011/OpenHubs&type=Date&theme=dark">
+    <img alt="Star history" src="https://api.star-history.com/svg?repos=qdshow3011/OpenHubs&type=Date" width="640">
   </picture>
 </a>
 
