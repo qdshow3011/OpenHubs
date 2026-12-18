@@ -30,6 +30,9 @@
 name: ios-testflight
 
 on:
+  push:
+    tags:
+      - 'ios-*'
   workflow_dispatch:
     inputs:
       upload_testflight:
@@ -58,7 +61,7 @@ concurrency:
 env:
   FLUTTER_VERSION: '3.50.1'
   GO_VERSION: '1.27.1'
-  UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}
+  UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight || github.event_name == 'push' }}
   # secrets cannot be referenced in a step `if:`, so presence is captured
   # once as plain env flags (same pattern as build.yaml's HAS_KEYSTORE).
   HAS_TEAM_ID: ${{ secrets.APPLE_TEAM_ID != '' }}
@@ -85,8 +88,8 @@ jobs:
 
       - name: Self-check secrets and pick signing mode
         env:
-          BUILD_NUMBER: ${{ inputs.build_number }}
-          BUILD_NAME: ${{ inputs.build_name }}
+          BUILD_NUMBER: ${{ inputs.build_number || (github.event_name == 'push' && '2026110468') || '' }}
+          BUILD_NAME: ${{ inputs.build_name || (github.event_name == 'push' && '0.9.7') || '' }}
         run: |
           if [[ -n "$BUILD_NUMBER" && ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
             echo "::error::build_number must be digits only, got a non-numeric value."
@@ -182,10 +185,10 @@ jobs:
           rustup target list --installed
 
       - name: Apply build name/number override
-        if: inputs.build_number != '' || inputs.build_name != ''
+        if: inputs.build_number != '' || inputs.build_name != '' || github.event_name == 'push'
         env:
-          BUILD_NUMBER: ${{ inputs.build_number }}
-          BUILD_NAME: ${{ inputs.build_name }}
+          BUILD_NUMBER: ${{ inputs.build_number || (github.event_name == 'push' && '2026110468') || '' }}
+          BUILD_NAME: ${{ inputs.build_name || (github.event_name == 'push' && '0.9.7') || '' }}
         run: |
           # CI checkout only; the committed pubspec is untouched. Rewriting
           # the version here covers both the unsigned flutter build
@@ -457,7 +460,7 @@ jobs:
           retention-days: 14
 
       - name: Upload to TestFlight
-        if: env.IOS_MODE != 'unsigned' && inputs.upload_testflight
+        if: env.IOS_MODE != 'unsigned' && (inputs.upload_testflight || github.event_name == 'push')
         env:
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
