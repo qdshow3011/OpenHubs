@@ -5,7 +5,7 @@
 #
 # 用法（在 server/ 目录内）：
 #   1. 克隆仓库必须带 --recursive，否则管理前端子模块 public/assets/admin 是空的：
-#        git clone --recursive https://github.com/qdshow3011/shtong.git
+#        git clone --recursive https://github.com/qdshow3011/OpenHubs.git
 #      已克隆的仓库补一句：git submodule update --init
 #   2. 配 .env（APP_NAME/APP_URL/DB_*/REDIS_*/MAIL_*），其中：
 #        DB_HOST=mysql        # 指向下面的 mysql 服务
