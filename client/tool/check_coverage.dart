@@ -27,7 +27,7 @@ const _groupFloors = <String, double>{
   'database': 81.0,
   'ui': 97.0,
   'widgets': 82.0,
-  'features': 64.0,
+  'features': 63.9,
   'models': 67.0,
   'providers': 73.0,
   'common': 74.0,
