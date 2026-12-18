@@ -4,7 +4,7 @@
 # Differences from upstream:
 # - Everything lives under client/ (the Flutter app); the workflow runs from
 #   the repo root and uses working-directory: client where needed.
-# - Releases publish only for repository qdshow3011/shtong, on v* tags or
+# - Releases publish only for repository qdshow3011/OpenHubs, on v* tags or
 #   manual dispatch. Asset prefix is besthubs- (not FlClash-); the rename is
 #   owned by client/tool/package.dart + client/lib/common/release_asset.dart.
 # - REMOVED: Homebrew cask push, F-Droid push, Telegram notify (no secrets or
@@ -179,7 +179,7 @@ jobs:
     # NOTE: no YAML anchor here -- GitHub Actions does not resolve
     # cross-job anchors, and an alias makes the whole workflow fail to
     # start (run completes instantly with zero jobs). Repeat the condition.
-    if: github.repository == 'qdshow3011/shtong' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.repository == 'qdshow3011/OpenHubs' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.tag.outputs.version }}
@@ -210,7 +210,7 @@ jobs:
           echo "$TAG builds $name+$build"
 
   build:
-    if: github.repository == 'qdshow3011/shtong' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.repository == 'qdshow3011/OpenHubs' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: version
     runs-on: ${{ matrix.os }}
     # NOTE: secrets cannot be referenced directly in a step `if:` here
@@ -382,7 +382,7 @@ jobs:
     # it there), so the file-existence check is dropped here. The scaffold
     # file exists in this repo; the job is best-effort with continue-on-error
     # and the upload step only warns when no IPA is produced.
-    if: github.repository == 'qdshow3011/shtong' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.repository == 'qdshow3011/OpenHubs' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     continue-on-error: true
     timeout-minutes: 60
     needs: version
