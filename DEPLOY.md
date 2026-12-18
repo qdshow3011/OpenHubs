@@ -103,7 +103,7 @@ apt install nginx php8.2-fpm php8.2-mysql php8.2-redis php8.2-mbstring php8.2-xm
 # 具体扩展清单以 server/composer.json 为准；上面只列常用项。
 
 # 2. 取代码并装依赖（必须带 --recursive，否则管理前端子模块是空的）
-git clone --recursive https://github.com/qdshow3011/shtong.git
+git clone --recursive https://github.com/qdshow3011/OpenHubs.git
 cd shtong/server
 # 已克隆的仓库补一句：git submodule update --init
 composer install --no-dev --optimize-autoloader
@@ -308,7 +308,7 @@ certbot --nginx -d shtong.example.com
 首次克隆必须带子模块（三个子模块：`client/core/Clash.Meta` 与 `client/plugins/prism_ui`，均为上游 fork；`server/public/assets/admin` 为管理前端编译产物）：
 
 ```bash
-git clone --recursive https://github.com/qdshow3011/shtong.git
+git clone --recursive https://github.com/qdshow3011/OpenHubs.git
 cd shtong/client
 flutter pub get
 ```
@@ -347,7 +347,7 @@ dart tool/package.dart linux --dry-run --arch arm64   # 只列出产物与步骤
 
 ### 3.5 CI 出包（打标签即发布）
 
-推送 `v*` 标签（如 `v0.9.6`）到 `qdshow3011/shtong`，或在 GitHub Actions 页面手动触发（workflow_dispatch），CI 会：
+推送 `v*` 标签（如 `v0.9.6`）到 `qdshow3011/OpenHubs`，或在 GitHub Actions 页面手动触发（workflow_dispatch），CI 会：
 
 1. 校验标签格式（`vX.Y.Z` / `vX.Y.Z-pre.N[+M]`），版本号写入 pubspec 的构建号为打标签时的 UTC `YYYYMMDDHH`（若不大于已提交的构建号则 +1，因 Android 不接受更低的 versionCode）。
 2. 按矩阵构建：Android（3 个 APK）、Windows x64 + ARM64（exe + zip）、macOS arm64 + Intel（dmg）、Linux x64 + ARM64（deb / rpm / AppImage）。Windows ARM64 与 Linux ARM64 用 Flutter master 通道（stable 无对应发布物）。
