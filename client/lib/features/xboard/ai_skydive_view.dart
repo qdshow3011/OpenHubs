@@ -451,7 +451,10 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
       ),
     );
     if (saved != true || !mounted) {
-      name.dispose(); address.dispose(); port.dispose(); pairCode.dispose();
+      name.dispose();
+      address.dispose();
+      port.dispose();
+      pairCode.dispose();
       return;
     }
     final target = AiSkydiveTarget(
@@ -474,7 +477,10 @@ class _AiSkydiveState extends AiInternalPageState<AiSkydiveAppPage> {
         _remoteStatus[target.id] = '已配对，可远程执行。';
       }
     });
-    name.dispose(); address.dispose(); port.dispose(); pairCode.dispose();
+    name.dispose();
+    address.dispose();
+    port.dispose();
+    pairCode.dispose();
     await _persistTargets();
     if (pairedToken != null) await _persistTokens();
     unawaited(_probeRemote(target));
