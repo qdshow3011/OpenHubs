@@ -8,9 +8,9 @@ A multi-platform proxy client based on ClashMeta. Simple to use, open source and
 
 **English** · [简体中文](README_zh_CN.md)
 
-[![Release](https://img.shields.io/github/v/release/qdshow3011/shtong?style=flat-square&label=release)](https://github.com/qdshow3011/shtong/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/qdshow3011/shtong/total?style=flat-square&logo=github)](https://github.com/qdshow3011/shtong/releases)
-[![License](https://img.shields.io/github/license/qdshow3011/shtong?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/qdshow3011/OpenHubs?style=flat-square&label=release)](https://github.com/qdshow3011/OpenHubs/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/qdshow3011/OpenHubs/total?style=flat-square&logo=github)](https://github.com/qdshow3011/OpenHubs/releases)
+[![License](https://img.shields.io/github/license/qdshow3011/OpenHubs?style=flat-square)](LICENSE)
 
 [Download](#download) · [Changelog](CHANGELOG.md) · [Build from source](#build-from-source)
 
@@ -65,7 +65,7 @@ the shared client behaviour may already be fixed there.
 
 ## Download
 
-Get the latest build from [GitHub Releases](https://github.com/qdshow3011/shtong/releases/latest).
+Get the latest build from [GitHub Releases](https://github.com/qdshow3011/OpenHubs/releases/latest).
 
 | Platform | Packages | Notes |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ Get the latest build from [GitHub Releases](https://github.com/qdshow3011/shtong
 | iOS | Not available | Scaffold only, core not integrated. See [ios/README.md](ios/README.md). |
 
 <p>
-  <a href="https://github.com/qdshow3011/shtong/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
+  <a href="https://github.com/qdshow3011/OpenHubs/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
 </p>
 
 **macOS first launch**
@@ -152,7 +152,7 @@ You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 (release b
 host, except Android, which builds anywhere.
 
 ```bash
-git clone https://github.com/qdshow3011/shtong.git
+git clone https://github.com/qdshow3011/OpenHubs.git
 cd shtong/client
 flutter pub get
 dart run tool/package.dart android   # or windows, macos, linux
@@ -198,12 +198,12 @@ on a dev machine with `dart tool/generate_status_icons.dart` (needs
 ## Support
 
 Starring the repository is the easiest way to support the project. Bugs and
-feature requests go to [GitHub Issues](https://github.com/qdshow3011/shtong/issues).
+feature requests go to [GitHub Issues](https://github.com/qdshow3011/OpenHubs/issues).
 
-<a href="https://star-history.com/#qdshow3011/shtong&Date">
+<a href="https://star-history.com/#qdshow3011/OpenHubs&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=qdshow3011/shtong&type=Date&theme=dark">
-    <img alt="Star history" src="https://api.star-history.com/svg?repos=qdshow3011/shtong&type=Date" width="640">
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=qdshow3011/OpenHubs&type=Date&theme=dark">
+    <img alt="Star history" src="https://api.star-history.com/svg?repos=qdshow3011/OpenHubs&type=Date" width="640">
   </picture>
 </a>
 
