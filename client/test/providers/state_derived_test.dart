@@ -370,8 +370,8 @@ void main() {
     final mobile = container.read(currentNavigationItemsStateProvider).value;
     expect(mobile.map((item) => item.label), [
       PageLabel.ai,
-      PageLabel.dashboard,
       PageLabel.apps,
+      PageLabel.dashboard,
       PageLabel.mine,
     ]);
     expect(
