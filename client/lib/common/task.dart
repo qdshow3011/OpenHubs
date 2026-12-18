@@ -191,6 +191,143 @@ String? _panelHostRule(String? panelHost) {
       : null;
 }
 
+/// Foreign DoH/DoT endpoints the subscription template points its
+/// nameserver-policy and fallback at. Dialed direct from the mainland
+/// they are blocked or time out (mihomo gives a nameserver exchange
+/// 5s), so every real resolution that needs them -- a DIRECT dial
+/// whose main answer was empty/private, a node domain, a policy
+/// domain -- stalls or fails while other apps look broken. The
+/// fragment form routes the DNS connection itself through the named
+/// group; the domestic main nameservers stay direct, so domestic
+/// resolution (and the CDN answers it returns) is unchanged.
+const _blockedDirectDnsHosts = {
+  'dns.cloudflare.com',
+  'cloudflare-dns.com',
+  'dns.google',
+  'dns.quad9.net',
+  '1.1.1.1',
+  '1.0.0.1',
+  '8.8.8.8',
+  '8.8.4.4',
+  '9.9.9.9',
+};
+
+const _domesticDnsServers = [
+  'https://doh.pub/dns-query',
+  'https://dns.alidns.com/dns-query',
+];
+
+String? _dnsServerHost(String server) {
+  final uri = Uri.tryParse(server.contains('://') ? server : 'udp://$server');
+  final host = uri?.host.toLowerCase();
+  return host == null || host.isEmpty ? null : host;
+}
+
+Object? _proxiedDnsServers(Object? servers, String group) {
+  String fix(String server) {
+    if (server.contains('#')) return server;
+    return _blockedDirectDnsHosts.contains(_dnsServerHost(server))
+        ? '$server#$group'
+        : server;
+  }
+
+  return switch (servers) {
+    final String server => fix(server),
+    final List list => [
+      for (final server in list) server is String ? fix(server) : server,
+    ],
+    _ => servers,
+  };
+}
+
+/// Repairs the DNS section of a profile built from the subscription
+/// template, including one cached before the server template was
+/// fixed. Only profiles whose main nameservers are the domestic pair
+/// are touched, so a hand-written profile keeps its own DNS design.
+/// In direct mode nothing is proxied, DNS included.
+@visibleForTesting
+void hardenProfileDns(
+  Map<String, dynamic> dns, {
+  required String? matchTarget,
+  required bool directMode,
+}) {
+  final nameserver = dns['nameserver'];
+  final domesticMain =
+      nameserver is List &&
+      nameserver.any(
+        (server) =>
+            server is String &&
+            const {
+              'doh.pub',
+              'dns.alidns.com',
+            }.contains(_dnsServerHost(server)),
+      );
+  if (!domesticMain) return;
+  // Node domains and DIRECT dials resolve through the domestic pair
+  // alone instead of waiting on the foreign fallback when the main
+  // answer is empty or private.
+  dns['proxy-server-nameserver'] ??= _domesticDnsServers;
+  if (dns['direct-nameserver'] == null) {
+    dns['direct-nameserver'] = _domesticDnsServers;
+    dns['direct-nameserver-follow-policy'] = false;
+  }
+  if (dns['fallback'] != null) {
+    // Without lazy query every resolution also fires the foreign
+    // fallback through the node, for an answer that is then thrown
+    // away whenever the domestic answer is usable.
+    dns['fallback-lazy-query'] = true;
+  }
+  final group = matchTarget?.trim() ?? '';
+  if (directMode ||
+      group.isEmpty ||
+      group == 'DIRECT' ||
+      group == 'REJECT' ||
+      group.contains('#') ||
+      group.contains(',')) {
+    return;
+  }
+  final policy = dns['nameserver-policy'];
+  if (policy is Map) {
+    dns['nameserver-policy'] = {
+      for (final entry in policy.entries)
+        entry.key: _proxiedDnsServers(entry.value, group),
+    };
+  }
+  if (dns['fallback'] != null) {
+    dns['fallback'] = _proxiedDnsServers(dns['fallback'], group);
+  }
+}
+
+/// The fake-ip range must never be a DIRECT rule: a connection to a
+/// fake address is matched by its restored domain, and one whose
+/// mapping is gone fails in the core either way -- sending the range
+/// direct only risks leaking a literal benchmarking-range address
+/// onto the wire instead of through the rules.
+@visibleForTesting
+List<String> withoutFakeIpDirectRule(List<String> rules, String? fakeIpRange) {
+  final range = (fakeIpRange ?? '198.18.0.1/16').trim();
+  final parts = range.split('/');
+  if (parts.length != 2) return rules;
+  final octets = parts[0].split('.').map(int.tryParse).toList();
+  final prefix = int.tryParse(parts[1]);
+  if (octets.length != 4 || octets.any((o) => o == null) || prefix == null) {
+    return rules;
+  }
+  final address =
+      (octets[0]! << 24) | (octets[1]! << 16) | (octets[2]! << 8) | octets[3]!;
+  final mask = prefix == 0 ? 0 : (0xFFFFFFFF << (32 - prefix)) & 0xFFFFFFFF;
+  final network = address & mask;
+  final cidr =
+      '${network >> 24}.${(network >> 16) & 0xFF}.${(network >> 8) & 0xFF}'
+      '.${network & 0xFF}/$prefix';
+  return [
+    for (final rule in rules)
+      if (rule.trim().toUpperCase() != 'IP-CIDR,$cidr,DIRECT,NO-RESOLVE' &&
+          rule.trim().toUpperCase() != 'IP-CIDR,$cidr,DIRECT')
+        rule,
+  ];
+}
+
 Future<RealProfile> makeRealProfileTask(MakeRealProfileState data) async {
   return compute<MakeRealProfileState, RealProfile>(_makeRealProfileTask, data);
 }
@@ -394,6 +531,15 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
     overrides.dns.overrideJson(overrides.dnsOverrideKeys),
   );
   mitm.network.applyToDns(rawDns);
+  hardenProfileDns(
+    rawDns,
+    matchTarget: lastMatchTarget([
+      if (rawConfig['rules'] is List)
+        for (final rule in rawConfig['rules'] as List)
+          if (rule is String) rule,
+    ]),
+    directMode: realPatchConfig.mode == Mode.direct,
+  );
   rawConfig['dns'] = rawDns;
   final ntpOverride = overrides.ntp.overrideJson(overrides.ntpOverrideKeys);
   if (ntpOverride.isNotEmpty) {
@@ -465,10 +611,13 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
             fallback: data.defaultExitTarget ?? lastMatchTarget(rules),
           ),
         );
-  rawConfig['rules'] = withPanelDirectRules([
-    ...mitmRules,
-    ...rules,
-  ], panelHost: data.panelHost);
+  rawConfig['rules'] = withPanelDirectRules(
+    withoutFakeIpDirectRule([
+      ...mitmRules,
+      ...rules,
+    ], rawDns['fake-ip-range']?.toString()),
+    panelHost: data.panelHost,
+  );
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));
   return (yaml: yaml, md5: yaml.toMd5(), counts: configCountsOf(rawConfig));
 }

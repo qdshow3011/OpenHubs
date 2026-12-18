@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 import NetworkExtension
 
-/// Packet tunnel provider for OpenHubs.
+/// Packet tunnel provider for BestHubs.
 ///
 /// The Go core runs in this extension. It reads its home directory from
 /// the shared app group (`group.io.shtong.app`, `home/` inside it), where
@@ -23,8 +23,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private static let ipv4Address = "198.18.0.1"
     private static let ipv4SubnetMask = "255.255.255.252"
     private static let ipv4Dns = "198.18.0.2"
-    private static let ipv6Address = "fdfe:dcba:9876::1"
-    private static let ipv6Dns = "fdfe:dcba:9876::2"
+    // No IPv6 in the tunnel: the core runs with IPv6 disabled on iOS
+    // (guardGeoRules/withPlatformLimits force raw.IPv6 and DNS.IPv6
+    // off for the extension memory budget), so capturing the IPv6
+    // default route only blackholes v6 traffic -- HTTPDNS answers,
+    // cached AAAA and literal v6 from other apps stall until timeout
+    // while the same apps work with the VPN off. Android likewise
+    // only adds v6 routes when its (default-off) IPv6 setting is on.
+    // Leaving v6 out lets it use the native network directly, which
+    // in smart routing is the domestic-direct path those apps want;
+    // the trade-off is v6 bypassing the node in global mode, which
+    // is still better than capturing and dropping it.
     private static let mtu = 1500
     private static let maxBufferedEvents = 512
 
@@ -233,10 +242,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let started = CoreBridge.startTun(
             fd: fd,
             stack: "gvisor",
-            address: PacketTunnelProvider.ipv4Address + "/30,"
-                + PacketTunnelProvider.ipv6Address + "/126",
-            dns: PacketTunnelProvider.ipv4Dns + ","
-                + PacketTunnelProvider.ipv6Dns,
+            address: PacketTunnelProvider.ipv4Address + "/30",
+            dns: PacketTunnelProvider.ipv4Dns,
             options: "{\"mtu\":\(PacketTunnelProvider.mtu),"
                 + "\"congestion-controller\":\"\"}"
         )
@@ -338,19 +345,37 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             subnetMasks: [PacketTunnelProvider.ipv4SubnetMask]
         )
         ipv4.includedRoutes = capture ? [NEIPv4Route.default()] : []
+        // LAN/private destinations bypass the tunnel outright, the
+        // same bypassPrivateRoute default the built config carries as
+        // route-exclude-address -- which the core cannot apply on iOS
+        // because the routes come from these settings, not auto-route.
+        // Without this, LAN apps hairpin through the extension (and
+        // multicast discovery never arrives) for no routing benefit:
+        // the rules would send them DIRECT anyway.
+        ipv4.excludedRoutes = capture
+            ? [
+                NEIPv4Route(
+                    destinationAddress: "10.0.0.0",
+                    subnetMask: "255.0.0.0"
+                ),
+                NEIPv4Route(
+                    destinationAddress: "172.16.0.0",
+                    subnetMask: "255.240.0.0"
+                ),
+                NEIPv4Route(
+                    destinationAddress: "192.168.0.0",
+                    subnetMask: "255.255.0.0"
+                ),
+                NEIPv4Route(
+                    destinationAddress: "169.254.0.0",
+                    subnetMask: "255.255.0.0"
+                ),
+            ]
+            : []
         settings.ipv4Settings = ipv4
-        let ipv6 = NEIPv6Settings(
-            addresses: [PacketTunnelProvider.ipv6Address],
-            networkPrefixLengths: [126]
-        )
-        ipv6.includedRoutes = capture ? [NEIPv6Route.default()] : []
-        settings.ipv6Settings = ipv6
         if capture {
             let dns = NEDNSSettings(
-                servers: [
-                    PacketTunnelProvider.ipv4Dns,
-                    PacketTunnelProvider.ipv6Dns,
-                ]
+                servers: [PacketTunnelProvider.ipv4Dns]
             )
             dns.matchDomains = [""]
             settings.dnsSettings = dns

@@ -3,6 +3,7 @@
 namespace App\Protocols;
 
 use App\Models\Server;
+use App\Services\ClashDnsHardening;
 use App\Services\GeoRuleSetConverter;
 use App\Services\ScenarioRoutingService;
 use App\Utils\Helper;
@@ -234,6 +235,7 @@ class ClashMeta extends AbstractProtocol
             $config = GeoRuleSetConverter::convert($config);
         }
         $config = $this->buildRules($config);
+        $config = ClashDnsHardening::apply($config, $appName);
 
         $yaml = Yaml::dump($config, 2, 4, Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE);
         $yaml = str_replace('$app_name', admin_setting('app_name', 'BestHubs'), $yaml);

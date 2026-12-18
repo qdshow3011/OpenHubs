@@ -66,6 +66,106 @@ void main() {
     });
   });
 
+  group('hardenProfileDns', () {
+    Map<String, dynamic> templateDns() => {
+      'enable': true,
+      'enhanced-mode': 'fake-ip',
+      'nameserver': [
+        'https://doh.pub/dns-query',
+        'https://dns.alidns.com/dns-query',
+      ],
+      'nameserver-policy': {
+        '+.google.com': 'https://dns.cloudflare.com/dns-query',
+        '+.example.cn': 'https://doh.pub/dns-query',
+      },
+      'fallback': ['https://dns.cloudflare.com/dns-query', 'tls://8.8.8.8:853'],
+    };
+
+    test('foreign policy and fallback resolvers go through the group', () {
+      final dns = templateDns();
+      hardenProfileDns(dns, matchTarget: 'OpenHubs', directMode: false);
+      expect(
+        (dns['nameserver-policy'] as Map)['+.google.com'],
+        'https://dns.cloudflare.com/dns-query#OpenHubs',
+      );
+      // A domestic policy resolver stays direct.
+      expect(
+        (dns['nameserver-policy'] as Map)['+.example.cn'],
+        'https://doh.pub/dns-query',
+      );
+      expect(dns['fallback'], [
+        'https://dns.cloudflare.com/dns-query#OpenHubs',
+        'tls://8.8.8.8:853#OpenHubs',
+      ]);
+      expect(dns['fallback-lazy-query'], true);
+      expect(dns['proxy-server-nameserver'], [
+        'https://doh.pub/dns-query',
+        'https://dns.alidns.com/dns-query',
+      ]);
+      expect(dns['direct-nameserver'], dns['proxy-server-nameserver']);
+      expect(dns['direct-nameserver-follow-policy'], false);
+      // The domestic main nameservers are never proxied.
+      expect(dns['nameserver'], [
+        'https://doh.pub/dns-query',
+        'https://dns.alidns.com/dns-query',
+      ]);
+    });
+
+    test('direct mode and foreign profiles are left alone', () {
+      final direct = templateDns();
+      hardenProfileDns(direct, matchTarget: 'OpenHubs', directMode: true);
+      expect(
+        (direct['nameserver-policy'] as Map)['+.google.com'],
+        'https://dns.cloudflare.com/dns-query',
+      );
+
+      final foreign = templateDns()
+        ..['nameserver'] = ['https://dns.cloudflare.com/dns-query'];
+      hardenProfileDns(foreign, matchTarget: 'Proxy', directMode: false);
+      expect(foreign.containsKey('proxy-server-nameserver'), false);
+      expect(
+        (foreign['nameserver-policy'] as Map)['+.google.com'],
+        'https://dns.cloudflare.com/dns-query',
+      );
+    });
+
+    test('an existing fragment or DIRECT match adds nothing', () {
+      final dns = templateDns();
+      (dns['nameserver-policy'] as Map)['+.google.com'] =
+          'https://dns.cloudflare.com/dns-query#Mine';
+      hardenProfileDns(dns, matchTarget: 'OpenHubs', directMode: false);
+      expect(
+        (dns['nameserver-policy'] as Map)['+.google.com'],
+        'https://dns.cloudflare.com/dns-query#Mine',
+      );
+
+      final directMatch = templateDns();
+      hardenProfileDns(directMatch, matchTarget: 'DIRECT', directMode: false);
+      expect(directMatch['fallback'], [
+        'https://dns.cloudflare.com/dns-query',
+        'tls://8.8.8.8:853',
+      ]);
+    });
+  });
+
+  group('withoutFakeIpDirectRule', () {
+    test('drops only the fake-ip range direct rule', () {
+      expect(
+        withoutFakeIpDirectRule([
+          'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve',
+          'IP-CIDR,198.18.0.0/16,DIRECT,no-resolve',
+          'GEOSITE,CN,DIRECT',
+          'MATCH,OpenHubs',
+        ], '198.18.0.1/16'),
+        [
+          'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve',
+          'GEOSITE,CN,DIRECT',
+          'MATCH,OpenHubs',
+        ],
+      );
+    });
+  });
+
   test('a proxy name holding control characters stays readable YAML', () {
     const name = 'HK \x1b[31m\x00\x7f\r ';
     final encoded = yaml.encode({
