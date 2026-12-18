@@ -37,7 +37,7 @@ shtong/
 前置要求：Flutter 3.50.1、Go 1.27.1、Rust（stable）、Android NDK r28c、JDK 17；macOS 构建需 Xcode，Windows 构建需 MinGW-w64 与 Inno Setup 6，Linux 构建需 ninja、libgtk-3-dev、libsecret-1-dev。完整清单见 [DEPLOY.md](DEPLOY.md)。
 
 ```bash
-git clone --recursive https://github.com/qdshow3011/shtong.git
+git clone --recursive https://github.com/qdshow3011/OpenHubs.git
 cd shtong/client
 flutter pub get
 
@@ -49,7 +49,7 @@ dart tool/package.dart linux          # 本机 Linux：deb + rpm + AppImage
 
 产物输出到 `client/dist/`，命名为 `besthubs-<版本>-<系统>-<架构>[-<形式>].<扩展>`，并附 `manifest.json` 与 SHA256 校验文件。桌面端只能在对应系统上构建本机架构；Android 可在任意系统构建。不要直接用 `dart run` 调用打包脚本（会先跑 build hook），入口就是 `dart tool/package.dart`。
 
-也可以打标签后让 CI 出包：推送 `v*` 标签（如 `v0.9.6`）到 `qdshow3011/shtong`，GitHub Actions 会构建全部平台并创建 Release。详见 `.github/workflows/build.yaml` 开头的注释。
+也可以打标签后让 CI 出包：推送 `v*` 标签（如 `v0.9.6`）到 `qdshow3011/OpenHubs`，GitHub Actions 会构建全部平台并创建 Release。详见 `.github/workflows/build.yaml` 开头的注释。
 
 ## 部署服务端
 
