@@ -1,0 +1,22 @@
+name: diag-actions
+on:
+  push:
+    branches: [diag-actions]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dump runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ID=$(gh run list --repo qdshow3011/OpenHubs --workflow build --limit 1 --json databaseId -q '.[0].databaseId')
+          gh run view $ID --repo qdshow3011/OpenHubs > diag-result.md 2>&1 || true
+      - name: Commit result
+        run: |
+          git config user.name diag; git config user.email diag@local
+          git add diag-result.md; git commit -m diag-status4; git push origin HEAD:diag-actions
