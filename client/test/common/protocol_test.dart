@@ -23,7 +23,8 @@ void main() {
         'NoDisplay=true\n'
         'Exec="/home/me/Apps/Shtong.AppImage" %u\n'
         'MimeType=x-scheme-handler/clash;x-scheme-handler/clashmeta;'
-        'x-scheme-handler/shtong;\n',
+        'x-scheme-handler/shtong;x-scheme-handler/besthubs;'
+        'x-scheme-handler/openhubs;\n',
       );
     });
 
@@ -34,6 +35,8 @@ void main() {
         'x-scheme-handler/clash',
         'x-scheme-handler/clashmeta',
         'x-scheme-handler/shtong',
+        'x-scheme-handler/besthubs',
+        'x-scheme-handler/openhubs',
       ]);
     });
 

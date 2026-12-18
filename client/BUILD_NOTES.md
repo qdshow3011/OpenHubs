@@ -1,6 +1,7 @@
-# BestHubs client — build notes
+# OpenHubs client — build notes
 
-Client half of the BestHubs monorepo (repository still named shtong). Based on FlClash v0.9.5
+Client half of the OpenHubs monorepo (repository still named shtong;
+the same backend also serves the pure-VPN BestHubs app). Based on FlClash v0.9.5
 (commit `deba70d80d2a`, GPL-3.0, Flutter 3.50.1, mihomo core v1.19.34),
 rebranded and extended. See `README.md` for the user-facing description.
 
@@ -19,15 +20,16 @@ rebranded and extended. See `README.md` for the user-facing description.
   Both are used as-is, unmodified. To update, re-clone the same branches and
   replace the directories.
 
-## Rebrand: FlClash → BestHubs
+## Rebrand: FlClash → BestHubs → OpenHubs
 
 - Package/bundle id `com.follow.clash` → `io.shtong.app` (Android, macOS,
   Windows, Linux, iOS); Dart package `fl_clash` → `shtong`
   (`package:shtong/…`, pubspec `name: shtong`).
-- Display name → BestHubs everywhere (`appName = 'BestHubs'`); binary names →
-  `BestHubs` / `BestHubs.exe`; core binary kept as `ShtongCore`; helper kept as
-  `ShtongHelperService`; release files prefixed `besthubs-`
-  (`releaseFilePrefix = 'besthubs'`).
+- Display name → OpenHubs everywhere (`appDisplayName = 'OpenHubs'`; internal
+  `appName = 'Shtong'` kept for autostart/WebDAV/user-agent compatibility);
+  binary names → `OpenHubs` / `OpenHubs.exe`; core binary kept as
+  `ShtongCore`; helper kept as `ShtongHelperService`; release files prefixed
+  `shtong-` (`releaseFilePrefix = 'shtong'`).
 - Repository `chen08209/FlClash` → `qdshow3011/shtong` (release condition in
   `.github/workflows/build.yaml`, update-checker URLs, release template).
 - Tasker actions `com.follow.clash.action.*` → `io.shtong.app.action.*`.
@@ -52,7 +54,7 @@ rebranded and extended. See `README.md` for the user-facing description.
   `_GRANTED`, `FLCLASH_HELPER_OWNER_UID` / `_GID`, `FLCLASH_REAP_HELPER_SLEEP`,
   `FLCLASH_HOST_ARCH_*`.
 - `flclash` deep-link scheme kept alongside `shtong`:
-  `protocolSchemes = ['clash', 'clashmeta', 'shtong', 'besthubs']`
+  `protocolSchemes = ['clash', 'clashmeta', 'shtong', 'besthubs', 'openhubs']`
   (AndroidManifest, macOS/iOS Info.plist, Linux packaging mime types).
 - `flclash` in the Xboard subscription User-Agent (`shtong flclash`) — the
   keyword is what makes Xboard panels return Mihomo YAML.

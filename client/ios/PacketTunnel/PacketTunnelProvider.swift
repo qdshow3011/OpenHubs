@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 import NetworkExtension
 
-/// Packet tunnel provider for BestHubs.
+/// Packet tunnel provider for OpenHubs.
 ///
 /// The Go core runs in this extension. It reads its home directory from
 /// the shared app group (`group.io.shtong.app`, `home/` inside it), where

@@ -493,7 +493,7 @@ class AiChatStore {
 /// 历史导出：全部会话 JSON（与本地存储同格式，可再导入）。
 String aiChatExportJson(List<AiChatSession> sessions) {
   return jsonEncode({
-    'app': 'besthubs',
+    'app': 'openhubs',
     'kind': 'ai-chat-history',
     'version': 1,
     'sessions': [for (final session in sessions) session.toJson()],

@@ -1,4 +1,4 @@
-# BestHubs部署指南
+# OpenHubs / BestHubs 部署指南（双 App 共用后台）
 
 本文档覆盖两件事：**服务端（面板后端）的部署**与**客户端五端构建**。部署本身当前暂缓——本文档是部署时按图索骥的操作手册，不是“已上线”的声明。
 
@@ -163,7 +163,7 @@ docker compose up -d
 以 `server/.env.example` 为准。关键项：
 
 ```
-APP_NAME=BestHubs             # 面板名称，安装后可在后台改
+APP_NAME=BestHubs             # 面板名称（双站共用后台的共享设置），安装后可在后台改
 APP_ENV=production
 APP_KEY=base64:...         # php artisan key:generate 生成；切勿与他人共用、切勿提交进仓库
 APP_DEBUG=false            # 生产环境必须为 false
@@ -292,7 +292,7 @@ certbot --nginx -d shtong.example.com
 
 ## 三、客户端构建（五端）
 
-客户端基于 FlClash v0.9.5（Flutter 3.50.1、Go 1.27.1、内核 mihomo v1.19.34，构建 tag 为 `with_gvisor`），包名 `io.shtong.app`。构建入口统一是 `dart tool/package.dart`（在 `client/` 目录内执行），产物输出到 `client/dist/`，命名为 `besthubs-<版本>-<系统>-<架构>[-<形式>].<扩展>`，并附 `manifest.json` 与 SHA256 校验文件。
+客户端基于 FlClash v0.9.5（Flutter 3.50.1、Go 1.27.1、内核 mihomo v1.19.34，构建 tag 为 `with_gvisor`），包名 `io.shtong.app`。构建入口统一是 `dart tool/package.dart`（在 `client/` 目录内执行），产物输出到 `client/dist/`，命名为 `shtong-<版本>-<系统>-<架构>[-<形式>].<扩展>`，并附 `manifest.json` 与 SHA256 校验文件。
 
 ### 3.1 各平台前置要求
 
@@ -334,13 +334,13 @@ dart tool/package.dart linux --dry-run --arch arm64   # 只列出产物与步骤
 |---|---|---|
 | Android | CI 用密钥库签名 release APK | GitHub Secrets：`KEYSTORE`（base64 编码的 keystore.jks）、`KEY_ALIAS`、`STORE_PASSWORD`、`KEY_PASSWORD`。**必须自备新 keystore，不可复用上游的。** 没有这四个 Secrets 时 CI 只出未签名构建（见 CI 说明），**绝不要把 keystore 提交进仓库**（根 `.gitignore` 已排除 `*.jks` / `*.keystore`）。包名已改为 `io.shtong.app`，否则与原版冲突、无法共存安装。 |
 | Windows | **无代码签名**（上游未见 signtool 调用；Inno Setup 安装包与便携 zip 均不签名） | 无需密钥即可出包；如需消除 SmartScreen 警告，需另购 EV 代码签名证书并自行在打包后加签。 |
-| macOS | **无签名、无公证**。首次打开会被系统拒绝，需 `xattr -dr com.apple.quarantine /Applications/BestHubs*.app` 或在“隐私与安全性”里点“仍要打开” | 无需密钥即可出 DMG；如需正常双击打开，需 Apple Developer Program（$99/年）+ Developer ID 证书 + notarization，并改造打包流程（当前打包只做 appdmg，不做 codesign/notarytool）。 |
+| macOS | **无签名、无公证**。首次打开会被系统拒绝，需 `xattr -dr com.apple.quarantine /Applications/OpenHubs*.app` 或在“隐私与安全性”里点“仍要打开” | 无需密钥即可出 DMG；如需正常双击打开，需 Apple Developer Program（$99/年）+ Developer ID 证书 + notarization，并改造打包流程（当前打包只做 appdmg，不做 codesign/notarytool）。 |
 | Linux | deb / rpm / AppImage **无签名** | 无需密钥；如需可自行加 GPG 签名。 |
 | iOS | 见 3.4 节 | Apple Developer Program + 证书 + provisioning profile |
 
 ### 3.4 iOS：TestFlight 路线已备、未验证（请勿当作已工作）
 
-- 上游 FlClash **没有 iOS 目标**（仓库中不存在 `ios/` 目录）；BestHubs的 `client/ios/` 有 Runner + PacketTunnel（Network Extension）两个目标，AppIcon 已生成，TestFlight 流水线见 3.6 节。
+- 上游 FlClash **没有 iOS 目标**（仓库中不存在 `ios/` 目录）；OpenHubs 的 `client/ios/` 有 Runner + PacketTunnel（Network Extension）两个目标，AppIcon 已生成，TestFlight 流水线见 3.6 节。
 - 出 iOS 安装包（.ipa）需要：Apple Developer Program 账号（$99/年）、两个 App ID（`io.shtong.app` / `io.shtong.app.PacketTunnel`）+ Network Extension/VPN/App Groups 能力、签名证书与两个 provisioning profile；且 iOS 代理类应用上架 App Store 有政策风险，本仓库走 TestFlight 分发。
 - **本仓库的 iOS 目标仍未经 Mac 机器验证——没在 Xcode 打开过、没上过 TestFlight、没在真机跑过。** `build.yaml` 里的 `ios-experimental` 任务保持实验性：tag 时尝试 `flutter build ipa --no-codesign` 并把未签名 IPA 作为 artifact 上传，`continue-on-error: true`，失败不影响发布。
 - 在真机验证清单（见 `client/ios/README.md` 第 6 节）全部打勾之前，**不要向用户承诺 iOS 可用**。

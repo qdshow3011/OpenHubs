@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/images/icon.png" alt="BestHubs" width="88">
+<img src="assets/images/icon.png" alt="OpenHubs" width="88">
 
-# BestHubs
+# OpenHubs
 
 基于 ClashMeta 的多平台代理客户端，简单易用，开源无广告。
 
@@ -19,19 +19,19 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="snapshots/preview-dark.png">
-    <img alt="BestHubs dashboard on a MacBook and a phone" src="snapshots/preview.png" width="92%">
+    <img alt="OpenHubs dashboard on a MacBook and a phone" src="snapshots/preview.png" width="92%">
   </picture>
 </p>
 
 ## 基于 FlClash
 
-BestHubs基于 [FlClash](https://github.com/chen08209/FlClash) v0.9.5
+OpenHubs 基于 [FlClash](https://github.com/chen08209/FlClash) v0.9.5
 （作者 [chen08209](https://github.com/chen08209)/concord-net），使用
 [mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo) 内核，遵循
 [GPL-3.0 许可证](LICENSE)。相对上游的改动：
 
-- **品牌更名**：FlClash → BestHubs；包名/ Bundle ID 为 `io.shtong.app`；
-  发布文件以 `besthubs-` 开头；更换了应用图标。
+- **品牌更名**：FlClash → BestHubs → OpenHubs；包名/ Bundle ID 为 `io.shtong.app`；
+  发布文件以 `shtong-` 开头；更换了应用图标。
 - **Xboard 集成**：内置 Xboard 面板客户端（账号、套餐、订单、节点、工单、
   邀请），支持一键导入订阅。见下文 [Xboard](#xboard)。
 - **iOS 脚手架**：新增 `ios/` 目录，包含 Runner 目标与 Network Extension
@@ -75,7 +75,7 @@ BestHubs基于 [FlClash](https://github.com/chen08209/FlClash) v0.9.5
 **macOS 首次启动**
 
 应用未经过公证，macOS 首次会拒绝打开。拖入「应用程序」后执行
-`xattr -dr com.apple.quarantine /Applications/BestHubs*.app`，或在「系统设置 → 隐私与安全性」
+`xattr -dr com.apple.quarantine /Applications/OpenHubs*.app`，或在「系统设置 → 隐私与安全性」
 中选择「仍要打开」。后续更新在应用内完成。
 
 **Linux 托盘图标**
@@ -85,12 +85,12 @@ AppIndicator 与 KStatusNotifierItem Support 扩展。
 
 **无人值守桌面端**
 
-BestHubs仅在接受免责声明后启动内核。在无人点击的环境（如容器）中，可在应用环境变量中设置
+OpenHubs 仅在接受免责声明后启动内核。在无人点击的环境（如容器）中，可在应用环境变量中设置
 `FLCLASH_ACCEPT_DISCLAIMER=1`，首次启动即自动接受。
 
 ## 使用
 
-**从链接导入配置**。以下形式的链接会在BestHubs中导入订阅。`clashmeta://` 与 `shtong://`
+**从链接导入配置**。以下形式的链接会在 OpenHubs 中导入订阅。`clashmeta://` 与 `shtong://`
 协议同样可用。
 
 ```text

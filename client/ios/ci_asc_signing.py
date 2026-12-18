@@ -14,8 +14,8 @@ exactly like the .p12 route but with no stored signing secrets.
 Outputs (into $RUNNER_TEMP): distribution.p12, main.mobileprovision,
 tunnel.mobileprovision; profile names/UUIDs and the p12 password are
 appended to $GITHUB_ENV. Previous CI certificates/profiles (named
-"BestHubs CI ...") are revoked/deleted first so repeated runs do not
-hit Apple's certificate limit. No secret values are printed.
+"OpenHubs CI ...", formerly "BestHubs CI ...") are revoked/deleted
+first so repeated runs do not hit Apple's certificate limit. No secret values are printed.
 """
 import base64
 import json
@@ -29,11 +29,14 @@ import urllib.parse
 import urllib.request
 
 API = "https://api.appstoreconnect.apple.com"
-CERT_NAME = "BestHubs CI"
+CERT_NAME = "OpenHubs CI"
 PROFILES = [
-    ("io.shtong.app", "BestHubs CI App", "MAIN"),
-    ("io.shtong.app.PacketTunnel", "BestHubs CI Tunnel", "TUNNEL"),
+    ("io.shtong.app", "OpenHubs CI App", "MAIN"),
+    ("io.shtong.app.PacketTunnel", "OpenHubs CI Tunnel", "TUNNEL"),
 ]
+# Pre-rename profile names, deleted alongside the current ones so they
+# do not linger as orphans in the account.
+LEGACY_PROFILE_NAMES = ["BestHubs CI App", "BestHubs CI Tunnel"]
 
 
 def b64url(data: bytes) -> str:
@@ -123,7 +126,7 @@ def main() -> None:
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.check_call(["openssl", "req", "-new", "-key", key_pem,
                            "-out", csr_pem, "-subj",
-                           f"/CN={CERT_NAME}/O=BestHubs/C=CN"],
+                           f"/CN={CERT_NAME}/O=OpenHubs/C=CN"],
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     csr = open(csr_pem).read()
     created = None
@@ -160,11 +163,12 @@ def main() -> None:
 
     env_lines = [f"CERT_P12_PASSWORD={p12_password}"]
     for identifier, profile_name, prefix in PROFILES:
-        existing = asc.call("GET", f"/v1/profiles?filter[name]={urllib.parse.quote(profile_name)}&limit=200")
-        for prof in existing.get("data", []):
-            if prof["attributes"].get("name") == profile_name:
-                asc.call("DELETE", f"/v1/profiles/{prof['id']}")
-                print(f"Deleted previous profile {profile_name}.")
+        for stale_name in [profile_name, *LEGACY_PROFILE_NAMES]:
+            existing = asc.call("GET", f"/v1/profiles?filter[name]={urllib.parse.quote(stale_name)}&limit=200")
+            for prof in existing.get("data", []):
+                if prof["attributes"].get("name") == stale_name:
+                    asc.call("DELETE", f"/v1/profiles/{prof['id']}")
+                    print(f"Deleted previous profile {stale_name}.")
         created = asc.call("POST", "/v1/profiles", {"data": {
             "type": "profiles",
             "attributes": {"name": profile_name, "profileType": "IOS_APP_STORE"},

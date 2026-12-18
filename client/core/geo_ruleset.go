@@ -12,7 +12,7 @@ import (
 	"github.com/metacubex/mihomo/log"
 )
 
-// Geo rules become per-category .mrs rule sets served from the BestHubs
+// Geo rules become per-category .mrs rule sets served from the OpenHubs
 // mirror of MetaCubeX/meta-rules-dat. Building a GEOSITE matcher parses
 // the whole GEOSITE.dat, which never finishes inside the iOS packet
 // tunnel extension's memory limit; a single-category .mrs loads only

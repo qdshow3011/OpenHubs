@@ -1,4 +1,4 @@
-display_name: BestHubs
+display_name: OpenHubs
 
 icon: ./assets/images/icon.png
 
@@ -6,15 +6,17 @@ supported_mime_type:
   - x-scheme-handler/clash
   - x-scheme-handler/clashmeta
   - x-scheme-handler/shtong
+  - x-scheme-handler/besthubs
+  - x-scheme-handler/openhubs
   - x-scheme-handler/flclash
 
 keywords:
-  - BestHubs
+  - OpenHubs
   - Clash
   - ClashMeta
   - Proxy
 
-generic_name: BestHubs
+generic_name: OpenHubs
 
 categories:
   - Network

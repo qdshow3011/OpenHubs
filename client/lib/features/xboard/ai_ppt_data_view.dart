@@ -245,7 +245,7 @@ class _AiPptState extends AiInternalPageState<AiPptAppPage> {
   String get _fileBase {
     final topic = _input.text.trim().split('\n').first.trim();
     final safe = topic.replaceAll(RegExp(r'[\\/:*?"<>|]'), '');
-    return safe.isEmpty ? 'besthubs-ppt' : safe;
+    return safe.isEmpty ? 'openhubs-ppt' : safe;
   }
 
   Future<void> _export({required bool pptx, required bool share}) async {
@@ -761,7 +761,7 @@ class _AiDataState extends AiInternalPageState<AiDataAppPage> {
     final image = await boundary.toImage(pixelRatio: 2);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     if (data == null) return;
-    await aiSaveBytes(data.buffer.asUint8List(), 'besthubs-chart.png');
+    await aiSaveBytes(data.buffer.asUint8List(), 'openhubs-chart.png');
   }
 
   @override
@@ -884,7 +884,7 @@ class _AiDataState extends AiInternalPageState<AiDataAppPage> {
                       ],
                     ),
                   ]),
-                  'besthubs-report.pdf',
+                  'openhubs-report.pdf',
                 ),
               ),
             ),
@@ -905,7 +905,7 @@ class _AiDataState extends AiInternalPageState<AiDataAppPage> {
                   : () => unawaited(
                       aiSaveBytes(
                         utf8.encode(aiTableToCsv(table)),
-                        'besthubs-cleaned.csv',
+                        'openhubs-cleaned.csv',
                       ),
                     ),
             ),

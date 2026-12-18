@@ -554,6 +554,7 @@ void main() {
       expect(processes.argumentsOf('${root.path}/bin/certutil'), [
         ['-d', db, '-D', '-n', LinuxMitmTrustStore.nickname],
         ['-d', db, '-D', '-n', LinuxMitmTrustStore.legacyNickname],
+        ['-d', db, '-D', '-n', '四海通 MITM CA'],
         [
           '-d',
           db,

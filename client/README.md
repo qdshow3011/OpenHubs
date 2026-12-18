@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/images/icon.png" alt="BestHubs" width="88">
+<img src="assets/images/icon.png" alt="OpenHubs" width="88">
 
-# BestHubs
+# OpenHubs
 
 A multi-platform proxy client based on ClashMeta. Simple to use, open source and ad-free.
 
@@ -19,19 +19,19 @@ A multi-platform proxy client based on ClashMeta. Simple to use, open source and
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="snapshots/preview-dark.png">
-    <img alt="BestHubs dashboard on a MacBook and a phone" src="snapshots/preview.png" width="92%">
+    <img alt="OpenHubs dashboard on a MacBook and a phone" src="snapshots/preview.png" width="92%">
   </picture>
 </p>
 
 ## Based on FlClash
 
-BestHubs is based on [FlClash](https://github.com/chen08209/FlClash) v0.9.5
+OpenHubs is based on [FlClash](https://github.com/chen08209/FlClash) v0.9.5
 by [chen08209](https://github.com/chen08209)/concord-net, with the
 [mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo) core, and is released
 under the [GPL-3.0 license](LICENSE). Changes from upstream:
 
-- **Rebrand**: FlClash → BestHubs; package/bundle id `io.shtong.app`;
-  release files prefixed `besthubs-`; new app icon.
+- **Rebrand**: FlClash → BestHubs → OpenHubs; package/bundle id `io.shtong.app`;
+  release files prefixed `shtong-`; new app icon.
 - **Xboard integration**: a built-in Xboard panel client (account, plans,
   orders, nodes, tickets, invites) with one-tap subscription import. See
   [Xboard](#xboard) below.
@@ -82,7 +82,7 @@ Get the latest build from [GitHub Releases](https://github.com/qdshow3011/shtong
 **macOS first launch**
 
 The app is not notarized, so macOS refuses to open it the first time. After dragging it to Applications, run
-`xattr -dr com.apple.quarantine /Applications/BestHubs*.app`, or choose Open Anyway under System Settings > Privacy &
+`xattr -dr com.apple.quarantine /Applications/OpenHubs*.app`, or choose Open Anyway under System Settings > Privacy &
 Security. Later updates install from inside the app.
 
 **Linux tray icon**
@@ -92,12 +92,12 @@ AppIndicator and KStatusNotifierItem Support extension.
 
 **Unattended desktop**
 
-BestHubs starts the core only after the disclaimer is accepted. Where nobody can click it, such as a container, set
+OpenHubs starts the core only after the disclaimer is accepted. Where nobody can click it, such as a container, set
 `FLCLASH_ACCEPT_DISCLAIMER=1` in the app's environment to accept it on first launch.
 
 ## Usage
 
-**Import a profile from a link.** Opening a link in this form imports the subscription into BestHubs. The `clashmeta://`
+**Import a profile from a link.** Opening a link in this form imports the subscription into OpenHubs. The `clashmeta://`
 and `shtong://` schemes work the same way.
 
 ```text
@@ -209,4 +209,4 @@ feature requests go to [GitHub Issues](https://github.com/qdshow3011/shtong/issu
 
 ## License
 
-BestHubs is released under the [GPL-3.0 license](LICENSE).
+OpenHubs is released under the [GPL-3.0 license](LICENSE).
