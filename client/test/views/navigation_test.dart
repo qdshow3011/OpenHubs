@@ -38,7 +38,7 @@ void main() {
       if (item.modes.contains(mode)) item.label,
   ];
 
-  test('the main menu is the four fixed entries on desktop and mobile', () {
+  test('the main menu is 连接 / 我的 on desktop and mobile', () {
     for (final capturing in [false, true]) {
       for (final mode in [
         NavigationItemMode.desktop,
@@ -46,8 +46,6 @@ void main() {
       ]) {
         expect(labelsFor(mode, capturing: capturing), [
           PageLabel.dashboard,
-          PageLabel.ai,
-          PageLabel.config,
           PageLabel.mine,
         ], reason: '$mode capturing=$capturing');
       }
@@ -57,12 +55,8 @@ void main() {
   test('menu labels are unified on mobile and desktop', () {
     loadAppLocalizations(const Locale('zh'));
     addTearDown(() => loadAppLocalizations(const Locale('en')));
-    expect(PageLabel.dashboard.labelFor(isMobile: true), '首页');
-    expect(PageLabel.dashboard.labelFor(isMobile: false), '首页');
-    expect(PageLabel.ai.labelFor(isMobile: true), 'AI应用');
-    expect(PageLabel.ai.labelFor(isMobile: false), 'AI应用');
-    expect(PageLabel.config.labelFor(isMobile: true), '配置');
-    expect(PageLabel.config.labelFor(isMobile: false), '配置');
+    expect(PageLabel.dashboard.labelFor(isMobile: true), '连接');
+    expect(PageLabel.dashboard.labelFor(isMobile: false), '连接');
     expect(PageLabel.mine.labelFor(isMobile: true), '我的');
     expect(PageLabel.mine.labelFor(isMobile: false), '我的');
   });
@@ -77,7 +71,7 @@ void main() {
     }
   });
 
-  test('requests and resources live in config, not the tab bar', () {
+  test('requests and resources live under mine, not the tab bar', () {
     for (final mode in NavigationItemMode.values) {
       expect(labelsFor(mode), isNot(contains(PageLabel.requests)));
       expect(labelsFor(mode), isNot(contains(PageLabel.resources)));

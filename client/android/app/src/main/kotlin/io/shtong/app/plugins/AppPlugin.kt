@@ -196,6 +196,15 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 result.success(true)
             }
 
+            "vendorDeviceId" -> {
+                result.success(
+                    Settings.Secure.getString(
+                        GlobalState.application.contentResolver,
+                        Settings.Secure.ANDROID_ID
+                    )
+                )
+            }
+
             "getDeviceInfo" -> {
                 result.success(
                     mapOf(

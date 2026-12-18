@@ -473,7 +473,6 @@ class _DockSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
     if (glass) {
       return ValueListenableBuilder(
         valueListenable: glow,
@@ -482,13 +481,9 @@ class _DockSurface extends StatelessWidget {
         child: child,
       );
     }
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: AppShape.full,
-        shadows: dockShadows(colorScheme),
-      ),
-      child: child,
-    );
+    // Scheme 5 section 5: the bottom menu carries no frame of its own;
+    // its ground is the page background, so no shadow either.
+    return child;
   }
 }
 
@@ -1520,17 +1515,15 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
       0.0,
       (height, label) => math.max(height, label.height),
     );
-    final glass = LiquidGlassScope.of(context);
-    final ultra =
-        LiquidGlassScope.qualityOf(context) == LiquidGlassQuality.ultra;
+    // Scheme 5 section 5: the menu frame matches the page background in
+    // both brightnesses; only the icons and the selected lens show, so
+    // the dock never takes the glass pill (the chat input keeps it).
     final bar = _DockSurface(
-      glass: glass,
+      glass: false,
       style: LiquidGlassStyle.pill(colorScheme),
       glow: _touchGlow,
       child: Surface(
-        color: glass
-            ? Colors.transparent
-            : SurfaceLevel.floatingOf(colorScheme).colorOf(colorScheme),
+        color: SurfaceLevel.page.colorOf(colorScheme),
         shape: AppShape.full,
         // Raw pointers rather than recognizers: a drag has nothing to win the
         // arena from, and a tap waiting on one lifts the lens late.
@@ -1605,8 +1598,6 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
                         ],
                       ),
                     );
-                    final lensed =
-                        glass && _lifted && widget.destinations.isNotEmpty;
                     return Stack(
                       clipBehavior: Clip.none,
                       children: [
@@ -1616,7 +1607,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
                             builder: (_, _) => _Lens(
                               rect: lensRect(),
                               lift: _lift.value,
-                              glass: glass,
+                              glass: false,
                             ),
                           ),
                         if (widget.destinations.isNotEmpty)
@@ -1630,24 +1621,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
                               opacity: _hoverShow.value,
                             ),
                           ),
-                        if (glass && widget.destinations.isNotEmpty)
-                          AnimatedBuilder(
-                            animation: _motion,
-                            builder: (_, _) =>
-                                _GlassLens(rect: lensRect(), lift: _lift.value),
-                          ),
-                        items(lensed ? _LensPart.outside : _LensPart.both),
-                        if (lensed)
-                          AnimatedBuilder(
-                            animation: _motion,
-                            builder: (_, child) => _LensContent(
-                              rect: lensRect(),
-                              lift: _lift.value,
-                              warp: ultra,
-                              child: child!,
-                            ),
-                            child: items(_LensPart.inside),
-                          ),
+                        items(_LensPart.both),
                       ],
                     );
                   },
@@ -1713,8 +1687,7 @@ class _Lens extends StatelessWidget {
   final double lift;
 
   /// On glass the lens rests as a platter in the secondary hue, sunk in dark
-  /// mode as iOS's tab bar marks its selection, and clears as it lifts into
-  /// the [_GlassLens].
+  /// mode as iOS's tab bar marks its selection.
   final bool glass;
 
   @override
@@ -1736,141 +1709,13 @@ class _Lens extends StatelessWidget {
               ? platter.withValues(alpha: platter.a * (1 - lifted))
               : Color.alphaBlend(
                   colorScheme.onSurface.withValues(alpha: 0.08 * lifted),
-                  SurfaceLevel.floatingOf(
-                    colorScheme,
-                  ).next.colorOf(colorScheme),
+                  SurfaceLevel.page.next.colorOf(colorScheme),
                 ),
           shape: AppShape.full,
         ),
       ),
     );
   }
-}
-
-/// The clear lens a lifted selection becomes on glass. The destinations stand
-/// on it, as iOS draws them over its lens, so it bends only the bar.
-class _GlassLens extends StatelessWidget {
-  const _GlassLens({required this.rect, required this.lift});
-
-  final Rect rect;
-  final double lift;
-
-  @override
-  Widget build(BuildContext context) {
-    if (lift <= 0) {
-      return const SizedBox.shrink();
-    }
-    final colorScheme = context.colorScheme;
-    return Positioned.directional(
-      textDirection: Directionality.of(context),
-      start: rect.left,
-      top: rect.top,
-      width: rect.width,
-      height: rect.height,
-      child: IgnorePointer(
-        child: LiquidGlass(
-          style: LiquidGlassStyle.lens(colorScheme).scale(lift),
-          shadows: _lensShadows(colorScheme, lift),
-        ),
-      ),
-    );
-  }
-}
-
-List<BoxShadow> _lensShadows(ColorScheme colorScheme, double lift) {
-  final strength = colorScheme.brightness == Brightness.dark ? 3.0 : 1.0;
-  return [
-    BoxShadow(
-      color: colorScheme.shadow.withValues(
-        alpha: 0.055 * strength * lift.clamp(0.0, 1.0),
-      ),
-      blurRadius: 5,
-      offset: const Offset(0, 8),
-    ),
-  ];
-}
-
-/// What a lifted lens on glass shows of the destinations under it, over the
-/// [_GlassLens], with a pane of its own that warps only them: they are drawn
-/// offscreen, so that pane reads them and not the bar.
-class _LensContent extends StatelessWidget {
-  const _LensContent({
-    required this.rect,
-    required this.lift,
-    required this.warp,
-    required this.child,
-  });
-
-  final Rect rect;
-  final double lift;
-  final bool warp;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final textDirection = Directionality.of(context);
-    final clipper = _LensClip(rect, textDirection);
-    if (!warp) {
-      return Positioned.fill(
-        child: IgnorePointer(
-          child: ExcludeSemantics(
-            child: ClipPath(clipper: clipper, child: child),
-          ),
-        ),
-      );
-    }
-    return Positioned.fill(
-      child: IgnorePointer(
-        child: ExcludeSemantics(
-          child: ClipPath(
-            clipper: clipper,
-            clipBehavior: Clip.antiAliasWithSaveLayer,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(child: child),
-                Positioned.directional(
-                  textDirection: textDirection,
-                  start: rect.left,
-                  top: rect.top,
-                  width: rect.width,
-                  height: rect.height,
-                  child: LiquidGlass(
-                    style: LiquidGlassStyle.lensContent(
-                      context.colorScheme,
-                    ).scale(lift),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LensClip extends CustomClipper<Path> {
-  const _LensClip(this.rect, this.textDirection);
-
-  final Rect rect;
-  final TextDirection textDirection;
-
-  @override
-  Path getClip(Size size) => AppShape.full.getOuterPath(
-    textDirection == TextDirection.ltr
-        ? rect
-        : Rect.fromLTRB(
-            size.width - rect.right,
-            rect.top,
-            size.width - rect.left,
-            rect.bottom,
-          ),
-  );
-
-  @override
-  bool shouldReclip(_LensClip oldClipper) =>
-      rect != oldClipper.rect || textDirection != oldClipper.textDirection;
 }
 
 enum _LensPart { both, outside, inside }

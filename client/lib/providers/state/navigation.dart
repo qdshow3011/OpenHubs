@@ -49,13 +49,17 @@ PageLabel shownPageLabelOf(
       navigationItems.any((item) => item.label == pageLabel)) {
     return pageLabel;
   }
+  // 方案十二第5项 old entries land on the new menu: the retired
+  // 配置/规则 tab and everything under it now lives in 我的.
   final parent = switch (pageLabel) {
+    PageLabel.ai || PageLabel.apps => PageLabel.dashboard,
+    PageLabel.config ||
     PageLabel.proxies ||
     PageLabel.profiles ||
     PageLabel.requests ||
     PageLabel.resources ||
     PageLabel.logs ||
-    PageLabel.dns => PageLabel.config,
+    PageLabel.dns ||
     PageLabel.userCenter ||
     PageLabel.account ||
     PageLabel.tools => PageLabel.mine,

@@ -1,5 +1,6 @@
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/manager/app_manager.dart';
 import 'package:shtong/models/common.dart';
 import 'package:shtong/providers/providers.dart';
@@ -27,7 +28,7 @@ class HomePage extends ConsumerWidget {
         color: SurfaceLevel.page.colorOf(context.colorScheme),
         child: Center(
           child: Text(
-            appName,
+            appDisplayName,
             style: AppTextStyle.title2.of(context, emphasized: true),
           ),
         ),
@@ -81,6 +82,12 @@ class _HomeShell extends ConsumerWidget {
     final floating = ref.watch(
       appSettingProvider.select((state) => state.floatingNavigationBar),
     );
+    final drawerOpen = ref.watch(aiDrawerOpenProvider);
+    final isAi =
+        state.currentIndex >= 0 &&
+        state.currentIndex < navigationItems.length &&
+        navigationItems[state.currentIndex].label == PageLabel.ai;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Surface(
       color: SurfaceLevel.page.colorOf(context.colorScheme),
       child: Column(
@@ -92,6 +99,8 @@ class _HomeShell extends ConsumerWidget {
                   child: FocusTraversalGroup(
                     policy: PageTraversalPolicy(),
                     child: BottomInsetScope(
+                      // The inset spans screen bottom to bar top: the
+                      // body's own bottom padding is removed below.
                       inset: isMobile && floating
                           ? NavigationDock.insetOf(context)
                           : 0,
@@ -104,9 +113,16 @@ class _HomeShell extends ConsumerWidget {
                   end: 0,
                   bottom: 0,
                   child: AnimatedVisibility.bottomNavigation(
-                    visible: isMobile && floating,
+                    visible:
+                        isMobile &&
+                        floating &&
+                        !drawerOpen &&
+                        !(isAi && keyboardOpen),
                     child: BarItemPresence.held(
                       child: _NavigationPadding(
+                        // One menu on every page （方案十二第5项）:
+                        // 首页/联网/应用/我的， icon plus label, the
+                        // current item highlighted by the dock lens.
                         child: NavigationDock(
                           destinations: [
                             for (final item in navigationItems)
@@ -128,7 +144,8 @@ class _HomeShell extends ConsumerWidget {
             ),
           ),
           AnimatedVisibility.bottomNavigation(
-            visible: isMobile && !floating,
+            visible:
+                isMobile && !floating && !drawerOpen && !(isAi && keyboardOpen),
             child: _NavigationPadding(
               child: NavigationBar(
                 destinations: [
@@ -496,10 +513,12 @@ class HomeBackScopeContainer extends ConsumerWidget {
         final canPop = Navigator.canPop(realContext);
         if (canPop) {
           Navigator.of(realContext).pop();
-        } else if (system.isTV && pageLabel != PageLabel.dashboard) {
+        } else if (system.isTV &&
+            pageLabel !=
+                (isPureVpnFlavor ? PageLabel.dashboard : PageLabel.ai)) {
           ref
               .read(currentPageLabelProvider.notifier)
-              .toPage(PageLabel.dashboard);
+              .toPage(isPureVpnFlavor ? PageLabel.dashboard : PageLabel.ai);
         } else {
           await ref.read(systemActionProvider.notifier).handleClose();
         }

@@ -213,3 +213,36 @@ List<TrafficReportEntry> mapTrafficReports({
   }
   return entries;
 }
+
+/// Minimum spacing between traffic report attempts, landed or not: a
+/// failing panel (or nothing mappable yet) must not be retried on
+/// every 10s snapshot tick with a full server fetch each time.
+const trafficReportInterval = Duration(seconds: 60);
+
+bool trafficReportDue(DateTime? lastAttempt, DateTime now) =>
+    lastAttempt == null || now.difference(lastAttempt) >= trafficReportInterval;
+
+/// Last server list the traffic report mapped against, kept with its
+/// ETag so repeat reports send If-None-Match instead of pulling the
+/// full list every minute. Keyed by panel + account: another login
+/// must never map against the previous account's nodes.
+class TrafficServerCache {
+  String? _key;
+  String? _etag;
+  List<XboardNode> _nodes = const [];
+
+  String? etagFor(String key) => key == _key ? _etag : null;
+
+  List<XboardNode> accept(
+    String key, {
+    required List<XboardNode> nodes,
+    String? etag,
+    required bool notModified,
+  }) {
+    if (notModified && key == _key) return _nodes;
+    _key = key;
+    _nodes = nodes;
+    _etag = etag;
+    return nodes;
+  }
+}

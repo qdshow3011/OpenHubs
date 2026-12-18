@@ -13,6 +13,8 @@ class NavigationDestination {
 }
 
 /// The bar a window's tabs stand on where the floating dock is turned off.
+/// Scheme 5 section 5: its ground is the page background, no frame; only
+/// the icons, labels and the selected indicator show.
 class NavigationBar extends StatelessWidget {
   const NavigationBar({
     super.key,
@@ -31,7 +33,7 @@ class NavigationBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
     return Surface(
-      color: SurfaceLevel.floatingOf(colorScheme).colorOf(colorScheme),
+      color: SurfaceLevel.page.colorOf(colorScheme),
       child: SafeArea(
         child: SizedBox(
           height: _height,
@@ -70,7 +72,7 @@ class _Destination extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
-    final floating = SurfaceLevel.floatingOf(colorScheme);
+    const floating = SurfaceLevel.page;
     return Semantics(
       button: true,
       selected: selected,

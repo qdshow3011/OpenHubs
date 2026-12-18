@@ -1,21 +1,23 @@
+import 'package:shtong/common/app_flavor.dart';
+import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/models/models.dart';
 
 import 'logic.dart';
 
-/// Scene selection, three scenes (next-version scheme section 2):
-/// 普通跨境 / 办公社交 / AI应用. [streaming] and [social] survive only as
-/// legacy storage keys and panel group names; they migrate onto
-/// [general] and [work] and are never offered in the UI. AI 应用 keeps
-/// its level-2 split ([AiApp]) and optional [AiTask] preference.
-enum OverseasScenario { general, streaming, social, work, ai }
+/// Scene selection (scheme 5 section 9): 普通跨境 / 办公社交 / AI应用.
+/// 智能分流 and 全局代理 left the scene list for the home 路由规则 row,
+/// which drives the core [Mode] directly; routing no longer follows the
+/// scene. [work] is the 办公社交 scene (its panel group stays 开发办公）,
+/// [social] collapses onto it, and [streaming], [smart] and [global]
+/// survive only as legacy storage keys. AI 应用 keeps its level-2 split
+/// ([AiApp]) and optional [AiTask] preference.
+enum OverseasScenario { general, streaming, social, work, smart, global, ai }
 
-/// The three scenes the UI offers, in display order.
-const sceneChoices = [
-  OverseasScenario.general,
-  OverseasScenario.work,
-  OverseasScenario.ai,
-];
+/// The scenes the UI offers, in display order.
+const sceneChoices = isPureVpnFlavor
+    ? [OverseasScenario.general, OverseasScenario.work]
+    : [OverseasScenario.general, OverseasScenario.work, OverseasScenario.ai];
 
 /// Level-2 under AI 应用: which AI to use.
 enum AiApp { general, chatgpt, claude, muse, gemini }
@@ -67,12 +69,16 @@ extension AiTaskInfo on AiTask {
 extension OverseasScenarioInfo on OverseasScenario {
   String get storageKey => name;
 
-  bool get isAi => this == OverseasScenario.ai;
+  bool get isAi => canonical == OverseasScenario.ai;
 
-  /// Legacy scenes collapse onto their successor scene.
+  /// Legacy scenes collapse onto their successor scene. A stored 智能分流
+  /// or 全局代理 scene lands on 普通跨境； the routing it implied already
+  /// persists as the core mode, so nothing about routing changes.
   OverseasScenario get canonical => switch (this) {
     OverseasScenario.streaming => OverseasScenario.general,
     OverseasScenario.social => OverseasScenario.work,
+    OverseasScenario.smart => OverseasScenario.general,
+    OverseasScenario.global => OverseasScenario.general,
     _ => this,
   };
 
@@ -80,6 +86,8 @@ extension OverseasScenarioInfo on OverseasScenario {
   /// which uses the main selector group. The AI group depends on [app].
   String? groupNameFor(AiApp app) => switch (this) {
     OverseasScenario.general => null,
+    OverseasScenario.smart => null,
+    OverseasScenario.global => 'GLOBAL',
     OverseasScenario.ai => app.groupName,
     OverseasScenario.streaming => '流媒体',
     OverseasScenario.social => '社交通讯',
@@ -89,11 +97,12 @@ extension OverseasScenarioInfo on OverseasScenario {
   static OverseasScenario fromStorageKey(String? key) {
     // Stored flat AI scenes from before the simplification land on AI 应用;
     // the app itself is recovered by AiAppNotifier from the same key.
+    if (isPureVpnFlavor && key == 'ai') return OverseasScenario.general;
     if (key == 'chatgpt' ||
         key == 'claude' ||
         key == 'muse' ||
         key == 'gemini') {
-      return OverseasScenario.ai;
+      return isPureVpnFlavor ? OverseasScenario.general : OverseasScenario.ai;
     }
     for (final scenario in OverseasScenario.values) {
       if (scenario.name == key) return scenario.canonical;
@@ -334,9 +343,10 @@ class SceneEligibilityBreakdown {
   final int unknownRegion;
   final int unusable;
 
-  String describe() =>
-      '共 $total 个节点：合格 $eligible 个、港澳/大陆排除 $excludedRegion 个、'
-      '地区未知 $unknownRegion 个、不可用 $unusable 个';
+  String describe() => localizeZh(
+    '共 $total 个节点：合格 $eligible 个、港澳/大陆排除 $excludedRegion 个、'
+    '地区未知 $unknownRegion 个、不可用 $unusable 个',
+  );
 }
 
 SceneEligibilityBreakdown sceneEligibilityBreakdown(

@@ -180,6 +180,40 @@ void main() {
       );
     });
 
+    test('subscribe parses the permission group name, not the plan name', () {
+      expect(
+        XboardSubscribe.fromJson({
+          'group_name': 'kaisheng',
+          'plan': {'id': 2, 'name': 'plan-name'},
+        }).groupName,
+        'kaisheng',
+      );
+      expect(
+        XboardSubscribe.fromJson({
+          'group': {'name': 'kaisheng'},
+        }).groupName,
+        'kaisheng',
+      );
+      expect(
+        XboardSubscribe.fromJson({
+          'plan': {'id': 2, 'name': 'plan-name', 'group_name': 'kaisheng'},
+        }).groupName,
+        'kaisheng',
+      );
+      expect(
+        XboardSubscribe.fromJson({
+          'plan': {'id': 2, 'name': 'plan-name'},
+        }).groupName,
+        '',
+      );
+      expect(
+        XboardBootstrap.fromJson({
+          'user': {'group_name': 'kaisheng', 'plan_name': 'plan-name'},
+        }).groupName,
+        'kaisheng',
+      );
+    });
+
     test('subscribe without plan or expiry stays empty', () {
       final subscribe = XboardSubscribe.fromJson({'plan': 'nope'});
       expect(subscribe.plan, isNull);

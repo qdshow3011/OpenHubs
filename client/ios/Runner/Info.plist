@@ -6,6 +6,17 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>BestHubs</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>es</string>
+		<string>fr</string>
+		<string>ja</string>
+		<string>ko</string>
+		<string>ru</string>
+		<string>zh-Hans</string>
+		<string>zh-Hant</string>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -42,9 +53,9 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>BestHubs从相册读取订阅二维码图片</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>BestHubs使用麦克风进行 AI 对话语音输入</string>
+	<string>BestHubs使用麦克风进行语音输入</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>BestHubs使用语音识别把说话转成 AI 对话文字</string>
+	<string>BestHubs使用语音识别将语音转换为文字</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>BestHubs连接局域网内的节点与设备</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

@@ -360,13 +360,17 @@
     setView(loadingPanel('余额与充值', '余额、充值与 AI 额度同一账号；充值到账后自动刷新。'));
     Promise.all([
       api('/api/v1/user/balance/info?page=1&per_page=10').then(dataOf),
-      api('/api/v1/user/order/getPaymentMethod').then(dataOf).catch(function () { return []; })
+      api('/api/v1/user/balance/payment-methods').then(dataOf).catch(function () { return []; })
     ]).then(function (res) {
-      var info = res[0] || {}, methods = res[1] || [];
+      var info = res[0] || {}, pm = res[1] || {};
+      var methods = Array.isArray(pm) ? pm : (pm.methods || []);
+      var channels = (pm.channels || info.channels || []).filter(function (c) { return c.code !== 'kepay'; });
+      var pricing = pm.pricing || info.pricing || {};
+      var hkdPerGb = pricing.traffic_price_hkd_per_gb || 0.38;
       state.balance = info;
       var ov = state.overview || {};
-      var amounts = [50, 100, 200, 500, 1000];
-      setView(panelShell('余额与充值', '余额、充值与 AI 额度同一账号；价格与档位以系统实际显示为准。',
+      var amounts = [100, 200, 500, 1000];
+      setView(panelShell('余额与充值', '余额充值制，按量扣费：VPN 每 GB 流量只需人民币 0.35 元（约港币 ' + hkdPerGb + ' 元）×节点倍率，AI Token 按量扣余额；最低充值 100 元，港币/美元经境外通道结算入账。',
         '<div class="cards">'
         + '<div class="card"><div class="muted">当前余额</div><div class="big">' + yuan(info.balance) + '</div>'
         + '<div class="muted">累计充值 ' + yuan(info.stats && info.stats.total_recharge) + ' · 累计消费 ' + yuan(info.stats && info.stats.total_spend) + '</div></div>'
@@ -374,14 +378,16 @@
         + '<div class="muted">' + (aiLocked() ? esc(lockReason()) : '对话与虚拟密钥共用同一额度池') + '</div></div></div>'
         + '<div class="card"><h3>充值</h3><div class="row" id="pc-amounts">'
         + amounts.map(function (a) { return '<button class="chip' + (a === 100 ? ' on' : '') + '" data-amount="' + a + '">¥' + a + '</button>'; }).join('')
-        + '</div><div class="field"><label>自定义金额（元）</label><input id="pc-amount" type="number" min="1" step="1" value="100"></div>'
+        + '</div><div class="field"><label>自定义金额（元，最低 100 元）</label><input id="pc-amount" type="number" min="100" step="1" value="100"></div>'
         + '<div class="field"><label>支付方式</label><select id="pc-method">'
-        + (methods.length ? methods.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>'; }).join('') : '<option value="">暂无可用支付方式</option>')
+        + channels.map(function (c) { return c.currencies.map(function (cur) { return '<option value="channel:' + esc(c.code) + ':' + esc(cur) + '">' + esc(c.name) + '（' + esc(cur) + (c.live ? '' : '，测试模式未实付') + '）</option>'; }).join(''); }).join('')
+        + methods.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>'; }).join('')
+        + ((!channels.length && !methods.length) ? '<option value="">暂无可用支付方式</option>' : '')
         + '</select></div><button class="btn primary" id="pc-recharge">立即充值</button>'
         + '<div id="pc-pay-result" style="margin-top:14px"></div></div>'
         + '<div class="card"><h3>最近余额流水</h3>' + balanceLogsTable(info.logs || [])
         + '<div style="margin-top:10px"><button class="btn" data-go="bills">查看统一账单</button> '
-        + '<a class="btn" href="/dashboard-legacy#/plan">购买订阅 / 套餐商店（旧版）</a></div></div>'));
+        + '</div></div>'));
       bindPanelCommon();
       var amountInput = document.getElementById('pc-amount');
       document.querySelectorAll('[data-amount]').forEach(function (b) {
@@ -393,10 +399,13 @@
       document.getElementById('pc-recharge').onclick = function () {
         var cents = Math.round(Number(amountInput.value) * 100);
         var method = document.getElementById('pc-method').value;
-        if (!cents || cents < 100) { toast('请输入有效充值金额'); return; }
+        if (!cents || cents < 10000) { toast('最低充值 100 元'); return; }
         if (!method) { toast('暂无可用支付方式'); return; }
         var btn = this; btn.disabled = true;
-        api('/api/v1/user/balance/recharge', { method: 'POST', body: JSON.stringify({ amount: cents, method: Number(method) }) })
+        var payload = { amount: cents };
+        if (String(method).indexOf('channel:') === 0) { var parts = String(method).split(':'); payload.channel = parts[1]; payload.currency = parts[2]; }
+        else payload.method = Number(method);
+        api('/api/v1/user/balance/recharge', { method: 'POST', body: JSON.stringify(payload) })
           .then(function (j) { showPayResult(j); pollRecharge(j && j.trade_no); })
           .catch(function (e) { toast(e.message || '充值下单失败'); })
           .then(function () { btn.disabled = false; });
@@ -408,7 +417,8 @@
     if (j.qr_svg) {
       box.innerHTML = '<p class="muted">请扫码支付，支付后本页自动确认到账。</p><img alt="支付二维码" style="width:220px;height:220px" src="data:image/svg+xml;base64,' + esc(j.qr_svg) + '">';
     } else if (j.type === 1 && typeof j.data === 'string') {
-      box.innerHTML = '<a class="btn primary" href="' + esc(j.data) + '">前往收银台支付</a><p class="muted">支付完成后返回本页，余额自动刷新。</p>';
+      box.innerHTML = '<a class="btn primary" href="' + esc(j.data) + '">前往收银台支付</a><p class="muted">'
+        + (j.simulated ? esc(j.notice || '测试模式，未实付') : '支付完成后返回本页，余额自动刷新。') + '</p>';
     } else if (typeof j.data === 'string') {
       box.innerHTML = '<p class="muted">支付链接：</p><a href="' + esc(j.data) + '" target="_blank" rel="noopener">' + esc(j.data) + '</a>';
     }
@@ -428,7 +438,7 @@
     if (!logs.length) return '<div class="muted">暂无流水</div>';
     return '<div class="tblwrap"><table><thead><tr><th>时间</th><th>类型</th><th>金额</th><th>余额</th><th>备注</th></tr></thead><tbody>'
       + logs.map(function (l) {
-        return '<tr><td>' + fmtTime(l.created_at) + '</td><td>' + esc(l.type || '-') + '</td><td>' + yuan(l.amount) + '</td><td>' + yuan(l.balance_after) + '</td><td>' + esc(l.remark || l.trade_no || '-') + '</td></tr>';
+        return '<tr><td>' + fmtTime(l.created_at) + '</td><td>' + esc(l.type_label || l.source_label || l.type || '-') + '</td><td>' + yuan(l.amount) + '</td><td>' + yuan(l.balance_after) + '</td><td>' + esc(l.remark || l.trade_no || '-') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function viewBills(tab) {
@@ -474,7 +484,7 @@
   function viewKeys() {
     var ov = state.overview || {}, keys = ov.keys || [];
     var base = ov.ai_base_url || (location.origin + '/v1');
-    setView(panelShell('虚拟密钥与模型配置', '密钥供其他 App 使用；明文只显示一次，请立即保存。',
+    setView(panelShell('虚拟密钥与模型配置', '密钥供其他 App 使用；完整密钥随时可查看复制。',
       (aiLocked() ? '<div class="lockbar"><span>' + esc(lockReason()) + '</span><button class="btn primary" data-go-balance="1">去充值开通</button></div>' : '')
       + '<div class="card"><h3>接入信息（AI模型配置）</h3>'
       + '<div class="field"><label>Base URL（OpenAI 兼容）</label><div class="row"><input class="grow" readonly value="' + esc(base) + '" id="pc-base"><button class="btn" id="pc-copy-base">复制</button></div></div>'
@@ -484,15 +494,20 @@
       + '<button class="btn primary" id="pc-key-create"' + (aiLocked() ? ' disabled' : '') + '>创建密钥</button></div>'
       + '<div id="pc-key-new" style="margin-top:12px"></div></div>'
       + '<div class="card"><h3>我的虚拟密钥</h3>'
-      + (keys.length ? '<div class="tblwrap"><table><thead><tr><th>名称</th><th>前缀</th><th>已用</th><th>状态</th><th>到期</th><th>操作</th></tr></thead><tbody>'
+      + (keys.length ? '<div class="tblwrap"><table><thead><tr><th>名称</th><th>密钥</th><th>可用模型</th><th>创建时间</th><th>操作</th></tr></thead><tbody>'
         + keys.map(function (k) {
-          return '<tr><td>' + esc(k.name) + '</td><td><code>' + esc(k.key_prefix || '') + '…</code></td><td>' + yuan(k.used_cents) + '</td>'
-            + '<td>' + (k.enabled ? '启用' : '停用') + '</td><td>' + (k.expires_at ? fmtTime(k.expires_at) : '长期') + '</td>'
+          var full = k.api_key || k.secret || '';
+          return '<tr><td>' + esc(k.name) + '</td><td>' + (full
+              ? '<code style="word-break:break-all">' + esc(full) + '</code> <button class="btn" data-copy="' + esc(full) + '">复制</button>'
+              : '<span class="muted">' + esc(k.key_prefix || '') + '…（旧密钥无法还原，请新建密钥）</span>') + '</td>'
+            + '<td>' + esc((k.allowed_models && k.allowed_models.length) ? k.allowed_models.join('、') : '全部模型') + '</td>'
+            + '<td>' + (k.created_at ? fmtTime(k.created_at) : '-') + '</td>'
             + '<td><button class="btn" data-key-toggle="' + esc(k.id) + '" data-enabled="' + (k.enabled ? '1' : '0') + '">' + (k.enabled ? '停用' : '启用') + '</button> '
             + '<button class="btn danger" data-key-del="' + esc(k.id) + '">删除</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="muted">暂无密钥</div>')
       + '</div>'));
     bindPanelCommon();
+    document.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () { copyText(b.getAttribute('data-copy'), '密钥已复制'); }; });
     var cb = document.getElementById('pc-copy-base');
     if (cb) cb.onclick = function () { copyText(base, 'Base URL 已复制'); };
     var create = document.getElementById('pc-key-create');
@@ -504,7 +519,7 @@
         var d = dataOf(j) || {};
         var plain = d.api_key || d.secret || '';
         document.getElementById('pc-key-new').innerHTML = plain
-          ? '<p><strong>密钥只显示一次，请立即复制保存：</strong></p><div class="row"><input class="grow" readonly value="' + esc(plain) + '" id="pc-key-plain"><button class="btn primary" id="pc-key-copy">复制密钥</button></div>'
+          ? '<p><strong>密钥已创建，清单中随时可查看复制：</strong></p><div class="row"><input class="grow" readonly value="' + esc(plain) + '" id="pc-key-plain"><button class="btn primary" id="pc-key-copy">复制密钥</button></div>'
           : '<p class="muted">密钥已创建。</p>';
         var cp = document.getElementById('pc-key-copy');
         if (cp) cp.onclick = function () { copyText(plain, '密钥已复制'); };
@@ -530,44 +545,53 @@
   }
   function viewInvite() {
     setView(loadingPanel('邀请好友', '分享邀请链接或邀请码，好友注册时填写。'));
-    Promise.all([
-      api('/api/v1/user/invite/fetch').then(dataOf),
-      api('/api/v1/user/invite/details?current=1&page_size=20').then(dataOf).catch(function () { return null; })
-    ]).then(function (res) {
-      var d = res[0] || {}, codes = d.codes || [], stat = d.stat || [];
-      var details = (res[1] && res[1].data) || [];
-      setView(panelShell('邀请好友', '好友通过邀请链接注册并完成充值后，奖励按系统规则发放；金额与规则以系统实际显示为准。',
-        '<div class="cards"><div class="card"><div class="muted">已邀请注册</div><div class="big">' + (stat[0] || 0) + ' 人</div></div>'
-        + '<div class="card"><div class="muted">累计奖励/佣金</div><div class="big">' + yuan(stat[1]) + '</div><div class="muted">可用 ' + yuan(stat[4]) + ' · 确认中 ' + yuan(stat[2]) + '</div></div></div>'
+    api('/api/v1/user/invite/fetch').then(dataOf).then(function (d) {
+      d = d || {};
+      var stat = d.stat || [], records = d.commission_records || d.reward_records || [];
+      var rate = d.commission_rate_percent != null ? d.commission_rate_percent : '-';
+      var total = d.total_commission_cents != null ? d.total_commission_cents : 0;
+      var code = d.invite_code || '';
+      var link = d.invite_link || (location.origin + '/register?invite_code=' + encodeURIComponent(code));
+      setView(panelShell('邀请好友', '好友通过邀请链接注册后，每笔充值到账按 ' + rate + '% 给你返佣入余额，不设上限；比例以当前显示为准。',
+        '<div class="cards"><div class="card"><div class="muted">当前返佣比例</div><div class="big">' + esc(rate) + '%</div><div class="muted">被邀请人每笔充值返佣</div></div>'
+        + '<div class="card"><div class="muted">累计返佣</div><div class="big">' + yuan(total) + '</div><div class="muted">已邀请注册 ' + (stat[0] || 0) + ' 人</div></div></div>'
         + '<div class="card"><h3>我的邀请码与链接</h3>'
-        + (codes.length ? codes.map(function (c) {
-          var code = c.code || c;
-          var link = location.origin + '/register?invite_code=' + encodeURIComponent(code);
-          return '<div class="row" style="margin-bottom:10px"><code class="grow">' + esc(code) + '</code>'
-            + '<button class="btn" data-copy="' + esc(code) + '">复制邀请码</button>'
-            + '<button class="btn primary" data-copy="' + esc(link) + '">复制邀请链接</button></div>';
-        }).join('') : '<div class="muted">暂无邀请码</div>')
-        + '<button class="btn" id="pc-invite-new">生成新邀请码</button></div>'
-        + '<div class="card"><h3>邀请记录</h3>'
-        + (details.length ? '<div class="tblwrap"><table><thead><tr><th>时间</th><th>奖励金额</th></tr></thead><tbody>'
-          + details.map(function (r) { return '<tr><td>' + fmtTime(r.created_at) + '</td><td>' + yuan(r.get_amount) + '</td></tr>'; }).join('')
-          + '</tbody></table></div>' : '<div class="muted">暂无奖励记录</div>') + '</div>'));
+        + '<div class="row" style="margin-bottom:10px"><code class="grow">' + esc(code) + '</code>'
+        + '<button class="btn" data-copy="' + esc(code) + '">复制邀请码</button>'
+        + '<button class="btn primary" data-copy="' + esc(link) + '">复制邀请链接</button></div></div>'
+        + '<div class="card"><h3>返佣记录</h3>'
+        + (records.length ? '<div class="tblwrap"><table><thead><tr><th>时间</th><th>被邀请人</th><th>充值金额</th><th>比例</th><th>返佣金额</th><th>状态</th></tr></thead><tbody>'
+          + records.map(function (r) {
+            var st = { paid: '已入账', clawed_back: '已扣回', rejected: '不返佣', frozen: '已冻结' }[r.status] || r.status || '-';
+            return '<tr><td>' + fmtTime(r.paid_at || r.created_at) + '</td><td>' + esc(r.invitee_email || '-') + '</td><td>' + yuan(r.recharge_cents) + '</td><td>' + esc(r.rate_percent) + '%</td><td>' + yuan(r.commission_cents != null ? r.commission_cents : r.reward_cents) + '</td><td>' + esc(st) + (r.reason ? '（' + esc(r.reason) + '）' : '') + '</td></tr>';
+          }).join('') + '</tbody></table></div>' : '<div class="muted">暂无返佣记录</div>') + '</div>'));
       bindPanelCommon();
       document.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () { copyText(b.getAttribute('data-copy')); }; });
-      document.getElementById('pc-invite-new').onclick = function () {
-        api('/api/v1/user/invite/save').then(viewInvite).catch(function (e) { toast(e.message || '生成失败'); });
-      };
     }).catch(function (e) { setView(panelShell('邀请好友', '', errCard(e))); });
   }
   function viewNotice() {
     setView(loadingPanel('公告', '新模型、价格与系统公告与客户端同源。'));
-    api('/api/v1/user/notice/fetch?current=1').then(dataOf).then(function (d) {
+    api('/api/v1/user/notice/fetch?current=1&page_size=50').then(dataOf).then(function (d) {
       var rows = (d && d.data) || d || [];
-      setView(panelShell('公告', '新模型、价格与系统公告与客户端同源。',
+      setView(panelShell('公告', '点击标题查看全文。',
         rows.length ? rows.map(function (n) {
-          return '<div class="notice-item"><h3 style="margin:0 0 6px">' + esc(n.title || '公告') + '</h3>'
-            + '<div class="muted">' + fmtTime(n.created_at) + '</div><div class="doc-body">' + sanitizeHtml(n.content || '') + '</div></div>';
+          return '<div class="notice-item"><div class="row"><button class="btn grow" style="text-align:left" data-notice-id="' + esc(n.id) + '">'
+            + (n.is_read ? '' : '<span style="color:#e33">● </span>') + esc(n.title || '公告') + '</button>'
+            + '<span class="muted">' + fmtTime(n.created_at) + '</span></div></div>';
         }).join('') : '<div class="card muted">暂无公告</div>'));
+      document.querySelectorAll('[data-notice-id]').forEach(function (b) {
+        b.onclick = function () { viewNoticeDetail(b.getAttribute('data-notice-id')); };
+      });
+    }).catch(function (e) { setView(panelShell('公告', '', errCard(e))); });
+  }
+  function viewNoticeDetail(id) {
+    setView(loadingPanel('公告', ''));
+    api('/api/v1/user/notice/detail?id=' + encodeURIComponent(id)).then(dataOf).then(function (n) {
+      n = n || {};
+      setView(panelShell(n.title || '公告', fmtTime(n.created_at),
+        '<div class="card"><div class="doc-body">' + sanitizeHtml(n.content || '') + '</div>'
+        + '<div class="row" style="margin-top:12px"><button class="btn" id="pc-notice-back">返回公告列表</button></div></div>'));
+      document.getElementById('pc-notice-back').onclick = viewNotice;
     }).catch(function (e) { setView(panelShell('公告', '', errCard(e))); });
   }
   function viewDocs() {
@@ -598,6 +622,43 @@
     if (/region:[a-z]{2}/.test(s) || /日本|japan|美国|usa|新加坡|singapore|韩国|korea|台湾|taiwan|德国|英国|法国|加拿大|澳大利亚/.test(s)) return '境外';
     return '未知';
   }
+  /* ---------- 客户端下载：登录后换短期签名链接（方案四第17项） ---------- */
+  function bindClientDownloads() {
+    var loadBtn = document.getElementById('pc-dl-load');
+    var box = document.getElementById('pc-dl-box');
+    if (!loadBtn || !box) return;
+    loadBtn.onclick = function () {
+      loadBtn.disabled = true; loadBtn.textContent = '加载中…';
+      api('/user/downloads').then(dataOf).then(function (d) {
+        var files = (d && d.files) || [];
+        if (!d || !d.version || !files.length) {
+          box.innerHTML = '<span class="muted">暂无可下载文件，请稍后再试。</span>';
+          return;
+        }
+        box.innerHTML = '<p class="muted">版本 ' + esc(d.version) + '，按你的系统选择：</p>'
+          + '<div class="row" style="flex-wrap:wrap;gap:8px">'
+          + files.map(function (f) {
+              return '<button class="btn" data-dl-file="' + esc(f.name) + '">' + esc(f.name)
+                + (f.size ? '（' + fmtBytes(f.size) + '）' : '') + '</button>';
+            }).join('')
+          + '</div>';
+        box.querySelectorAll('[data-dl-file]').forEach(function (b) {
+          b.onclick = function () {
+            var name = b.getAttribute('data-dl-file');
+            b.disabled = true;
+            api('/user/downloads/' + encodeURIComponent(d.version) + '/' + encodeURIComponent(name) + '/link')
+              .then(dataOf).then(function (r) {
+                if (r && r.url) { window.location.href = r.url; }
+                else { toast('下载链接生成失败，请重试'); }
+              }).catch(function (e) { toast(e.message || '下载链接生成失败'); })
+              .then(function () { b.disabled = false; });
+          };
+        });
+      }).catch(function (e) {
+        box.innerHTML = '<span class="muted">' + esc(e.message || '加载失败') + '</span>';
+      });
+    };
+  }
   function viewVpn() {
     setView(loadingPanel('VPN 状态与流量', '网页端可查节点、场景与流量；建立隧道请打开客户端。'));
     Promise.all([
@@ -613,24 +674,29 @@
       });
       setView(panelShell('VPN 状态与流量', '网页端不建立隧道：选好场景后打开客户端一键连接，状态与客户端同账号同步。',
         '<div class="cards">'
-        + '<div class="card"><div class="muted">套餐 / 到期</div><div class="big" style="font-size:22px">' + esc((sub.plan && sub.plan.name) || usage.plan || '未开通') + '</div>'
-        + '<div class="muted">到期 ' + (sub.expired_at || usage.expired_at ? fmtTime(sub.expired_at || usage.expired_at) : '-') + ' · 设备上限 ' + esc(sub.device_limit || '-') + '</div></div>'
+        + '<div class="card"><div class="muted">账户余额（按量扣费）</div><div class="big" style="font-size:22px">' + yuan(sub.balance) + '</div>'
+        + '<div class="muted">' + esc((sub.account && sub.account.message) || '登录即拥有全部节点')
+        + ((sub.group_name || usage.group_name) ? ' · 权限组 ' + esc(sub.group_name || usage.group_name) : '')
+        + ' · 设备上限 ' + esc(sub.device_limit || '-') + '</div></div>'
         + '<div class="card"><div class="muted">今日 / 本月流量</div><div class="big">' + fmtBytes(usage.today) + '</div><div class="muted">本月 ' + fmtBytes(usage.month) + ' · 本周期已用 ' + fmtBytes(usage.cycle_used) + (usage.remaining != null ? ' · 剩余 ' + fmtBytes(usage.remaining) : '') + '</div></div>'
         + '<div class="card"><div class="muted">可用节点</div><div class="big">' + online + ' / ' + nodes.length + '</div><div class="muted">在线 / 全部（当前场景合格 ' + eligible.length + ' 个）</div></div></div>'
         + '<div class="card"><h3>三场景选择</h3><div class="tabs">'
         + SCENES.map(function (s) { return '<button class="chip' + (state.scene === s[0] ? ' on' : '') + '" data-scene="' + s[0] + '">' + s[1] + '</button>'; }).join('')
         + '</div><p class="muted">' + esc((SCENES.find(function (s) { return s[0] === state.scene; }) || [])[2] || '')
         + '。全新界面一键优选在客户端完成连通验证后切换；网页端保存场景偏好。</p>'
-        + '<div class="row"><a class="btn primary" href="/#download">下载 / 打开客户端连接</a><button class="btn" data-go="bills">查看流量账单</button></div></div>'
+        + '<div class="row"><button class="btn" data-go="bills">查看流量账单</button></div></div>'
+        + '<div class="card"><h3>客户端下载</h3><p class="muted">登录后定向下载：点文件即生成短期有效的下载链接，过期重新点击即可。</p>'
+        + '<div id="pc-dl-box"><button class="btn primary" id="pc-dl-load">查看可下载文件</button></div></div>'
         + '<div class="card"><h3>节点状态' + (state.scene === 'ai' ? '（AI应用场景仅列地区合规节点）' : '') + '</h3>'
         + (eligible.length ? '<div class="tblwrap"><table><thead><tr><th>节点</th><th>地区</th><th>倍率</th><th>状态</th><th>近30天流量</th></tr></thead><tbody>'
           + eligible.slice(0, 80).map(function (n) {
             var t = ((byNode.nodes || []).find(function (x) { return x.id === n.id; }) || {});
             return '<tr><td>' + esc(n.name) + '</td><td>' + nodeRegionHint(n) + '</td><td>' + esc(n.rate != null ? n.rate + 'x' : '-') + '</td>'
               + '<td>' + (n.is_online ? '在线' : '离线') + '</td><td>' + (t.has_data ? fmtBytes(t.total) : '暂无上报数据') + '</td></tr>';
-          }).join('') + '</tbody></table></div>' : '<div class="muted">当前场景暂无合格节点，请同步订阅或在客户端手工选节点。</div>')
+          }).join('') + '</tbody></table></div>' : '<div class="muted">当前场景暂无合格节点，请在客户端同步节点或手工选节点。</div>')
         + '</div>'));
       bindPanelCommon();
+      bindClientDownloads();
       document.querySelectorAll('[data-scene]').forEach(function (b) {
         b.onclick = function () {
           state.scene = b.getAttribute('data-scene');
@@ -643,13 +709,13 @@
   }
   function viewAccount() {
     var u = state.user || {};
-    setView(panelShell('账号设置', '账号、提醒与安全设置；订单与工单在旧版个人中心。',
+    setView(panelShell('账号设置', '账号、提醒与安全设置；工单在旧版个人中心。',
       '<div class="card"><h3>账号</h3><table><tbody>'
       + '<tr><th>邮箱</th><td>' + esc(u.email || '-') + '</td></tr>'
       + '<tr><th>注册时间</th><td>' + fmtTime(u.created_at) + '</td></tr>'
       + '<tr><th>上次登录</th><td>' + fmtTime(u.last_login_at) + '</td></tr>'
       + '<tr><th>余额</th><td>' + yuan(u.balance) + '</td></tr></tbody></table>'
-      + '<div class="row" style="margin-top:12px"><a class="btn" href="/dashboard-legacy#/order">我的订单（旧版）</a>'
+      + '<div class="row" style="margin-top:12px"><button class="btn" data-go="bills">账单明细</button>'
       + '<a class="btn" href="/dashboard-legacy#/ticket">我的工单（旧版）</a>'
       + '<a class="btn" href="/dashboard-legacy#/profile">旧版账号页</a></div></div>'
       + '<div class="card"><h3>修改密码</h3>'

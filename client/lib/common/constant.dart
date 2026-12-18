@@ -10,6 +10,11 @@ import 'package:shtong/models/models.dart';
 import 'package:flutter/widgets.dart';
 
 const appName = 'Shtong';
+
+/// The name users see (plan4 item 16). [appName] stays the internal
+/// identifier behind the autostart entry, the WebDAV root and the
+/// user agents, so existing installs keep matching them.
+const appDisplayName = 'BestHubs';
 const appHelperService = 'ShtongHelperService';
 const coreManifestName = 'manifest.json';
 const browserUa =
@@ -37,7 +42,7 @@ const safeModeBuild = bool.fromEnvironment('SAFE_MODE');
 /// turning it on, so a check must take a form that tool reads.
 const rsFeature = false;
 
-const disclaimerVersion = 1;
+const disclaimerVersion = isPureVpnFlavor ? 2 : 1;
 
 String _randomPipeId() {
   final random = Random.secure();

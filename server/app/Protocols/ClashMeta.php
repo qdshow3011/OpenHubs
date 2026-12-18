@@ -27,6 +27,7 @@ class ClashMeta extends AbstractProtocol
         Server::TYPE_SOCKS,
         Server::TYPE_HTTP,
         Server::TYPE_MIERU,
+        Server::TYPE_OPENVPN,
     ];
 
     protected $protocolRequirements = [
@@ -194,6 +195,10 @@ class ClashMeta extends AbstractProtocol
             }
             if ($item['type'] === Server::TYPE_MIERU) {
                 array_push($proxy, self::buildMieru($item['password'], $item));
+                array_push($proxies, $item['name']);
+            }
+            if ($item['type'] === Server::TYPE_OPENVPN) {
+                array_push($proxy, self::buildOpenvpn($item));
                 array_push($proxies, $item['name']);
             }
         }
@@ -689,6 +694,17 @@ class ClashMeta extends AbstractProtocol
         }
         self::appendEch($array, data_get($protocol_settings, 'tls.ech'));
 
+        return $array;
+    }
+
+    public static function buildOpenvpn($server)
+    {
+        $settings = data_get($server, 'protocol_settings.openvpn', []);
+        $array = is_array($settings) ? $settings : [];
+        $array['name'] = $server['name'];
+        $array['type'] = 'openvpn';
+        $array['server'] = $server['host'];
+        $array['port'] = (int) $server['port'];
         return $array;
     }
 

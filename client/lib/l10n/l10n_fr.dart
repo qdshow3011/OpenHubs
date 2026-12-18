@@ -147,6 +147,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get zhCN => 'Chinois simplifié';
 
   @override
+  String get zhHant => 'Chinois traditionnel';
+
+  @override
   String get theme => 'Thème';
 
   @override
@@ -445,6 +448,21 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get changeProxyFailedTip =>
       'Échec du changement de proxy ; la sélection précédente a été rétablie';
+
+  @override
+  String changeProxyFailedNotMember(Object proxy, Object group) {
+    return 'Le nœud « $proxy » n’appartient pas au groupe « $group » : bascule non appliquée, sélection précédente rétablie. Synchronisez l’abonnement ou choisissez un autre nœud.';
+  }
+
+  @override
+  String changeProxyFailedGroupMissing(Object group) {
+    return 'Le groupe « $group » n’existe plus : bascule non appliquée, sélection précédente rétablie. Synchronisez l’abonnement puis réessayez.';
+  }
+
+  @override
+  String changeProxyFailedWithReason(Object reason) {
+    return 'Échec du changement de proxy ($reason) ; la sélection précédente a été rétablie';
+  }
 
   @override
   String get databaseWriteFailedTip =>
@@ -4541,6 +4559,38 @@ class AppLocalizationsFr extends AppLocalizations {
   String get xboardNodes => 'Nodes';
 
   @override
+  String get xboardServerGroups => 'Configurer les groupes de nœuds';
+
+  @override
+  String get xboardServerGroupsHint =>
+      'Dépliez un groupe et cochez les nœuds à utiliser (plusieurs groupes possibles ; aucun signifie aucun nœud). L’enregistrement actualise l’abonnement.';
+
+  @override
+  String get xboardServerGroupsEmpty => 'Aucun groupe de nœuds disponible';
+
+  @override
+  String get xboardServerGroupsLoadFailed =>
+      'Impossible de charger les groupes de nœuds. Réessayez plus tard.';
+
+  @override
+  String get xboardServerGroupsSaved => 'Enregistré ; abonnement actualisé';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed =>
+      'Enregistré, mais l’actualisation de l’abonnement a échoué. Actualisez-le manuellement.';
+
+  @override
+  String get xboardServerGroupsSaveFailed =>
+      'Échec de l’enregistrement. Réessayez plus tard.';
+
+  @override
+  String get xboardServerGroupsNoNodes => 'Aucun nœud dans ce groupe';
+
+  @override
+  String get xboardLoginNodeSyncFailed =>
+      'La synchronisation des nœuds n’a pas abouti. Vos nœuds actuels sont conservés ; réessayez plus tard.';
+
+  @override
   String get xboardNodeOnline => 'Online';
 
   @override
@@ -4551,7 +4601,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Node connection details come from the subscription; this list shows status only.';
 
   @override
-  String get xboardNodesEmpty => 'No nodes — check that the plan is active.';
+  String get xboardNodesEmpty => 'No nodes yet — sync and try again.';
 
   @override
   String get xboardTickets => 'Tickets';
@@ -4933,7 +4983,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get nodesEmptyNoNodes =>
-      'Your plan is active, but the panel has no nodes right now. Refresh later or contact support.';
+      'No nodes available from the server right now. Refresh later or contact support.';
 
   @override
   String get syncNow => 'Sync now';
@@ -4963,7 +5013,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get subscriptionDeviceLimit =>
-      'Online devices exceed your plan limit. Sign out elsewhere or upgrade.';
+      'Too many devices online. Sign out another device.';
 
   @override
   String get announcements => 'Announcements';
@@ -5067,9 +5117,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get overseasScenarioSocial => 'Social / messaging';
 
   @override
-  String get overseasScenarioWork => 'Development / work';
-
-  @override
   String get overseasScenarioHint =>
       'AI apps exclude Hong Kong, Macao and mainland nodes; unknown regions are skipped';
 
@@ -5144,7 +5191,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get aiChat => 'Chat';
 
   @override
-  String get aiChatHint => 'Type a message';
+  String get aiChatHint => 'Posez votre question';
 
   @override
   String get aiChatSend => 'Send';
@@ -5260,7 +5307,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get navSelectModel => 'Apps IA';
 
   @override
-  String get appDisplayTitle => 'BestHubs-AI App Accelerator';
+  String get appDisplayTitle => 'BestHubs';
 
   @override
   String get navUserCenter => 'User Center';
@@ -5424,8 +5471,8 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String sceneVerifyAllFailed(String scenario, String nodes) {
-    return 'Aucun nœud utilisable pour $scenario : $nodes essayés, tous injoignables ; connexion actuelle conservée';
+  String sceneVerifyAllFailed(String scenario) {
+    return 'Aucun nœud utilisable pour $scenario ; connexion actuelle conservée';
   }
 
   @override
@@ -5510,6 +5557,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get sceneStartFailed =>
       'Échec du démarrage du VPN ; scène et nœud précédents conservés';
+
+  @override
+  String get coreNotStartedTip =>
+      'Le cœur de connexion n\'est pas encore démarré ; connectez-vous d\'abord, puis réessayez';
 
   @override
   String get aiKeySubquotaInvalid =>
@@ -5709,7 +5760,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Zero setup: tap Go to chat and it is configured for you.';
 
   @override
-  String get aiGoChat => 'Go to chat';
+  String get aiGoChat => 'Aller au chat';
 
   @override
   String get aiUseThirdParty => 'Use in third-party apps';
@@ -5947,9 +5998,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get aiChatDefaultModelHint => 'Chat default model';
 
   @override
-  String get brandTagline => 'AI App Accelerator';
-
-  @override
   String get advancedSettings => 'Advanced settings';
 
   @override
@@ -5983,13 +6031,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sceneGeneral => 'General';
 
   @override
+  String get sceneOfficeSocial => 'Bureau et social';
+
+  @override
+  String get sceneSmart => 'Smart routing';
+
+  @override
+  String get sceneGlobal => 'Global proxy';
+
+  @override
+  String get sceneGlobalActive =>
+      'Global mode: all traffic uses the selected node, no splitting';
+
+  @override
   String get sceneStreaming => 'Streaming';
 
   @override
   String get sceneSocial => 'Social';
-
-  @override
-  String get sceneWork => 'Work';
 
   @override
   String get scenePickLoginHint => 'Log in to use scene quick pick';
@@ -6010,6 +6068,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get navMine => 'Moi';
 
   @override
+  String get navConnect => 'Connexion';
+
+  @override
+  String get navApps => 'Apps';
+
+  @override
   String get homeRouteScene => 'Scène';
 
   @override
@@ -6020,6 +6084,52 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get homeConnectivityTest => 'Test de connectivité';
+
+  @override
+  String get homeConnectivityTesting => 'Testing';
+
+  @override
+  String get homeConnectivityCancel => 'Cancel';
+
+  @override
+  String get homeConnectivityStepNode => 'Node connectivity and delay';
+
+  @override
+  String get homeConnectivityStepOverseas => 'Overseas domain reachability';
+
+  @override
+  String homeConnectivityNodeOk(String name, String ms) {
+    return '$name reachable, $ms ms';
+  }
+
+  @override
+  String homeConnectivityNodeFail(String name, String reason) {
+    return '$name unreachable: $reason';
+  }
+
+  @override
+  String homeConnectivityOverseasOk(String ms) {
+    return 'Overseas domain reachable, $ms ms';
+  }
+
+  @override
+  String homeConnectivityOverseasFail(String reason) {
+    return 'Overseas domain unreachable: $reason';
+  }
+
+  @override
+  String get homeConnectivityNoNode => 'No node selected; pick a node first';
+
+  @override
+  String get homeConnectivityCancelled => 'Test cancelled';
+
+  @override
+  String get homeConnectivityReasonTimeout =>
+      'timed out, the node may be unavailable';
+
+  @override
+  String get homeConnectivityReasonNotConnected =>
+      'not connected; turn the connection on and retry';
 
   @override
   String get homeNotConnected => 'Non connecté';
@@ -6253,7 +6363,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aiMemoryHint =>
-      'ex. J\'habite à Qingdao et je préfère des réponses concises';
+      'ex. J\'habite à Hong Kong et je préfère des réponses concises';
 
   @override
   String get aiMemoryEmpty => 'Aucune entrée de mémoire pour le moment';
@@ -6333,8 +6443,166 @@ class AppLocalizationsFr extends AppLocalizations {
   String get aiChatImageGenerating => 'Génération de l\'image…';
 
   @override
+  String get aiChatImageConnectionFailed =>
+      'Impossible de joindre le panneau (délai de connexion dépassé ou échec). Vérifiez le nœud actuel et les règles de routage, puis réessayez.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      'La génération de l\'image a dépassé le délai. Elle est peut-être déjà terminée et facturée ; vérifiez l\'utilisation avant de réessayer.';
+
+  @override
   String get aiChatWebSearching => 'Recherche sur le web…';
 
   @override
   String get aiSaved => 'Enregistré';
+
+  @override
+  String get authInvalidCredentials => 'E-mail ou mot de passe incorrect';
+
+  @override
+  String get authRateLimited => 'Trop de tentatives, réessayez plus tard';
+
+  @override
+  String get authAccountBanned => 'Ce compte a été désactivé';
+
+  @override
+  String get authValidationFailed =>
+      'Vérifiez le format de l’e-mail et du mot de passe';
+
+  @override
+  String get authEmailExists =>
+      'Cet e-mail est déjà enregistré, connectez-vous';
+
+  @override
+  String get authServerError => 'Erreur du serveur, réessayez plus tard';
+
+  @override
+  String get authInsufficientBalance =>
+      'Solde insuffisant, rechargez (minimum 100 ¥)';
+
+  @override
+  String get planDiscontinued =>
+      'Les forfaits sont supprimés ; paiement à l’usage par solde';
+
+  @override
+  String get homeScenePick => 'Sélection par scénario';
+
+  @override
+  String get homeRoutingRule => 'Règle de routage';
+
+  @override
+  String get homeScenePickFailedKeepNode =>
+      'Sélection échouée, nœud précédent conservé';
+
+  @override
+  String get homeAllNodes => 'Tous les nœuds';
+
+  @override
+  String get accountStatusActive => 'Solde actif, paiement à l’usage';
+
+  @override
+  String get accountStatusTrial => 'Essai gratuit ; rechargez pour tout';
+
+  @override
+  String get accountStatusInsufficient =>
+      'Solde insuffisant, rechargez (minimum 100 ¥)';
+
+  @override
+  String get accountStatusBanned => 'Compte désactivé';
+
+  @override
+  String get mineAccount => 'Compte';
+
+  @override
+  String get mineBalanceRecharge => 'Solde et recharge';
+
+  @override
+  String get mineBilling => 'Facturation';
+
+  @override
+  String get mineBillingDesc => 'Recharges, débits et récompenses';
+
+  @override
+  String get mineInvite => 'Inviter des amis';
+
+  @override
+  String get mineHelp => 'Aide';
+
+  @override
+  String get configVpnStats => 'Usage VPN';
+
+  @override
+  String get configTokenStats => 'Usage des tokens';
+
+  @override
+  String get configTestRule => 'Tester une règle';
+
+  @override
+  String get aiDrawerImages => 'Images';
+
+  @override
+  String get aiDrawerChats => 'Discussions';
+
+  @override
+  String get aiDrawerNew => 'Nouveau';
+
+  @override
+  String get aiDrawerSearch => 'Rechercher';
+
+  @override
+  String get aiRenameSession => 'Renommer';
+
+  @override
+  String get aiEmptyGreeting => 'Que souhaitez-vous explorer aujourd’hui ?';
+
+  @override
+  String get aiPlusMenu => 'Ajouter';
+
+  @override
+  String get aiClosedFeatured => 'Sélection fermée';
+
+  @override
+  String get aiOpenFeatured => 'Sélection open source';
+
+  @override
+  String get aiKeyManagement => 'Gestion des clés';
+
+  @override
+  String get aiNewAppKey => 'Nouvelle clé d’app';
+
+  @override
+  String get aiKeyList => 'Clés';
+
+  @override
+  String get aiAppKey => 'Clé d’app';
+
+  @override
+  String get aiCopyRemark => 'Copier les notes';
+
+  @override
+  String get settingsAppearance => 'Apparence';
+
+  @override
+  String get settingsNotifications => 'Notifications';
+
+  @override
+  String get settingsVoice => 'Voix';
+
+  @override
+  String get settingsAccountSecurity => 'Sécurité du compte';
+
+  @override
+  String get settingsStorage => 'Stockage';
+
+  @override
+  String get settingsDataManagement => 'Gestion des données';
+
+  @override
+  String get settingsAbout => 'À propos et confidentialité';
+
+  @override
+  String get nodeDetail => 'Détails du nœud';
+
+  @override
+  String get aiDrawerHome => 'Accueil';
 }

@@ -15,12 +15,15 @@ import 'ai_usage_view.dart';
 import 'models.dart';
 import 'state.dart';
 
-/// AI 设置七组（v0.2.0 阶段2）：模型试用/应用助手/工具调用/记忆/
-/// 数据/接入/外观。抽屉底部设置按钮进入，组内页在本页内切换；
-/// 模型试用与接入复用 AiModelsTab 的对应切片，与配置页 AI模型配置同源。
+/// Which drawer entry opened this sheet: 设置 carries the
+/// non-AI-tool groups 记忆/数据/接入/外观；「更多」is the internal
+/// app list (ai_app_store_view.dart). One function, one place.
+enum AiSettingsMode { more, settings }
+
 class AiSettingsView extends ConsumerStatefulWidget {
   const AiSettingsView({
     super.key,
+    this.mode = AiSettingsMode.settings,
     required this.overview,
     required this.onClose,
     required this.onPickModel,
@@ -37,8 +40,13 @@ class AiSettingsView extends ConsumerStatefulWidget {
     required this.onExportHistory,
     required this.onImportHistory,
     required this.onClearHistory,
+    this.initialGroup,
   });
 
+  /// Group page to open directly; back returns to the group list.
+  final int? initialGroup;
+
+  final AiSettingsMode mode;
   final XboardAiOverview overview;
   final VoidCallback onClose;
 
@@ -67,7 +75,7 @@ class AiSettingsView extends ConsumerStatefulWidget {
 }
 
 class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
-  var _group = -1;
+  late var _group = widget.initialGroup ?? -1;
   final _memoryController = TextEditingController();
   final _instructionController = TextEditingController();
   var _instructionLoaded = false;
@@ -103,7 +111,7 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
-    final groups = [
+    final allGroups = [
       (AppGlyphs.sparkle, l10n.aiSetModelTrial),
       (AppGlyphs.puzzle, l10n.aiSetAssistants),
       (AppGlyphs.wrench, l10n.aiSetTools),
@@ -111,7 +119,14 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
       (AppGlyphs.dataUsage, l10n.aiSetData),
       (AppGlyphs.key, l10n.aiSetAccess),
       (AppGlyphs.palette, l10n.aiSetAppearance),
+      (AppGlyphs.search, l10n.aiToolWebSearch),
     ];
+    final visible = widget.mode == AiSettingsMode.more
+        ? const [0, 1, 2, 7]
+        : const [3, 4, 5, 6];
+    final title = _group < 0
+        ? (widget.mode == AiSettingsMode.more ? l10n.more : l10n.settings)
+        : allGroups[_group].$2;
     return ColoredBox(
       color: context.colorScheme.surface,
       child: Column(
@@ -128,19 +143,27 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
               children: [
                 TonalButton(
                   size: TonalButtonSize.bar,
-                  glyph: AppGlyphs.chevronBack,
-                  label: _group < 0 ? l10n.close : l10n.settings,
-                  onPressed: () => _group < 0
+                  glyph: _group < 0 || widget.initialGroup != null
+                      ? AppGlyphs.close
+                      : AppGlyphs.chevronBack,
+                  label: _group < 0 || widget.initialGroup != null
+                      ? l10n.close
+                      : l10n.settings,
+                  onPressed: () => _group < 0 || widget.initialGroup != null
                       ? widget.onClose()
                       : setState(() => _group = -1),
                 ),
-                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    _group < 0 ? l10n.settings : groups[_group].$2,
+                    title,
+                    textAlign: TextAlign.center,
                     style: AppTextStyle.headline.of(context),
                     overflow: TextOverflow.ellipsis,
                   ),
+                ),
+                GestureDetector(
+                  onTap: () => dialogs.showBanner(title),
+                  child: const GlyphIcon(AppGlyphs.info),
                 ),
               ],
             ),
@@ -155,10 +178,10 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
                     children: [
                       generateSection(
                         items: [
-                          for (final (index, group) in groups.indexed)
+                          for (final index in visible)
                             DecorationListItem(
-                              leading: GlyphIcon(group.$1),
-                              title: Text(group.$2),
+                              leading: GlyphIcon(allGroups[index].$1),
+                              title: Text(allGroups[index].$2),
                               trailing: const GlyphIcon(
                                 AppGlyphs.chevronForward,
                               ),
@@ -166,6 +189,23 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
                             ),
                         ],
                       ),
+                      if (widget.mode == AiSettingsMode.settings)
+                        generateSection(
+                          items: [
+                            DecorationListItem(
+                              leading: const GlyphIcon(AppGlyphs.close),
+                              title: Text(
+                                l10n.xboardLogout,
+                                style: TextStyle(
+                                  color: context.colorScheme.error,
+                                ),
+                              ),
+                              onPressed: () => unawaited(
+                                ref.read(xboardProvider.notifier).logout(),
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
                   )
                 : _groupPage(context, _group),
@@ -187,6 +227,7 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
         section: AiModelsSection.access,
         onGoChat: widget.onPickModel,
       ),
+      7 => _webSearchPage(context),
       _ => _appearancePage(context),
     };
   }
@@ -202,64 +243,48 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
   }
 
   // ---- 1. 模型试用 ----
+  // 自定义指令 is not an AI tool; it moved to 设置/记忆 (方案九第5项).
   Widget _modelTrialPage(BuildContext context) {
+    return AiModelsTab(
+      overview: _overview,
+      section: AiModelsSection.trial,
+      onGoChat: widget.onPickModel,
+    );
+  }
+
+  Widget _customInstructionSection(BuildContext context) {
     final l10n = context.appLocalizations;
     if (!_instructionLoaded) {
       _instructionLoaded = true;
       _instructionController.text =
           _overview.chatSetting.customInstruction ?? '';
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: AiModelsTab(
-            overview: _overview,
-            section: AiModelsSection.trial,
-            onGoChat: widget.onPickModel,
+    return generateSection(
+      title: l10n.aiCustomInstruction,
+      items: [
+        FormRow(
+          title: l10n.aiCustomInstruction,
+          trailing: FormRowTextField(
+            controller: _instructionController,
+            hintText: l10n.aiCustomInstructionHint,
+            keyboardType: TextInputType.multiline,
           ),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            context.listInsets.margin,
-            4,
-            context.listInsets.margin,
-            12 + context.bottomInset,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                l10n.aiCustomInstruction,
-                style: AppTextStyle.headline.of(context),
-              ),
-              const SizedBox(height: 6),
-              FormRowTextField(
-                controller: _instructionController,
-                hintText: l10n.aiCustomInstructionHint,
-                keyboardType: TextInputType.multiline,
-              ),
-              const SizedBox(height: 6),
-              TonalButton(
-                size: TonalButtonSize.bar,
-                glyph: AppGlyphs.check,
-                label: l10n.save,
-                onPressed: _busy
-                    ? null
-                    : () => unawaited(
-                        _run(() async {
-                          await ref
-                              .read(xboardProvider.notifier)
-                              .aiUpdateChatSettings(
-                                customInstruction: _instructionController.text
-                                    .trim(),
-                              );
-                          if (mounted) dialogs.showBanner(l10n.aiSaved);
-                        }),
-                      ),
-              ),
-            ],
-          ),
+        DecorationListItem(
+          leading: const GlyphIcon(AppGlyphs.check),
+          title: Text(l10n.save),
+          onPressed: _busy
+              ? null
+              : () => unawaited(
+                  _run(() async {
+                    await ref
+                        .read(xboardProvider.notifier)
+                        .aiUpdateChatSettings(
+                          customInstruction: _instructionController.text.trim(),
+                        );
+                    if (mounted) dialogs.showBanner(l10n.aiSaved);
+                  }),
+                ),
         ),
       ],
     );
@@ -410,7 +435,7 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
                         title: l10n.aiModel,
                         trailing: FormRowTextField(
                           controller: model,
-                          hintText: l10n.aiChatAutoOption,
+                          hintText: l10n.aiChatDefaultModelHint,
                         ),
                       ),
                       FormRow(
@@ -485,6 +510,31 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
             leading: const GlyphIcon(AppGlyphs.keyboard),
             title: Text(l10n.aiChatVoice),
             subtitle: Text(l10n.aiToolVoiceDesc),
+          ),
+        ],
+      ),
+    ]);
+  }
+
+  Widget _webSearchPage(BuildContext context) {
+    final l10n = context.appLocalizations;
+    final tools = _overview.tools;
+    return _scroll([
+      generateSection(
+        items: [
+          DecorationListItem(
+            leading: const GlyphIcon(AppGlyphs.search),
+            title: Text(l10n.aiToolWebSearch),
+            subtitle: Text(
+              '${l10n.aiToolWebSearchDesc} '
+              '${l10n.aiToolPerUse} ${formatCnyCents(tools.webSearchPriceCents)}',
+            ),
+            trailing: Switch(
+              value: widget.webSearch && tools.webSearchEnabled,
+              onChanged: tools.webSearchEnabled
+                  ? (value) => widget.onToolsChanged(webSearch: value)
+                  : null,
+            ),
           ),
         ],
       ),
@@ -570,6 +620,7 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
             ),
         ],
       ),
+      _customInstructionSection(context),
     ]);
   }
 

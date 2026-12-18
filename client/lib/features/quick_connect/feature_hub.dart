@@ -4,8 +4,8 @@ import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/xboard/devices_view.dart';
 import 'package:shtong/features/xboard/invite_view.dart';
-import 'package:shtong/features/xboard/orders_view.dart';
-import 'package:shtong/features/xboard/plans_view.dart';
+import 'package:shtong/features/xboard/balance_view.dart';
+import 'package:shtong/features/xboard/billing_view.dart';
 import 'package:shtong/features/xboard/tickets_view.dart';
 import 'package:shtong/features/xboard/nodes_view.dart';
 import 'package:shtong/features/xboard/state.dart';
@@ -27,7 +27,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'diagnostics.dart';
-import 'help_view.dart';
+import 'announcements_view.dart';
 import 'logic.dart';
 
 /// One entry page for the capabilities that already exist elsewhere:
@@ -118,8 +118,8 @@ class FeatureHubView extends ConsumerWidget {
             items: [
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.sparkle),
-                title: Text(l10n.xboardPlans),
-                widget: const XboardPlansView(),
+                title: Text(l10n.mineBalanceRecharge),
+                widget: const XboardBalanceView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.devices),
@@ -133,13 +133,13 @@ class FeatureHubView extends ConsumerWidget {
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.exchanges),
-                title: Text(l10n.xboardOrders),
-                widget: const XboardOrdersView(),
+                title: Text(l10n.mineBilling),
+                widget: const XboardBillingView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
                 title: Text(l10n.announcements),
-                widget: const HelpView(),
+                widget: const AnnouncementsView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.send),

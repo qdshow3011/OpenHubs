@@ -5,11 +5,12 @@ namespace Tests\Feature\Billing;
 use App\Models\AiEntitlement;
 use App\Models\AiModel;
 use App\Models\BalanceLog;
+use App\Models\InviteCommission;
 use App\Models\InviteReward;
 use App\Models\Notice;
 use App\Models\Plan;
 use App\Models\RechargeOrder;
-use App\Models\StatUser;
+use App\Models\StatUserServer;
 use App\Models\User;
 use App\Services\Ai\AiEntitlementService;
 use App\Services\Ai\ModelRankingService;
@@ -115,34 +116,37 @@ class BalanceBillingTest extends TestCase
         $this->assertSame(10000, (int) $user->refresh()->balance);
     }
 
-    public function test_invite_reward_first_recharge_rules_and_clawback(): void
+    public function test_invite_commission_per_recharge_and_clawback(): void
     {
+        // 方案3第12项：每笔充值按 8% 返佣（取代首充固定 ¥100）
         $this->balanceMode();
         $inviter = $this->makeUser(['register_device_id' => 'dev-inviter']);
         InviteRewardService::ensureCode($inviter);
         $invitee = $this->makeUser(['invite_user_id' => $inviter->id, 'register_device_id' => 'dev-invitee']);
         InviteRewardService::recordRegistration($invitee, $inviter->invite_code);
-        // 首充不足 ¥100 不发、不追溯
+        // 首充 ¥50 返 ¥4
         $small = RechargeOrder::create(['user_id' => $invitee->id, 'trade_no' => 'T' . uniqid(),
             'amount' => 5000, 'status' => RechargeOrder::STATUS_PENDING]);
         BalanceService::creditRecharge($small->trade_no);
-        $this->assertSame(InviteReward::STATUS_REJECTED, InviteReward::where('invitee_id', $invitee->id)->value('status'));
-        $this->assertSame(0, (int) $inviter->refresh()->balance);
-
-        // 另一被邀请人首充 ¥100 发 ¥100
-        $invitee2 = $this->makeUser(['invite_user_id' => $inviter->id, 'register_device_id' => 'dev-2']);
-        InviteRewardService::recordRegistration($invitee2, $inviter->invite_code);
-        $order = RechargeOrder::create(['user_id' => $invitee2->id, 'trade_no' => 'T' . uniqid(),
+        $this->assertSame(400, (int) $inviter->refresh()->balance);
+        // 第二笔 ¥100 再返 ¥8（每笔都返，不设上限）
+        $order = RechargeOrder::create(['user_id' => $invitee->id, 'trade_no' => 'T' . uniqid(),
             'amount' => 10000, 'status' => RechargeOrder::STATUS_PENDING]);
         BalanceService::creditRecharge($order->trade_no);
-        $this->assertSame(10000, (int) $inviter->refresh()->balance);
-        $this->assertSame(InviteReward::STATUS_PAID, InviteReward::where('invitee_id', $invitee2->id)->value('status'));
-        // 首充退款扣回（可记负额：先花掉奖励再扣回）
+        $this->assertSame(1200, (int) $inviter->refresh()->balance);
+        $this->assertSame(1200, InviteRewardService::totalCommissionFor($inviter->id));
+        $this->assertSame(2, InviteCommission::where('inviter_id', $inviter->id)->count());
+        // 重复回调不重复返佣
+        BalanceService::creditRecharge($order->trade_no);
+        $this->assertSame(1200, (int) $inviter->refresh()->balance);
+        // 第二笔退款扣回对应返佣 ¥8（可记负额：先花掉再扣回）
         $inviter->balance = 0;
         $inviter->save();
         $this->assertTrue(BalanceService::markRefunded($order->trade_no));
-        $this->assertSame(-10000, (int) $inviter->refresh()->balance);
-        $this->assertSame(InviteReward::STATUS_CLAWED_BACK, InviteReward::where('invitee_id', $invitee2->id)->value('status'));
+        $this->assertSame(-800, (int) $inviter->refresh()->balance);
+        $this->assertSame(InviteCommission::STATUS_CLAWED_BACK,
+            InviteCommission::where('recharge_trade_no', $order->trade_no)->value('status'));
+        $this->assertSame(400, InviteRewardService::totalCommissionFor($inviter->id));
     }
 
     public function test_token_reserve_settle_debits_balance(): void
@@ -177,11 +181,13 @@ class BalanceBillingTest extends TestCase
     public function test_traffic_daily_settlement_trial_first_and_idempotent(): void
     {
         $this->balanceMode();
+        // 方案四第17项：连接流量默认只统计不扣费；本用例验证开关开启后恢复旧扣费逻辑
+        PricingService::update(['traffic_billing_enabled' => 1]);
         $user = $this->makeUser(['balance' => 10000]);
         $date = date('Y-m-d', strtotime('-1 day'));
-        // 2GB 计费字节（已含倍率）→ 70 分
-        StatUser::create(['user_id' => $user->id, 'server_rate' => 2, 'u' => 0,
-            'd' => 2 * 1073741824, 'record_type' => 'd', 'record_at' => strtotime($date),
+        // 方案八：客户端上报 2GB 原始字节（无倍率折算）→ 70 分
+        StatUserServer::create(['user_id' => $user->id, 'server_id' => 1, 'u' => 0,
+            'd' => 2 * 1073741824, 'record_at' => strtotime($date),
             'created_at' => time(), 'updated_at' => time()]);
         $summary = TrafficBillingService::settleDay($date);
         $this->assertSame(70, $summary['charged_cents']);
@@ -190,13 +196,20 @@ class BalanceBillingTest extends TestCase
         $again = TrafficBillingService::settleDay($date);
         $this->assertSame(0, $again['charged_cents']);
         $this->assertSame(10000 - 70, (int) $user->refresh()->balance);
+        // 离线补报：该日上报再增 1GB，重结算只扣增量 35 分，不重复扣已入账部分
+        \App\Models\StatUserServer::where('user_id', $user->id)
+            ->update(['d' => 3 * 1073741824]);
+        $adj = TrafficBillingService::settleDay($date);
+        $this->assertSame(35, $adj['charged_cents']);
+        $this->assertSame(10000 - 105, (int) $user->refresh()->balance);
+        $this->assertSame(0, TrafficBillingService::settleDay($date)['charged_cents']);
 
         // 试用用户先扣试用额度（试用今日开通，结算今日流量）
         $trial = $this->makeUser(['balance' => 0]);
         TrialService::grantOnRegister($trial, 'dev-trial');
         $today = date('Y-m-d');
-        StatUser::create(['user_id' => $trial->id, 'server_rate' => 1, 'u' => 0,
-            'd' => 1073741824, 'record_type' => 'd', 'record_at' => strtotime($today),
+        StatUserServer::create(['user_id' => $trial->id, 'server_id' => 1, 'u' => 0,
+            'd' => 1073741824, 'record_at' => strtotime($today),
             'created_at' => time(), 'updated_at' => time()]);
         TrafficBillingService::settleDay($today);
         $trial->refresh();
@@ -326,14 +339,14 @@ class BalanceBillingTest extends TestCase
         $guest->assertOk();
         $this->assertCount(6, $guest->json('data.ranking.open'));
 
-        // 套餐下单关闭、套餐列表为空
+        // v0.2.2 套餐/商店接口已取消：410 + reason=plan_discontinued
         $planResp = $this->withHeaders(['Authorization' => 'Bearer ' . $token])
             ->getJson('/api/v1/user/plan/fetch');
-        $planResp->assertOk();
-        $this->assertSame([], $planResp->json('data'));
+        $planResp->assertStatus(410)->assertJsonPath('reason', 'plan_discontinued');
         $orderResp = $this->withHeaders(['Authorization' => 'Bearer ' . $token])
             ->postJson('/api/v1/user/order/save', ['plan_id' => 1, 'period' => 'monthly']);
-        $this->assertStringContainsString('取消套餐', (string) $orderResp->json('message'));
+        $orderResp->assertStatus(410)->assertJsonPath('reason', 'plan_discontinued');
+        $this->assertStringContainsString('套餐与商店已取消', (string) $orderResp->json('message'));
     }
 
     public function test_recharge_minimum_enforced_in_balance_mode(): void

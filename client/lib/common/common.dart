@@ -1,3 +1,4 @@
+export 'app_flavor.dart';
 export 'app_localizations.dart';
 export 'app_ports.dart';
 export 'app_update.dart';
@@ -51,3 +52,4 @@ export 'task.dart';
 export 'task_pool.dart';
 export 'webdav.dart';
 export 'yaml.dart';
+export 'zh_hant_text.dart';

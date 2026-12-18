@@ -5,8 +5,7 @@ use App\Models\CommissionLog;
 use App\Models\Order;
 use App\Models\Server;
 use App\Models\Stat;
-use App\Models\StatServer;
-use App\Models\StatUser;
+use App\Models\StatUserServer;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -78,8 +77,9 @@ class StatisticalService
             ->where('created_at', '<', $endAt)
             ->whereNotNull('invite_user_id')
             ->count();
-        $data['transfer_used_total'] = StatServer::where('created_at', '>=', $startAt)
-            ->where('created_at', '<', $endAt)
+        // 方案八：流量单一事实源=客户端上报，与用量统计页/个人中心同源
+        $data['transfer_used_total'] = StatUserServer::where('record_at', '>=', $startAt)
+            ->where('record_at', '<', $endAt)
             ->select(DB::raw('SUM(u) + SUM(d) as total'))
             ->value('total') ?? 0;
         return $data;
@@ -338,7 +338,7 @@ class StatisticalService
 
     private function buildUserConsumptionRank($limit)
     {
-        $stats = StatUser::select([
+        $stats = StatUserServer::select([
             'user_id',
             DB::raw('sum(u) as u'),
             DB::raw('sum(d) as d'),
@@ -361,18 +361,22 @@ class StatisticalService
 
     private function buildServerTrafficRank($limit)
     {
-        return StatServer::select([
+        $stats = StatUserServer::select([
             'server_id',
-            'server_type',
             DB::raw('sum(u) as u'),
             DB::raw('sum(d) as d'),
             DB::raw('sum(u) + sum(d) as total')
         ])
             ->where('record_at', '>=', $this->startAt)
             ->where('record_at', '<', $this->endAt)
-            ->groupBy('server_id', 'server_type')
+            ->groupBy('server_id')
             ->orderBy('total', 'DESC')
             ->limit($limit)
             ->get();
+        $types = Server::whereIn('id', $stats->pluck('server_id')->toArray())->pluck('type', 'id');
+        foreach ($stats as $k => $v) {
+            $stats[$k]['server_type'] = $types[$v['server_id']] ?? null;
+        }
+        return $stats;
     }
 }

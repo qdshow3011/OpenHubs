@@ -1,6 +1,7 @@
 import Flutter
 import Foundation
 import NetworkExtension
+import UIKit
 
 /// Bridges the Dart core/service channels to the PacketTunnel extension.
 ///
@@ -12,8 +13,8 @@ import NetworkExtension
 /// from Dart and `event`/`stopped` reports back to Dart. The extension
 /// cannot push, so events are polled once a second while it is connected.
 final class CoreChannel: NSObject {
-    private static let providerBundleIdentifier = "io.shtong.app.PacketTunnel"
-    private static let appGroupIdentifier = "group.io.shtong.app"
+    private static let providerBundleIdentifier = "com.getbesthubs.vpn.PacketTunnel"
+    private static let appGroupIdentifier = "group.com.getbesthubs.vpn"
 
     private let coreChannel: FlutterMethodChannel
     private let serviceChannel: FlutterMethodChannel
@@ -63,6 +64,8 @@ final class CoreChannel: NSObject {
                 self.setCapture(call.arguments, result: result)
             case "appGroupPath":
                 result(self.appGroupPath())
+            case "vendorDeviceId":
+                result(UIDevice.current.identifierForVendor?.uuidString)
             default:
                 result(FlutterMethodNotImplemented)
             }
@@ -251,7 +254,9 @@ final class CoreChannel: NSObject {
         completion: @escaping (NETunnelProviderManager?, Error?) -> Void
     ) {
         if let manager = manager {
-            if createIfMissing {
+            let settled = manager.connection.status == .disconnected
+                || manager.connection.status == .invalid
+            if createIfMissing && settled {
                 refresh(manager, completion: completion)
             } else {
                 completion(manager, nil)
@@ -275,7 +280,9 @@ final class CoreChannel: NSObject {
                         == CoreChannel.providerBundleIdentifier
                 }
                 if let existing = existing {
-                    if createIfMissing {
+                    let settled = existing.connection.status == .disconnected
+                        || existing.connection.status == .invalid
+                    if createIfMissing && settled {
                         self.refresh(existing, completion: completion)
                     } else {
                         self.adopt(existing)
@@ -328,9 +335,14 @@ final class CoreChannel: NSObject {
         case .disconnected, .invalid:
             endPolling()
             if wasRunning && !expectedStop {
+                let detail = tunnelError()
                 serviceChannel.invokeMethod(
                     "stopped",
-                    arguments: ["message": "iOS VPN tunnel stopped"]
+                    arguments: [
+                        "message": detail.map {
+                            "iOS VPN tunnel stopped: \($0)"
+                        } ?? "iOS VPN tunnel stopped"
+                    ]
                 )
             }
             wasRunning = false
@@ -368,26 +380,40 @@ final class CoreChannel: NSObject {
         ) { [weak self] _ in
             guard let self = self else { return }
             if self.manager?.connection.status == .connected {
+                self.clearTunnelError()
                 result(true)
                 return
             }
-            // Give the provider a moment to leave its failure note.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                let providerError = self.tunnelError()
-                result(
-                    FlutterError(
-                        code: "core_unavailable",
-                        // Provider stage first: it carries the
-                        // memory/config figures, and the banner
-                        // truncates the tail of long messages.
-                        message:
-                            (providerError
-                                ?? "no provider error recorded")
-                            + " | VPN tunnel did not connect (status "
-                            + "\(self.statusName))",
-                        details: nil
+            // A disconnect blip during start (stale session teardown)
+            // can precede the real connected transition; give it a
+            // grace window and re-check before declaring failure, or
+            // a tunnel that did connect is reported as failed with
+            // status connected in the message.
+            self.waitForStatus([.connected], timeout: 5) { reached in
+                if reached || self.manager?.connection.status == .connected {
+                    self.clearTunnelError()
+                    result(true)
+                    return
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    if self.manager?.connection.status == .connected {
+                        self.clearTunnelError()
+                        result(true)
+                        return
+                    }
+                    let providerError = self.tunnelError()
+                    result(
+                        FlutterError(
+                            code: "core_unavailable",
+                            message:
+                                (providerError
+                                    ?? "no provider error recorded")
+                                + " | VPN tunnel did not connect (status "
+                                + "\(self.statusName))",
+                            details: nil
+                        )
                     )
-                )
+                }
             }
         }
     }
@@ -494,15 +520,28 @@ final class CoreChannel: NSObject {
                 self.awaitConnected(result: result)
             }
             if manager.connection.status == .disconnecting {
-                self.waitForStatus([.disconnected, .invalid], timeout: 10) { _ in
-                    begin()
+                self.waitForStatus([.disconnected, .invalid], timeout: 30) {
+                    [weak self] reached in
+                    guard let self = self else { return }
+                    if reached {
+                        begin()
+                    } else {
+                        result(
+                            FlutterError(
+                                code: "core_unavailable",
+                                message:
+                                    "previous VPN tunnel is still "
+                                    + "disconnecting (status "
+                                    + "\(self.statusName))",
+                                details: nil
+                            )
+                        )
+                    }
                 }
             } else if manager.connection.status == .connecting
                 || manager.connection.status == .reasserting
             {
-                self.waitForStatus([.connected], timeout: 60) { reached in
-                    result(reached)
-                }
+                self.awaitConnected(result: result)
             } else {
                 begin()
             }
@@ -517,8 +556,8 @@ final class CoreChannel: NSObject {
             return
         }
         manager.connection.stopVPNTunnel()
-        waitForStatus([.disconnected, .invalid], timeout: 10) { _ in
-            result(true)
+        waitForStatus([.disconnected, .invalid], timeout: 15) { reached in
+            result(reached)
         }
     }
 

@@ -1,0 +1,258 @@
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shtong/features/xboard/ai_app_store_view.dart';
+import 'package:shtong/features/xboard/ai_internal_apps.dart';
+import 'package:shtong/features/xboard/ai_internal_apps_view.dart';
+import 'package:shtong/features/xboard/ai_settings_view.dart';
+import 'package:shtong/features/xboard/models.dart';
+import 'package:shtong/features/xboard/state.dart';
+import 'package:shtong/state.dart';
+
+import '../helpers/preferences.dart';
+import '../helpers/test_app.dart';
+
+class _FakeXboard extends Xboard {
+  @override
+  XboardState build() => const XboardState(authed: true, initialized: true);
+
+  @override
+  Future<void> init() async {}
+}
+
+void main() {
+  const overview = XboardAiOverview(
+    models: [
+      XboardAiModel(id: 'top-1', name: 'Top One', category: 'top'),
+      XboardAiModel(id: 'free-1', name: 'Free One', category: 'free'),
+    ],
+  );
+
+  Future<void> pumpPage(
+    WidgetTester tester,
+    XboardAiInternalApp app, {
+    bool trialLocked = false,
+  }) async {
+    await mockPreferences();
+    tester.view.physicalSize = const Size(1200, 4800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var closed = false;
+    await tester.pumpWidget(
+      TestApp(
+        locale: const Locale('zh'),
+        child: ProviderScope(
+          child: aiInternalAppPage(
+            app: app,
+            overview: overview,
+            onClose: () => closed = true,
+            onBackToAi: () {},
+            trialLocked: trialLocked,
+            balanceCents: 8666,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(closed, isFalse);
+  }
+
+  for (final app in aiMergeInternalApps(const [])) {
+    testWidgets('${app.key} page renders its ground and input', (tester) async {
+      await pumpPage(tester, app);
+      expect(tester.takeException(), isNull);
+      expect(
+        find.textContaining(app.placeholder).evaluate().isNotEmpty ||
+            find.byType(EditableText).evaluate().isNotEmpty,
+        isTrue,
+      );
+      final fields = find.byType(EditableText);
+      if (fields.evaluate().isNotEmpty) {
+        await tester.enterText(fields.first, '测试输入');
+        await tester.pump();
+      }
+      // Tap option chips (ratio/count/language/plan days) where present.
+      for (final label in const [
+        '3:4',
+        '16:9',
+        '2',
+        '4',
+        '英文',
+        '中文',
+        '7 天',
+        '14 天',
+        '30 天',
+      ]) {
+        final chip = find.text(label);
+        if (chip.evaluate().isNotEmpty) {
+          await tester.ensureVisible(chip.first);
+          await tester.tap(chip.first, warnIfMissed: false);
+          await tester.pump();
+        }
+      }
+      // Tap through the page's own controls (tabs, chips, toggles).
+      // ppt/data open the file picker; skip their controls.
+      final tapCount = (app.key == 'ppt' || app.key == 'data') ? 0 : 12;
+      for (var i = 0; i < tapCount; i++) {
+        final detectors = find.byType(GestureDetector);
+        if (i >= detectors.evaluate().length) break;
+        await tester.ensureVisible(detectors.at(i));
+        await tester.pump();
+        await tester.tap(detectors.at(i), warnIfMissed: false);
+        await tester.pump();
+        // Dismiss any sheet/dialog a control opened.
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pump();
+      }
+      // Scroll the page body so below-the-fold sections build too.
+      final scrollables = find.byType(Scrollable);
+      if (scrollables.evaluate().isNotEmpty) {
+        await tester.drag(scrollables.first, const Offset(0, -600));
+        await tester.pump();
+        await tester.drag(scrollables.first, const Offset(0, 600));
+        await tester.pump();
+      }
+    });
+  }
+
+  testWidgets('trial locked page still renders', (tester) async {
+    await pumpPage(
+      tester,
+      aiMergeInternalApps(const []).first,
+      trialLocked: true,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unknown app key renders nothing', (tester) async {
+    await pumpPage(
+      tester,
+      const XboardAiInternalApp(key: 'external', name: '外部应用'),
+    );
+    expect(find.text('外部应用'), findsNothing);
+  });
+
+  testWidgets('app list renders seven internal apps and opens one', (
+    tester,
+  ) async {
+    await mockPreferences();
+    tester.view.physicalSize = const Size(1200, 4800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final container = ProviderContainer(
+      overrides: [xboardProvider.overrideWith(() => _FakeXboard())],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: TestApp(
+          locale: const Locale('zh'),
+          child: AiAppStoreView(onClose: () {}, overview: overview),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('应用'), findsWidgets);
+    expect(find.text('联网搜索'), findsNothing);
+    for (final app in aiMergeInternalApps(const [])) {
+      expect(find.text(app.name), findsWidgets);
+    }
+    await tester.tap(find.text('翻译助手').first, warnIfMissed: false);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final mode in AiSettingsMode.values) {
+    testWidgets('ai settings $mode renders groups', (tester) async {
+      await mockPreferences();
+      tester.view.physicalSize = const Size(1200, 4800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer(
+        overrides: [xboardProvider.overrideWith(() => _FakeXboard())],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            locale: const Locale('zh'),
+            child: AiSettingsView(
+              mode: mode,
+              overview: overview,
+              onClose: () {},
+              onPickModel: (_) {},
+              currentAssistantId: null,
+              onUseAssistant: (_) {},
+              webSearch: false,
+              imageGen: false,
+              onToolsChanged: ({webSearch, imageGen}) {},
+              temporary: false,
+              onTemporaryChanged: (_) {},
+              density: 'comfortable',
+              codeTheme: 'auto',
+              onAppearanceChanged: ({density, codeTheme}) {},
+              onExportHistory: () => '{}',
+              onImportHistory: (_) => 0,
+              onClearHistory: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final scrollables = find.byType(Scrollable);
+      if (scrollables.evaluate().isNotEmpty) {
+        await tester.drag(scrollables.first, const Offset(0, -800));
+        await tester.pump();
+      }
+    });
+  }
+
+  test('app glyph and color map every key with a fallback', () {
+    for (final icon in const [
+      'photos',
+      'photo',
+      'image',
+      'search',
+      'language',
+      'translate',
+      'sparkle',
+      'learn',
+      'book',
+      'layers',
+      'ppt',
+      'slides',
+      'data',
+      'chart',
+      'devices',
+      'desktop',
+      'skydive',
+      'unknown',
+      '',
+    ]) {
+      expect(aiInternalAppGlyph(icon), isNotNull);
+    }
+    for (final app in aiMergeInternalApps(const [])) {
+      expect(aiInternalAppColor(app.key), isA<Color>());
+    }
+    expect(aiInternalAppColor('unknown'), isA<Color>());
+  });
+
+  test('result image helpers handle data uri and junk', () {
+    final png = base64Encode([137, 80, 78, 71]);
+    expect(aiImageBytes('data:image/png;base64,$png'), [137, 80, 78, 71]);
+    expect(aiImageBytes('https://example.com/a.png'), isNull);
+    expect(aiImageBytes('data:image/png;base64,!!!'), isNull);
+    expect(aiResultImage('data:image/png;base64,$png'), isA<Image>());
+    expect(aiResultImage('https://example.com/a.png'), isA<Image>());
+  });
+}

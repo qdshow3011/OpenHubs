@@ -85,7 +85,12 @@ class XboardBalanceView extends ConsumerStatefulWidget {
 }
 
 class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
-  static const _quickAmounts = [10000, 20000, 50000, 100000];
+  // 方案十： tiers and unit price read the synced pricing config;
+  // the current 100/200/500/1000 tiers are only the unsynced
+  // fallback inside XboardPricing.
+  List<int> get _quickAmounts =>
+      ref.read(xboardProvider).pricing?.rechargeTiersCentsOrDefault ??
+      const [10000, 20000, 50000, 100000];
 
   late final TextEditingController _amountController;
   int? _selectedCents;
@@ -100,7 +105,11 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
     _amountController = TextEditingController(
       text: initial == null ? '' : (initial / 100).toStringAsFixed(2),
     );
-    _selectedCents = initial == null ? _quickAmounts.first : null;
+    _selectedCents = initial == null
+        ? (ref.read(xboardProvider).pricing?.rechargeTiersCentsOrDefault ??
+                  const [10000])
+              .first
+        : null;
     final notifier = ref.read(xboardProvider.notifier);
     unawaited(notifier.refreshBalance().catchError((Object _) {}));
     unawaited(notifier.refreshPaymentMethods().catchError((Object _) {}));
@@ -140,7 +149,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
     if (amount == null || amount < minCents) {
       await dialogs.showAlert(
         title: context.appLocalizations.tip,
-        message: TextSpan(text: '最低充值 ${formatCents(minCents)}'),
+        message: TextSpan(text: localizeZh('最低充值 ${formatCents(minCents)}')),
       );
       return;
     }
@@ -222,6 +231,35 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
                 ),
             ],
           ),
+          if (isPureVpnFlavor)
+            generateSection(
+              items: [
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.lock),
+                  title: Text(localizeZh(pureVpnPrivacyTitle)),
+                  subtitle: Text(
+                    localizeZh(
+                      '购买前明示：我们收集账号、余额流水、所选节点、连接时间、'
+                      '客户端统计的流量字节数、延迟测试与设备标识，用于登录、'
+                      '连接、计费与设备上限；不收集浏览内容，不向第三方出售、'
+                      '使用或披露你的数据。全文见「我的—$pureVpnPrivacyTitle」。',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          generateSection(
+            items: [
+              DecorationListItem(
+                title: Text(localizeZh(xboardTrafficPriceLine(state.pricing))),
+                subtitle: Text(
+                  localizeZh(
+                    '最低充值 ${formatCents(state.pricing?.minRechargeCentsOrDefault ?? state.rechargeMinCents)}',
+                  ),
+                ),
+              ),
+            ],
+          ),
           if (checkout == null) ...[
             generateSection(
               title: appLocalizations.xboardRechargeAmount,
@@ -229,6 +267,13 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView> {
                 for (final cents in _quickAmounts)
                   DecorationListItem(
                     title: Text(formatCents(cents)),
+                    subtitle: state.pricing?.hkdOfCents(cents) == null
+                        ? null
+                        : Text(
+                            localizeZh(
+                              '约 HK\$${state.pricing!.hkdOfCents(cents)!.toStringAsFixed(2)}（港币汇算）',
+                            ),
+                          ),
                     trailing: _selectedCents == cents
                         ? const GlyphIcon(AppGlyphs.check)
                         : null,

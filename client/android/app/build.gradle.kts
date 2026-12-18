@@ -33,7 +33,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.shtong.app"
+        applicationId = "com.getbesthubs.vpn"
         minSdk = flutter.minSdkVersion
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = flutter.versionCode

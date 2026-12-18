@@ -4,8 +4,8 @@ namespace App\Services;
 
 use App\Models\Notice;
 use App\Models\Payment;
-use App\Models\Plan;
 use App\Models\Server;
+use App\Models\ServerGroup;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 
@@ -22,83 +22,56 @@ class ClientBootstrapService
     public function build(User $user): array
     {
         $now = time();
-        $plan = $user->plan_id ? Plan::find($user->plan_id) : null;
-        $used = (int) ($user->u ?? 0) + (int) ($user->d ?? 0);
+        // v0.2.2 取消订阅/套餐：状态只看余额/试用/停用，节点按所选权限组并集下发。
+        $account = (new UserService())->accountStatus($user);
+        // 方案3第5/15项：配置命名显示权限组名，不显示套餐名（如「测试2026」）
+        $groupName = $user->group_id ? ServerGroup::whereKey($user->group_id)->value('name') : null;
         $transferEnable = (int) ($user->transfer_enable ?? 0);
-        [$status, $trafficExhausted] = self::deriveSubscriptionStatus(
-            (bool) $user->banned,
-            $user->plan_id ? (int) $user->plan_id : null,
-            $user->expired_at !== null ? (int) $user->expired_at : null,
-            $transferEnable,
-            $used,
-            $now
-        );
 
         return [
             'user' => [
                 'email' => $user->email,
-                'plan_name' => $plan?->name,
+                'balance_cents' => (int) $user->balance,
+                'group_id' => $user->group_id ? (int) $user->group_id : null,
+                'group_name' => $groupName,
+                // 兼容旧客户端字段名，内容已改权限组名
+                'plan_name' => $groupName,
                 'expired_at' => $user->expired_at !== null ? (int) $user->expired_at : null,
                 'transfer_enable' => $transferEnable,
                 'u' => (int) ($user->u ?? 0),
                 'd' => (int) ($user->d ?? 0),
                 'device_limit' => $user->device_limit !== null ? (int) $user->device_limit : null,
             ],
+            'account' => $account,
+            // 兼容旧客户端的 subscription 键：status 已改为余额口径
+            // active|trial|insufficient_balance|banned，不再有
+            // expired/traffic_exhausted/no_plan。
             'subscription' => [
-                'status' => $status,
-                'expired_at' => $user->expired_at !== null ? (int) $user->expired_at : null,
-                'traffic_exhausted' => $trafficExhausted,
-                'message' => self::statusMessage($status),
+                'status' => $account['status'],
+                'balance_cents' => $account['balance_cents'],
+                'recharge_min_cents' => $account['recharge_min_cents'],
+                'message' => $account['message'],
             ],
             'nodes' => $this->nodesFor($user),
+            'groups' => self::groupsPayload($user),
             'scenarios' => ScenarioRoutingService::bootstrapMetadata(),
             'announcements' => $this->announcements(),
             'service' => $this->serviceStatus($now),
         ];
     }
 
-    /**
-     * @return array{0: string, 1: bool} [status, traffic_exhausted]
-     * status: active|expired|traffic_exhausted|no_plan|banned
-     */
-    public static function deriveSubscriptionStatus(
-        bool $banned,
-        ?int $planId,
-        ?int $expiredAt,
-        int $transferEnable,
-        int $used,
-        int $now
-    ): array {
-        // transfer_enable <= 0 means unlimited quota (same convention as
-        // StatController::vpnUsage quota=null), never traffic-exhausted.
-        $trafficExhausted = $transferEnable > 0 && $used >= $transferEnable;
-
-        if ($banned) {
-            return ['banned', $trafficExhausted];
-        }
-        if (!$planId) {
-            return ['no_plan', $trafficExhausted];
-        }
-        // expired_at = 0 is the legacy "no expiry granted" value and counts as expired,
-        // matching UserService::isAvailable(); null means no expiry.
-        if ($expiredAt !== null && $expiredAt <= $now) {
-            return ['expired', $trafficExhausted];
-        }
-        if ($trafficExhausted) {
-            return ['traffic_exhausted', true];
-        }
-        return ['active', false];
-    }
-
     public static function statusMessage(string $status): string
     {
         return match ($status) {
-            'active' => '订阅正常。',
+            'active' => '余额充足，按量扣费中。',
+            'trial' => '免费试用中，充值后可用全部节点与 AI。',
+            'insufficient_balance' => '余额不足，请充值（最低 100 元）后继续使用。',
+            // 旧状态文案保留兼容（余额制下 build() 不再产生这三种状态）
             'expired' => '订阅已过期，续费后可继续使用。',
             'traffic_exhausted' => '本周期流量已用完，等待重置或购买流量后可继续使用。',
-            'no_plan' => '尚未开通套餐，开通后可使用节点。',
+            'no_plan' => '尚未开通，开通后可使用节点。',
             'banned' => '账号已被停用，请联系客服。',
-            default => '订阅状态未知，请刷新后重试。',
+            default => '账号状态未知，请刷新后重试。',
         };
     }
 
@@ -108,13 +81,39 @@ class ClientBootstrapService
     }
 
     /**
-     * Display metadata for nodes in the user's permission group.
-     * Listed even when the subscription is expired/exhausted so the client can
-     * show what renewal would restore; subscription.status gates actual use.
+     * Display metadata for nodes in the user's selected permission
+     * groups (union); account.status gates actual use.
      */
+    /**
+     * 可选权限组 + 当前选择（供客户端「配置节点组」勾选）。
+     * 与 GET /api/v1/user/client/groups 同一结构。
+     */
+    public static function groupsPayload(User $user): array
+    {
+        $selected = $user->groupIds();
+        $groups = \App\Models\ServerGroup::query()->orderBy('id')->get()
+            ->map(function ($group) use ($selected) {
+                return [
+                    'id' => (int) $group->id,
+                    'name' => $group->name,
+                    'server_count' => Server::whereJsonContains('group_ids', (string) $group->id)
+                        ->where('show', true)->count(),
+                    'selected' => in_array((int) $group->id, $selected, true),
+                ];
+            })->values()->all();
+        return [
+            'groups' => $groups,
+            'selected_group_ids' => $selected,
+            'group_id' => $user->group_id !== null ? (int) $user->group_id : null,
+        ];
+    }
+
     private function nodesFor(User $user): array
     {
-        if (!$user->group_id) {
+        // 按用户所选权限组并集展示节点（2026-12-15 权限组多选；
+        // 未选任何组=无节点）。余额/试用把关在 account.status 与节点侧。
+        $groupIds = array_map('strval', $user->groupIds());
+        if (!$groupIds) {
             return [];
         }
         $hasRegion = Schema::hasColumn('v2_server', 'region');
@@ -134,9 +133,9 @@ class ClientBootstrapService
             ->orderBy('sort', 'ASC')
             ->orderBy('id', 'ASC')
             ->get($columns)
-            ->filter(function (Server $server) use ($user) {
+            ->filter(function (Server $server) use ($groupIds) {
                 foreach ($server->group_ids ?? [] as $groupId) {
-                    if ((string) $groupId === (string) $user->group_id) {
+                    if (in_array((string) $groupId, $groupIds, true)) {
                         return true;
                     }
                 }
@@ -196,7 +195,7 @@ class ClientBootstrapService
             $messages[] = '邮件服务尚未配置，注册验证与找回密码邮件暂时无法发送。';
         }
         if (!$paymentConfigured) {
-            $messages[] = '支付方式尚未配置，暂时无法在线付款开通或续费。';
+            $messages[] = '支付方式尚未配置，暂时无法在线充值。';
         }
         return [
             'server_time' => $now,

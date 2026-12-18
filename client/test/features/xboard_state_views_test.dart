@@ -64,10 +64,9 @@ void main() {
         authed: true,
         subscribe: const XboardSubscribe(token: 'tok'),
         userInfo: const XboardUserInfo(email: 'a@example.com'),
-        plans: const [XboardPlan(id: 1, name: 'Basic')],
+        aiKeys: const [XboardAiKey(id: 1, name: 'app')],
         servers: const [XboardNode(id: 1, name: 'Tokyo 01')],
         serversEtag: '"v1"',
-        orders: const [XboardOrder(id: 9)],
         paymentMethods: const [XboardPaymentMethod(id: 1)],
         tickets: const [XboardTicket(id: 4)],
         invite: const XboardInviteInfo(invitedCount: 3),
@@ -87,10 +86,9 @@ void main() {
       expect(next.authed, isTrue);
       expect(next.subscribe?.token, 'tok');
       expect(next.userInfo?.email, 'a@example.com');
-      expect(next.plans.single.name, 'Basic');
+      expect(next.aiKeys.single.name, 'app');
       expect(next.servers.single.name, 'Tokyo 01');
       expect(next.serversEtag, '"v1"');
-      expect(next.orders.single.id, 9);
       expect(next.paymentMethods.single.id, 1);
       expect(next.tickets.single.id, 4);
       expect(next.invite?.invitedCount, 3);

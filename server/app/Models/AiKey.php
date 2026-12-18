@@ -4,12 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Schema;
 
 class AiKey extends Model
 {
     protected $table = 'v2_ai_key';
     protected $guarded = ['id'];
-    protected $hidden = ['key_hash'];
+    protected $hidden = ['key_hash', 'key_encrypted'];
     protected $casts = [
         'allowed_models' => 'array',
         'enabled' => 'boolean',
@@ -26,6 +28,38 @@ class AiKey extends Model
     public static function hashKey(string $plain): string
     {
         return hash('sha256', $plain);
+    }
+
+    /** 方案3第9项：密钥加密存储供本人永久呈现（旧密钥只有哈希、不可还原） */
+    public function storePlainKey(string $plain): void
+    {
+        if (Schema::hasColumn('v2_ai_key', 'key_encrypted')) {
+            $this->key_encrypted = Crypt::encryptString($plain);
+        }
+    }
+
+    public function plainKey(): ?string
+    {
+        if (empty($this->key_encrypted)) {
+            return null;
+        }
+        try {
+            return Crypt::decryptString($this->key_encrypted);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** 本人视角：含完整密钥（鉴权本人后才可调用，绝不记日志） */
+    public function toOwnerArray(): array
+    {
+        $plain = $this->plainKey();
+        return array_merge($this->toPublicArray(), [
+            'api_key' => $plain,
+            'secret' => $plain,
+            // false = 存量旧密钥只存哈希无法还原，须新建/轮换后永久呈现
+            'key_recoverable' => $plain !== null,
+        ]);
     }
 
     public function toPublicArray(): array

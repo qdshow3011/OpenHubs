@@ -1,24 +1,52 @@
+import 'dart:async';
+
+import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/models/models.dart';
 
+enum HomeConnectionState { connected, connecting, disconnected }
+
+HomeConnectionState homeConnectionStateOf({
+  required bool isStart,
+  required CoreStatus coreStatus,
+}) {
+  return switch (coreStatus) {
+    CoreStatus.connecting => HomeConnectionState.connecting,
+    CoreStatus.connected when isStart => HomeConnectionState.connected,
+    _ => HomeConnectionState.disconnected,
+  };
+}
+
+Future<CoreStatus> waitCoreSettled(
+  CoreStatus Function() readStatus, {
+  Duration timeout = const Duration(seconds: 90),
+  Duration pollInterval = const Duration(milliseconds: 200),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  var status = readStatus();
+  while (status == CoreStatus.connecting && DateTime.now().isBefore(deadline)) {
+    await Future<void>.delayed(pollInterval);
+    status = readStatus();
+  }
+  return status;
+}
+
 /// The account states the home card can explain without another account
 /// system: it reads the existing Xboard session and subscription only.
-enum AccountSummaryKind { loading, signedOut, signedInNoPlan, signedIn }
+enum AccountSummaryKind { loading, signedOut, signedIn }
 
 class AccountSummary {
   const AccountSummary({
     required this.kind,
-    this.planName = '',
-    this.remainingBytes = 0,
-    this.expireDate,
+    this.balanceCents,
+    this.accountStatus = '',
     this.busy = false,
   });
 
   final AccountSummaryKind kind;
-  final String planName;
-  final int remainingBytes;
-  final DateTime? expireDate;
+  final int? balanceCents;
+  final String accountStatus;
   final bool busy;
 
   bool get canImport => kind == AccountSummaryKind.signedIn;
@@ -29,6 +57,8 @@ AccountSummary accountSummaryOf({
   required bool authed,
   required bool busy,
   XboardSubscribe? subscribe,
+  XboardBootstrap? bootstrap,
+  int? balanceCents,
 }) {
   if (!initialized) {
     return AccountSummary(kind: AccountSummaryKind.loading, busy: busy);
@@ -36,23 +66,10 @@ AccountSummary accountSummaryOf({
   if (!authed) {
     return AccountSummary(kind: AccountSummaryKind.signedOut, busy: busy);
   }
-  final plan = subscribe?.plan;
-  if (subscribe == null || plan == null || subscribe.subscribeUrl.isEmpty) {
-    return AccountSummary(
-      kind: AccountSummaryKind.signedInNoPlan,
-      planName: plan?.name ?? '',
-      busy: busy,
-    );
-  }
-  final used = subscribe.upload + subscribe.download;
-  final remaining = subscribe.transferEnable > used
-      ? subscribe.transferEnable - used
-      : 0;
   return AccountSummary(
     kind: AccountSummaryKind.signedIn,
-    planName: plan.name,
-    remainingBytes: remaining,
-    expireDate: subscribe.expireDate,
+    balanceCents: balanceCents ?? bootstrap?.balanceCents,
+    accountStatus: bootstrap?.accountStatus ?? '',
     busy: busy,
   );
 }
@@ -351,17 +368,28 @@ String formatProxyRate(double rate) {
 
 enum NodeSort { recommended, delay, rate }
 
-enum NodeEmptyReason { none, signedOut, noPlan, notSynced, noNodes }
+enum NodeEmptyReason { none, signedOut, notSynced, noNodes }
 
+/// Account health under balance billing (v0.2.2): no plan/expiry/traffic
+/// states remain; trial and insufficient-balance accounts still receive
+/// every node, so they can sync the node list.
 enum SubscriptionHealth {
   ok,
   signedOut,
   banned,
-  noPlan,
-  expired,
-  trafficExhausted,
+  trial,
+  insufficientBalance,
   deviceLimitReached,
   syncFailed,
+}
+
+extension SubscriptionHealthX on SubscriptionHealth {
+  bool get canSyncNodes => switch (this) {
+    SubscriptionHealth.ok ||
+    SubscriptionHealth.trial ||
+    SubscriptionHealth.insufficientBalance => true,
+    _ => false,
+  };
 }
 
 /// One row of the merged node list: subscription proxies carry the group
@@ -405,6 +433,10 @@ class CatalogNode {
   /// reporting it, so a false/absent flag must not make every node
   /// ineligible (the one-click pick then reports no eligible node).
   bool get usable => inSubscription && !maintenance;
+
+  /// Region as shown; [region] itself stays the canonical matching key
+  /// for region codes, grouping and search.
+  String get regionLabel => localizeZh(region);
 }
 
 const _regionKeywords = <String, List<String>>{
@@ -674,6 +706,7 @@ List<CatalogNode> filterCatalog(List<CatalogNode> nodes, String query) {
     for (final node in nodes)
       if (node.name.toLowerCase().contains(needle) ||
           node.region.toLowerCase().contains(needle) ||
+          localizeZh(node.region).toLowerCase().contains(needle) ||
           node.type.toLowerCase().contains(needle) ||
           node.tags.any((tag) => tag.toLowerCase().contains(needle)))
         node,
@@ -720,6 +753,58 @@ int _recommendedCompare(CatalogNode a, CatalogNode b) {
   return (a.rate ?? double.infinity).compareTo(b.rate ?? double.infinity);
 }
 
+/// Home node order (plan6 item 5): one flat list, pure delay ascending
+/// with no region, favorite or scene banding; timed-out nodes sink below
+/// measured ones, unmeasured nodes last, and the input order breaks ties
+/// so the list never jumps between rebuilds.
+List<CatalogNode> sortHomeNodes(List<CatalogNode> nodes) {
+  final indexed = nodes.indexed.toList();
+  indexed.sort((a, b) {
+    final delay = _delayRank(a.$2).compareTo(_delayRank(b.$2));
+    if (delay != 0) return delay;
+    return a.$1.compareTo(b.$1);
+  });
+  return [for (final (_, node) in indexed) node];
+}
+
+/// 方案九第1项： the selected node is pinned at the position it held
+/// when it was selected. [sorted] is the delay-ascending list; the
+/// pinned node is lifted out and re-inserted at [pinnedIndex]
+/// (clamped), and every other node keeps its delay order around it,
+/// so a connectivity test or a node sync never moves the selection.
+List<CatalogNode> pinSelectedHomeNode(
+  List<CatalogNode> sorted, {
+  required String? selectedName,
+  required int? pinnedIndex,
+}) {
+  if (selectedName == null || pinnedIndex == null || sorted.length < 2) {
+    return sorted;
+  }
+  final current = sorted.indexWhere((node) => node.name == selectedName);
+  if (current < 0) return sorted;
+  final target = pinnedIndex.clamp(0, sorted.length - 1);
+  if (current == target) return sorted;
+  final rest = [...sorted]..removeAt(current);
+  rest.insert(target, sorted[current]);
+  return rest;
+}
+
+/// The single checked node on home (plan3 item 1): the preferred name
+/// (scene memory / current selection) when it is in the list, else the
+/// first catalog-selected node; never more than one name.
+String? effectiveSelectedNodeName(
+  List<CatalogNode> nodes, {
+  String? preferred,
+}) {
+  if (preferred != null && nodes.any((node) => node.name == preferred)) {
+    return preferred;
+  }
+  for (final node in nodes) {
+    if (node.selected) return node.name;
+  }
+  return null;
+}
+
 /// Region groups in first-appearance order of the already sorted list.
 Map<String, List<CatalogNode>> groupCatalogByRegion(List<CatalogNode> nodes) {
   final grouped = <String, List<CatalogNode>>{};
@@ -750,13 +835,11 @@ CatalogNode? autoSelectNode(List<CatalogNode> nodes) {
 
 NodeEmptyReason nodeEmptyReason({
   required bool authed,
-  required bool hasPlan,
   required bool hasSubscriptionProfile,
   required int catalogCount,
 }) {
   if (catalogCount > 0) return NodeEmptyReason.none;
   if (!authed) return NodeEmptyReason.signedOut;
-  if (!hasPlan) return NodeEmptyReason.noPlan;
   if (!hasSubscriptionProfile) return NodeEmptyReason.notSynced;
   return NodeEmptyReason.noNodes;
 }
@@ -771,33 +854,11 @@ SubscriptionHealth subscriptionHealth({
   DateTime? now,
 }) {
   if (!authed) return SubscriptionHealth.signedOut;
-  final status = bootstrap?.subscriptionStatus.toLowerCase() ?? '';
+  final status = (bootstrap?.accountStatus.isNotEmpty ?? false)
+      ? bootstrap!.accountStatus.toLowerCase()
+      : (bootstrap?.subscriptionStatus.toLowerCase() ?? '');
   if (banned || status == 'banned' || status == 'disabled') {
     return SubscriptionHealth.banned;
-  }
-  if (status == 'no_plan' || status == 'no_subscription') {
-    return SubscriptionHealth.noPlan;
-  }
-  final expiredAt = bootstrap != null && bootstrap.subscriptionExpiredAt > 0
-      ? bootstrap.subscriptionExpiredAt
-      : (subscribe?.expiredAt ?? 0);
-  final nowSeconds = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
-  if (status == 'expired' || (expiredAt > 0 && expiredAt < nowSeconds)) {
-    return SubscriptionHealth.expired;
-  }
-  final transfer = bootstrap != null && bootstrap.transferEnable > 0
-      ? bootstrap.transferEnable
-      : (subscribe?.transferEnable ?? 0);
-  final used = bootstrap != null && (bootstrap.upload + bootstrap.download) > 0
-      ? bootstrap.upload + bootstrap.download
-      : (subscribe == null ? 0 : subscribe.upload + subscribe.download);
-  // A traffic_exhausted flag only counts against a finite quota: with
-  // transferEnable <= 0 the plan is unlimited and the flag is stale.
-  if (transfer > 0 &&
-      ((bootstrap?.trafficExhausted ?? false) ||
-          status == 'traffic_exhausted' ||
-          used >= transfer)) {
-    return SubscriptionHealth.trafficExhausted;
   }
   final limit = bootstrap?.deviceLimit ?? subscribe?.deviceLimit;
   if (status == 'device_limit' ||
@@ -807,11 +868,10 @@ SubscriptionHealth subscriptionHealth({
           deviceCount > limit)) {
     return SubscriptionHealth.deviceLimitReached;
   }
-  final hasPlan =
-      (bootstrap?.planName.isNotEmpty ?? false) ||
-      subscribe?.plan != null ||
-      (subscribe?.subscribeUrl.isNotEmpty ?? false);
-  if (!hasPlan) return SubscriptionHealth.noPlan;
+  if (status == 'insufficient_balance') {
+    return SubscriptionHealth.insufficientBalance;
+  }
+  if (status == 'trial') return SubscriptionHealth.trial;
   if (syncFailed) return SubscriptionHealth.syncFailed;
   return SubscriptionHealth.ok;
 }

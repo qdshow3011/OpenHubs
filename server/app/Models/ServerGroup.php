@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 class ServerGroup extends Model
 {
     protected $table = 'v2_server_group';
+    protected $fillable = ['name'];
     protected $dateFormat = 'U';
     protected $casts = [
         'created_at' => 'timestamp',

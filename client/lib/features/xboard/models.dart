@@ -81,11 +81,34 @@ Map<String, Object?>? xboardAsMap(Object? value) {
   return null;
 }
 
+/// Epoch milliseconds from a panel timestamp: epoch seconds or
+/// milliseconds, or an ISO/date string; 0 when unreported.
+int xboardAsEpochMs(Object? value) {
+  if (value is num) {
+    final raw = value.toInt();
+    if (raw <= 0) return 0;
+    return raw < 100000000000 ? raw * 1000 : raw;
+  }
+  if (value is String && value.trim().isNotEmpty) {
+    final numeric = int.tryParse(value.trim());
+    if (numeric != null) return xboardAsEpochMs(numeric);
+    return DateTime.tryParse(value.trim())?.millisecondsSinceEpoch ?? 0;
+  }
+  return 0;
+}
+
 /// Amounts the panel returns are in fen (cents); a yuan is 100 fen.
 /// The panel's PlanResource multiplies the stored yuan price by 100, so the
 /// API value is fen, not li: display it divided by 100.
 String formatCents(int cents, {String symbol = '¥'}) {
-  return '$symbol${(cents / 100).toStringAsFixed(2)}';
+  final value = (cents / 100).abs().toStringAsFixed(2);
+  final dot = value.indexOf('.');
+  final whole = value.substring(0, dot);
+  final grouped = whole.replaceAllMapped(
+    RegExp(r'(\d)(?=(\d{3})+$)'),
+    (match) => '${match[1]},',
+  );
+  return '$symbol${cents < 0 ? '-' : ''}$grouped${value.substring(dot)}';
 }
 
 String formatSignedCents(int cents) {
@@ -138,6 +161,7 @@ class XboardPlan {
     this.productType = '',
     this.aiQuotaCents,
     this.aiKeyLimit,
+    this.groupName = '',
   });
 
   factory XboardPlan.fromJson(Map<String, Object?> json) {
@@ -166,6 +190,7 @@ class XboardPlan {
         json['ai_quota_cents'] ?? json['ai_quota_cny_cents'],
       ),
       aiKeyLimit: xboardAsNullableInt(json['ai_key_limit']),
+      groupName: xboardGroupNameOf(json),
     );
   }
 
@@ -194,6 +219,10 @@ class XboardPlan {
   final String productType;
   final int? aiQuotaCents;
   final int? aiKeyLimit;
+
+  /// Permission group the plan grants, when the panel sends it; the
+  /// config label shows this instead of the plan name.
+  final String groupName;
 
   bool get soldOut => capacityLimit is String;
 
@@ -240,6 +269,23 @@ class XboardPlan {
   }
 }
 
+/// Permission-group name from any of the shapes the panel may send:
+/// `group_name`, a nested `group`/`permission_group` object, or the
+/// plan's own group fields. Empty when the panel sends none.
+String xboardGroupNameOf(Map<String, Object?> json) {
+  final direct = xboardAsString(
+    json['group_name'] ?? json['permission_group_name'],
+  );
+  if (direct.isNotEmpty) return direct;
+  for (final key in const ['group', 'permission_group']) {
+    final nested = xboardAsMap(json[key]);
+    final name = xboardAsString(nested?['name']);
+    if (name.isNotEmpty) return name;
+  }
+  final plan = xboardAsMap(json['plan']);
+  return plan == null ? '' : xboardGroupNameOf(plan);
+}
+
 class XboardSubscribe {
   const XboardSubscribe({
     this.planId,
@@ -256,6 +302,7 @@ class XboardSubscribe {
     this.resetDay = 0,
     this.subscribeUrl = '',
     this.plan,
+    this.groupName = '',
   });
 
   factory XboardSubscribe.fromJson(Map<String, Object?> json) {
@@ -275,6 +322,7 @@ class XboardSubscribe {
       resetDay: xboardAsInt(json['reset_day']),
       subscribeUrl: xboardAsString(json['subscribe_url']),
       plan: plan is Map<String, Object?> ? XboardPlan.fromJson(plan) : null,
+      groupName: xboardGroupNameOf(json),
     );
   }
 
@@ -292,6 +340,10 @@ class XboardSubscribe {
   final int resetDay;
   final String subscribeUrl;
   final XboardPlan? plan;
+
+  /// Permission group name; the imported config is labelled with this,
+  /// never with the plan name.
+  final String groupName;
 
   SubscriptionInfo get subscriptionInfo {
     return SubscriptionInfo(
@@ -330,12 +382,15 @@ class XboardTrialInfo {
     );
     final total = xboardAsInt(
       source['trial_traffic_total'] ??
+          source['traffic_total_bytes'] ??
           source['traffic_total'] ??
           source['transfer_enable'] ??
           source['trial_transfer_enable'],
     );
     final used = xboardAsInt(
-      source['trial_traffic_used'] ?? source['traffic_used'],
+      source['trial_traffic_used'] ??
+          source['traffic_used_bytes'] ??
+          source['traffic_used'],
     );
     final expires = xboardAsEpochSeconds(
       source['trial_expires_at'] ??
@@ -378,12 +433,23 @@ class XboardTrialInfo {
 
 /// Price parameters the panel maintains (scheme sections 6-7), synced
 /// at startup; null fields mean the panel did not report them.
+/// Field names follow the server pricing structure
+/// (`PricingService::all()`): `traffic_price_cents_per_gb`,
+/// `traffic_price_yuan_per_gb`, `traffic_price_hkd_per_gb`,
+/// `hkd_cny_rate`, `recharge_min_cents`, `recharge_tiers_cents`,
+/// `token_price_multiplier`, `usd_cny_rate`. Legacy spellings stay
+/// readable. Display fallbacks are the current rates only (¥0.35/GB,
+/// ¥100 minimum, 100/200/500/1000 tiers) for panels that send no
+/// pricing at all; a synced value always wins.
 class XboardPricing {
   const XboardPricing({
     this.trafficCnyPerGb,
+    this.trafficHkdPerGb,
+    this.hkdCnyRate,
     this.tokenMultiplier,
     this.exchangeRate,
     this.minRechargeCents,
+    this.rechargeTiersCents = const [],
     this.balanceWarnCents,
   });
 
@@ -391,26 +457,95 @@ class XboardPricing {
     final nested =
         xboardAsMap(json['pricing']) ?? xboardAsMap(json['price_params']);
     if (nested == null) return null;
+    final trafficCents = xboardAsNullableInt(
+      nested['traffic_price_cents_per_gb'],
+    );
+    final tiersRaw = nested['recharge_tiers_cents'];
+    final tiersYuanRaw = nested['recharge_tiers_yuan'];
     return XboardPricing(
-      trafficCnyPerGb: xboardAsNullableDouble(
-        nested['traffic_cny_per_gb'] ?? nested['traffic_price_per_gb'],
+      trafficCnyPerGb:
+          xboardAsNullableDouble(
+            nested['traffic_price_yuan_per_gb'] ??
+                nested['traffic_cny_per_gb'] ??
+                nested['traffic_price_per_gb'],
+          ) ??
+          (trafficCents == null ? null : trafficCents / 100),
+      trafficHkdPerGb: xboardAsNullableDouble(
+        nested['traffic_price_hkd_per_gb'],
       ),
+      hkdCnyRate: xboardAsNullableDouble(nested['hkd_cny_rate']),
       tokenMultiplier: xboardAsNullableDouble(
-        nested['token_multiplier'] ?? nested['token_price_multiplier'],
+        nested['token_price_multiplier'] ?? nested['token_multiplier'],
       ),
       exchangeRate: xboardAsNullableDouble(
-        nested['exchange_rate'] ?? nested['usd_cny_rate'],
+        nested['usd_cny_rate'] ?? nested['exchange_rate'],
       ),
-      minRechargeCents: xboardAsNullableInt(nested['min_recharge_cents']),
+      minRechargeCents: xboardAsNullableInt(
+        nested['recharge_min_cents'] ?? nested['min_recharge_cents'],
+      ),
+      rechargeTiersCents: [
+        if (tiersRaw is List)
+          for (final tier in tiersRaw)
+            if (xboardAsNullableInt(tier) case final cents? when cents > 0)
+              cents
+            else if (tiersYuanRaw is List)
+              for (final tier in tiersYuanRaw)
+                if (xboardAsNullableDouble(tier) case final yuan? when yuan > 0)
+                  (yuan * 100).round(),
+      ],
       balanceWarnCents: xboardAsNullableInt(nested['balance_warn_cents']),
     );
   }
 
   final double? trafficCnyPerGb;
+  final double? trafficHkdPerGb;
+
+  /// CNY per HKD, for the HKD reference conversion.
+  final double? hkdCnyRate;
   final double? tokenMultiplier;
+
+  /// CNY per USD, for Token price conversion.
   final double? exchangeRate;
   final int? minRechargeCents;
+  final List<int> rechargeTiersCents;
   final int? balanceWarnCents;
+
+  /// Display unit price: synced value, else the current ¥0.35/GB.
+  double get trafficCnyPerGbOrDefault => trafficCnyPerGb ?? 0.35;
+
+  /// HKD reference unit price: synced value, else converted from the
+  /// CNY price at the synced rate; null when neither is known.
+  double? get trafficHkdPerGbOrNull {
+    if (trafficHkdPerGb != null) return trafficHkdPerGb;
+    final rate = hkdCnyRate;
+    if (rate == null || rate <= 0) return null;
+    return trafficCnyPerGbOrDefault / rate;
+  }
+
+  int get minRechargeCentsOrDefault => minRechargeCents ?? 10000;
+
+  List<int> get rechargeTiersCentsOrDefault => rechargeTiersCents.isNotEmpty
+      ? rechargeTiersCents
+      : const [10000, 20000, 50000, 100000];
+
+  /// HKD reference for a CNY cents amount; null without a synced rate.
+  double? hkdOfCents(int cents) {
+    final rate = hkdCnyRate;
+    if (rate == null || rate <= 0) return null;
+    return cents / 100 / rate;
+  }
+}
+
+/// One-line traffic price for home / mine / recharge display, always
+/// from synced pricing (current-rate fallback only when unsynced):
+/// `流量 ¥0.35/GB · 约 HK$0.38/GB（港币汇算，扣费以人民币为准）`.
+String xboardTrafficPriceLine(XboardPricing? pricing) {
+  final cny = pricing?.trafficCnyPerGbOrDefault ?? 0.35;
+  final hkd = pricing?.trafficHkdPerGbOrNull;
+  final base = '流量 ¥${cny.toStringAsFixed(2)}/GB';
+  if (hkd == null) return base;
+  return '$base · 约 HK\$${hkd.toStringAsFixed(2)}/GB'
+      '（港币汇算，扣费以人民币为准）';
 }
 
 class XboardUserInfo {
@@ -500,6 +635,184 @@ class XboardNode {
   final int sort;
   final String region;
   final int lastCheckAt;
+}
+
+class XboardServerGroupNode {
+  const XboardServerGroupNode({
+    required this.id,
+    this.name = '',
+    this.selected = false,
+  });
+
+  factory XboardServerGroupNode.fromJson(
+    Map<String, Object?> json, {
+    bool groupSelected = false,
+  }) {
+    return XboardServerGroupNode(
+      id: xboardAsInt(json['id']),
+      name: xboardAsString(json['name']),
+      selected: json.containsKey('selected')
+          ? xboardAsBool(json['selected'])
+          : groupSelected,
+    );
+  }
+
+  final int id;
+  final String name;
+  final bool selected;
+}
+
+class XboardServerGroup {
+  const XboardServerGroup({
+    required this.id,
+    this.name = '',
+    this.nodeCount = 0,
+    this.selected = false,
+    this.nodes = const [],
+  });
+
+  factory XboardServerGroup.fromJson(Map<String, Object?> json) {
+    final selected = xboardAsBool(json['selected']);
+    final rawNodes = json['nodes'];
+    final nodes = <XboardServerGroupNode>[
+      if (rawNodes is List)
+        for (final item in rawNodes)
+          if (xboardAsMap(item) case final map?)
+            if (xboardAsInt(map['id']) != 0)
+              XboardServerGroupNode.fromJson(map, groupSelected: selected),
+    ];
+    final declared = json.containsKey('node_count')
+        ? xboardAsInt(json['node_count'])
+        : xboardAsInt(json['server_count']);
+    return XboardServerGroup(
+      id: xboardAsInt(json['id']),
+      name: xboardAsString(json['name']),
+      nodeCount: declared > 0 ? declared : nodes.length,
+      selected: selected,
+      nodes: nodes,
+    );
+  }
+
+  final int id;
+  final String name;
+  final int nodeCount;
+  final bool selected;
+  final List<XboardServerGroupNode> nodes;
+
+  int get serverCount => nodeCount;
+}
+
+/// The picker's payload. Selected ids the panel no longer offers are
+/// dropped, so a save never sends back a group or node that is gone.
+class XboardServerGroups {
+  const XboardServerGroups({
+    this.groups = const [],
+    this.selected = const [],
+    this.selectedNodeIds = const [],
+    this.groupId,
+  });
+
+  factory XboardServerGroups.fromJson(Map<String, Object?> json) {
+    final rawGroups = json['groups'];
+    final groups = <XboardServerGroup>[
+      if (rawGroups is List)
+        for (final item in rawGroups)
+          if (xboardAsMap(item) case final map?)
+            if (xboardAsInt(map['id']) != 0) XboardServerGroup.fromJson(map),
+    ];
+    final offered = {for (final group in groups) group.id};
+    final offeredNodes = {
+      for (final group in groups)
+        for (final node in group.nodes) node.id,
+    };
+    final rawSelected = json['selected_group_ids'] ?? json['selected'];
+    final selected = <int>{};
+    if (rawSelected is List) {
+      for (final item in rawSelected) {
+        final id = xboardAsInt(item);
+        if (offered.contains(id)) selected.add(id);
+      }
+    } else {
+      for (final group in groups) {
+        if (group.selected) selected.add(group.id);
+      }
+    }
+    final hasNodeIdsKey =
+        json.containsKey('selected_node_ids') || json.containsKey('node_ids');
+    final rawNodeIds = json.containsKey('selected_node_ids')
+        ? json['selected_node_ids']
+        : json['node_ids'];
+    final selectedNodeIds = <int>{};
+    if (hasNodeIdsKey && rawNodeIds is List) {
+      for (final item in rawNodeIds) {
+        final id = xboardAsInt(item);
+        if (offeredNodes.contains(id)) selectedNodeIds.add(id);
+      }
+    } else if (hasNodeIdsKey && rawNodeIds == null) {
+      for (final group in groups) {
+        if (!selected.contains(group.id)) continue;
+        for (final node in group.nodes) {
+          selectedNodeIds.add(node.id);
+        }
+      }
+    } else {
+      for (final group in groups) {
+        if (!selected.contains(group.id)) continue;
+        for (final node in group.nodes) {
+          if (node.selected) selectedNodeIds.add(node.id);
+        }
+      }
+    }
+    return XboardServerGroups(
+      groups: groups,
+      selected: [
+        for (final group in groups)
+          if (selected.contains(group.id)) group.id,
+      ],
+      selectedNodeIds: selectedNodeIds.toList(),
+      groupId: xboardAsNullableInt(json['group_id']),
+    );
+  }
+
+  /// The bootstrap carries the same payload under `groups`, either as
+  /// the payload object itself or as the bare group list.
+  static XboardServerGroups? fromBootstrapValue(Object? value) {
+    final map = xboardAsMap(value);
+    if (map != null) return XboardServerGroups.fromJson(map);
+    if (value is List) {
+      return XboardServerGroups.fromJson({'groups': value});
+    }
+    return null;
+  }
+
+  /// The `node_ids` to save: null for a full pick (later additions
+  /// join on their own), explicit ids otherwise, never null when no
+  /// group is picked.
+  static List<int>? nodeIdsForSave({
+    required List<XboardServerGroup> groups,
+    required Set<int> selectedGroupIds,
+    required Set<int> selectedNodeIds,
+  }) {
+    if (selectedGroupIds.isEmpty) return const [];
+    var allPicked = true;
+    final picked = <int>[];
+    for (final group in groups) {
+      if (!selectedGroupIds.contains(group.id)) continue;
+      for (final node in group.nodes) {
+        if (selectedNodeIds.contains(node.id)) {
+          if (!picked.contains(node.id)) picked.add(node.id);
+        } else {
+          allPicked = false;
+        }
+      }
+    }
+    return allPicked ? null : picked;
+  }
+
+  final List<XboardServerGroup> groups;
+  final List<int> selected;
+  final List<int> selectedNodeIds;
+  final int? groupId;
 }
 
 class XboardPaymentMethod {
@@ -1095,6 +1408,7 @@ class XboardBootstrap {
   const XboardBootstrap({
     this.email = '',
     this.planName = '',
+    this.groupName = '',
     this.expiredAt = 0,
     this.transferEnable = 0,
     this.upload = 0,
@@ -1107,16 +1421,20 @@ class XboardBootstrap {
     this.scenarios = const [],
     this.announcements = const [],
     this.devices = const [],
+    this.serverGroups,
     this.service = const {},
     this.trial,
     this.balanceCents,
     this.pricing,
+    this.accountStatus = '',
+    this.rechargeMinCents,
   });
 
   factory XboardBootstrap.fromJson(Map<String, Object?> json) {
     final user = xboardAsMap(json['user']) ?? const <String, Object?>{};
     final subscription =
         xboardAsMap(json['subscription']) ?? const <String, Object?>{};
+    final account = xboardAsMap(json['account']) ?? const <String, Object?>{};
     final service = xboardAsMap(json['service']) ?? const <String, Object?>{};
     List<Map<String, Object?>> mapsOf(Object? value) {
       if (value is! List) return const [];
@@ -1126,6 +1444,9 @@ class XboardBootstrap {
     return XboardBootstrap(
       email: xboardAsString(user['email']),
       planName: xboardAsString(user['plan_name'] ?? subscription['plan_name']),
+      groupName: xboardGroupNameOf(user).isNotEmpty
+          ? xboardGroupNameOf(user)
+          : xboardGroupNameOf(subscription),
       expiredAt: xboardAsEpochSeconds(user['expired_at']),
       transferEnable: xboardAsInt(
         user['transfer_enable'] ?? subscription['transfer_enable'],
@@ -1135,7 +1456,9 @@ class XboardBootstrap {
       deviceLimit: xboardAsNullableInt(
         user['device_limit'] ?? subscription['device_limit'],
       ),
-      subscriptionStatus: xboardAsString(subscription['status']),
+      subscriptionStatus: xboardAsString(
+        account['status'] ?? subscription['status'],
+      ),
       subscriptionExpiredAt: xboardAsEpochSeconds(subscription['expired_at']),
       trafficExhausted: xboardAsBool(subscription['traffic_exhausted']),
       nodes: [
@@ -1153,13 +1476,26 @@ class XboardBootstrap {
         for (final item in mapsOf(json['devices'] ?? service['devices']))
           XboardDevice.fromJson(item),
       ],
+      serverGroups: XboardServerGroups.fromBootstrapValue(json['groups']),
       service: service,
       trial:
+          XboardTrialInfo.fromJson(account) ??
           XboardTrialInfo.fromJson(json) ??
           XboardTrialInfo.fromJson(user) ??
           XboardTrialInfo.fromJson(subscription),
       balanceCents: xboardAsNullableInt(
-        user['balance'] ?? json['balance'] ?? subscription['balance'],
+        account['balance_cents'] ??
+            user['balance_cents'] ??
+            user['balance'] ??
+            json['balance'] ??
+            subscription['balance_cents'] ??
+            subscription['balance'],
+      ),
+      accountStatus: xboardAsString(
+        account['status'] ?? subscription['status'],
+      ),
+      rechargeMinCents: xboardAsNullableInt(
+        account['recharge_min_cents'] ?? subscription['recharge_min_cents'],
       ),
       pricing: XboardPricing.fromJson(json),
     );
@@ -1167,6 +1503,7 @@ class XboardBootstrap {
 
   final String email;
   final String planName;
+  final String groupName;
   final int expiredAt;
   final int transferEnable;
   final int upload;
@@ -1179,10 +1516,16 @@ class XboardBootstrap {
   final List<XboardScenario> scenarios;
   final List<XboardAnnouncement> announcements;
   final List<XboardDevice> devices;
+  final XboardServerGroups? serverGroups;
   final Map<String, Object?> service;
   final XboardTrialInfo? trial;
   final int? balanceCents;
   final XboardPricing? pricing;
+
+  /// active | trial | insufficient_balance | banned (v0.2.2 account
+  /// status; empty on an older panel).
+  final String accountStatus;
+  final int? rechargeMinCents;
 
   bool get hasUser => email.isNotEmpty || planName.isNotEmpty;
 }
@@ -1352,6 +1695,11 @@ class XboardAiModel {
     this.intelligenceIndex,
     this.openSource,
     this.boardRank = 0,
+    this.modelGroup = '',
+    this.groupRank = 0,
+    this.firstTokenMs,
+    this.requiresVpn,
+    this.vpnScene = '',
   });
 
   factory XboardAiModel.fromJson(Map<String, Object?> json) {
@@ -1399,6 +1747,36 @@ class XboardAiModel {
                   json['open_weights'],
             ),
       boardRank: xboardAsInt(json['board_rank'] ?? json['rank']),
+      // 方案九第4/6项： category group from the panel's 12-hour model
+      // sync (top / open / free), its rank inside the group, and the
+      // probed first-token latency. Several key spellings are read so
+      // the client works whichever the panel ships.
+      modelGroup: xboardAsString(
+        json['model_group'] ??
+            json['group'] ??
+            json['category_group'] ??
+            json['model_category'] ??
+            // 方案十： the synced `category` field itself carries
+            // top / open / free when it is one of those spellings.
+            (const {'top', 'open', 'free', '顶级', '开源', '免费'}.contains(
+                  xboardAsString(json['category']).trim().toLowerCase(),
+                )
+                ? json['category']
+                : null),
+      ),
+      groupRank: xboardAsInt(
+        json['group_rank'] ?? json['category_rank'] ?? json['group_sort'],
+      ),
+      requiresVpn: json['requires_vpn'] == null && json['need_vpn'] == null
+          ? null
+          : xboardAsBool(json['requires_vpn'] ?? json['need_vpn']),
+      vpnScene: xboardAsString(json['vpn_scene'] ?? json['scene']),
+      firstTokenMs: xboardAsNullableDouble(
+        json['first_token_ms'] ??
+            json['ttft_ms'] ??
+            json['first_token_latency_ms'] ??
+            json['latency_ms'],
+      )?.round(),
     );
   }
 
@@ -1445,6 +1823,24 @@ class XboardAiModel {
 
   /// API endpoints this model answers on (`chat/completions`, …).
   final List<String> endpoints;
+
+  /// 方案九 category group as synced by the panel: `top` （顶级）,
+  /// `open` （开源） or `free` （免费）; empty on older panels, where
+  /// the client classifies locally.
+  final String modelGroup;
+
+  /// Rank inside [modelGroup] (1 = best); 0 when unreported.
+  final int groupRank;
+
+  /// Probed first-token latency in milliseconds from the panel's
+  /// model sync; null when unprobed.
+  final int? firstTokenMs;
+
+  /// 方案十二第6项： panel annotation that this model only works
+  /// through a valid VPN node; null when unannotated (judge by
+  /// actual connectivity, never by name).
+  final bool? requiresVpn;
+  final String vpnScene;
 
   bool get isEmbedding =>
       category.toLowerCase().contains('embed') ||
@@ -1561,13 +1957,28 @@ class XboardAiChatSettings {
   const XboardAiChatSettings({
     this.imageInputEnabled = true,
     this.defaultModel,
+    this.defaultMode = 'auto_free',
+    this.defaultModelSource = '',
+    this.defaultModelNotice,
   });
 
   factory XboardAiChatSettings.fromJson(Map<String, Object?> json) {
     final model = json['default_model'];
+    final rule = xboardAsMap(json['default_model_rule']);
+    final source = xboardAsString(json['default_model_source']);
+    final notice = json['default_model_notice'];
     return XboardAiChatSettings(
       imageInputEnabled: xboardAsBool(json['image_input_enabled'], true),
       defaultModel: model is String && model.isNotEmpty ? model : null,
+      defaultMode: xboardAsString(
+        json['default_mode'] ??
+            json['default_model_mode'] ??
+            rule?['mode'] ??
+            (source == 'specified' ? 'specified' : null),
+        'auto_free',
+      ),
+      defaultModelSource: source,
+      defaultModelNotice: notice is String && notice.isNotEmpty ? notice : null,
     );
   }
 
@@ -1575,6 +1986,15 @@ class XboardAiChatSettings {
 
   /// Model id or stable alias the panel falls back to, when configured.
   final String? defaultModel;
+
+  /// 方案十一 1.10: `auto_free` (default) picks an available free
+  /// model; `specified` pins [defaultModel] as the panel default.
+  final String defaultMode;
+  final String defaultModelSource;
+  final String? defaultModelNotice;
+
+  bool get defaultSpecified =>
+      defaultMode == 'specified' || defaultMode == 'manual';
 }
 
 class XboardAiKey {
@@ -1582,6 +2002,7 @@ class XboardAiKey {
     required this.id,
     this.name = '',
     this.keyPrefix = '',
+    this.secret = '',
     this.monthlySubquotaCents,
     this.usedCents = 0,
     this.remainingCents,
@@ -1589,6 +2010,7 @@ class XboardAiKey {
     this.enabled = true,
     this.lastUsedAt = 0,
     this.expiresAt = 0,
+    this.createdAt = 0,
   });
 
   factory XboardAiKey.fromJson(Map<String, Object?> json) {
@@ -1596,6 +2018,7 @@ class XboardAiKey {
       id: xboardAsInt(json['id']),
       name: xboardAsString(json['name']),
       keyPrefix: xboardAsString(json['key_prefix']),
+      secret: xboardAsString(json['secret'] ?? json['api_key']),
       monthlySubquotaCents: xboardAsNullableInt(
         json['monthly_subquota_cny_cents'],
       ),
@@ -1605,12 +2028,19 @@ class XboardAiKey {
       enabled: xboardAsBool(json['enabled'], true),
       lastUsedAt: xboardAsEpochSeconds(json['last_used_at']),
       expiresAt: xboardAsEpochSeconds(json['expires_at']),
+      createdAt: xboardAsEpochSeconds(json['created_at']),
     );
   }
 
   final int id;
   final String name;
   final String keyPrefix;
+
+  /// Full key, permanently shown in the key list (plan3 item 9). The
+  /// panel must return it in the overview `keys[]` as `secret` (or
+  /// `api_key`); empty on panels that still only return it once at
+  /// creation, where the list falls back to [keyPrefix].
+  final String secret;
   final int? monthlySubquotaCents;
   final int usedCents;
   final int? remainingCents;
@@ -1618,6 +2048,9 @@ class XboardAiKey {
   final bool enabled;
   final int lastUsedAt;
   final int expiresAt;
+
+  /// Epoch seconds; 0 when the panel did not report a creation time.
+  final int createdAt;
 }
 
 /// A freshly created key: [secret] is shown once and never stored.
@@ -1778,6 +2211,8 @@ class XboardAiChatSetting {
   const XboardAiChatSetting({
     this.memoryEnabled = true,
     this.customInstruction,
+    this.webSearchEnabled,
+    this.autoConnectEnabled,
   });
 
   factory XboardAiChatSetting.fromJson(Map<String, Object?> json) {
@@ -1787,11 +2222,27 @@ class XboardAiChatSetting {
       customInstruction: instruction is String && instruction.isNotEmpty
           ? instruction
           : null,
+      webSearchEnabled: json['web_search_enabled'] == null
+          ? null
+          : xboardAsBool(json['web_search_enabled'], true),
+      // 服务端字段 auto_vpn_enabled（方案12）；旧 auto_connect_enabled 兜底
+      autoConnectEnabled:
+          (json['auto_vpn_enabled'] ?? json['auto_connect_enabled']) == null
+          ? null
+          : xboardAsBool(
+              json['auto_vpn_enabled'] ?? json['auto_connect_enabled'],
+              true,
+            ),
     );
   }
 
   final bool memoryEnabled;
   final String? customInstruction;
+
+  /// 方案十二第4/6项 per-account switches, synced across devices;
+  /// null when the panel has no stored value (default on).
+  final bool? webSearchEnabled;
+  final bool? autoConnectEnabled;
 }
 
 /// 工具开关与定价（`tools`）：联网搜索/图片生成，价格为人民币分。
@@ -1802,6 +2253,9 @@ class XboardAiTools {
     this.imageGenerationEnabled = true,
     this.imageModel = '',
     this.imagePriceCents = 35,
+    this.webSearchDefaultEnabled = true,
+    this.webSearchMaxSources = 0,
+    this.autoConnectMaxAttempts = 3,
   });
 
   factory XboardAiTools.fromJson(Map<String, Object?> json) {
@@ -1814,6 +2268,18 @@ class XboardAiTools {
       ),
       imageModel: xboardAsString(json['image_model']),
       imagePriceCents: xboardAsInt(json['image_price_cents'], 35),
+      webSearchDefaultEnabled: xboardAsBool(
+        json['web_search_default_enabled'],
+        true,
+      ),
+      // 服务端 overview.tools：web_search_max_results / auto_vpn_max_attempts
+      webSearchMaxSources: xboardAsInt(
+        json['web_search_max_results'] ?? json['web_search_max_sources'],
+      ),
+      autoConnectMaxAttempts: xboardAsInt(
+        json['auto_vpn_max_attempts'] ?? json['auto_connect_max_attempts'],
+        3,
+      ),
     );
   }
 
@@ -1822,6 +2288,14 @@ class XboardAiTools {
   final bool imageGenerationEnabled;
   final String imageModel;
   final int imagePriceCents;
+
+  /// 方案十二第4项 panel defaults: web switch default state and the
+  /// per-search source cap (0 = panel decides).
+  final bool webSearchDefaultEnabled;
+  final int webSearchMaxSources;
+
+  /// 方案十二第6项： bounded auto-connect attempts (default 3).
+  final int autoConnectMaxAttempts;
 }
 
 class XboardAiOverview {
@@ -1830,6 +2304,7 @@ class XboardAiOverview {
     this.models = const [],
     this.featuredGroups = const [],
     this.appRecommendations = const [],
+    this.recommendations,
     this.chatSettings = const XboardAiChatSettings(),
     this.sceneModels = const {},
     this.keys = const [],
@@ -1840,6 +2315,7 @@ class XboardAiOverview {
     this.chatSetting = const XboardAiChatSetting(),
     this.tools = const XboardAiTools(),
     this.pricing,
+    this.modelCategories = const {},
   });
 
   factory XboardAiOverview.fromJson(Map<String, Object?> json) {
@@ -1880,6 +2356,7 @@ class XboardAiOverview {
                   XboardAiAppRecommendation.fromJson(map),
             ]
           : const [],
+      recommendations: xboardAiRecommendationsFromJson(json['recommendations']),
       chatSettings: chatSettings == null
           ? const XboardAiChatSettings()
           : XboardAiChatSettings.fromJson(chatSettings),
@@ -1925,6 +2402,7 @@ class XboardAiOverview {
           ? const XboardAiTools()
           : XboardAiTools.fromJson(tools),
       pricing: XboardPricing.fromJson(json),
+      modelCategories: xboardAiModelCategories(json['model_categories']),
     );
   }
 
@@ -1935,6 +2413,7 @@ class XboardAiOverview {
   /// the client groups the catalog by provider itself.
   final List<XboardAiFeaturedGroup> featuredGroups;
   final List<XboardAiAppRecommendation> appRecommendations;
+  final List<XboardAiRecommendation>? recommendations;
   final XboardAiChatSettings chatSettings;
 
   /// Panel scene -> preferred model ids/aliases, already resolved to catalog
@@ -1951,6 +2430,11 @@ class XboardAiOverview {
   final XboardAiChatSetting chatSetting;
   final XboardAiTools tools;
   final XboardPricing? pricing;
+
+  /// Category key (`top`/`open`/`free`) to its synced models, when the
+  /// panel ships `model_categories`; empty on older panels, where the
+  /// internal-app model pool is classified from [models] locally.
+  final Map<String, List<XboardAiModel>> modelCategories;
 
   XboardAiAssistant? assistantById(String? id) {
     if (id == null || id.isEmpty) return null;
@@ -1984,10 +2468,23 @@ class XboardAiChatMessage {
     required this.content,
     this.imageDataUri,
     this.toolNote,
+    this.sources = const [],
+    this.webSearchUsed = false,
+    this.modelCostCents,
+    this.webCostCents,
   });
 
   final String role;
   final String content;
+
+  /// 方案十二第4项： sources actually retrieved for this reply, in
+  /// citation order; empty when no web search ran.
+  final List<XboardAiAppSource> sources;
+  final bool webSearchUsed;
+
+  /// 分列扣费（人民币分） as settled by the panel; null unreported.
+  final int? modelCostCents;
+  final int? webCostCents;
 
   /// 工具过程折叠说明（联网搜索/图片生成等），仅本地展示，不发给模型。
   final String? toolNote;
@@ -2276,4 +2773,664 @@ class XboardAiUsageDetail {
   final XboardAiUsageMonth lastMonthSamePeriod;
   final XboardAiUsageMonth lastMonthTotal;
   final double? monthChangePercent;
+}
+
+/// Parses overview `model_categories` in either shipped shape: a map
+/// of category to model list, or a list of `{category, models}` rows.
+/// Model entries may be full model objects or bare id strings.
+Map<String, List<XboardAiModel>> xboardAiModelCategories(Object? value) {
+  List<XboardAiModel> modelsOf(Object? raw) => [
+    if (raw is List)
+      for (final item in raw)
+        if (xboardAsMap(item) case final map?)
+          XboardAiModel.fromJson(map)
+        else if (item is String && item.isNotEmpty)
+          XboardAiModel(id: item, name: item),
+  ];
+  final result = <String, List<XboardAiModel>>{};
+  final map = xboardAsMap(value);
+  if (map != null) {
+    for (final entry in map.entries) {
+      final models = modelsOf(entry.value);
+      if (models.isNotEmpty) result[entry.key] = models;
+    }
+    return result;
+  }
+  if (value is List) {
+    for (final item in value) {
+      final row = xboardAsMap(item);
+      if (row == null) continue;
+      final category = xboardAsString(
+        row['category'] ?? row['key'] ?? row['group'],
+      );
+      final models = modelsOf(row['models'] ?? row['items']);
+      if (category.isNotEmpty && models.isNotEmpty) {
+        result[category] = models;
+      }
+    }
+  }
+  return result;
+}
+
+/// One model row inside an internal app's selector: the panel marks
+/// which of the ten pooled models the app may run on.
+class XboardAiAppModel {
+  const XboardAiAppModel({
+    required this.id,
+    this.name = '',
+    this.category = '',
+    this.allowed = false,
+    this.priceHint = '',
+    this.supportsImage = false,
+  });
+
+  factory XboardAiAppModel.fromJson(Map<String, Object?> json) {
+    final id = xboardAsString(json['id'] ?? json['model'] ?? json['model_id']);
+    return XboardAiAppModel(
+      id: id,
+      name: xboardAsString(json['name'] ?? json['label'], id),
+      category: xboardAsString(
+        json['category'] ?? json['group'] ?? json['model_group'],
+      ),
+      allowed: xboardAsBool(json['allowed'] ?? json['enabled']),
+      priceHint: xboardAsString(
+        json['price_hint'] ?? json['price'] ?? json['pricing_hint'],
+      ),
+      supportsImage:
+          xboardAsBool(
+            json['supports_image'] ?? json['supports_vision'] ?? json['vision'],
+          ) ||
+          xboardAsStringList(json['capabilities']).any(
+            (item) => item == 'image' || item.toLowerCase().contains('vision'),
+          ),
+    );
+  }
+
+  final String id;
+  final String name;
+
+  /// `top` / `open` / `free` (panel spellings normalized by the pool).
+  final String category;
+  final bool allowed;
+  final String priceHint;
+
+  /// 方案十一 1.8/1.9: image-input capability, for greying models
+  /// that cannot take an uploaded picture.
+  final bool supportsImage;
+
+  XboardAiAppModel copyWith({
+    bool? allowed,
+    String? category,
+    bool? supportsImage,
+  }) {
+    return XboardAiAppModel(
+      id: id,
+      name: name,
+      category: category ?? this.category,
+      allowed: allowed ?? this.allowed,
+      priceHint: priceHint,
+      supportsImage: supportsImage ?? this.supportsImage,
+    );
+  }
+}
+
+/// One BestHubs internal AI app (`GET /api/v1/user/ai/apps`): image,
+/// search, translate, learn, ppt, data, skydive. No external entries
+/// exist in this shape by design.
+class XboardAiInternalApp {
+  const XboardAiInternalApp({
+    required this.key,
+    this.name = '',
+    this.description = '',
+    this.icon = '',
+    this.sort = 0,
+    this.enabled = true,
+    this.desktopOnly = false,
+    this.placeholder = '',
+    this.defaultModel = '',
+    this.models = const [],
+    this.config = const {},
+    this.slogan = '',
+    this.recommended = true,
+    this.recommendSort = 0,
+    this.defaultMode = 'auto_free',
+    this.defaultModelSource = '',
+    this.defaultModelNotice,
+    this.freeModelAvailable = true,
+    this.releasedAt = 0,
+    this.keywords = const [],
+    this.requiresVpn,
+    this.vpnScene = '',
+    this.vpnScenes = const [],
+    this.vpnNodeScope = const [],
+    this.usageCount = 0,
+    this.lastUsedAt = 0,
+  });
+
+  factory XboardAiInternalApp.fromJson(Map<String, Object?> json) {
+    final models = json['models'];
+    return XboardAiInternalApp(
+      key: xboardAsString(json['key'] ?? json['id'] ?? json['slug']),
+      name: xboardAsString(json['name'] ?? json['title']),
+      description: xboardAsString(
+        json['description'] ?? json['desc'] ?? json['subtitle'],
+      ),
+      icon: xboardAsString(json['icon']),
+      sort: xboardAsInt(json['sort'] ?? json['order']),
+      enabled: json['enabled'] == null
+          ? true
+          : xboardAsBool(json['enabled'], true),
+      desktopOnly: xboardAsBool(json['desktop_only'] ?? json['desktopOnly']),
+      placeholder: xboardAsString(json['placeholder'] ?? json['hint']),
+      defaultModel: xboardAsString(
+        json['default_model'] ?? json['defaultModel'],
+      ),
+      models: models is List
+          ? [
+              for (final item in models)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiAppModel.fromJson(map),
+            ]
+          : const [],
+      config: xboardAsMap(json['config']) ?? const {},
+      slogan: xboardAsString(
+        json['slogan'] ??
+            json['tagline'] ??
+            (xboardAsMap(json['config']))?['slogan'],
+      ),
+      recommended: json['recommended'] == null
+          ? ((xboardAsMap(json['config']))?['recommended'] != false)
+          : xboardAsBool(json['recommended'], true),
+      recommendSort: xboardAsInt(
+        json['recommend_sort'] ??
+            (xboardAsMap(json['config']))?['recommend_sort'],
+      ),
+      defaultMode: xboardAsString(
+        json['default_mode'] ?? (xboardAsMap(json['config']))?['default_mode'],
+        'auto_free',
+      ),
+      defaultModelSource: xboardAsString(json['default_model_source']),
+      defaultModelNotice:
+          json['default_model_notice'] is String &&
+              (json['default_model_notice'] as String).isNotEmpty
+          ? json['default_model_notice'] as String
+          : null,
+      freeModelAvailable: json['free_model_available'] == null
+          ? true
+          : xboardAsBool(json['free_model_available'], true),
+      // 服务端下发 launched_at（方案12排序）；旧字段兜底
+      releasedAt: xboardAsEpochMs(
+        json['launched_at'] ??
+            json['released_at'] ??
+            json['published_at'] ??
+            json['created_at'] ??
+            (xboardAsMap(json['config']))?['released_at'],
+      ),
+      keywords: xboardAsStringList(
+        json['search_keywords'] ??
+            json['keywords'] ??
+            (xboardAsMap(json['config']))?['keywords'],
+      ),
+      requiresVpn:
+          json['requires_vpn'] == null &&
+              (xboardAsMap(json['config']))?['requires_vpn'] == null
+          ? null
+          : xboardAsBool(
+              json['requires_vpn'] ??
+                  (xboardAsMap(json['config']))?['requires_vpn'],
+            ),
+      // 服务端下发 vpn_scenes 列表 + vpn_node_scope（方案12第6项）
+      vpnScene: xboardAsString(
+        json['vpn_scene'] ??
+            json['scene'] ??
+            (xboardAsStringList(json['vpn_scenes']).firstOrNull) ??
+            (xboardAsMap(json['config']))?['vpn_scene'],
+      ),
+      vpnScenes: xboardAsStringList(json['vpn_scenes']),
+      vpnNodeScope: xboardAsStringList(json['vpn_node_scope']),
+      usageCount: xboardAsInt(
+        json['use_count'] ?? json['usage_count'] ?? json['my_usage_count'],
+      ),
+      lastUsedAt: xboardAsEpochMs(json['last_used_at']),
+    );
+  }
+
+  final String key;
+  final String name;
+  final String description;
+  final String icon;
+  final int sort;
+  final bool enabled;
+  final bool desktopOnly;
+  final String placeholder;
+  final String defaultModel;
+  final List<XboardAiAppModel> models;
+  final Map<String, Object?> config;
+
+  /// 方案十一 1.11: 「为你推荐」宣传语；空则用客户端拟定文案。
+  final String slogan;
+  final bool recommended;
+  final int recommendSort;
+  final String defaultMode;
+  final String defaultModelSource;
+  final String? defaultModelNotice;
+  final bool freeModelAvailable;
+
+  /// 方案十二第3项： shelf/release time (epoch ms, 0 unreported)
+  /// drives the initial newest-first order.
+  final int releasedAt;
+
+  /// 方案十二第7项 search keywords from the panel.
+  final List<String> keywords;
+
+  /// 方案十二第6项 VPN annotation; null = judge by connectivity.
+  final bool? requiresVpn;
+  final String vpnScene;
+  final List<String> vpnScenes;
+  final List<String> vpnNodeScope;
+
+  /// This account's usage of the app as the panel reports it.
+  final int usageCount;
+  final int lastUsedAt;
+
+  XboardAiInternalApp copyWith({
+    String? name,
+    String? description,
+    String? placeholder,
+    List<XboardAiAppModel>? models,
+    String? defaultModel,
+    String? slogan,
+    int? releasedAt,
+    List<String>? keywords,
+    bool? requiresVpn,
+    String? vpnScene,
+    List<String>? vpnScenes,
+    List<String>? vpnNodeScope,
+    int? usageCount,
+    int? lastUsedAt,
+  }) {
+    return XboardAiInternalApp(
+      key: key,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      icon: icon,
+      sort: sort,
+      enabled: enabled,
+      desktopOnly: desktopOnly,
+      placeholder: placeholder ?? this.placeholder,
+      defaultModel: defaultModel ?? this.defaultModel,
+      models: models ?? this.models,
+      config: config,
+      slogan: slogan ?? this.slogan,
+      recommended: recommended,
+      recommendSort: recommendSort,
+      defaultMode: defaultMode,
+      defaultModelSource: defaultModelSource,
+      defaultModelNotice: defaultModelNotice,
+      freeModelAvailable: freeModelAvailable,
+      releasedAt: releasedAt ?? this.releasedAt,
+      keywords: keywords ?? this.keywords,
+      requiresVpn: requiresVpn ?? this.requiresVpn,
+      vpnScene: vpnScene ?? this.vpnScene,
+      vpnScenes: vpnScenes ?? this.vpnScenes,
+      vpnNodeScope: vpnNodeScope ?? this.vpnNodeScope,
+      usageCount: usageCount ?? this.usageCount,
+      lastUsedAt: lastUsedAt ?? this.lastUsedAt,
+    );
+  }
+}
+
+class XboardAiRecommendation {
+  const XboardAiRecommendation({
+    required this.key,
+    this.name = '',
+    this.slogan = '',
+    this.icon = '',
+    this.desktopOnly = false,
+    this.recommendSort = 0,
+    this.releasedAt = 0,
+    this.keywords = const [],
+    this.line = '',
+    this.usageCount = 0,
+    this.lastUsedAt = 0,
+  });
+
+  factory XboardAiRecommendation.fromJson(Map<String, Object?> json) {
+    // 服务端推荐下发 line=「应用名：宣传语」+ launched_at/use_count/
+    // last_used_at/search_keywords（方案12第2/3项）
+    final line = xboardAsString(json['line']);
+    var slogan = xboardAsString(json['slogan'] ?? json['tagline']);
+    if (slogan.isEmpty && line.contains('：')) {
+      slogan = line.substring(line.indexOf('：') + 1).trim();
+    }
+    return XboardAiRecommendation(
+      key: xboardAsString(json['action_value'] ?? json['key'] ?? json['slug']),
+      name: xboardAsString(json['name']),
+      slogan: slogan,
+      icon: xboardAsString(json['icon']),
+      desktopOnly: xboardAsBool(json['desktop_only']),
+      recommendSort: xboardAsInt(json['recommend_sort']),
+      releasedAt: xboardAsEpochMs(
+        json['launched_at'] ??
+            json['released_at'] ??
+            json['published_at'] ??
+            json['created_at'],
+      ),
+      keywords: xboardAsStringList(json['search_keywords'] ?? json['keywords']),
+      line: line,
+      usageCount: xboardAsInt(json['use_count'] ?? json['usage_count']),
+      lastUsedAt: xboardAsEpochMs(json['last_used_at']),
+    );
+  }
+
+  final String key;
+  final String name;
+  final String slogan;
+  final String icon;
+  final bool desktopOnly;
+  final int recommendSort;
+  final int releasedAt;
+  final List<String> keywords;
+  final String line;
+  final int usageCount;
+  final int lastUsedAt;
+}
+
+List<XboardAiRecommendation>? xboardAiRecommendationsFromJson(Object? raw) {
+  if (raw is! List) return null;
+  return [
+    for (final item in raw)
+      if (xboardAsMap(item) case final map?)
+        XboardAiRecommendation.fromJson(map),
+  ];
+}
+
+/// The internal-app list payload with the account facts the list page
+/// needs for its trial/balance notes.
+class XboardAiAppsResult {
+  const XboardAiAppsResult({
+    this.apps = const [],
+    this.balanceCents,
+    this.trialLocked = false,
+    this.recommendations,
+    this.defaultModel = '',
+    this.defaultModelSource = '',
+    this.defaultModelNotice,
+    this.usage = const {},
+  });
+
+  factory XboardAiAppsResult.fromJson(Map<String, Object?> json) {
+    final apps = json['apps'] ?? json['items'] ?? json['list'];
+    return XboardAiAppsResult(
+      apps: apps is List
+          ? [
+              for (final item in apps)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiInternalApp.fromJson(map),
+            ]
+          : const [],
+      balanceCents: xboardAsNullableInt(
+        json['balance_cents'] ?? json['balance'],
+      ),
+      trialLocked: xboardAsBool(json['trial_locked'] ?? json['trialLocked']),
+      recommendations: xboardAiRecommendationsFromJson(json['recommendations']),
+      defaultModel: xboardAsString(json['default_model']),
+      defaultModelSource: xboardAsString(json['default_model_source']),
+      defaultModelNotice:
+          json['default_model_notice'] is String &&
+              (json['default_model_notice'] as String).isNotEmpty
+          ? json['default_model_notice'] as String
+          : null,
+      usage: xboardAiAppUsageFromJson(
+        json['usage_stats'] ?? json['usage'] ?? json['app_usage'],
+      ),
+    );
+  }
+
+  final List<XboardAiInternalApp> apps;
+  final int? balanceCents;
+  final bool trialLocked;
+  final List<XboardAiRecommendation>? recommendations;
+  final String defaultModel;
+  final String defaultModelSource;
+  final String? defaultModelNotice;
+
+  /// 方案十二第3项 per-account usage by app key, when the panel
+  /// ships it beside the list instead of on each app row.
+  final Map<String, ({int count, int lastUsedAt})> usage;
+}
+
+/// Usage payload shapes: a map keyed by app key, or a list of
+/// `{key, count, last_used_at}` rows.
+Map<String, ({int count, int lastUsedAt})> xboardAiAppUsageFromJson(
+  Object? raw,
+) {
+  final usage = <String, ({int count, int lastUsedAt})>{};
+  void add(String key, Map<String, Object?> row) {
+    if (key.isEmpty) return;
+    usage[key] = (
+      count: xboardAsInt(
+        row['use_count'] ?? row['count'] ?? row['usage_count'] ?? row['uses'],
+      ),
+      lastUsedAt: xboardAsEpochMs(row['last_used_at'] ?? row['lastUsedAt']),
+    );
+  }
+
+  if (raw is List) {
+    for (final item in raw) {
+      final row = xboardAsMap(item);
+      if (row != null) {
+        add(xboardAsString(row['key'] ?? row['app_key'] ?? row['slug']), row);
+      }
+    }
+  } else if (xboardAsMap(raw) case final map?) {
+    for (final entry in map.entries) {
+      final row = xboardAsMap(entry.value);
+      if (row != null) {
+        add(entry.key, row);
+      } else if (entry.value is num) {
+        usage[entry.key] = (count: (entry.value as num).toInt(), lastUsedAt: 0);
+      }
+    }
+  }
+  return usage;
+}
+
+class XboardAiAppSource {
+  const XboardAiAppSource({
+    this.title = '',
+    this.site = '',
+    this.url = '',
+    this.publishedAt = '',
+    this.excerpt = '',
+  });
+
+  factory XboardAiAppSource.fromJson(Map<String, Object?> json) {
+    return XboardAiAppSource(
+      title: xboardAsString(json['title'] ?? json['name']),
+      site: xboardAsString(json['site'] ?? json['source'] ?? json['domain']),
+      url: xboardAsString(json['url'] ?? json['link']),
+      publishedAt: xboardAsString(
+        json['published_at'] ?? json['publishedAt'] ?? json['date'],
+      ),
+      excerpt: xboardAsString(
+        json['excerpt'] ?? json['snippet'] ?? json['summary'],
+      ),
+    );
+  }
+
+  final String title;
+  final String site;
+  final String url;
+  final String publishedAt;
+  final String excerpt;
+
+  Map<String, Object?> toJson() => {
+    'title': title,
+    'site': site,
+    'url': url,
+    'published_at': publishedAt,
+    'excerpt': excerpt,
+  };
+}
+
+class XboardAiAppSlide {
+  const XboardAiAppSlide({
+    this.title = '',
+    this.points = const [],
+    this.notes = '',
+  });
+
+  factory XboardAiAppSlide.fromJson(Map<String, Object?> json) {
+    return XboardAiAppSlide(
+      title: xboardAsString(json['title'] ?? json['heading']),
+      points: xboardAsStringList(
+        json['points'] ?? json['bullets'] ?? json['content'],
+      ),
+      notes: xboardAsString(json['notes'] ?? json['speaker_notes']),
+    );
+  }
+
+  final String title;
+  final List<String> points;
+  final String notes;
+
+  Map<String, Object?> toJson() => {
+    'title': title,
+    'points': points,
+    'notes': notes,
+  };
+
+  XboardAiAppSlide copyWith({
+    String? title,
+    List<String>? points,
+    String? notes,
+  }) {
+    return XboardAiAppSlide(
+      title: title ?? this.title,
+      points: points ?? this.points,
+      notes: notes ?? this.notes,
+    );
+  }
+}
+
+/// One internal-app run (`POST .../apps/{key}/run`): the structured
+/// result every app page renders from.
+class XboardAiAppRunResult {
+  const XboardAiAppRunResult({
+    this.appKey = '',
+    this.model = '',
+    this.costCents = 0,
+    this.historyId = 0,
+    this.text = '',
+    this.images = const [],
+    this.sources = const [],
+    this.outline = const [],
+    this.slides = const [],
+    this.extra = const {},
+    this.modelCostCents,
+    this.webCostCents,
+  });
+
+  factory XboardAiAppRunResult.fromJson(Map<String, Object?> json) {
+    final result = xboardAsMap(json['result']) ?? json;
+    List<XboardAiAppSlide> slidesOf(Object? raw) => [
+      if (raw is List)
+        for (final item in raw)
+          if (xboardAsMap(item) case final map?) XboardAiAppSlide.fromJson(map),
+    ];
+    final images = result['images'];
+    final sources = result['sources'];
+    return XboardAiAppRunResult(
+      appKey: xboardAsString(json['app_key'] ?? json['appKey']),
+      model: xboardAsString(json['model']),
+      costCents: xboardAsInt(json['cost_cents'] ?? result['cost_cents']),
+      historyId: xboardAsInt(json['history_id'] ?? json['historyId']),
+      text: xboardAsString(result['text'] ?? result['content']),
+      images: images is List
+          ? [
+              for (final item in images)
+                if (item is String && item.isNotEmpty) item,
+            ]
+          : const [],
+      sources: sources is List
+          ? [
+              for (final item in sources)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiAppSource.fromJson(map),
+            ]
+          : const [],
+      outline: slidesOf(result['outline']),
+      slides: slidesOf(result['slides']),
+      extra: xboardAsMap(result['extra']) ?? const {},
+      modelCostCents: xboardAsNullableInt(
+        json['model_cost_cents'] ?? result['model_cost_cents'],
+      ),
+      webCostCents: xboardAsNullableInt(
+        json['web_cost_cents'] ??
+            json['search_cost_cents'] ??
+            result['web_cost_cents'] ??
+            result['search_cost_cents'],
+      ),
+    );
+  }
+
+  final String appKey;
+  final String model;
+  final int costCents;
+  final int historyId;
+  final String text;
+  final List<String> images;
+  final List<XboardAiAppSource> sources;
+  final List<XboardAiAppSlide> outline;
+  final List<XboardAiAppSlide> slides;
+  final Map<String, Object?> extra;
+
+  /// 分列扣费（人民币分）; null when the panel only reports a total.
+  final int? modelCostCents;
+  final int? webCostCents;
+}
+
+class XboardAiAppHistoryItem {
+  const XboardAiAppHistoryItem({
+    required this.id,
+    this.title = '',
+    this.model = '',
+    this.costCents = 0,
+    this.createdAt = '',
+    this.result,
+    this.input = '',
+    this.images = const [],
+  });
+
+  factory XboardAiAppHistoryItem.fromJson(Map<String, Object?> json) {
+    final result = xboardAsMap(json['result']);
+    return XboardAiAppHistoryItem(
+      id: xboardAsInt(json['id']),
+      title: xboardAsString(json['title'] ?? json['input'] ?? json['prompt']),
+      model: xboardAsString(json['model']),
+      costCents: xboardAsInt(json['cost_cents']),
+      createdAt: xboardAsString(json['created_at'] ?? json['createdAt']),
+      result: result == null
+          ? null
+          : XboardAiAppRunResult.fromJson({...json, 'result': result}),
+      input: xboardAsString(json['input'] ?? json['prompt'] ?? json['title']),
+      images: [
+        for (final image in xboardAsStringList(json['images'] ?? json['image']))
+          if (image.isNotEmpty) image,
+      ],
+    );
+  }
+
+  final int id;
+  final String title;
+  final String model;
+  final int costCents;
+  final String createdAt;
+  final XboardAiAppRunResult? result;
+
+  /// Original question and attached pictures, for migrating the old
+  /// 联网搜索 history into chat sessions （方案十二第4项）.
+  final String input;
+  final List<String> images;
 }

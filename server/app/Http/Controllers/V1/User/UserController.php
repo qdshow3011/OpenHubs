@@ -8,6 +8,7 @@ use App\Http\Requests\User\UserTransfer;
 use App\Http\Requests\User\UserUpdate;
 use App\Models\Order;
 use App\Models\Plan;
+use App\Models\ServerGroup;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Auth\LoginService;
@@ -100,16 +101,30 @@ class UserController extends Controller
                 'balance',
                 'commission_balance',
                 'plan_id',
+                'group_id',
                 'discount',
                 'commission_rate',
                 'telegram_id',
-                'uuid'
+                'uuid',
+                'annual_plan',
+                'annual_started_at',
+                'annual_expires_at',
+                'trial_status',
+                'trial_expires_at',
+                'trial_used_bytes',
+                'trial_traffic_bytes'
             ])
             ->first();
         if (!$user) {
             return $this->fail([400, __('The user does not exist')]);
         }
+        // 方案3第5/15项：显示权限组名，不显示套餐名
+        $user['group_name'] = $user->group_id ? ServerGroup::whereKey($user->group_id)->value('name') : null;
+        $user['plan_name'] = $user['group_name'];
         $user['avatar_url'] = 'https://cdn.v2ex.com/gravatar/' . md5($user->email) . '?s=64&d=identicon';
+        // 方案四第17项：年费状态（版本、到期日）供客户端账号页显示
+        $user['annual_fee'] = \App\Services\Billing\AnnualFeeService::statusArray($user);
+        unset($user['trial_status'], $user['trial_expires_at'], $user['trial_used_bytes'], $user['trial_traffic_bytes']);
         return $this->success($user);
     }
 
@@ -130,33 +145,43 @@ class UserController extends Controller
 
     public function getSubscribe(Request $request)
     {
+        // v0.2.2：无套餐概念，返回节点配置链接 + 余额账号状态。
         $user = User::where('id', $request->user()->id)
             ->select([
                 'plan_id',
+                'group_id',
                 'token',
-                'expired_at',
-                'u',
-                'd',
-                'transfer_enable',
+                'balance',
                 'email',
                 'uuid',
                 'device_limit',
                 'speed_limit',
-                'next_reset_at'
+                'banned',
+                'trial_status',
+                'trial_expires_at',
+                'trial_used_bytes',
+                'trial_traffic_bytes',
+                'annual_plan',
+                'annual_started_at',
+                'annual_expires_at',
             ])
             ->first();
         if (!$user) {
-            return $this->fail([400, __('The user does not exist')]);
+            return $this->fail([404, __('The user does not exist'), 'user_not_found']);
         }
+        // 方案3第5/15项：配置命名用权限组名；余额制下 plan.name 同步改为组名，
+        // 客户端配置栏/日志不再出现套餐名（如「测试2026」）
+        $user['group_name'] = $user->group_id ? ServerGroup::whereKey($user->group_id)->value('name') : null;
         if ($user->plan_id) {
             $user['plan'] = Plan::find($user->plan_id);
-            if (!$user['plan']) {
-                return $this->fail([400, __('Subscription plan does not exist')]);
+            if ($user['plan'] && \App\Services\Billing\PricingService::isBalanceMode() && $user['group_name']) {
+                $user['plan']->name = $user['group_name'];
             }
         }
         $user['subscribe_url'] = Helper::getSubscribeUrl($user['token']);
-        $userService = new UserService();
-        $user['reset_day'] = $userService->getResetDay($user);
+        $user['account'] = (new UserService())->accountStatus($user);
+        $user['annual_fee'] = \App\Services\Billing\AnnualFeeService::statusArray($user);
+        unset($user['banned'], $user['trial_status'], $user['trial_expires_at'], $user['trial_used_bytes'], $user['trial_traffic_bytes']);
         $user = HookManager::filter('user.subscribe.response', $user);
         return $this->success($user);
     }

@@ -38,6 +38,7 @@ class CoreAction extends _$CoreAction {
 
   void _markStopped(Object error) {
     ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+    ref.read(setupActionProvider.notifier).onCoreStartFailed();
     final reason = userFacingErrorMessage(error, currentAppLocalizations);
     ref.read(coreStopReasonProvider.notifier).value = reason.isEmpty
         ? null
@@ -52,6 +53,11 @@ class CoreAction extends _$CoreAction {
   @protected
   Future<CoreLifecycleResult> restartLifecycle() {
     return _core.restart();
+  }
+
+  @protected
+  Future<CoreLifecycleResult> stopLifecycle() {
+    return _core.stop();
   }
 
   // Nothing in lib/ calls CoreController.stop(); only close() (app exit)
@@ -71,6 +77,7 @@ class CoreAction extends _$CoreAction {
       await initCore();
       ref.read(coreStatusProvider.notifier).value = CoreStatus.connected;
     }
+    ref.read(coreStopReasonProvider.notifier).value = null;
     if (rsFeature && ref.read(patchClashConfigProvider).mitm.enable) {
       unawaited(ref.read(mitmTrustStateProvider.notifier).refresh());
     }
@@ -121,6 +128,9 @@ class CoreAction extends _$CoreAction {
 
   Future<bool> _runRestartWorker() async {
     final setup = ref.read(setupActionProvider.notifier);
+    final stopGeneration = setup.stopGeneration;
+    bool cancelled() =>
+        setup.stopGeneration != stopGeneration && !setup.wantsRunning;
     var authorizedNow = false;
     try {
       ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
@@ -132,18 +142,19 @@ class CoreAction extends _$CoreAction {
 
       var appliedRevision = 0;
       var applied = true;
-      while (appliedRevision < _requestedRestartRevision) {
+      while (appliedRevision < _requestedRestartRevision && !cancelled()) {
         final revision = _requestedRestartRevision;
-        if (ref.read(setupActionProvider.notifier).wantsRunning) {
-          applied = await ref
-              .read(setupActionProvider.notifier)
-              .setRunning(true, initialize: true);
+        if (setup.wantsRunning) {
+          applied = await setup.setRunning(true, initialize: true);
         } else {
-          applied = await ref
-              .read(setupActionProvider.notifier)
-              .applyProfile(force: true);
+          applied = await setup.applyProfile(force: true);
         }
         appliedRevision = revision;
+      }
+      if (cancelled() && setup.coreInTunnel) {
+        await stopLifecycle();
+        ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+        return false;
       }
       return applied;
     } catch (error) {

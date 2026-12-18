@@ -259,6 +259,9 @@ void main() {
         'messages': [
           {'role': 'user', 'content': 'hi'},
         ],
+        'web_search_mode': 'off',
+        // 方案12服务端只认布尔：off 明确传 false 不检索
+        'web_search': false,
       });
     });
 
@@ -395,7 +398,9 @@ void main() {
       expect(find.textContaining('void main()'), findsOneWidget);
     });
 
-    testWidgets('usage page shows quota, shares and forecast', (tester) async {
+    testWidgets('usage page shows daily, shares and month compare', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1200, 4800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -413,14 +418,16 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.textContaining('¥17.00'), findsWidgets);
-      expect(find.textContaining('额度已用 80%'), findsOneWidget);
+      // No quota overview or days-left forecast (scheme 3).
+      expect(find.textContaining('额度已用'), findsNothing);
+      expect(find.textContaining('预计可用'), findsNothing);
       expect(find.text('每日消费'), findsOneWidget);
+      expect(find.textContaining('区间消费 ¥30.00'), findsOneWidget);
       expect(find.text('按模型占比'), findsOneWidget);
       expect(find.text('GPT X'), findsOneWidget);
       expect(find.text('来源拆分'), findsOneWidget);
       expect(find.text('客户端对话'), findsOneWidget);
-      expect(find.textContaining('预计可用 17 天'), findsOneWidget);
+      expect(find.text('Token 趋势'), findsOneWidget);
       expect(find.text('本月 vs 上月'), findsOneWidget);
     });
   });
@@ -470,7 +477,8 @@ void main() {
       final plain = aiChatPayload(
         messages: const [XboardAiChatMessage(role: 'user', content: 'hi')],
       );
-      expect(plain.containsKey('web_search'), isFalse);
+      // 默认 off：布尔 false 明示不联网（方案12契约）
+      expect(plain['web_search'], isFalse);
       expect(plain.containsKey('assistant_id'), isFalse);
       final tooled = aiChatPayload(
         messages: const [XboardAiChatMessage(role: 'user', content: 'hi')],

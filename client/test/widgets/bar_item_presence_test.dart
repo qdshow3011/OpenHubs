@@ -500,7 +500,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('a held dock keeps its lens a level over its glass', (
+  testWidgets('a held dock lens stays frameless, with no glass pane', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -541,10 +541,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
 
-    final levels = LiquidGlassHost.debugLastCapture!.panes.map(
-      (pane) => pane.level,
-    );
-    expect(levels, contains(1));
+    final panes = LiquidGlassHost.debugLastCapture?.panes ?? const [];
+    expect(panes, isEmpty);
+    expect(find.text('One'), findsOneWidget);
+    expect(find.text('Two'), findsOneWidget);
     await gesture.up();
     await tester.pumpAndSettle();
   });

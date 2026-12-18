@@ -362,6 +362,29 @@ void main() {
       expect(result, isEmpty);
     });
 
+    test(
+      'getExternalProviders is empty while the Core is unavailable',
+      () async {
+        when(() => mock.getExternalProviders()).thenThrow(
+          const CoreMethodException(
+            code: 'core_unavailable',
+            message: '连接核心未启动，请先一键连接后再操作（provider.list）',
+          ),
+        );
+        expect(await controller.getExternalProviders(), isEmpty);
+      },
+    );
+
+    test('getExternalProviders rethrows a Core error answer', () async {
+      when(() => mock.getExternalProviders()).thenThrow(
+        const CoreMethodException(code: 'config_rejected', message: 'bad'),
+      );
+      await expectLater(
+        controller.getExternalProviders(),
+        throwsA(isA<CoreMethodException>()),
+      );
+    });
+
     test('getExternalProvider returns null when missing', () async {
       when(() => mock.getExternalProvider(any())).thenAnswer((_) async => null);
       final result = await controller.getExternalProvider('test');

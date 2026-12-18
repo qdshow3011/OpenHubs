@@ -154,6 +154,87 @@ Map<String, dynamic> inboundConfigOf(
   'skip-auth-prefixes': const <String>[],
 };
 
+/// The panel/AI control plane must reach its own server without the
+/// selected node: findProxy DIRECT only bypasses the mixed port, not
+/// the TUN, so the assembled rules carry the panel direct rule first
+/// instead of relying on the subscription's own first DOMAIN rule.
+const _panelDirectRule = 'DOMAIN-SUFFIX,getbesthubs.com,DIRECT';
+
+@visibleForTesting
+List<String> withPanelDirectRules(List<String> rules, {String? panelHost}) {
+  final wanted = [_panelDirectRule, ?_panelHostRule(panelHost)];
+  final wantedKeys = {for (final rule in wanted) rule.toLowerCase()};
+  return [
+    ...wanted,
+    for (final rule in rules)
+      if (!wantedKeys.contains(rule.trim().toLowerCase())) rule,
+  ];
+}
+
+String? _panelHostRule(String? panelHost) {
+  final host = panelHost?.trim().toLowerCase() ?? '';
+  if (host.isEmpty ||
+      host == 'getbesthubs.com' ||
+      host.endsWith('.getbesthubs.com')) {
+    return null;
+  }
+  if (RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host)) {
+    return 'IP-CIDR,$host/32,DIRECT,no-resolve';
+  }
+  if (host.contains(':')) {
+    return RegExp(r'^[0-9a-f:]+$').hasMatch(host)
+        ? 'IP-CIDR6,$host/128,DIRECT,no-resolve'
+        : null;
+  }
+  return RegExp(r'^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$').hasMatch(host)
+      ? 'DOMAIN,$host,DIRECT'
+      : null;
+}
+
+/// Foreign fallback/policy resolvers dialed direct are unreachable
+/// and stall every app for the 5s DNS timeout; route them by rule.
+@visibleForTesting
+Map<String, dynamic> normalizeDnsForTun(Map<String, dynamic> dns) {
+  if (dns['enable'] != true) return dns;
+  final hasForeignResolver =
+      (dns['fallback'] is List && (dns['fallback'] as List).isNotEmpty) ||
+      (dns['nameserver-policy'] is Map &&
+          (dns['nameserver-policy'] as Map).isNotEmpty);
+  if (!hasForeignResolver) return dns;
+  return {
+    ...dns,
+    if (dns['respect-rules'] == null) 'respect-rules': true,
+    if (dns['fallback-lazy-query'] == null) 'fallback-lazy-query': true,
+    if (dns['proxy-server-nameserver'] == null)
+      'proxy-server-nameserver': const ['223.5.5.5', '119.29.29.29'],
+  };
+}
+
+/// Bare-IP connections carry no domain and fall through to MATCH;
+/// sniffing recovers the domain for rules, keeping the dialed IP.
+@visibleForTesting
+Map<String, dynamic> normalizeSnifferForTun(Object? raw) {
+  final sniffer = raw is Map
+      ? Map<String, dynamic>.from(raw)
+      : <String, dynamic>{};
+  if (sniffer['enable'] == true) return sniffer;
+  return {
+    ...sniffer,
+    'enable': true,
+    'override-destination': false,
+    'force-dns-mapping': true,
+    'parse-pure-ip': true,
+    'sniff': {
+      'TLS': {'ports': ['443', '8443']},
+      'QUIC': {'ports': ['443']},
+      'HTTP': {
+        'ports': ['80', '8080-8880'],
+        'override-destination': false,
+      },
+    },
+  };
+}
+
 Future<RealProfile> makeRealProfileTask(MakeRealProfileState data) async {
   return compute<MakeRealProfileState, RealProfile>(_makeRealProfileTask, data);
 }
@@ -278,6 +359,9 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
       snifferOverride,
     );
   }
+  if (snifferOverride.isEmpty) {
+    rawConfig['sniffer'] = normalizeSnifferForTun(rawConfig['sniffer']);
+  }
   if (rawConfig['sniffer']?['sniff'] != null) {
     for (final value in (rawConfig['sniffer']?['sniff'] as Map).values) {
       if (value['ports'] != null && value['ports'] is List) {
@@ -357,7 +441,7 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
     overrides.dns.overrideJson(overrides.dnsOverrideKeys),
   );
   mitm.network.applyToDns(rawDns);
-  rawConfig['dns'] = rawDns;
+  rawConfig['dns'] = normalizeDnsForTun(rawDns);
   final ntpOverride = overrides.ntp.overrideJson(overrides.ntpOverrideKeys);
   if (ntpOverride.isNotEmpty) {
     final rawNtp = rawConfig['ntp'] is Map
@@ -428,7 +512,14 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
             fallback: data.defaultExitTarget ?? lastMatchTarget(rules),
           ),
         );
-  rawConfig['rules'] = [...mitmRules, ...rules];
+  rawConfig['rules'] = withPanelDirectRules([
+    ...mitmRules,
+    // Nodes claim UDP whether or not the upstream relays it, so
+    // QUIC hangs until apps fall back to TCP; refuse it up front.
+    if (!rules.any((rule) => rule.contains('DST-PORT,443')))
+      'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT',
+    ...rules,
+  ], panelHost: data.panelHost);
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));
   return (yaml: yaml, md5: yaml.toMd5(), counts: configCountsOf(rawConfig));
 }

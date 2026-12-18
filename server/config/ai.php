@@ -27,6 +27,14 @@ if (is_string($aiSceneModels)) {
     $aiSceneModels = is_array($decoded) ? $decoded : null;
 }
 
+// 方案五第14项「为你推荐」问题池：后台 ai_suggested_questions（JSON 数组，
+// 元素为字符串或 {text, category}）整体覆盖；未配置时服务端用内置轮换池。
+$aiSuggestedQuestions = $aiSetting('ai_suggested_questions', null);
+if (is_string($aiSuggestedQuestions)) {
+    $decoded = json_decode($aiSuggestedQuestions, true);
+    $aiSuggestedQuestions = is_array($decoded) ? $decoded : null;
+}
+
 return [
     // OpenRouter 真实密钥仅从环境变量读取，绝不下发客户端、绝不进后台配置
     'openrouter_api_key' => env('OPENROUTER_API_KEY'),
@@ -55,6 +63,7 @@ return [
     'image_price_cents' => (int) $aiSetting('ai_image_price_cents', env('AI_IMAGE_PRICE_CENTS', 35)),
     'image_reserve_cents' => (int) $aiSetting('ai_image_reserve_cents', env('AI_IMAGE_RESERVE_CENTS', 80)),
     'chat_default_model' => $aiSetting('ai_chat_default_model', env('AI_CHAT_DEFAULT_MODEL', 'besthubs/balanced')),
+    'suggested_questions' => is_array($aiSuggestedQuestions) ? $aiSuggestedQuestions : null,
     // 模型价格未知时的默认预留（人民币分）
     'default_reserve_cents' => (int) $aiSetting('ai_default_reserve_cents', env('AI_DEFAULT_RESERVE_CENTS', 50)),
     // 稳定别名 -> 目录模型 ID（同步后按目录校验，目录缺失时别名不可用）

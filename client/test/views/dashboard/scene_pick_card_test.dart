@@ -38,6 +38,7 @@ class _FakeScenePick extends ScenePickNotifier {
     OverseasScenario scenario, {
     AiApp? app,
     bool forceAuto = false,
+    int? maxCandidates,
   }) async {
     calls.add((scenario, app));
     return state;
@@ -91,25 +92,31 @@ void main() {
     expect(find.text('注册 / 登录'), findsOneWidget);
     expect(find.text('普通跨境'), findsOneWidget);
     expect(find.text('办公社交'), findsOneWidget);
-    expect(find.text('AI 应用'), findsOneWidget);
+    expect(find.text('智能分流'), findsNothing);
+    expect(find.text('全局代理'), findsNothing);
+    expect(find.text('AI 应用'), findsNothing);
 
     await tester.tap(find.text('办公社交'));
     await tester.pump();
     expect(scenePick.calls, isEmpty);
   });
 
-  testWidgets('no plan guides to the shop', (tester) async {
+  testWidgets('logged in without nodes guides to sync, not a shop', (
+    tester,
+  ) async {
     await mockPreferences({'overseasScenario': 'general'});
     await pumpCard(
       tester,
       state: const XboardState(initialized: true, authed: true),
     );
 
-    expect(find.text('已登录，但未找到有效套餐。'), findsOneWidget);
-    expect(find.text('去购买套餐'), findsOneWidget);
+    expect(find.text('去购买套餐'), findsNothing);
+    expect(find.text('立即同步'), findsWidgets);
   });
 
-  testWidgets('scene and AI app taps run the shared pick', (tester) async {
+  testWidgets('stored AI scene falls back; scene taps run the pick', (
+    tester,
+  ) async {
     await mockPreferences({'overseasScenario': 'ai', 'aiApp': 'general'});
     await pumpCard(
       tester,
@@ -129,13 +136,10 @@ void main() {
       ],
     );
 
-    expect(find.text('通用 AI'), findsOneWidget);
-    expect(find.text('ChatGPT'), findsOneWidget);
-    expect(find.text('一键优选'), findsOneWidget);
-
-    await tester.tap(find.text('ChatGPT'));
-    await tester.pump();
-    expect(scenePick.calls, [(OverseasScenario.ai, AiApp.chatgpt)]);
+    expect(find.text('AI 应用'), findsNothing);
+    expect(find.text('ChatGPT'), findsNothing);
+    expect(find.text('普通跨境'), findsOneWidget);
+    expect(find.text('一键优选'), findsNothing);
 
     await tester.tap(find.text('办公社交'));
     await tester.pump();

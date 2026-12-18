@@ -19,7 +19,7 @@ class BalanceService {
             if (!$order->save()) return false;
             $ok = app(UserService::class)->addBalance($order->user_id, (int)$order->amount, 'recharge', $order->trade_no, '余额充值');
             if (!$ok) throw new \RuntimeException('余额入账失败');
-            // 余额制钩子：首充记录、试用结束转余额制、邀请奖励判定（方案 6/8/9 节）
+            // 余额制钩子：首充记录、试用结束转余额制、每笔充值邀请返佣（方案3第12项）
             $user = \App\Models\User::lockForUpdate()->find($order->user_id);
             if ($user) {
                 $isFirst = empty($user->first_recharge_at);
@@ -73,7 +73,7 @@ class BalanceService {
 
     /**
      * 充值退款登记（后台人工确认退款后调用）：扣回余额（可记负额），
-     * 若为被邀请人首充单则同步扣回邀请奖励（方案 8.2）。
+     * 同步按比例扣回该笔邀请返佣（方案3第12项）。
      */
     public static function markRefunded(string $tradeNo, ?int $refundCents = null): bool {
         return DB::transaction(function () use ($tradeNo, $refundCents) {
@@ -86,8 +86,9 @@ class BalanceService {
             \App\Services\Billing\WalletService::apply((int)$order->user_id, -$amount,
                 \App\Services\Billing\WalletService::TYPE_REFUND, $order->trade_no, '充值退款扣回');
             $user = \App\Models\User::find($order->user_id);
-            if ($user && (int)($user->first_recharge_cents ?? 0) === (int)$order->amount) {
-                \App\Services\Billing\InviteRewardService::clawbackForRefund($user);
+            if ($user) {
+                // 方案3第12项：该笔充值对应返佣按退款金额比例扣回
+                \App\Services\Billing\InviteRewardService::clawbackForRefund($user, $order->trade_no, $amount);
             }
             return true;
         });

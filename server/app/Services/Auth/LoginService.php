@@ -31,16 +31,19 @@ class LoginService
                         429,
                         __('There are too many password errors, please try again after :minute minutes.', [
                             'minute' => admin_setting('password_limit_expire', 60)
-                        ])
+                        ]),
+                        'rate_limited'
                     ]
                 ];
             }
         }
 
-        // 查找用户
+        // 查找用户。账号不存在与密码错误统一 401 + invalid_credentials，
+        // 不区分两者（防账号枚举）；失败计数两者都记，限流才有效。
         $user = User::byEmail($email)->first();
         if (!$user) {
-            return [false, [400, __('Incorrect email or password')]];
+            $this->recordPasswordError($email);
+            return [false, [401, __('Incorrect email or password'), 'invalid_credentials']];
         }
 
         // 验证密码
@@ -52,22 +55,17 @@ class LoginService
                 $user->password
             )
         ) {
-            // 增加密码错误计数
-            if ((int) admin_setting('password_limit_enable', true)) {
-                $passwordErrorCount = (int) Cache::get(CacheKey::get('PASSWORD_ERROR_LIMIT', $email), 0);
-                Cache::put(
-                    CacheKey::get('PASSWORD_ERROR_LIMIT', $email),
-                    (int) $passwordErrorCount + 1,
-                    60 * (int) admin_setting('password_limit_expire', 60)
-                );
-            }
-            return [false, [400, __('Incorrect email or password')]];
+            $this->recordPasswordError($email);
+            return [false, [401, __('Incorrect email or password'), 'invalid_credentials']];
         }
 
         // 检查账户状态
         if ($user->banned) {
-            return [false, [400, __('Your account has been suspended')]];
+            return [false, [403, __('Your account has been suspended'), 'account_banned']];
         }
+
+        // 登录成功清零失败计数，否则历史失败会让下一次输错直接触发限流
+        Cache::forget(CacheKey::get('PASSWORD_ERROR_LIMIT', $email));
 
         // 更新最后登录时间
         $user->last_login_at = time();
@@ -75,6 +73,19 @@ class LoginService
 
         HookManager::call('user.login.after', $user);
         return [true, $user];
+    }
+
+    private function recordPasswordError(string $email): void
+    {
+        if (!(int) admin_setting('password_limit_enable', true)) {
+            return;
+        }
+        $count = (int) Cache::get(CacheKey::get('PASSWORD_ERROR_LIMIT', $email), 0);
+        Cache::put(
+            CacheKey::get('PASSWORD_ERROR_LIMIT', $email),
+            $count + 1,
+            60 * (int) admin_setting('password_limit_expire', 60)
+        );
     }
 
     /**
@@ -93,14 +104,14 @@ class LoginService
         $forgetRequestLimitKey = CacheKey::get('FORGET_REQUEST_LIMIT', $email);
         $forgetRequestLimit = (int) Cache::get($forgetRequestLimitKey);
         if ($forgetRequestLimit >= 3) {
-            return [false, [429, __('Reset failed, Please try again later')]];
+            return [false, [429, __('Reset failed, Please try again later'), 'rate_limited']];
         }
 
         // 验证邮箱验证码
         $cachedEmailCode = Cache::get(CacheKey::get('EMAIL_VERIFY_CODE', $email));
         if ($cachedEmailCode === null || !hash_equals((string) $cachedEmailCode, $emailCode)) {
             Cache::put($forgetRequestLimitKey, $forgetRequestLimit ? $forgetRequestLimit + 1 : 1, 300);
-            return [false, [400, __('Incorrect email verification code')]];
+            return [false, [400, __('Incorrect email verification code'), 'invalid_email_code']];
         }
 
         // 查找用户
@@ -115,7 +126,7 @@ class LoginService
         $user->password_salt = NULL;
 
         if (!$user->save()) {
-            return [false, [500, __('Reset failed')]];
+            return [false, [500, __('Reset failed'), 'server_error']];
         }
 
         HookManager::call('user.password.reset.after', $user);

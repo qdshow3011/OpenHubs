@@ -44,6 +44,7 @@ void main() {
   late List<Map<String, Object?>> coreCalls;
   late Object? Function(Map<String, Object?> call) coreResponder;
   late Exception? startError;
+  late String tunnelStatus;
 
   Uint8List encodeResponse(Map<String, Object?> call, Object? result) {
     return Uint8List.fromList(
@@ -60,9 +61,12 @@ void main() {
     coreCalls = [];
     startError = null;
     coreResponder = (call) => encodeResponse(call, null);
+    tunnelStatus = 'disconnected';
     messenger.setMockMethodCallHandler(serviceChannel, (call) async {
       serviceCalls.add(call.method);
       switch (call.method) {
+        case 'status':
+          return tunnelStatus;
         case 'appGroupPath':
           return group.path;
         case 'start':
@@ -102,17 +106,33 @@ void main() {
     await expectLater(
       core.invokeMethod(method: CoreMethod.proxyList),
       throwsA(
-        isA<CoreMethodException>().having(
-          (error) => error.code,
-          'code',
-          'core_unavailable',
-        ),
+        isA<CoreMethodException>()
+            .having((error) => error.code, 'code', 'core_unavailable')
+            // No internal wire name in the user-facing message.
+            .having(
+              (error) => error.message,
+              'message',
+              isNot(contains('proxy.list')),
+            ),
       ),
     );
     expect(coreCalls, isEmpty);
   });
 
-  test('start failure surfaces the native message', () async {
+  test('invokeMethod adopts a tunnel that is already running', () async {
+    // App relaunched over a live VPN (or a missed stop event): the
+    // Dart session never started, but the tunnel is up and traffic
+    // flows, so calls must go through instead of reporting the core
+    // as unstarted (方案七第8、9项).
+    tunnelStatus = 'connected';
+    coreResponder = (call) => encodeResponse(call, {'ok': true});
+    final result = await core.invokeMethod(method: CoreMethod.configUpdate);
+    expect(result, {'ok': true});
+    expect(coreCalls.single['method'], 'config.update');
+    expect(serviceCalls, contains('status'));
+  });
+
+  test('start failure shows plain language only', () async {
     startError = PlatformException(
       code: 'core_unavailable',
       message: 'Mobile framework is not linked',
@@ -123,7 +143,7 @@ void main() {
         isA<StateError>().having(
           (error) => error.message,
           'message',
-          'VPN隧道启动失败 Mobile framework is not linked',
+          'VPN连接失败，请重试',
         ),
       ),
     );
@@ -237,6 +257,70 @@ void main() {
     expect((params['init'] as Map)['version'], 17);
   });
 
+  test('setupConfig rewrites sandbox paths embedded in the overlay', () async {
+    await core.start();
+    await core.init(InitParams(homeDir: sandbox.path, version: 17));
+    coreCalls.clear();
+    final providerPath = join(
+      sandbox.path,
+      'profiles',
+      'providers',
+      '1',
+      'rules',
+      'abc',
+    );
+    await core.setupConfig(
+      SetupParams(
+        base: SetupBase(
+          path: join(sandbox.path, 'profiles', '1.yaml'),
+          overlay: 'rule-providers:\n  cn:\n    path: $providerPath\n',
+        ),
+        selectedMap: const {},
+        options: const CoreOptions(testUrl: defaultTestUrl),
+      ),
+    );
+    final arguments = coreCalls.single['arguments'] as Map;
+    final overlay = (arguments['base'] as Map)['overlay'] as String;
+    expect(overlay, contains(join(group.path, 'profiles', 'providers')));
+    expect(overlay, isNot(contains(sandbox.path)));
+    final params =
+        json.decode(
+              await File(join(group.path, 'setup-params.json')).readAsString(),
+            )
+            as Map;
+    final persisted =
+        ((params['setup'] as Map)['base'] as Map)['overlay'] as String;
+    expect(persisted, isNot(contains(sandbox.path)));
+  });
+
+  test('built config and provider files sync into the app group', () async {
+    final provider = File(
+      join(sandbox.path, 'providers', 'rules', 'cached.mrs'),
+    );
+    await provider.parent.create(recursive: true);
+    await provider.writeAsBytes([1, 2, 3]);
+    await File(join(sandbox.path, 'config.yaml')).writeAsString(
+      'rule-providers:\n  cn:\n    path: '
+      '${join(sandbox.path, 'providers', 'rules', 'cached.mrs')}\n',
+    );
+    await core.init(InitParams(homeDir: sandbox.path, version: 17));
+    await core.setupConfig(
+      const SetupParams(
+        selectedMap: {},
+        options: CoreOptions(testUrl: defaultTestUrl),
+      ),
+    );
+    final built = await File(join(group.path, 'config.yaml')).readAsString();
+    expect(built, contains(join(group.path, 'providers', 'rules')));
+    expect(built, isNot(contains(sandbox.path)));
+    expect(
+      await File(
+        join(group.path, 'providers', 'rules', 'cached.mrs'),
+      ).readAsBytes(),
+      [1, 2, 3],
+    );
+  });
+
   test('setupConfig while stopped only persists for the next start', () async {
     await core.init(InitParams(homeDir: sandbox.path, version: 17));
     await core.setupConfig(
@@ -263,6 +347,28 @@ void main() {
       'listener.start',
       'listener.stop',
     ]);
+  });
+
+  test('stopListener disconnects the tunnel, not just capture', () async {
+    await core.start();
+    await core.startListener();
+    serviceCalls.clear();
+    await core.stopListener();
+    expect(captureCalls, [true, false]);
+    expect(serviceCalls, contains('stop'));
+    await expectLater(
+      core.invokeMethod(method: CoreMethod.proxyList),
+      throwsA(
+        isA<CoreMethodException>().having(
+          (error) => error.code,
+          'code',
+          'core_unavailable',
+        ),
+      ),
+    );
+    // Connecting again rebuilds the session from scratch.
+    await core.startListener();
+    expect(captureCalls, [true, false, true]);
   });
 
   test('stopListener tolerates a tunnel stopped outside the app', () async {
@@ -332,6 +438,65 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('a caches path is staged into the app group for the core', () async {
+    // A subscription download lands in Library/Caches, outside both
+    // the sandbox home the sync covers and the app group the tunnel
+    // reads: while connected, validate/decrypt/convert must receive
+    // a copy inside the group, not the caches path the extension
+    // cannot open (operation not permitted).
+    await core.start();
+    await core.init(InitParams(homeDir: sandbox.path, version: 17));
+    final caches = await Directory.systemTemp.createTemp('shtong-ios-caches');
+    addTearDown(() => caches.delete(recursive: true));
+    final tempFile = File(join(caches.path, 'temp123'));
+    await tempFile.writeAsString('proxies: []');
+    final seen = <String, (String, bool, String)>{};
+    coreResponder = (call) {
+      final path = (call['arguments'] as Map)['path'] as String;
+      seen[call['method'] as String] = (
+        path,
+        File(path).existsSync(),
+        File(path).readAsStringSync(),
+      );
+      return encodeResponse(
+        call,
+        call['method'] == 'config.decrypt'
+            ? 'proxies: []'
+            : call['method'] == 'proxy.convert'
+            ? const []
+            : null,
+      );
+    };
+    await core.validateConfig(tempFile.path);
+    await core.decryptConfig(tempFile.path, 'key');
+    await core.convertProxies(tempFile.path);
+    expect(seen.keys, ['config.validate', 'config.decrypt', 'proxy.convert']);
+    for (final (path, exists, content) in seen.values) {
+      expect(path, startsWith(join(group.path, 'temp')));
+      expect(exists, isTrue);
+      expect(content, 'proxies: []');
+      // The staged copy is cleaned up once the call answers.
+      expect(await File(path).exists(), isFalse);
+    }
+    expect(await tempFile.exists(), isTrue);
+  });
+
+  test('a sandbox path outside the synced dirs is ensured in group', () async {
+    await core.start();
+    await core.init(InitParams(homeDir: sandbox.path, version: 17));
+    final source = File(join(sandbox.path, 'other', 'x.yaml'));
+    await source.parent.create(recursive: true);
+    await source.writeAsString('proxies: []');
+    String? seenPath;
+    coreResponder = (call) {
+      seenPath = (call['arguments'] as Map)['path'] as String;
+      return encodeResponse(call, null);
+    };
+    await core.validateConfig(source.path);
+    expect(seenPath, join(group.path, 'other', 'x.yaml'));
+    expect(await File(seenPath!).readAsString(), 'proxies: []');
   });
 
   test('close is terminal and idempotent', () async {

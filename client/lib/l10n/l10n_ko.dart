@@ -147,6 +147,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get zhCN => '중국어 간체';
 
   @override
+  String get zhHant => '중국어(번체)';
+
+  @override
   String get theme => '테마';
 
   @override
@@ -422,6 +425,21 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get changeProxyFailedTip => '프록시를 전환하지 못해 이전 선택을 복원했습니다';
+
+  @override
+  String changeProxyFailedNotMember(Object proxy, Object group) {
+    return '노드 \"$proxy\"가 \"$group\" 그룹에 없어 전환하지 않고 이전 선택을 복원했습니다. 구독을 동기화하거나 다른 노드를 선택하세요.';
+  }
+
+  @override
+  String changeProxyFailedGroupMissing(Object group) {
+    return '\"$group\" 그룹이 없어 전환하지 않고 이전 선택을 복원했습니다. 구독을 동기화한 뒤 다시 시도하세요.';
+  }
+
+  @override
+  String changeProxyFailedWithReason(Object reason) {
+    return '프록시 전환에 실패했습니다($reason). 이전 선택을 복원했습니다';
+  }
 
   @override
   String get databaseWriteFailedTip => '변경 사항을 저장하지 못해 되돌렸습니다';
@@ -4364,6 +4382,36 @@ class AppLocalizationsKo extends AppLocalizations {
   String get xboardNodes => 'Nodes';
 
   @override
+  String get xboardServerGroups => '노드 그룹 설정';
+
+  @override
+  String get xboardServerGroupsHint =>
+      '그룹을 펼쳐 사용할 노드를 선택하세요(복수 선택 가능, 선택하지 않으면 노드 없음). 저장하면 구독이 새로고침됩니다.';
+
+  @override
+  String get xboardServerGroupsEmpty => '선택할 수 있는 노드 그룹이 없습니다';
+
+  @override
+  String get xboardServerGroupsLoadFailed => '노드 그룹을 불러오지 못했습니다. 나중에 다시 시도하세요.';
+
+  @override
+  String get xboardServerGroupsSaved => '저장됨, 구독이 새로고침되었습니다';
+
+  @override
+  String get xboardServerGroupsSavedRefreshFailed =>
+      '저장되었지만 구독 새로고침에 실패했습니다. 수동으로 새로고침하세요.';
+
+  @override
+  String get xboardServerGroupsSaveFailed => '저장에 실패했습니다. 나중에 다시 시도하세요.';
+
+  @override
+  String get xboardServerGroupsNoNodes => '이 그룹에는 노드가 없습니다';
+
+  @override
+  String get xboardLoginNodeSyncFailed =>
+      '노드 동기화가 완료되지 않았습니다. 기존 노드를 유지했으니 나중에 다시 시도하세요.';
+
+  @override
   String get xboardNodeOnline => 'Online';
 
   @override
@@ -4374,7 +4422,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'Node connection details come from the subscription; this list shows status only.';
 
   @override
-  String get xboardNodesEmpty => 'No nodes — check that the plan is active.';
+  String get xboardNodesEmpty => 'No nodes yet — sync and try again.';
 
   @override
   String get xboardTickets => 'Tickets';
@@ -4744,7 +4792,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get nodesEmptyNoNodes =>
-      'Your plan is active, but the panel has no nodes right now. Refresh later or contact support.';
+      'No nodes available from the server right now. Refresh later or contact support.';
 
   @override
   String get syncNow => 'Sync now';
@@ -4774,7 +4822,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get subscriptionDeviceLimit =>
-      'Online devices exceed your plan limit. Sign out elsewhere or upgrade.';
+      'Too many devices online. Sign out another device.';
 
   @override
   String get announcements => 'Announcements';
@@ -4878,9 +4926,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get overseasScenarioSocial => 'Social / messaging';
 
   @override
-  String get overseasScenarioWork => 'Development / work';
-
-  @override
   String get overseasScenarioHint =>
       'AI apps exclude Hong Kong, Macao and mainland nodes; unknown regions are skipped';
 
@@ -4955,7 +5000,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiChat => 'Chat';
 
   @override
-  String get aiChatHint => 'Type a message';
+  String get aiChatHint => '무엇이든 물어보세요';
 
   @override
   String get aiChatSend => 'Send';
@@ -5071,7 +5116,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get navSelectModel => 'AI 앱';
 
   @override
-  String get appDisplayTitle => 'BestHubs-AI 앱 가속기';
+  String get appDisplayTitle => 'BestHubs';
 
   @override
   String get navUserCenter => 'User Center';
@@ -5234,8 +5279,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String sceneVerifyAllFailed(String scenario, String nodes) {
-    return '$scenario에 사용 가능한 노드 없음: $nodes 시도, 모두 연결 불가; 현재 연결 유지';
+  String sceneVerifyAllFailed(String scenario) {
+    return '$scenario에 사용 가능한 노드 없음; 현재 연결 유지';
   }
 
   @override
@@ -5317,6 +5362,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sceneStartFailed => 'VPN 시작 실패; 이전 장면과 노드 유지';
+
+  @override
+  String get coreNotStartedTip => '연결 코어가 아직 실행되지 않았습니다. 먼저 연결한 뒤 다시 시도하세요';
 
   @override
   String get aiKeySubquotaInvalid => '하위 할당량이 잘못됨; 0보다 큰 금액 입력(비우면 무제한)';
@@ -5513,7 +5561,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'Zero setup: tap Go to chat and it is configured for you.';
 
   @override
-  String get aiGoChat => 'Go to chat';
+  String get aiGoChat => '대화로 이동';
 
   @override
   String get aiUseThirdParty => 'Use in third-party apps';
@@ -5751,9 +5799,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiChatDefaultModelHint => 'Chat default model';
 
   @override
-  String get brandTagline => 'AI App Accelerator';
-
-  @override
   String get advancedSettings => 'Advanced settings';
 
   @override
@@ -5787,13 +5832,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sceneGeneral => 'General';
 
   @override
+  String get sceneOfficeSocial => '업무·소셜';
+
+  @override
+  String get sceneSmart => 'Smart routing';
+
+  @override
+  String get sceneGlobal => 'Global proxy';
+
+  @override
+  String get sceneGlobalActive =>
+      'Global mode: all traffic uses the selected node, no splitting';
+
+  @override
   String get sceneStreaming => 'Streaming';
 
   @override
   String get sceneSocial => 'Social';
-
-  @override
-  String get sceneWork => 'Work';
 
   @override
   String get scenePickLoginHint => 'Log in to use scene quick pick';
@@ -5814,6 +5869,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get navMine => '내 정보';
 
   @override
+  String get navConnect => '연결';
+
+  @override
+  String get navApps => '앱';
+
+  @override
   String get homeRouteScene => '장면';
 
   @override
@@ -5824,6 +5885,52 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get homeConnectivityTest => '연결 테스트';
+
+  @override
+  String get homeConnectivityTesting => 'Testing';
+
+  @override
+  String get homeConnectivityCancel => 'Cancel';
+
+  @override
+  String get homeConnectivityStepNode => 'Node connectivity and delay';
+
+  @override
+  String get homeConnectivityStepOverseas => 'Overseas domain reachability';
+
+  @override
+  String homeConnectivityNodeOk(String name, String ms) {
+    return '$name reachable, $ms ms';
+  }
+
+  @override
+  String homeConnectivityNodeFail(String name, String reason) {
+    return '$name unreachable: $reason';
+  }
+
+  @override
+  String homeConnectivityOverseasOk(String ms) {
+    return 'Overseas domain reachable, $ms ms';
+  }
+
+  @override
+  String homeConnectivityOverseasFail(String reason) {
+    return 'Overseas domain unreachable: $reason';
+  }
+
+  @override
+  String get homeConnectivityNoNode => 'No node selected; pick a node first';
+
+  @override
+  String get homeConnectivityCancelled => 'Test cancelled';
+
+  @override
+  String get homeConnectivityReasonTimeout =>
+      'timed out, the node may be unavailable';
+
+  @override
+  String get homeConnectivityReasonNotConnected =>
+      'not connected; turn the connection on and retry';
 
   @override
   String get homeNotConnected => '연결 안 됨';
@@ -6043,7 +6150,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiMemoryAdd => '메모리 추가';
 
   @override
-  String get aiMemoryHint => '예: 칭다오 거주, 간결한 답변 선호';
+  String get aiMemoryHint => '예: 홍콩 거주, 간결한 답변 선호';
 
   @override
   String get aiMemoryEmpty => '아직 메모리 항목이 없습니다';
@@ -6118,8 +6225,160 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiChatImageGenerating => '이미지 생성 중…';
 
   @override
+  String get aiChatImageConnectionFailed =>
+      '패널에 연결할 수 없습니다(연결 시간 초과 또는 실패). 현재 노드와 라우팅 규칙을 확인한 후 다시 시도하세요.';
+
+  @override
+  String get aiChatImageReceiveTimeout =>
+      '이미지 생성 시간이 초과되었습니다. 이미 완료되어 요금이 부과되었을 수 있으니 다시 시도하기 전에 사용량을 확인하세요.';
+
+  @override
   String get aiChatWebSearching => '웹 검색 중…';
 
   @override
   String get aiSaved => '저장됨';
+
+  @override
+  String get authInvalidCredentials => '이메일 또는 비밀번호가 올바르지 않습니다';
+
+  @override
+  String get authRateLimited => '시도가 너무 많습니다. 나중에 다시 시도하세요';
+
+  @override
+  String get authAccountBanned => '계정이 비활성화되었습니다';
+
+  @override
+  String get authValidationFailed => '이메일과 비밀번호 형식을 확인하세요';
+
+  @override
+  String get authEmailExists => '이미 등록된 이메일입니다. 로그인하세요';
+
+  @override
+  String get authServerError => '서버 오류입니다. 나중에 다시 시도하세요';
+
+  @override
+  String get authInsufficientBalance => '잔액이 부족합니다. 충전하세요(최소 100위안)';
+
+  @override
+  String get planDiscontinued => '요금제는 폐지되었고 잔액 종량제로 전환되었습니다';
+
+  @override
+  String get homeScenePick => '장면 최적 선택';
+
+  @override
+  String get homeRoutingRule => '라우팅 규칙';
+
+  @override
+  String get homeScenePickFailedKeepNode => '선택 실패, 기존 노드 유지';
+
+  @override
+  String get homeAllNodes => '모든 노드';
+
+  @override
+  String get accountStatusActive => '잔액 사용 중, 종량제';
+
+  @override
+  String get accountStatusTrial => '무료 체험 중, 충전하면 모든 노드와 AI 사용 가능';
+
+  @override
+  String get accountStatusInsufficient => '잔액 부족, 충전하세요(최소 100위안)';
+
+  @override
+  String get accountStatusBanned => '계정 비활성화';
+
+  @override
+  String get mineAccount => '계정';
+
+  @override
+  String get mineBalanceRecharge => '잔액 충전';
+
+  @override
+  String get mineBilling => '청구 내역';
+
+  @override
+  String get mineBillingDesc => '충전, 차감, 초대 보상 기록';
+
+  @override
+  String get mineInvite => '친구 초대';
+
+  @override
+  String get mineHelp => '도움말';
+
+  @override
+  String get configVpnStats => 'VPN 통계';
+
+  @override
+  String get configTokenStats => '토큰 통계';
+
+  @override
+  String get configTestRule => '규칙 테스트';
+
+  @override
+  String get aiDrawerImages => '이미지';
+
+  @override
+  String get aiDrawerChats => '채팅';
+
+  @override
+  String get aiDrawerNew => '새로 만들기';
+
+  @override
+  String get aiDrawerSearch => '대화 검색';
+
+  @override
+  String get aiRenameSession => '이름 변경';
+
+  @override
+  String get aiEmptyGreeting => '오늘은 무엇이 궁금하세요?';
+
+  @override
+  String get aiPlusMenu => '추가';
+
+  @override
+  String get aiClosedFeatured => '폐쇄형精选';
+
+  @override
+  String get aiOpenFeatured => '오픈소스精选';
+
+  @override
+  String get aiKeyManagement => '키 관리';
+
+  @override
+  String get aiNewAppKey => '새 앱 키';
+
+  @override
+  String get aiKeyList => '키 목록';
+
+  @override
+  String get aiAppKey => '앱 키';
+
+  @override
+  String get aiCopyRemark => '비고 복사';
+
+  @override
+  String get settingsAppearance => '외관';
+
+  @override
+  String get settingsNotifications => '알림';
+
+  @override
+  String get settingsVoice => '음성';
+
+  @override
+  String get settingsAccountSecurity => '계정 보안 및 로그인';
+
+  @override
+  String get settingsStorage => '저장 공간';
+
+  @override
+  String get settingsDataManagement => '데이터 관리';
+
+  @override
+  String get settingsAbout => '정보 및 개인정보';
+
+  @override
+  String get nodeDetail => '노드 상세';
+
+  @override
+  String get aiDrawerHome => '홈';
 }

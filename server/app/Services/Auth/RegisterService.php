@@ -38,7 +38,7 @@ class RegisterService
                         429,
                         __('Register frequently, please try again after :minute minute', [
                             'minute' => admin_setting('register_limit_expire', 60)
-                        ])
+                        ]), 'rate_limited'
                     ]
                 ];
             }
@@ -73,20 +73,20 @@ class RegisterService
 
         // 检查是否关闭注册
         if ((int) admin_setting('stop_register', 0)) {
-            return [false, [400, __('Registration has closed')]];
+            return [false, [403, __('Registration has closed'), 'registration_closed']];
         }
 
         // 检查邀请码要求
         if ((int) admin_setting('invite_force', 0)) {
             if (empty($request->input('invite_code'))) {
-                return [false, [422, __('You must use the invitation code to register')]];
+                return [false, [422, __('You must use the invitation code to register'), 'invite_code_required']];
             }
         }
 
         // 检查邮箱是否存在
         $exist = User::byEmail($emailIdentity)->first();
         if ($exist) {
-            return [false, [400201, __('Email already exists')]];
+            return [false, [409, __('Email already exists'), 'email_exists']];
         }
 
         return [true, null];
@@ -151,11 +151,11 @@ class RegisterService
         // The unique index is the final guard against concurrent registrations.
         try {
             if (!$user->save()) {
-                return [false, [500, __('Register failed')]];
+                return [false, [500, __('Register failed'), 'server_error']];
             }
         } catch (UniqueConstraintViolationException $exception) {
             if (User::byEmail($email)->exists()) {
-                return [false, [400201, __('Email already exists')]];
+                return [false, [409, __('Email already exists'), 'email_exists']];
             }
 
             throw $exception;

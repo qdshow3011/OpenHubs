@@ -56,10 +56,15 @@ class NodeSyncService
      */
     public static function notifyUserChanged(User $user): void
     {
-        if (!$user->group_id)
+        $groupIds = $user->groupIds();
+        if (!$groupIds)
             return;
 
-        $servers = Server::whereJsonContains('group_ids', (string) $user->group_id)->get();
+        $servers = Server::where(function ($query) use ($groupIds) {
+            foreach ($groupIds as $groupId) {
+                $query->orWhereJsonContains('group_ids', (string) $groupId);
+            }
+        })->get();
         foreach ($servers as $server) {
             if (!self::isNodeOnline($server->id))
                 continue;

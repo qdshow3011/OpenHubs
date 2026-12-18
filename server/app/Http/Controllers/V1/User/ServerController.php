@@ -14,18 +14,18 @@ class ServerController extends Controller
     public function fetch(Request $request)
     {
         $user = User::find($request->user()->id);
-        $servers = [];
-        $userService = new UserService();
-        if ($userService->isAvailable($user)) {
-            $servers = ServerService::getAvailableServers($user);
-        }
-        $eTag = sha1(json_encode(array_column($servers, 'cache_key')));
-        if (strpos($request->header('If-None-Match', ''), $eTag) !== false ) {
-            return response(null,304);
+        // v0.2.2：登录即下发全部可用节点，不再依赖订阅/套餐/到期；
+        // 余额不足时节点照常下发，account 状态明确提示充值。
+        $servers = ServerService::getAvailableServers($user);
+        $account = (new UserService())->accountStatus($user);
+        $eTag = sha1(json_encode(array_column($servers, 'cache_key')) . $account['status']);
+        if (strpos($request->header('If-None-Match', ''), $eTag) !== false) {
+            return response(null, 304);
         }
         $data = NodeResource::collection($servers);
         return response([
-            'data' => $data
+            'data' => $data,
+            'account' => $account,
         ])->header('ETag', "\"{$eTag}\"");
     }
 }

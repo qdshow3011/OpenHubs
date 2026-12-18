@@ -146,6 +146,9 @@ void main() {
       );
       addTearDown(container.dispose);
       globalState.container = container;
+      container
+          .read(currentPageLabelProvider.notifier)
+          .toPage(PageLabel.dashboard);
       container.read(viewSizeProvider.notifier).value = const Size(1200, 800);
 
       await tester.pumpWidget(
@@ -502,7 +505,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('System settings'));
+      await tester.tap(find.text('Settings').last);
       await tester.pumpAndSettle();
       final generalItem = find.text('General');
       await tester.scrollUntilVisible(
@@ -511,6 +514,8 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.tap(generalItem);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('General').first);
       await tester.pumpAndSettle();
       expect(find.byType(GeneralView), findsOneWidget);
 
@@ -1226,7 +1231,7 @@ void main() {
     ) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      tester.view.physicalSize = const Size(1184, 2560);
+      tester.view.physicalSize = const Size(1184, 1600);
       tester.view.devicePixelRatio = 3;
       tester.view.padding = const FakeViewPadding(top: 85.2, bottom: 60);
       addTearDown(tester.view.resetPhysicalSize);
@@ -1258,7 +1263,7 @@ void main() {
       globalState.container = container;
       container.read(viewSizeProvider.notifier).value = const Size(
         1184 / 3,
-        2560 / 3,
+        1600 / 3,
       );
       container
           .read(appSettingProvider.notifier)

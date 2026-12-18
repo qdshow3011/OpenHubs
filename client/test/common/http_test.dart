@@ -74,7 +74,7 @@ void main() {
 
     expect(
       ShtongHttpOverrides.findProxyFor(container, remote),
-      'PROXY localhost:7891',
+      'PROXY localhost:7891; DIRECT',
     );
   });
 
@@ -91,7 +91,7 @@ void main() {
 
     expect(
       ShtongHttpOverrides.findProxyFor(container, remote),
-      'PROXY user:pass@localhost:7890',
+      'PROXY user:pass@localhost:7890; DIRECT',
     );
 
     container.read(networkSettingProvider.notifier).value = const NetworkProps()
@@ -103,7 +103,7 @@ void main() {
         );
     expect(
       ShtongHttpOverrides.findProxyFor(container, remote),
-      'PROXY localhost:7890',
+      'PROXY localhost:7890; DIRECT',
     );
   });
 
@@ -130,7 +130,19 @@ void main() {
 
     expect(
       ShtongHttpOverrides.findProxyFor(container, remote),
-      'PROXY localhost:7890',
+      'PROXY localhost:7890; DIRECT',
+    );
+  });
+
+  test('the panel domain goes direct first while the core runs', () {
+    final container = buildContainer();
+
+    expect(
+      ShtongHttpOverrides.findProxyFor(
+        container,
+        Uri.parse('https://aaa.getbesthubs.com/api/v1/user/ai/chat'),
+      ),
+      'DIRECT; PROXY localhost:7890',
     );
   });
 

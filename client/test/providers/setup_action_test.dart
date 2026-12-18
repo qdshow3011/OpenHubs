@@ -153,6 +153,21 @@ class TestSetupAction extends SetupAction {
   }
 }
 
+class _TunnelSetupAction extends TestSetupAction {
+  @override
+  bool get coreInTunnel => true;
+}
+
+class _RecordingCoreAction extends CoreAction {
+  int restartCount = 0;
+
+  @override
+  Future<bool> restartCore() async {
+    restartCount++;
+    return true;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() {
@@ -266,6 +281,72 @@ void main() {
 
       expect(action.coreRunningCalls, [true]);
       expect(container.read(runTimeProvider), isNotNull);
+    });
+
+    test(
+      'a tunnel-core connect from disconnected goes through restart',
+      () async {
+        final tunnelAction = _TunnelSetupAction();
+        final coreAction = _RecordingCoreAction();
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(TestProfiles.new),
+            setupActionProvider.overrideWith(() => tunnelAction),
+            commonActionProvider.overrideWith(TestCommonAction.new),
+            coreActionProvider.overrideWith(() => coreAction),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.read(initProvider.notifier).value = true;
+        scoped.read(coreStatusProvider.notifier).value =
+            CoreStatus.disconnected;
+
+        await scoped.read(setupActionProvider.notifier).setRunning(true);
+
+        expect(coreAction.restartCount, 1);
+        expect(tunnelAction.coreRunningCalls, isEmpty);
+      },
+    );
+
+    test('a tunnel-core connect while connected starts directly', () async {
+      final tunnelAction = _TunnelSetupAction();
+      final coreAction = _RecordingCoreAction();
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          setupActionProvider.overrideWith(() => tunnelAction),
+          commonActionProvider.overrideWith(TestCommonAction.new),
+          coreActionProvider.overrideWith(() => coreAction),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      globalState.container = scoped;
+      scoped.read(initProvider.notifier).value = true;
+      scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+
+      await scoped.read(setupActionProvider.notifier).setRunning(true);
+
+      expect(coreAction.restartCount, 0);
+      expect(tunnelAction.coreRunningCalls, [true]);
+
+      await scoped.read(setupActionProvider.notifier).setRunning(false);
+
+      expect(tunnelAction.coreRunningCalls, [true, false]);
+      expect(scoped.read(coreStatusProvider), CoreStatus.disconnected);
+      expect(scoped.read(runTimeProvider), isNull);
+    });
+
+    test('a failed core start clears the optimistic run time', () async {
+      markInitialized();
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      await container.read(setupActionProvider.notifier).setRunning(true);
+      expect(container.read(runTimeProvider), isNotNull);
+
+      container.read(setupActionProvider.notifier).onCoreStartFailed();
+
+      expect(container.read(runTimeProvider), isNull);
+      expect(container.read(isStartProvider), isFalse);
     });
 
     test('a stop request is never gated on initialization', () async {
@@ -1013,6 +1094,7 @@ void main() {
       );
       addTearDown(scoped.dispose);
       scoped.read(setupActionProvider.notifier);
+      scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
       scoped
           .read(patchClashConfigProvider.notifier)
           .update(
@@ -1044,6 +1126,7 @@ void main() {
       );
       addTearDown(scoped.dispose);
       scoped.read(setupActionProvider.notifier);
+      scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
       scoped
           .read(patchClashConfigProvider.notifier)
           .update(
@@ -1077,6 +1160,7 @@ void main() {
       );
       addTearDown(scoped.dispose);
       scoped.read(setupActionProvider.notifier);
+      scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
       scoped.read(patchClashConfigProvider.notifier).value = patchConfig;
 
       await scopedAction.updateConfig();
@@ -1105,6 +1189,30 @@ void main() {
       );
 
       expect(params.externalController, ExternalControllerStatus.close);
+    });
+
+    test('while the core is down the change is saved, not pushed', () async {
+      final core = _MockCoreHandlerInterface();
+      when(() => core.updateConfig(any())).thenAnswer((_) async {});
+      final scopedAction = TestSetupAction();
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          setupActionProvider.overrideWith(() => scopedAction),
+          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      scoped.read(setupActionProvider.notifier);
+      // 方案七第8项: routing switch with the core down saves only —
+      // no push, no failure — and applies on the next connection.
+      await scopedAction.updateConfig();
+      verifyNever(() => core.updateConfig(any()));
+
+      scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      debouncer.flush(FunctionTag.updateConfig);
+      await Future<void>.delayed(Duration.zero);
+      verify(() => core.updateConfig(any())).called(1);
     });
   });
 
@@ -1799,6 +1907,7 @@ void main() {
       expect(await setupAction.applyProfile(force: true), isTrue);
       final overlay = loadYaml(pushed.last.base!.overlay) as YamlMap;
       expect(overlay['rules'], [
+        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
         'DOMAIN,a.example,Final',
         'DOMAIN,b.example,HK',
       ]);
@@ -1861,10 +1970,13 @@ void main() {
       final base = pushed.single.base!;
       expect(base.path, await appPath.getProfilePath(profile.id.toString()));
       final overlay = loadYaml(base.overlay) as YamlMap;
-      expect(overlay['rules'], ['DOMAIN,added.test,Proxy']);
+      expect(overlay['rules'], [
+        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+        'DOMAIN,added.test,Proxy',
+      ]);
       expect(overlay['mixed-port'], isNot(1));
       expect(await configFile.readAsString(), 'previous');
-      expect(globalState.lastConfigCounts, (groups: 2, proxies: 3, rules: 6));
+      expect(globalState.lastConfigCounts, (groups: 2, proxies: 3, rules: 7));
 
       await setupAction.applyProfile();
       expect(pushed, hasLength(1));
@@ -2091,6 +2203,7 @@ void main() {
       expect(proxyProviders['sub']['path'], await appPath.getProfilePath('42'));
       expect((config['proxy-groups'] as YamlList).single['name'], 'g');
       expect(config['rules'], [
+        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
         'RULE-SET,appRules,DIRECT',
         'RULE-SET,localRules,DIRECT',
         'AND,((RULE-SET,nestedRules),(NETWORK,UDP)),REJECT',
@@ -2330,6 +2443,7 @@ void main() {
           );
 
       expect((loadYaml(res.yaml) as YamlMap)['rules'], [
+        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
         'DOMAIN,added.com,REJECT',
         'DOMAIN,placeholder.com,FromScript',
         'DOMAIN,script.com,DIRECT',

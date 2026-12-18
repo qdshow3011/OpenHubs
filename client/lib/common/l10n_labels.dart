@@ -1,3 +1,5 @@
+import 'package:shtong/common/app_flavor.dart';
+import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/color.dart';
@@ -11,12 +13,18 @@ extension PageLabelL10n on PageLabel {
   /// [isMobile] is kept for call-site compatibility.
   String labelFor({required bool isMobile}) {
     final appLocalizations = currentAppLocalizations;
+    // 方案十二第5项 menu: 首页 is the AI chat, 联网 the VPN page,
+    // 应用 the app list, 我的 carries the old config/rules content.
     return switch (this) {
-      PageLabel.dashboard => appLocalizations.navHome,
+      PageLabel.dashboard =>
+        isPureVpnFlavor ? appLocalizations.navHome : appLocalizations.navConnect,
+      PageLabel.data =>
+        currentLocale.languageCode == 'zh' ? localizeZh('数据') : 'Data',
       PageLabel.proxies => appLocalizations.navNodeConfig,
       PageLabel.profiles => appLocalizations.profiles,
       PageLabel.tools => appLocalizations.navSystemSettings,
-      PageLabel.ai => appLocalizations.navSelectModel,
+      PageLabel.ai => appLocalizations.navHome,
+      PageLabel.apps => appLocalizations.navApps,
       PageLabel.config => appLocalizations.navConfig,
       PageLabel.mine => appLocalizations.navMine,
       PageLabel.userCenter => appLocalizations.navUserCenter,
@@ -166,6 +174,7 @@ extension LocaleL10n on Locale {
       'ko' => appLocalizations.ko,
       'ru' => appLocalizations.ru,
       'zh' => appLocalizations.zhCN,
+      'zh_Hant' => appLocalizations.zhHant,
       final code => code,
     };
   }

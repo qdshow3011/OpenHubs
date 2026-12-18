@@ -1115,6 +1115,7 @@ void main() {
       ),
     );
     expect((loadYaml(real.yaml) as YamlMap)['rules'], [
+      'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
       'DOMAIN,b.example,DIRECT',
       'DOMAIN,a.example,HK',
       'MATCH,DIRECT',

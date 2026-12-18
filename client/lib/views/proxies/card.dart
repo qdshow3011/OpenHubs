@@ -29,6 +29,18 @@ void selectGroupProxy(
         .changeProxyDebounce(groupName, nextProxyName);
     if (nextProxyName.isNotEmpty) {
       ref.read(proxyMarksProvider.notifier).recordRecent(nextProxyName);
+      // 方案八第4项： a manual pick anywhere moves the one focus, so
+      // home, the list and the scene row name the same node. Built-ins
+      // are not nodes and never take the focus.
+      if (!const {
+        'DIRECT',
+        'REJECT',
+        'REJECT-DROP',
+        'PASS',
+        'COMPATIBLE',
+      }.contains(nextProxyName)) {
+        ref.read(focusedNodeProvider.notifier).focus(nextProxyName);
+      }
     }
     return;
   }

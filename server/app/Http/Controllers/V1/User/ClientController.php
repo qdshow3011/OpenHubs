@@ -26,6 +26,40 @@ class ClientController extends Controller
         return $this->success($service->build($user));
     }
 
+    /**
+     * 可选权限组列表 + 当前选择（客户端「配置节点组」勾选）。
+     * GET /api/v1/user/client/groups
+     */
+    public function groups(Request $request)
+    {
+        $user = User::find($request->user()->id);
+        if (!$user) {
+            return $this->fail([400, __('The user does not exist')]);
+        }
+        return $this->success(ClientBootstrapService::groupsPayload($user));
+    }
+
+    /**
+     * 保存自己的权限组多选选择，订阅按所选组并集下发。
+     * POST /api/v1/user/client/groups  body: {"group_ids":[2,4]}
+     * group_ids 可为空数组（不选任何组=无节点）；组必须存在。
+     * 返回与 GET 相同结构（已含最新 selected 标记）。
+     */
+    public function saveGroups(Request $request)
+    {
+        $validated = $request->validate([
+            'group_ids' => 'present|array',
+            'group_ids.*' => 'integer|exists:v2_server_group,id',
+        ]);
+        $user = User::find($request->user()->id);
+        if (!$user) {
+            return $this->fail([400, __('The user does not exist')]);
+        }
+        $user->setGroupIds($validated['group_ids']);
+        $user->save();
+        return $this->success(ClientBootstrapService::groupsPayload($user->refresh()));
+    }
+
     public function devices(Request $request)
     {
         $user = $request->user();
@@ -124,7 +158,7 @@ class ClientController extends Controller
         }
         return $this->success([
             'subscribe_url' => Helper::getSubscribeUrl($user->token),
-            'message' => '订阅已重置，旧订阅链接立即失效，请在客户端重新导入。',
+            'message' => '节点配置链接已重置，旧链接立即失效，请在客户端重新同步。',
         ]);
     }
 

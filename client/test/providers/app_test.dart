@@ -249,7 +249,7 @@ void main() {
   });
 
   group('CurrentPageLabel provider', () {
-    test('default is dashboard', () {
+    test('default is the connect page (pure VPN menu first item)', () {
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
     });
 

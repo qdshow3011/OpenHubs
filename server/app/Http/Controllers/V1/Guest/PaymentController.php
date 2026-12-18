@@ -47,6 +47,21 @@ class PaymentController extends Controller
         }
     }
 
+    /** 方案七通道 Webhook：验签后按事件入账/退款/拒付登记，幂等。 */
+    public function channelWebhook($channel, Request $request)
+    {
+        $headers = [];
+        foreach ($request->headers->all() as $k => $v) $headers[strtolower($k)] = is_array($v) ? ($v[0] ?? '') : $v;
+        $result = \App\Services\Payment\PaymentChannelService::verifyWebhook(
+            (string) $channel, $request->getContent(), $headers);
+        if (!$result) {
+            Log::warning('payment channel webhook verify failed', ['channel' => $channel]);
+            return response()->json(['received' => false], 400);
+        }
+        $ok = \App\Services\Payment\PaymentChannelService::handleVerified($result);
+        return response()->json(['received' => $ok], $ok ? 200 : 400);
+    }
+
     private function handle($tradeNo, $callbackNo)
     {
         if (Schema::hasTable('v2_recharge_order')

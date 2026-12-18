@@ -539,7 +539,7 @@
 					"-framework",
 					Flutter,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.shtong.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.getbesthubs.vpn;
 				PRODUCT_NAME = BestHubs;
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
@@ -576,7 +576,7 @@
 					"-framework",
 					Flutter,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.shtong.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.getbesthubs.vpn;
 				PRODUCT_NAME = BestHubs;
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
@@ -613,7 +613,7 @@
 					"-framework",
 					Flutter,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.shtong.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.getbesthubs.vpn;
 				PRODUCT_NAME = BestHubs;
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
@@ -644,7 +644,7 @@
 					"$(inherited)",
 					"-lresolv",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.shtong.app.PacketTunnel;
+				PRODUCT_BUNDLE_IDENTIFIER = com.getbesthubs.vpn.PacketTunnel;
 				PRODUCT_NAME = PacketTunnel;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -675,7 +675,7 @@
 					"$(inherited)",
 					"-lresolv",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.shtong.app.PacketTunnel;
+				PRODUCT_BUNDLE_IDENTIFIER = com.getbesthubs.vpn.PacketTunnel;
 				PRODUCT_NAME = PacketTunnel;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -706,7 +706,7 @@
 					"$(inherited)",
 					"-lresolv",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.shtong.app.PacketTunnel;
+				PRODUCT_BUNDLE_IDENTIFIER = com.getbesthubs.vpn.PacketTunnel;
 				PRODUCT_NAME = PacketTunnel;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;

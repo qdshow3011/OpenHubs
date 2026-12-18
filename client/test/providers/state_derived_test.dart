@@ -370,8 +370,6 @@ void main() {
     final mobile = container.read(currentNavigationItemsStateProvider).value;
     expect(mobile.map((item) => item.label), [
       PageLabel.dashboard,
-      PageLabel.ai,
-      PageLabel.config,
       PageLabel.mine,
     ]);
     expect(
@@ -388,10 +386,7 @@ void main() {
     final desktop = container.read(navigationStateProvider);
     expect(desktop.viewMode, ViewMode.desktop);
     expect(desktop.currentIndex, greaterThan(0));
-    expect(
-      desktop.navigationItems[desktop.currentIndex].label,
-      PageLabel.config,
-    );
+    expect(desktop.navigationItems[desktop.currentIndex].label, PageLabel.mine);
 
     container
         .read(currentPageLabelProvider.notifier)
@@ -401,11 +396,11 @@ void main() {
           .read(navigationStateProvider)
           .navigationItems[container.read(navigationStateProvider).currentIndex]
           .label,
-      PageLabel.config,
+      PageLabel.mine,
     );
   });
 
-  test('requests leaves the tools list and shows under config', () {
+  test('requests leaves the tools list and shows under mine', () {
     container
         .read(currentPageLabelProvider.notifier)
         .toPage(PageLabel.requests);
@@ -440,7 +435,7 @@ void main() {
         expect(tools().contains(PageLabel.resources), isFalse, reason: reason);
         expect(
           container.read(shownPageLabelProvider),
-          PageLabel.config,
+          PageLabel.mine,
           reason: reason,
         );
 
@@ -450,7 +445,7 @@ void main() {
         expect(bar(), isNot(contains(PageLabel.requests)), reason: reason);
         expect(
           container.read(shownPageLabelProvider),
-          PageLabel.config,
+          PageLabel.mine,
           reason: reason,
         );
       }

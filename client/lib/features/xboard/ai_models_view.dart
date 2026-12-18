@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/features/form/form.dart';
-import 'package:shtong/features/quick_connect/scene_model.dart';
 import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
@@ -21,22 +20,20 @@ import 'state.dart';
 /// 模型试用 group, [access] is the 接入 group. Same data, one source.
 enum AiModelsSection { all, trial, access }
 
-/// Model page: seven-company featured cards with the three setup
-/// methods and a parameter table per model, the user's default
-/// parameters, and the virtual-key + one-click config sections below.
-/// In trial mode tapping a model auto-configures the chat and returns
-/// to it; the parameter table stays one tap away on the info button.
+/// Model page (plan3 items 8-10): key management on top of the
+/// AI模型配置 (Base URL and the default model live inside it, no
+/// one-click config block), then the curated model board. Tapping a
+/// model sets it as the default with a check, no detail dialog; in
+/// trial mode tapping a model auto-configures the chat instead.
 class AiModelsTab extends ConsumerStatefulWidget {
   const AiModelsTab({
     super.key,
     required this.overview,
     required this.onGoChat,
-    this.subscribe,
     this.section = AiModelsSection.all,
   });
 
   final XboardAiOverview overview;
-  final XboardSubscribe? subscribe;
   final void Function(String modelId) onGoChat;
   final AiModelsSection section;
 
@@ -47,56 +44,91 @@ class AiModelsTab extends ConsumerStatefulWidget {
 class _AiModelsTabState extends ConsumerState<AiModelsTab> {
   final _store = AiChatStore();
   late final TextEditingController _searchController;
-  late final TextEditingController _keyNameController;
-  late final TextEditingController _subquotaController;
-  late final TextEditingController _keyExpiryController;
-  final _allowedModelIds = <String>{};
   String? _defaultModelId;
+  var _manualDefault = false;
+  var _defaultsLoaded = false;
   AiChatParams? _defaultParams;
-  XboardAiCreatedKey? _createdKey;
-  String? _keyTestResult;
-  var _creating = false;
-  var _testingKey = false;
-  var _secretVisible = false;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
-    _keyNameController = TextEditingController();
-    _subquotaController = TextEditingController();
-    _keyExpiryController = TextEditingController();
     unawaited(_loadDefaults());
+    unawaited(
+      ref
+          .read(xboardProvider.notifier)
+          .refreshAiKeys()
+          .catchError((Object _) {}),
+    );
   }
 
   @override
   void dispose() {
     _searchController.dispose();
-    _keyNameController.dispose();
-    _subquotaController.dispose();
-    _keyExpiryController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(AiModelsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_defaultsLoaded && !_manualDefault) _applyCheapestDefault();
   }
 
   Future<void> _loadDefaults() async {
     final model = await _store.loadDefaultModel();
+    final manual = await _store.loadDefaultModelManual();
     final params = await _store.loadDefaultParams();
     if (!mounted) return;
     setState(() {
       _defaultModelId = model;
+      _manualDefault = manual;
+      _defaultsLoaded = true;
       _defaultParams = params;
     });
+    if (!manual) _applyCheapestDefault();
   }
 
   XboardAiOverview get _overview => widget.overview;
 
-  String get _apiKeyOrPlaceholder => _createdKey?.secret ?? '<your-api-key>';
+  /// Live key list (v0.2.2): the refreshed ai/keys result wins over
+  /// the overview snapshot, which is the fallback before it lands.
+  /// Both endpoints return the same key shape, secret included.
+  List<XboardAiKey> get _keys {
+    final listed = ref.watch(xboardProvider).aiKeys;
+    return listed.isNotEmpty ? listed : _overview.keys;
+  }
+
+  XboardAiModel? get _cheapest => aiCheapestBoardModel(_overview);
+
+  /// Automatic default (plan3 item 8): the cheapest board model,
+  /// following daily board updates until the user picks by hand.
+  void _applyCheapestDefault() {
+    final cheapest = _cheapest;
+    if (cheapest == null || cheapest.id == _defaultModelId) return;
+    setState(() => _defaultModelId = cheapest.id);
+    unawaited(_store.saveDefaultModel(cheapest.id, manual: false));
+  }
 
   Future<void> _setDefaultModel(XboardAiModel model) async {
     await _store.saveDefaultModel(model.id);
     if (!mounted) return;
-    setState(() => _defaultModelId = model.id);
-    dialogs.showBanner(context.appLocalizations.aiDefaultModelSet(model.name));
+    setState(() {
+      _defaultModelId = model.id;
+      _manualDefault = true;
+    });
+    dialogs.showBanner('${localizeZh('已设为默认模型：')}${model.name}');
+  }
+
+  Future<void> _restoreCheapestDefault() async {
+    final cheapest = _cheapest;
+    if (cheapest == null) return;
+    await _store.saveDefaultModel(cheapest.id, manual: false);
+    if (!mounted) return;
+    setState(() {
+      _defaultModelId = cheapest.id;
+      _manualDefault = false;
+    });
+    dialogs.showBanner('${localizeZh('已恢复最便宜默认模型：')}${cheapest.name}');
   }
 
   void _saveParams(AiChatParams params) {
@@ -104,170 +136,160 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     unawaited(_store.saveDefaultParams(params));
   }
 
+  /// Plan4 item 14: the config page's text one step smaller (body
+  /// 17 -> 15), every level scaled alike so buttons and trailing
+  /// text shrink with the rows. Trial/access sections keep theirs.
+  Widget _smallerText(BuildContext context, Widget child) {
+    if (widget.section != AiModelsSection.all) return child;
+    final scaler = MediaQuery.textScalerOf(context);
+    return MediaQuery(
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(scaler.scale(1) * 15 / 17)),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
     final query = _searchController.text.trim();
-    return ListView(
-      padding: context.listInsets.page().copyWith(
-        top: context.sectionsTopPadding,
-        bottom: 20 + context.bottomInset,
-      ),
-      children: [
-        if (widget.subscribe != null && widget.subscribe!.transferEnable > 0)
-          generateSection(
-            title: l10n.aiQuota,
-            items: [
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.vpn),
-                title: Text(l10n.aiVpnTraffic),
-                subtitle: SubscriptionInfoView(
-                  subscriptionInfo: widget.subscribe!.subscriptionInfo,
-                ),
-              ),
-              if (_overview.entitlement case final entitlement?)
-                DecorationListItem(
-                  title: Text(
-                    '${l10n.aiUsed} ${formatCnyCents(entitlement.usedCents)}'
-                    '${entitlement.reservedCents > 0 ? ' · ${l10n.aiReserved} ${formatCnyCents(entitlement.reservedCents)}' : ''}'
-                    '${entitlement.extraQuotaCents > 0 ? ' · ${l10n.aiExtraQuota} ${formatCnyCents(entitlement.extraQuotaCents)}' : ''}',
-                  ),
-                  subtitle: Text(
-                    [
-                      if (entitlement.keyLimit > 0)
-                        '${l10n.aiKeyLimit} ${_overview.keys.length} / ${entitlement.keyLimit}',
-                      if (entitlement.concurrency > 0)
-                        '${l10n.aiConcurrency} ${entitlement.concurrency}',
-                      if (entitlement.expireDate != null)
-                        '${l10n.aiExpires} ${entitlement.expireDate!.show}',
-                    ].join(' · '),
-                  ),
-                ),
-            ],
-          ),
-        if (widget.section != AiModelsSection.access) ...[
-          generateSection(
-            items: [DecorationListItem(title: Text(l10n.aiSetModelTrialDesc))],
-          ),
-          generateSection(
-            title: l10n.aiFeaturedModels,
-            items: [
-              FormRow(
-                title: l10n.aiChatSearchAll,
-                trailing: FormRowTextField(
-                  controller: _searchController,
-                  hintText: l10n.aiChatSearchAll,
-                  autocorrect: false,
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-            ],
-          ),
-          if (query.isEmpty) ...[
-            for (final (title, rows) in [
-              ('闭源精选', aiTrialBoardOf(_overview).closed),
-              ('开源精选', aiTrialBoardOf(_overview).open),
-            ])
-              generateSection(
-                title: title,
-                items: [
-                  if (rows.isEmpty)
-                    DecorationListItem(title: Text(l10n.aiModelFeaturedEmpty)),
-                  for (final row in rows) _trialCard(context, row),
-                ],
-              ),
-          ] else
+    // 方案十： three categories — 顶级 5 / 开源 2 / 免费 3, titles
+    // carry the actual count.
+    final board = aiCategorizedModels(_overview);
+    Widget featured(String title, List<XboardAiModel> models) {
+      return generateSection(
+        title: title,
+        items: [
+          if (models.isEmpty)
+            DecorationListItem(title: Text(l10n.aiModelFeaturedEmpty)),
+          for (final model in models) _modelCard(context, model),
+        ],
+      );
+    }
+
+    return _smallerText(
+      context,
+      ListView(
+        padding: context.listInsets.page().copyWith(
+          top: context.sectionsTopPadding,
+          bottom: 20 + context.bottomInset,
+        ),
+        children: [
+          if (widget.section != AiModelsSection.trial) _keysSection(context),
+          if (widget.section != AiModelsSection.access) ...[
             generateSection(
-              title: l10n.aiAllModels,
               items: [
-                if (_overview.chatModels.where((m) => m.matches(query)).isEmpty)
-                  DecorationListItem(title: Text(l10n.aiModelsEmpty)),
-                for (final model in _overview.chatModels)
-                  if (model.matches(query)) _modelCard(context, model),
+                FormRow(
+                  title: l10n.aiChatSearchAll,
+                  trailing: FormRowTextField(
+                    controller: _searchController,
+                    hintText: l10n.aiChatSearchAll,
+                    autocorrect: false,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
               ],
             ),
-          _defaultParamsSection(context),
+            if (query.isEmpty) ...[
+              featured(
+                localizeZh(aiModelGroupTitle('顶级模型', board.top.length)),
+                board.top,
+              ),
+              featured(
+                localizeZh(aiModelGroupTitle('开源模型', board.open.length)),
+                board.open,
+              ),
+              featured(
+                localizeZh(aiModelGroupTitle('免费模型', board.free.length)),
+                board.free,
+              ),
+            ] else
+              generateSection(
+                title: l10n.aiAllModels,
+                items: [
+                  if (_overview.chatModels
+                      .where((m) => m.matches(query))
+                      .isEmpty)
+                    DecorationListItem(title: Text(l10n.aiModelsEmpty)),
+                  for (final model in _overview.chatModels)
+                    if (model.matches(query)) _modelCard(context, model),
+                ],
+              ),
+            if (widget.section == AiModelsSection.trial)
+              _defaultParamsSection(context),
+          ],
         ],
-        if (widget.section != AiModelsSection.trial) ...[
-          _keysSection(context),
-          _oneClickSection(context),
-        ],
-      ],
+      ),
+    );
+  }
+
+  String _priceLine(XboardAiModel model) {
+    // Token prices read the synced rate （方案十）: panel CNY price
+    // when present, else USD base x multiplier x USD/CNY.
+    final pricing = _overview.pricing;
+    final input = aiModelCnySidePrice(
+      model.promptPriceCnyPer1m,
+      model.promptPrice,
+      pricing,
+    );
+    final output = aiModelCnySidePrice(
+      model.completionPriceCnyPer1m,
+      model.completionPrice,
+      pricing,
+    );
+    return localizeZh(
+      [
+        if (input != null) '输入 ¥${input.toStringAsFixed(2)}/百万',
+        if (output != null) '输出 ¥${output.toStringAsFixed(2)}/百万',
+      ].join(' · '),
     );
   }
 
   Widget _modelCard(BuildContext context, XboardAiModel model) {
     final l10n = context.appLocalizations;
     final isDefault = _defaultModelId == model.id;
+    final price = _priceLine(model);
     return DecorationListItem(
-      leading: GlyphIcon(isDefault ? AppGlyphs.checkCircle : AppGlyphs.sparkle),
+      isSelected: isDefault,
+      leading: GlyphIcon(
+        isDefault ? AppGlyphs.check : AppGlyphs.sparkle,
+        color: isDefault ? context.colorScheme.primary : null,
+      ),
       title: Text(model.name),
       subtitle: Text(
         [
           aiModelSubtitle(l10n, model),
-          if (isDefault) l10n.aiIsDefaultModel,
-        ].join(' · '),
-      ),
-      trailing: widget.section == AiModelsSection.trial
-          ? TonalButton(
-              size: TonalButtonSize.bar,
-              glyph: AppGlyphs.info,
-              label: l10n.aiParamTable,
-              onPressed: () => unawaited(_showModelDetail(model)),
-            )
-          : Text(l10n.aiGoChat),
-      onPressed: widget.section == AiModelsSection.trial
-          ? () => widget.onGoChat(model.id)
-          : () => unawaited(_showModelDetail(model)),
-    );
-  }
-
-  Widget _trialCard(BuildContext context, AiTrialRow row) {
-    final model = row.model;
-    final price = [
-      if (model.promptPriceCnyPer1m != null)
-        '输入 ¥${model.promptPriceCnyPer1m!.toStringAsFixed(2)}/百万',
-      if (model.completionPriceCnyPer1m != null)
-        '输出 ¥${model.completionPriceCnyPer1m!.toStringAsFixed(2)}/百万',
-    ].join(' · ');
-    return DecorationListItem(
-      leading: GlyphIcon(
-        _defaultModelId == model.id ? AppGlyphs.checkCircle : AppGlyphs.sparkle,
-      ),
-      title: Text(model.name),
-      subtitle: Text(
-        [
-          if (row.vendor.isNotEmpty) row.vendor,
-          if (row.index != null)
-            '智能指数 ${row.index! == row.index!.roundToDouble() ? row.index!.toInt() : row.index}',
-          if (model.tagline.isNotEmpty) model.tagline,
+          if (model.firstTokenMs != null)
+            localizeZh(
+              '首字 ${(model.firstTokenMs! / 1000).toStringAsFixed(1)}s'
+              '${aiModelIsSlow(model) ? ' · 较慢' : ''}',
+            ),
           if (price.isNotEmpty) price,
-        ].join(' · '),
+          if (isDefault) localizeZh('默认模型'),
+        ].where((part) => part.isNotEmpty).join(' · '),
       ),
       trailing: widget.section == AiModelsSection.trial
-          ? TonalButton(
-              size: TonalButtonSize.bar,
-              glyph: AppGlyphs.info,
-              label: context.appLocalizations.aiParamTable,
-              onPressed: () => unawaited(_showModelDetail(model)),
-            )
-          : Text(context.appLocalizations.aiGoChat),
+          ? Text(l10n.aiGoChat)
+          : isDefault
+          ? Text(localizeZh('默认'))
+          : null,
       onPressed: () => _pickTrialModel(context, model),
     );
   }
 
   void _pickTrialModel(BuildContext context, XboardAiModel model) {
+    if (widget.section != AiModelsSection.trial) {
+      unawaited(_setDefaultModel(model));
+      return;
+    }
     final balance = ref.read(xboardProvider).balanceCents;
     if (balance != null && balance <= 0) {
-      dialogs.showBanner('余额为零，充值后可试用模型');
+      dialogs.showBanner(localizeZh('余额为零，充值后可试用模型'));
       unawaited(BaseNavigator.push(context, const XboardBalanceView()));
       return;
     }
-    if (widget.section == AiModelsSection.trial) {
-      widget.onGoChat(model.id);
-    } else {
-      unawaited(_showModelDetail(model));
-    }
+    widget.onGoChat(model.id);
   }
 
   Widget _defaultParamsSection(BuildContext context) {
@@ -384,364 +406,36 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
     );
   }
 
-  String _priceText(XboardAiModel model) {
-    final l10n = context.appLocalizations;
-    final input = model.promptPriceCnyPer1m;
-    final output = model.completionPriceCnyPer1m;
-    if (input != null && output != null) {
-      if (input <= 0 && output <= 0) return l10n.aiModelDetailFree;
-      return l10n.aiModelPriceCny(
-        input.toStringAsFixed(2),
-        output.toStringAsFixed(2),
-      );
-    }
-    final prompt = model.promptPrice;
-    final completion = model.completionPrice;
-    if (prompt == null && completion == null) {
-      return l10n.aiModelDetailNoPrice;
-    }
-    if ((prompt ?? 0) <= 0 && (completion ?? 0) <= 0) {
-      return l10n.aiModelDetailFree;
-    }
-    String perMillion(double? price) =>
-        price == null ? '-' : '\$${(price * 1000000).toStringAsFixed(2)}';
-    return '${l10n.aiModelDetailInput} ${perMillion(prompt)} '
-        '${l10n.aiModelDetailPerMillion}, '
-        '${l10n.aiModelDetailOutput} ${perMillion(completion)} '
-        '${l10n.aiModelDetailPerMillion} '
-        '(${l10n.aiModelDetailUpstreamPrice})';
-  }
-
-  String _curlExample(XboardAiModel model) {
-    final base = _overview.aiBaseUrl.replaceAll(RegExp(r'/$'), '');
-    final params =
-        _defaultParams ??
-        AiChatParams.forPreset(AiChatPreset.balanced, model.defaultParams);
-    final maxTokens = params.maxTokens > 0
-        ? params.maxTokens
-        : model.defaultParams.maxOutputTokens;
-    return 'curl $base/chat/completions \\\n'
-        '  -H "Authorization: Bearer $_apiKeyOrPlaceholder" \\\n'
-        '  -H "Content-Type: application/json" \\\n'
-        '  -d \'{\n'
-        '    "model": "${model.id}",\n'
-        '    "messages": [{"role": "user", "content": "Hello"}],\n'
-        '    "temperature": ${params.temperature},\n'
-        '    "top_p": ${params.topP},\n'
-        '    "max_tokens": $maxTokens\n'
-        '  }\'';
-  }
-
-  /// Plain-text model note kept for copy/paste sharing: identity, price,
-  /// parameters and the three setup methods in one block.
-  String modelDetailText(XboardAiModel model) {
-    final l10n = context.appLocalizations;
-    final chatModels = _overview.chatModels;
-    final rank = chatModels.indexWhere((item) => item.id == model.id) + 1;
-    final entitlement = _overview.entitlement;
-    final lines = <String>[
-      '${l10n.aiModelDetailModel}: ${model.name} (${model.id})',
-      '${l10n.aiModelDetailProvider}: ${model.company.isEmpty ? model.provider : model.company}',
-      if (model.tagline.isNotEmpty) model.tagline,
-      if (model.aliases.isNotEmpty)
-        l10n.aiModelAliases(model.aliases.map(aliasLabel).join('、')),
-      '${l10n.aiModelDetailRank}: $rank / ${chatModels.length}',
-      '${l10n.aiModelDetailTier}: ${model.priceTier.isEmpty ? l10n.aiModelDetailNoPrice : aiPriceTierLabel(l10n, model.priceTier)}',
-      '${l10n.aiModelDetailPrice}: ${_priceText(model)}',
-      if (model.contextLength > 0)
-        '${l10n.aiModelDetailContext}: ${model.contextLength}',
-      if (model.maxOutputTokens > 0)
-        '${l10n.aiModelMaxOutput}: ${model.maxOutputTokens}',
-      if (model.capabilities.isNotEmpty)
-        '${l10n.aiModelDetailCapabilities}: ${model.capabilities.map((c) => aiCapabilityLabel(l10n, c)).join(' · ')}',
-      '${l10n.aiChatTemperature}: ${model.defaultParams.temperature} · top_p: ${model.defaultParams.topP}',
-      if (entitlement != null &&
-          (entitlement.concurrency > 0 || entitlement.rpm > 0))
-        '${l10n.aiParamConcurrency}: ${entitlement.concurrency} / ${entitlement.rpm}',
-      '${l10n.aiParamBilling}: ${l10n.aiParamBillingDesc}',
-      '',
-      '${l10n.aiModelDetailUsage}:',
-      '1. ${l10n.aiUseInChat}: ${l10n.aiUseInChatDesc}',
-      '2. ${l10n.aiUseThirdParty}: ${l10n.aiUseThirdPartyDesc}',
-      '${l10n.aiBaseUrl}: ${_overview.aiBaseUrl}',
-      '${l10n.aiModel}: ${model.id}',
-      '3. ${l10n.aiUseApi}: ${l10n.aiUseApiDesc}',
-      _curlExample(model),
-    ];
-    return lines.join('\n');
-  }
-
-  Future<void> _showModelDetail(XboardAiModel model) async {
-    final l10n = context.appLocalizations;
-    final entitlement = _overview.entitlement;
-    const endpoints = [
-      'chat/completions',
-      'responses',
-      'messages',
-      'embeddings',
-    ];
-    await dialogs.showCommonDialog<void>(
-      child: Builder(
-        builder: (dialogContext) {
-          Widget copyRow(String title, String text, {String? subtitle}) {
-            return DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.copy),
-              title: Text(title),
-              subtitle: subtitle == null ? null : Text(subtitle),
-              trailing: Text(l10n.aiCopyText),
-              onPressed: () => unawaited(dialogs.copy(text)),
-            );
-          }
-
-          return AlertDialog(
-            title: model.name,
-            actions: [
-              TextButton(
-                onPressed: () =>
-                    unawaited(dialogs.copy(modelDetailText(model))),
-                child: Text(l10n.aiModelDetailCopy),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(l10n.close),
-              ),
-            ],
-            child: SizedBox(
-              width: 640,
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  generateSection(
-                    title: l10n.aiParamTable,
-                    items: [
-                      DecorationListItem(
-                        title: Text(model.id),
-                        subtitle: Text(
-                          '${aiModelSubtitle(l10n, model)}\n'
-                          '${l10n.aiModelDetailRank}: '
-                          '${_overview.chatModels.indexWhere((item) => item.id == model.id) + 1}'
-                          ' / ${_overview.chatModels.length}',
-                        ),
-                      ),
-                      DecorationListItem(
-                        title: Text(l10n.aiModelDetailPrice),
-                        subtitle: Text(_priceText(model)),
-                      ),
-                      if (model.contextLength > 0)
-                        DecorationListItem(
-                          title: Text(l10n.aiModelDetailContext),
-                          trailing: Text(
-                            '${model.contextLength} '
-                            '(${aiFormatTokens(model.contextLength)})',
-                          ),
-                        ),
-                      if (model.maxOutputTokens > 0)
-                        DecorationListItem(
-                          title: Text(l10n.aiModelMaxOutput),
-                          trailing: Text(model.maxOutputTokens.toString()),
-                        ),
-                      if (model.capabilities.isNotEmpty)
-                        DecorationListItem(
-                          title: Text(l10n.aiModelDetailCapabilities),
-                          subtitle: Text(
-                            model.capabilities
-                                .map((c) => aiCapabilityLabel(l10n, c))
-                                .join(' · '),
-                          ),
-                        ),
-                      DecorationListItem(
-                        title: Text(l10n.aiUserDefaultParams),
-                        subtitle: Text(
-                          '${l10n.aiChatTemperature} '
-                          '${model.defaultParams.temperature} · '
-                          'top_p ${model.defaultParams.topP} · '
-                          '${l10n.aiChatMaxOutput} '
-                          '${model.defaultParams.maxOutputTokens}\n'
-                          '${l10n.aiParamRange}: '
-                          '${l10n.aiChatTemperature} 0–2 · top_p 0–1 · '
-                          '${l10n.aiChatMaxOutput} ≤ ${model.maxOutputTokens}',
-                        ),
-                      ),
-                      if (entitlement != null &&
-                          (entitlement.concurrency > 0 || entitlement.rpm > 0))
-                        DecorationListItem(
-                          title: Text(l10n.aiParamConcurrency),
-                          trailing: Text(
-                            '${entitlement.concurrency} / ${entitlement.rpm}',
-                          ),
-                        ),
-                      DecorationListItem(
-                        title: Text(l10n.aiParamBilling),
-                        subtitle: Text(l10n.aiParamBillingDesc),
-                      ),
-                    ],
-                  ),
-                  generateSection(
-                    title: l10n.aiUseInChat,
-                    items: [
-                      DecorationListItem(
-                        title: Text(l10n.aiUseInChatDesc),
-                        trailing: Text(l10n.aiGoChat),
-                        onPressed: () {
-                          Navigator.of(dialogContext).pop();
-                          widget.onGoChat(model.id);
-                        },
-                      ),
-                      DecorationListItem(
-                        leading: GlyphIcon(
-                          _defaultModelId == model.id
-                              ? AppGlyphs.checkCircle
-                              : AppGlyphs.star,
-                        ),
-                        title: Text(
-                          _defaultModelId == model.id
-                              ? l10n.aiIsDefaultModel
-                              : l10n.aiSetDefaultModel,
-                        ),
-                        onPressed: () => unawaited(_setDefaultModel(model)),
-                      ),
-                    ],
-                  ),
-                  generateSection(
-                    title: l10n.aiUseThirdParty,
-                    items: [
-                      DecorationListItem(
-                        title: Text(l10n.aiUseThirdPartyDesc),
-                        subtitle: Text(l10n.aiKeyEntryHint),
-                      ),
-                      copyRow(
-                        l10n.aiBaseUrl,
-                        _overview.aiBaseUrl,
-                        subtitle: _overview.aiBaseUrl,
-                      ),
-                      copyRow(l10n.aiModel, model.id, subtitle: model.id),
-                      for (final template in aiOneClickTemplates)
-                        copyRow(
-                          template,
-                          aiOneClickConfig(
-                            template,
-                            baseUrl: _overview.aiBaseUrl,
-                            apiKey: _apiKeyOrPlaceholder,
-                            model: model.id,
-                          ),
-                        ),
-                    ],
-                  ),
-                  generateSection(
-                    title: l10n.aiUseApi,
-                    items: [
-                      for (final endpoint in endpoints)
-                        DecorationListItem(
-                          leading: GlyphIcon(
-                            model.endpoints.contains(endpoint)
-                                ? AppGlyphs.checkCircle
-                                : AppGlyphs.block,
-                          ),
-                          title: Text(
-                            '${_overview.aiBaseUrl.replaceAll(RegExp(r'/$'), '')}/$endpoint',
-                          ),
-                          trailing: Text(
-                            model.endpoints.contains(endpoint)
-                                ? l10n.aiEndpointSupported
-                                : l10n.aiEndpointUnsupported,
-                          ),
-                        ),
-                      copyRow(
-                        l10n.aiCurlExample,
-                        _curlExample(model),
-                        subtitle: _curlExample(model),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Future<void> _createKey() async {
-    final name = _keyNameController.text.trim();
-    if (name.isEmpty || _creating) return;
-    final subquota = parseAiKeySubquota(_subquotaController.text);
-    final expiry = parseAiKeyExpiryDays(_keyExpiryController.text);
-    if (subquota.invalid || expiry.invalid) {
-      dialogs.showBanner(
-        subquota.invalid
-            ? context.appLocalizations.aiKeySubquotaInvalid
-            : context.appLocalizations.aiKeyExpiryInvalid,
-        level: BannerLevel.warning,
-      );
+  /// New keys need a positive balance (v0.2.2 balance rule); a known
+  /// zero balance goes to recharge instead of the form. Unknown
+  /// balance (not loaded yet) does not block.
+  void _onNewKey(BuildContext context) {
+    final balance = ref.read(xboardProvider).balanceCents;
+    if (balance != null && balance <= 0) {
+      dialogs.showBanner(localizeZh('余额为零，充值后可新增密钥'));
+      unawaited(BaseNavigator.push(context, const XboardBalanceView()));
       return;
     }
-    setState(() => _creating = true);
-    try {
-      final created = await ref
-          .read(xboardProvider.notifier)
-          .createAiKey(
-            name: name,
-            monthlySubquotaCents: subquota.cents,
-            allowedModels: _allowedModelIds.toList(),
-            expiresAt: expiry.days == null
-                ? null
-                : DateTime.now()
-                          .add(Duration(days: expiry.days!))
-                          .millisecondsSinceEpoch ~/
-                      1000,
-          );
-      if (!mounted) return;
-      setState(() {
-        _createdKey = created;
-        _keyTestResult = null;
-        _keyNameController.clear();
-        _subquotaController.clear();
-        _keyExpiryController.clear();
-        _allowedModelIds.clear();
-      });
-    } catch (e) {
-      if (mounted) {
-        await dialogs.showAlert(
-          title: context.appLocalizations.tip,
-          message: TextSpan(
-            text: userFacingErrorMessage(e, context.appLocalizations),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _creating = false);
-    }
+    unawaited(_showKeyForm(context));
   }
 
-  Future<void> _testKey() async {
-    final secret = _createdKey?.secret;
-    if (secret == null || secret.isEmpty || _testingKey) return;
-    setState(() {
-      _testingKey = true;
-      _keyTestResult = null;
-    });
+  Future<void> _testKey(XboardAiKey key) async {
+    final l10n = context.appLocalizations;
     try {
       final ok = await ref
           .read(xboardProvider.notifier)
-          .testAiKey(baseUrl: _overview.aiBaseUrl, secret: secret);
+          .testAiKey(baseUrl: _overview.aiBaseUrl, secret: key.secret);
       if (!mounted) return;
-      setState(
-        () => _keyTestResult = ok
-            ? context.appLocalizations.aiKeyTestOk
-            : context.appLocalizations.aiKeyTestFailed,
+      dialogs.showBanner(
+        ok ? l10n.aiKeyTestOk : l10n.aiKeyTestFailed,
+        level: ok ? BannerLevel.info : BannerLevel.warning,
       );
     } catch (e) {
-      if (mounted) {
-        setState(
-          () => _keyTestResult = userFacingErrorMessage(
-            e,
-            context.appLocalizations,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _testingKey = false);
+      if (!mounted) return;
+      dialogs.showBanner(
+        userFacingErrorMessage(e, l10n),
+        level: BannerLevel.warning,
+      );
     }
   }
 
@@ -759,204 +453,421 @@ class _AiModelsTabState extends ConsumerState<AiModelsTab> {
       globalState.safeRun(
         run,
         silence: false,
-        title: context.appLocalizations.aiConnectApps,
+        title: context.appLocalizations.aiKeyManagement,
       ),
     );
   }
 
+  String _allowedModelsLabel(List<String> ids) {
+    if (ids.isEmpty) return localizeZh('全部模型');
+    return ids.map((id) => _overview.modelById(id)?.name ?? id).join('、');
+  }
+
+  /// Key management (plan3 item 9), at the top of AI模型配置: Base URL
+  /// and the default model stay in this section, the one-click config
+  /// block is gone. Keys are shown in full whenever the panel returns
+  /// them, with no 已停用/已用 status annotations in the list.
   Widget _keysSection(BuildContext context) {
     final l10n = context.appLocalizations;
-    final created = _createdKey;
-    final model =
-        aiBalancedModel(_overview.chatModels)?.id ??
-        _overview.chatModels.firstOrNull?.id ??
-        '';
-    final config = created == null
-        ? ''
-        : '${l10n.aiBaseUrl}: ${_overview.aiBaseUrl}\n'
-              '${l10n.aiApiKey}: ${created.secret}\n'
-              '${l10n.aiModel}: $model';
+    final defaultModel = _overview.modelById(_defaultModelId) ?? _cheapest;
     return generateSection(
-      title: l10n.aiConnectApps,
+      title: l10n.aiKeyManagement,
       items: [
-        FormRow(
-          title: l10n.aiKeyName,
-          trailing: FormRowTextField(
-            controller: _keyNameController,
-            hintText: l10n.aiKeyNameHint,
-            autocorrect: false,
-          ),
-        ),
-        FormRow(
-          title: l10n.aiKeySubquota,
-          trailing: FormRowTextField(
-            controller: _subquotaController,
-            hintText: l10n.optional,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-            ],
-          ),
-        ),
-        FormRow(
-          title: l10n.aiKeyExpiresDays,
-          trailing: FormRowTextField(
-            controller: _keyExpiryController,
-            hintText: l10n.optional,
-            keyboardType: const TextInputType.numberWithOptions(),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
-            ],
-          ),
+        DecorationListItem(
+          title: Text(l10n.aiBaseUrl),
+          subtitle: Text(_overview.aiBaseUrl),
+          trailing: Text(localizeZh('复制')),
+          onPressed: () => unawaited(dialogs.copy(_overview.aiBaseUrl)),
         ),
         DecorationListItem(
-          title: Text(l10n.aiKeyAllowedModels),
-          subtitle: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final item in _overview.chatModels)
-                TonalButton(
-                  size: TonalButtonSize.bar,
-                  glyph: _allowedModelIds.contains(item.id)
-                      ? AppGlyphs.checkCircle
-                      : null,
-                  label: item.name,
-                  onPressed: () => setState(() {
-                    if (_allowedModelIds.contains(item.id)) {
-                      _allowedModelIds.remove(item.id);
-                    } else {
-                      _allowedModelIds.add(item.id);
-                    }
-                  }),
-                ),
-            ],
+          leading: const GlyphIcon(AppGlyphs.check),
+          title: Text(localizeZh('默认模型')),
+          subtitle: Text(
+            defaultModel == null
+                ? localizeZh('暂无可用模型')
+                : [
+                    defaultModel.name,
+                    if (_priceLine(defaultModel).isNotEmpty)
+                      _priceLine(defaultModel),
+                    _manualDefault ? localizeZh('手工指定') : localizeZh('最便宜自动默认'),
+                  ].join(' · '),
           ),
+          trailing: Text(localizeZh('选择')),
+          onPressed: () => _showDefaultModelPicker(context),
         ),
+        if (_manualDefault)
+          DecorationListItem(
+            leading: const GlyphIcon(AppGlyphs.refresh),
+            title: Text(localizeZh('恢复最便宜')),
+            subtitle: _cheapest == null
+                ? null
+                : Text('${localizeZh('回到最便宜模型：')}${_cheapest!.name}'),
+            onPressed: () => unawaited(_restoreCheapestDefault()),
+          ),
         DecorationListItem(
           leading: const GlyphIcon(AppGlyphs.add),
-          title: Text(l10n.aiNewKey),
-          onPressed: _overview.hasEntitlement && !_creating
-              ? () => unawaited(_createKey())
-              : null,
+          title: Text(localizeZh('新增密钥')),
+          onPressed: () => _onNewKey(context),
         ),
-        if (created != null) ...[
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.warning),
-            title: Text(l10n.aiKeyCreatedOnce),
-          ),
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.status),
-            title: Text(l10n.aiKeyTest),
-            subtitle: _keyTestResult == null ? null : Text(_keyTestResult!),
-            onPressed: _testingKey ? null : () => unawaited(_testKey()),
-          ),
-          DecorationListItem(
-            title: Text(l10n.aiBaseUrl),
-            subtitle: Text(_overview.aiBaseUrl),
-            trailing: Text(l10n.aiCopied),
-            onPressed: () => unawaited(dialogs.copy(_overview.aiBaseUrl)),
-          ),
-          DecorationListItem(
-            title: Text(l10n.aiApiKey),
-            subtitle: Text(_secretVisible ? created.secret : '••••••••'),
-            trailing: Text(l10n.aiCopied),
-            onPressed: () => unawaited(dialogs.copy(created.secret)),
-          ),
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.eye),
-            title: Text(
-              _secretVisible ? l10n.aiKeyHideSecret : l10n.aiKeyShowSecret,
-            ),
-            onPressed: () => setState(() => _secretVisible = !_secretVisible),
-          ),
-          DecorationListItem(
-            title: Text(l10n.aiModel),
-            subtitle: Text(model),
-            trailing: Text(l10n.aiCopied),
-            onPressed: () => unawaited(dialogs.copy(model)),
-          ),
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.copy),
-            title: Text(l10n.aiCopyConfig),
-            onPressed: () => unawaited(dialogs.copy(config)),
-          ),
-        ],
-        if (_overview.keys.isEmpty)
-          DecorationListItem(title: Text(l10n.aiKeysEmpty)),
-        for (final key in _overview.keys) ...[
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.key),
-            title: Text(key.name.isEmpty ? key.keyPrefix : key.name),
-            subtitle: Text(
-              [
-                if (key.keyPrefix.isNotEmpty) key.keyPrefix,
-                key.enabled ? l10n.aiKeyEnabled : l10n.aiKeyDisabled,
-                '${l10n.aiUsed} ${formatCnyCents(key.usedCents)}',
-                if (key.monthlySubquotaCents != null)
-                  '/ ${formatCnyCents(key.monthlySubquotaCents!)}',
-                if (key.allowedModels.isNotEmpty)
-                  l10n.aiKeyAllowedModelsShort + key.allowedModels.join('、'),
-                if (key.expiresAt > 0)
-                  '${l10n.aiExpires} ${DateTime.fromMillisecondsSinceEpoch(key.expiresAt * 1000).show}',
-                if (key.lastUsedAt > 0)
-                  '${l10n.aiKeyLastUsed} ${DateTime.fromMillisecondsSinceEpoch(key.lastUsedAt * 1000).show}',
-              ].join(' · '),
-            ),
-            trailing: Text(key.enabled ? l10n.aiKeyDisable : l10n.aiKeyEnable),
-            onPressed: () => _keyAction(
-              () => ref
-                  .read(xboardProvider.notifier)
-                  .setAiKeyEnabled(key.id, !key.enabled),
-            ),
-          ),
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.delete),
-            title: Text('${l10n.aiKeyDelete} ${key.name}'),
-            onPressed: () => unawaited(_confirmDeleteKey(key.id)),
-          ),
-        ],
+        if (_keys.isEmpty) DecorationListItem(title: Text(l10n.aiKeysEmpty)),
+        for (final key in _keys) _keyRow(context, key),
       ],
     );
   }
 
-  Widget _oneClickSection(BuildContext context) {
-    final l10n = context.appLocalizations;
-    final model =
-        _defaultModelId ?? aiBalancedModel(_overview.chatModels)?.id ?? '';
-    return generateSection(
-      title: l10n.aiSectionOneClick,
-      items: [
-        DecorationListItem(
-          leading: const GlyphIcon(AppGlyphs.info),
-          title: Text(l10n.aiOneClickDesc),
-          subtitle: Text(
-            '${l10n.aiBaseUrl}: ${_overview.aiBaseUrl}\n'
-            '${l10n.aiDefaultModel}: $model',
+  Widget _keyRow(BuildContext context, XboardAiKey key) {
+    final secret = key.secret.isNotEmpty ? key.secret : key.keyPrefix;
+    return DecorationListItem(
+      leading: const GlyphIcon(AppGlyphs.key),
+      title: Text(key.name.isEmpty ? secret : key.name),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            [
+              if (secret.isNotEmpty) secret,
+              '${localizeZh('可用模型：')}${_allowedModelsLabel(key.allowedModels)}',
+              if (key.createdAt > 0)
+                '${localizeZh('创建于 ')}${DateTime.fromMillisecondsSinceEpoch(key.createdAt * 1000).show}',
+              if (key.secret.isEmpty) localizeZh('完整密钥待服务端返回'),
+            ].join('\n'),
           ),
-        ),
-        if (_createdKey == null)
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.warning),
-            title: Text(l10n.aiOneClickNoKey),
-          ),
-        for (final template in aiOneClickTemplates)
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.copy),
-            title: Text(template),
-            trailing: Text(l10n.aiCopyConfig),
-            onPressed: () => unawaited(
-              dialogs.copy(
-                aiOneClickConfig(
-                  template,
-                  baseUrl: _overview.aiBaseUrl,
-                  apiKey: _apiKeyOrPlaceholder,
-                  model: model,
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 4,
+            children: [
+              TonalButton(
+                size: TonalButtonSize.bar,
+                glyph: AppGlyphs.copy,
+                label: localizeZh('复制'),
+                onPressed: secret.isEmpty
+                    ? null
+                    : () => unawaited(dialogs.copy(secret)),
+              ),
+              TonalButton(
+                size: TonalButtonSize.bar,
+                label: localizeZh('测试'),
+                onPressed: key.secret.isEmpty
+                    ? null
+                    : () => unawaited(_testKey(key)),
+              ),
+              TonalButton(
+                size: TonalButtonSize.bar,
+                label: key.enabled ? localizeZh('停用') : localizeZh('启用'),
+                onPressed: () => _keyAction(
+                  () => ref
+                      .read(xboardProvider.notifier)
+                      .setAiKeyEnabled(key.id, !key.enabled),
                 ),
               ),
-            ),
+              TonalButton(
+                size: TonalButtonSize.bar,
+                label: localizeZh('编辑'),
+                onPressed: () => unawaited(_showKeyForm(context, editing: key)),
+              ),
+              TonalButton(
+                size: TonalButtonSize.bar,
+                glyph: AppGlyphs.delete,
+                label: localizeZh('删除'),
+                onPressed: () => unawaited(_confirmDeleteKey(key.id)),
+              ),
+            ],
           ),
-      ],
+        ],
+      ),
+    );
+  }
+
+  /// Default-model picker （方案十）: the same three categories as
+  /// the chat selector — 顶级 5 / 开源 2 / 免费 3 — unit prices
+  /// shown, current default checked.
+  void _showDefaultModelPicker(BuildContext context) {
+    final board = aiCategorizedModels(_overview);
+    showNestedSheet<void>(
+      context,
+      builder: (sheetContext) => _smallerText(
+        sheetContext,
+        ListView(
+          shrinkWrap: true,
+          padding: sheetContext.listInsets.page().copyWith(top: 12, bottom: 20),
+          children: [
+            for (final (title, models) in [
+              (
+                localizeZh(aiModelGroupTitle('顶级模型', board.top.length)),
+                board.top,
+              ),
+              (
+                localizeZh(aiModelGroupTitle('开源模型', board.open.length)),
+                board.open,
+              ),
+              (
+                localizeZh(aiModelGroupTitle('免费模型', board.free.length)),
+                board.free,
+              ),
+            ])
+              generateSection(
+                title: title,
+                items: [
+                  for (final model in models)
+                    DecorationListItem(
+                      isSelected: _defaultModelId == model.id,
+                      leading: GlyphIcon(
+                        _defaultModelId == model.id
+                            ? AppGlyphs.check
+                            : AppGlyphs.sparkle,
+                      ),
+                      title: Text(model.name),
+                      subtitle: Text(
+                        [
+                          if (model.company.isNotEmpty) model.company,
+                          if (_priceLine(model).isNotEmpty) _priceLine(model),
+                        ].join(' · '),
+                      ),
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        unawaited(_setDefaultModel(model));
+                      },
+                    ),
+                ],
+              ),
+            generateSection(
+              items: [
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.refresh),
+                  title: Text(localizeZh('恢复最便宜')),
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_restoreCheapestDefault());
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Add/edit key form: app name auto-filled BH-xxx (editable), allowed
+  /// models behind a dropdown field, never tiled out.
+  Future<void> _showKeyForm(
+    BuildContext context, {
+    XboardAiKey? editing,
+  }) async {
+    final nameController = TextEditingController(
+      text:
+          editing?.name ??
+          nextBhKeyName([
+            for (final key in _overview.keys) key.name,
+            for (final key in ref.read(xboardProvider).aiKeys) key.name,
+          ]),
+    );
+    final subquotaController = TextEditingController();
+    final expiryController = TextEditingController();
+    var allowed = [...?editing?.allowedModels];
+    var saving = false;
+    await showNestedSheet<void>(
+      context,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          Future<void> save() async {
+            final name = nameController.text.trim();
+            if (name.isEmpty || saving) return;
+            final subquota = parseAiKeySubquota(subquotaController.text);
+            final expiry = parseAiKeyExpiryDays(expiryController.text);
+            if (editing == null && (subquota.invalid || expiry.invalid)) {
+              dialogs.showBanner(
+                localizeZh(subquota.invalid ? '子额度无效' : '有效期天数无效'),
+                level: BannerLevel.warning,
+              );
+              return;
+            }
+            setSheetState(() => saving = true);
+            try {
+              final notifier = ref.read(xboardProvider.notifier);
+              if (editing == null) {
+                await notifier.createAiKey(
+                  name: name,
+                  monthlySubquotaCents: subquota.cents,
+                  allowedModels: allowed,
+                  expiresAt: expiry.days == null
+                      ? null
+                      : DateTime.now()
+                                .add(Duration(days: expiry.days!))
+                                .millisecondsSinceEpoch ~/
+                            1000,
+                );
+              } else {
+                await notifier.updateAiKey(
+                  editing.id,
+                  name: name,
+                  allowedModels: allowed,
+                );
+              }
+              if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+              dialogs.showBanner(
+                localizeZh(editing == null ? '密钥已新增' : '密钥已保存'),
+              );
+            } catch (e) {
+              if (sheetContext.mounted) {
+                await dialogs.showAlert(
+                  title: sheetContext.appLocalizations.tip,
+                  message: TextSpan(
+                    text: userFacingErrorMessage(
+                      e,
+                      sheetContext.appLocalizations,
+                    ),
+                  ),
+                );
+              }
+            } finally {
+              if (sheetContext.mounted) {
+                setSheetState(() => saving = false);
+              }
+            }
+          }
+
+          return _smallerText(
+            sheetContext,
+            ListView(
+              shrinkWrap: true,
+              padding: sheetContext.listInsets.page().copyWith(
+                top: 12,
+                bottom: 20,
+              ),
+              children: [
+                generateSection(
+                  title: localizeZh(editing == null ? '新增密钥' : '编辑密钥'),
+                  items: [
+                    FormRow(
+                      title: localizeZh('应用名称'),
+                      trailing: FormRowTextField(
+                        controller: nameController,
+                        hintText: 'BH-001',
+                        autocorrect: false,
+                      ),
+                    ),
+                    DecorationListItem(
+                      title: Text(localizeZh('可用模型')),
+                      subtitle: Text(_allowedModelsLabel(allowed)),
+                      trailing: const GlyphIcon(AppGlyphs.chevronDown),
+                      onPressed: () => _showAllowedModelsPicker(
+                        sheetContext,
+                        allowed,
+                        (value) => setSheetState(() => allowed = value),
+                      ),
+                    ),
+                    if (editing == null) ...[
+                      FormRow(
+                        title: localizeZh('月子额度（元，可选）'),
+                        trailing: FormRowTextField(
+                          controller: subquotaController,
+                          hintText: localizeZh('不限'),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9.]'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      FormRow(
+                        title: localizeZh('有效期天数（可选）'),
+                        trailing: FormRowTextField(
+                          controller: expiryController,
+                          hintText: localizeZh('永久'),
+                          keyboardType: const TextInputType.numberWithOptions(),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
+                          ],
+                        ),
+                      ),
+                    ],
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.check),
+                      title: Text(localizeZh(editing == null ? '新增密钥' : '保存')),
+                      onPressed: saving ? null : () => unawaited(save()),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    nameController.dispose();
+    subquotaController.dispose();
+    expiryController.dispose();
+  }
+
+  /// Allowed-models dropdown menu: 全部模型 or specific models, checked
+  /// rows, applied on close.
+  void _showAllowedModelsPicker(
+    BuildContext context,
+    List<String> current,
+    ValueChanged<List<String>> onChanged,
+  ) {
+    var selected = {...current};
+    showNestedSheet<void>(
+      context,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => _smallerText(
+          sheetContext,
+          ListView(
+            shrinkWrap: true,
+            padding: sheetContext.listInsets.page().copyWith(
+              top: 12,
+              bottom: 20,
+            ),
+            children: [
+              generateSection(
+                title: localizeZh('可用模型'),
+                items: [
+                  DecorationListItem(
+                    isSelected: selected.isEmpty,
+                    leading: GlyphIcon(
+                      selected.isEmpty ? AppGlyphs.check : AppGlyphs.sparkle,
+                    ),
+                    title: Text(localizeZh('全部模型')),
+                    onPressed: () => setSheetState(() => selected = {}),
+                  ),
+                  for (final model in _overview.chatModels)
+                    DecorationListItem(
+                      isSelected: selected.contains(model.id),
+                      leading: GlyphIcon(
+                        selected.contains(model.id)
+                            ? AppGlyphs.check
+                            : AppGlyphs.sparkle,
+                      ),
+                      title: Text(model.name),
+                      subtitle: _priceLine(model).isEmpty
+                          ? null
+                          : Text(_priceLine(model)),
+                      onPressed: () => setSheetState(() {
+                        if (selected.contains(model.id)) {
+                          selected.remove(model.id);
+                        } else {
+                          selected.add(model.id);
+                        }
+                      }),
+                    ),
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.check),
+                    title: Text(localizeZh('确定')),
+                    onPressed: () {
+                      onChanged(selected.toList());
+                      Navigator.of(sheetContext).pop();
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

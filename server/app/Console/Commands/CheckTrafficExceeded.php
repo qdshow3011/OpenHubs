@@ -27,35 +27,42 @@ class CheckTrafficExceeded extends Command
             ->whereRaw('u + d >= transfer_enable')
             ->where('transfer_enable', '>', 0)
             ->where('banned', 0)
-            ->select(['id', 'group_id'])
+            ->select(['id', 'group_id', 'group_ids'])
             ->get();
 
         if ($exceededUsers->isEmpty()) {
             return;
         }
 
-        $groupedUsers = $exceededUsers->groupBy('group_id');
-        $notifiedCount = 0;
-
-        foreach ($groupedUsers as $groupId => $users) {
-            if (!$groupId) {
+        // 多选并集：按用户所选各组汇总要移除的节点（节点去重、用户去重）。
+        $usersByServer = [];
+        foreach ($exceededUsers as $row) {
+            $raw = $row->group_ids ?? null;
+            $groupIds = $raw !== null
+                ? User::normalizeGroupIds(is_array($raw) ? $raw : json_decode((string) $raw, true))
+                : ($row->group_id ? [(int) $row->group_id] : []);
+            if (!$groupIds) {
                 continue;
             }
-
-            $userIdsInGroup = $users->pluck('id')->toArray();
-            $servers = Server::whereJsonContains('group_ids', (string) $groupId)->get();
-
-            foreach ($servers as $server) {
-                if (!NodeSyncService::isNodeOnline($server->id)) {
-                    continue;
+            $servers = Server::where(function ($query) use ($groupIds) {
+                foreach ($groupIds as $groupId) {
+                    $query->orWhereJsonContains('group_ids', (string) $groupId);
                 }
-
-                NodeSyncService::push($server->id, 'sync.user.delta', [
-                    'action' => 'remove',
-                    'users' => array_map(fn($id) => ['id' => $id], $userIdsInGroup),
-                ]);
-                $notifiedCount++;
+            })->get(['id']);
+            foreach ($servers as $server) {
+                $usersByServer[$server->id][(int) $row->id] = true;
             }
+        }
+        $notifiedCount = 0;
+        foreach ($usersByServer as $serverId => $userIdSet) {
+            if (!NodeSyncService::isNodeOnline($serverId)) {
+                continue;
+            }
+            NodeSyncService::push($serverId, 'sync.user.delta', [
+                'action' => 'remove',
+                'users' => array_map(fn($id) => ['id' => $id], array_keys($userIdSet)),
+            ]);
+            $notifiedCount++;
         }
 
         $this->info("Checked " . count($pendingUserIds) . " users, notified {$notifiedCount} nodes for " . $exceededUsers->count() . " exceeded users.");

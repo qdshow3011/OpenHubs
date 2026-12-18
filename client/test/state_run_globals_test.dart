@@ -1,7 +1,6 @@
 import 'package:shtong/bootstrap.dart';
 import 'package:shtong/common/common.dart';
-import 'package:shtong/providers/app.dart';
-import 'package:shtong/providers/config.dart';
+import 'package:shtong/providers/providers.dart';
 import 'package:shtong/state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -13,6 +12,11 @@ final _packageInfo = PackageInfo(
   version: '1.2.3',
   buildNumber: '1',
 );
+
+class _FailingSystemAction extends SystemAction {
+  @override
+  Future<void> updateTray() => throw StateError('tray unavailable');
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +35,7 @@ void main() {
   tearDown(() {
     container.dispose();
     globalState.isAttach = false;
+    globalState.appEnv = 'pre';
   });
 
   void setGlobalUa(String value) {
@@ -72,6 +77,36 @@ void main() {
         isFalse,
         reason: 'startup must not have run a second time',
       );
+    });
+
+    test('a launch init failure still marks the app attached', () async {
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          systemActionProvider.overrideWith(_FailingSystemAction.new),
+        ],
+      );
+      globalState.container = container;
+      globalState.isAttach = false;
+
+      await bootstrap.attach();
+
+      expect(globalState.isAttach, isTrue);
+      expect(container.read(initProvider), isTrue);
+    });
+  });
+
+  group('app environment', () {
+    test('only the stable channel is not a prerelease', () {
+      globalState.appEnv = 'stable';
+      expect(globalState.isPre, isFalse);
+
+      globalState.appEnv = 'pre';
+      expect(globalState.isPre, isTrue);
+
+      globalState.appEnv = 'dev';
+      expect(globalState.isPre, isTrue);
+      expect(globalState.canCrashCore, isTrue);
     });
   });
 

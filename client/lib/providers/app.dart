@@ -370,7 +370,7 @@ class CurrentPageLabel extends _$CurrentPageLabel
     with AutoDisposeNotifierMixin {
   @override
   PageLabel build() {
-    return PageLabel.dashboard;
+    return isPureVpnFlavor ? PageLabel.dashboard : PageLabel.ai;
   }
 
   void toPage(PageLabel pageLabel) {

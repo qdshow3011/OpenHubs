@@ -49,37 +49,47 @@ class UserService
 
     public function isAvailable(User $user)
     {
-        if (\App\Services\Billing\PricingService::isBalanceMode()) {
-            // 余额制：余额为正或试用有效即可用 VPN（方案 6.1/9.1）
-            return !$user->banned
-                && ((int) $user->balance > 0 || \App\Services\Billing\TrialService::isActive($user));
-        }
-        if (!$user->banned && $user->transfer_enable && ($user->expired_at > time() || $user->expired_at === NULL)) {
-            return true;
-        }
-        return false;
+        // v0.2.2 全部按量扣费：余额为正或试用有效即可用 VPN，
+        // 不再看套餐/到期/流量包。
+        return !$user->banned
+            && ((int) $user->balance > 0 || \App\Services\Billing\TrialService::isActive($user));
+    }
+
+    /** 账号可用状态（客户端提示口径）：active|trial|insufficient_balance|banned */
+    public function accountStatus(User $user): array
+    {
+        $balance = (int) $user->balance;
+        $trial = \App\Services\Billing\TrialService::statusArray($user);
+        $status = $user->banned ? 'banned'
+            : ($balance > 0 ? 'active'
+            : (!empty($trial['active']) ? 'trial' : 'insufficient_balance'));
+        return [
+            'status' => $status,
+            'balance_cents' => $balance,
+            'recharge_min_cents' => \App\Services\Billing\PricingService::get('recharge_min_cents'),
+            'trial' => $trial,
+            // 方案四第17项：年费状态（版本/到期日/锁定）供客户端显示与锁定付费功能
+            'annual_fee' => \App\Services\Billing\AnnualFeeService::statusArray($user),
+            'message' => match ($status) {
+                'active' => '余额充足，按量扣费中。',
+                'trial' => '免费试用中，充值后可用全部节点与 AI。',
+                'insufficient_balance' => '余额不足，请充值（最低 100 元）后继续使用。',
+                default => '账号已被停用，请联系客服。',
+            },
+        ];
     }
 
     public function getAvailableUsers()
     {
-        if (\App\Services\Billing\PricingService::isBalanceMode()) {
-            return User::where('banned', 0)
-                ->where(function ($query) {
-                    $query->where('balance', '>', 0)
-                        ->orWhere(function ($q) {
-                            $q->where('trial_status', 'active')
-                                ->where('trial_expires_at', '>', time())
-                                ->whereRaw('trial_used_bytes < trial_traffic_bytes');
-                        });
-                })
-                ->get();
-        }
-        return User::whereRaw('u + d < transfer_enable')
+        return User::where('banned', 0)
             ->where(function ($query) {
-                $query->where('expired_at', '>=', time())
-                    ->orWhere('expired_at', NULL);
+                $query->where('balance', '>', 0)
+                    ->orWhere(function ($q) {
+                        $q->where('trial_status', 'active')
+                            ->where('trial_expires_at', '>', time())
+                            ->whereRaw('trial_used_bytes < trial_traffic_bytes');
+                    });
             })
-            ->where('banned', 0)
             ->get();
     }
 
@@ -240,7 +250,11 @@ class UserService
 
         foreach ($optionalFields as $field) {
             if (array_key_exists($field, $data)) {
-                $user->{$field} = $data[$field];
+                if ($field === 'group_id') {
+                    $user->ensureGroupId($data[$field] ? (int) $data[$field] : null);
+                } else {
+                    $user->{$field} = $data[$field];
+                }
             }
         }
     }
@@ -255,7 +269,7 @@ class UserService
             return;
 
         $user->plan_id = $plan->id;
-        $user->group_id = $plan->group_id;
+        $user->ensureGroupId($plan->group_id ? (int) $plan->group_id : null);
         $user->transfer_enable = $plan->transfer_enable * 1073741824;
         $user->speed_limit = $plan->speed_limit;
 
@@ -275,7 +289,7 @@ class UserService
     public function assignPlan(User $user, Plan $plan, int $validityDays): User
     {
         $user->plan_id = $plan->id;
-        $user->group_id = $plan->group_id;
+        $user->ensureGroupId($plan->group_id ? (int) $plan->group_id : null);
         $user->transfer_enable = $plan->transfer_enable * 1073741824;
         $user->speed_limit = $plan->speed_limit;
         $user->device_limit = $plan->device_limit;
@@ -317,7 +331,7 @@ class UserService
 
         $user->transfer_enable = $plan->transfer_enable * 1073741824;
         $user->plan_id = $plan->id;
-        $user->group_id = $plan->group_id;
+        $user->ensureGroupId($plan->group_id ? (int) $plan->group_id : null);
         $user->expired_at = time() + (admin_setting('try_out_hour', 1) * 3600);
         $user->speed_limit = $plan->speed_limit;
     }

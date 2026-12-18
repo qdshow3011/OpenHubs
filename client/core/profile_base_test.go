@@ -412,3 +412,62 @@ func TestEncodeConfigMappingKeepsEveryKeyAfterAnOpenEndedScalar(t *testing.T) {
 		t.Errorf("decoded %d rules, want all %d in order", len(decoded.Rules), len(rules))
 	}
 }
+
+// 方案八第7项: local node edits ride the overlay and apply onto the
+// profile's proxies by name, so a subscription update (which replaces
+// the profile file) never overwrites them; the key itself never
+// reaches the running config.
+func TestMergeProfileBaseAppliesNodeOverrides(t *testing.T) {
+	path := writeBaseProfile(t, baseProfile)
+	base, err := handleGetProfileBase(PathParams{Path: path})
+	if err != nil {
+		t.Fatalf("getProfileBase: %v", err)
+	}
+	overlay := overlayOf(t, base, nil, map[string]any{
+		"x-node-overrides": map[string]any{
+			"b": map[string]any{
+				"server":  "edited.example.com",
+				"port":    8443,
+				"network": nil,
+				"smux":    map[string]any{"enabled": true},
+			},
+			"missing": map[string]any{"server": "nowhere.example.com"},
+		},
+	})
+	document, err := mergeProfileBase(&SetupBase{Path: path, Overlay: overlay})
+	if err != nil {
+		t.Fatalf("mergeProfileBase: %v", err)
+	}
+	var merged map[string]any
+	if err := document.Decode(&merged); err != nil {
+		t.Fatalf("decode merged: %v", err)
+	}
+	if _, ok := merged["x-node-overrides"]; ok {
+		t.Fatal("x-node-overrides leaked into the running config")
+	}
+	proxies, ok := merged["proxies"].([]any)
+	if !ok || len(proxies) != 2 {
+		t.Fatalf("proxies = %v", merged["proxies"])
+	}
+	var b map[string]any
+	for _, item := range proxies {
+		if proxy, ok := item.(map[string]any); ok && proxy["name"] == "b" {
+			b = proxy
+		}
+	}
+	if b == nil {
+		t.Fatal("proxy b missing after merge")
+	}
+	if b["server"] != "edited.example.com" || b["port"] != 8443 {
+		t.Fatalf("override not applied: %v", b)
+	}
+	if _, ok := b["network"]; ok {
+		t.Fatalf("null override should remove network: %v", b)
+	}
+	if smux, ok := b["smux"].(map[string]any); !ok || smux["enabled"] != true {
+		t.Fatalf("smux override not applied: %v", b)
+	}
+	if b["uuid"] == nil || b["tls"] != true {
+		t.Fatalf("untouched fields lost: %v", b)
+	}
+}

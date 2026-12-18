@@ -58,7 +58,7 @@ void main() {
   });
 
   group('account summary', () {
-    test('loading, signed out, and no-plan states cannot import', () {
+    test('loading and signed out cannot import; signed in can', () {
       expect(
         accountSummaryOf(initialized: false, authed: false, busy: false).kind,
         AccountSummaryKind.loading,
@@ -70,36 +70,19 @@ void main() {
       );
       expect(signedOut.kind, AccountSummaryKind.signedOut);
       expect(signedOut.canImport, isFalse);
-      final noPlan = accountSummaryOf(
-        initialized: true,
-        authed: true,
-        busy: false,
-        subscribe: const XboardSubscribe(),
-      );
-      expect(noPlan.kind, AccountSummaryKind.signedInNoPlan);
-      expect(noPlan.canImport, isFalse);
-    });
-
-    test('signed-in summary clamps remaining traffic at zero', () {
-      final summary = accountSummaryOf(
+      // Balance billing: login alone is enough, no plan state remains.
+      final signedIn = accountSummaryOf(
         initialized: true,
         authed: true,
         busy: true,
-        subscribe: const XboardSubscribe(
-          upload: 80,
-          download: 40,
-          transferEnable: 100,
-          expiredAt: 1893456000,
-          subscribeUrl: 'https://example.invalid/sub',
-          plan: XboardPlan(id: 1, name: 'Pro'),
-        ),
+        balanceCents: 12345,
+        bootstrap: const XboardBootstrap(accountStatus: 'active'),
       );
-      expect(summary.kind, AccountSummaryKind.signedIn);
-      expect(summary.canImport, isTrue);
-      expect(summary.planName, 'Pro');
-      expect(summary.remainingBytes, 0);
-      expect(summary.expireDate, isNotNull);
-      expect(summary.busy, isTrue);
+      expect(signedIn.kind, AccountSummaryKind.signedIn);
+      expect(signedIn.canImport, isTrue);
+      expect(signedIn.balanceCents, 12345);
+      expect(signedIn.accountStatus, 'active');
+      expect(signedIn.busy, isTrue);
     });
   });
 

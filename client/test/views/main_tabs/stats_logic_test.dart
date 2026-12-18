@@ -47,42 +47,25 @@ void main() {
   });
 
   group('startup gate', () {
-    StartupGateKind gate({
-      bool initialized = true,
-      bool authed = true,
-      bool hasPlan = true,
-      bool expired = false,
-      bool exhausted = false,
-      bool syncFailed = false,
-      bool hasData = true,
-    }) => startupGateOf(
-      initialized: initialized,
-      authed: authed,
-      hasPlan: hasPlan,
-      expired: expired,
-      trafficExhausted: exhausted,
-      syncFailed: syncFailed,
-      hasSubscriptionData: hasData,
-    );
-
     test('no local login goes to register/login', () {
-      expect(gate(authed: false, hasPlan: false), StartupGateKind.login);
+      expect(
+        startupGateOf(initialized: true, authed: false),
+        StartupGateKind.login,
+      );
     });
 
-    test('logged in always lands on home, whatever the plan state', () {
-      expect(gate(hasPlan: false), StartupGateKind.none);
-      expect(gate(expired: true), StartupGateKind.none);
-      expect(gate(exhausted: true), StartupGateKind.none);
+    test('logged in always lands on home', () {
+      expect(
+        startupGateOf(initialized: true, authed: true),
+        StartupGateKind.none,
+      );
     });
 
-    test('network failure never bounces the user', () {
-      expect(gate(hasPlan: false, syncFailed: true), StartupGateKind.none);
-      expect(gate(hasPlan: false, hasData: false), StartupGateKind.none);
-      expect(gate(initialized: false, authed: false), StartupGateKind.none);
-    });
-
-    test('a usable plan lands on the original page', () {
-      expect(gate(), StartupGateKind.none);
+    test('uninitialized never bounces the user', () {
+      expect(
+        startupGateOf(initialized: false, authed: false),
+        StartupGateKind.none,
+      );
     });
   });
 

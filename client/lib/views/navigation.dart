@@ -1,13 +1,19 @@
+import 'package:shtong/common/app_flavor.dart';
 import 'package:shtong/common/app_ports.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/xboard/ai_app_store_view.dart';
 import 'package:shtong/features/xboard/ai_view.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/ui/icons/app_glyphs.dart';
+import 'package:shtong/views/main_tabs/config_view.dart';
+import 'package:shtong/views/main_tabs/usage_pages.dart';
 import 'package:shtong/views/views.dart';
 
 class Navigation implements NavigationPort {
   static Navigation? _instance;
 
+  /// Pure VPN menu: 首页 / 配置 / 数据 / 我的. The full flavor keeps 首页 / 联网 /
+  /// 应用 / 我的.
   @override
   List<NavigationItem> getItems({
     bool openLogs = false,
@@ -15,21 +21,35 @@ class Navigation implements NavigationPort {
     bool capturing = false,
   }) {
     return [
+      if (!isPureVpnFlavor)
+        NavigationItem(
+          glyph: AppGlyphs.home,
+          label: PageLabel.ai,
+          builder: (_) => const XboardAiView(),
+        ),
       NavigationItem(
         glyph: AppGlyphs.dashboard,
         label: PageLabel.dashboard,
         builder: (_) => const HomeView(),
       ),
-      NavigationItem(
-        glyph: AppGlyphs.sparkle,
-        label: PageLabel.ai,
-        builder: (_) => const XboardAiView(),
-      ),
-      NavigationItem(
-        glyph: AppGlyphs.profiles,
-        label: PageLabel.config,
-        builder: (_) => const ConfigView(),
-      ),
+      if (!isPureVpnFlavor)
+        NavigationItem(
+          glyph: AppGlyphs.grid,
+          label: PageLabel.apps,
+          builder: (_) => const AiAppsTabView(),
+        ),
+      if (isPureVpnFlavor)
+        NavigationItem(
+          glyph: AppGlyphs.settings,
+          label: PageLabel.config,
+          builder: (_) => const ConfigView(),
+        ),
+      if (isPureVpnFlavor)
+        NavigationItem(
+          glyph: AppGlyphs.dataUsage,
+          label: PageLabel.data,
+          builder: (_) => const VpnTrafficView(),
+        ),
       NavigationItem(
         glyph: AppGlyphs.account,
         label: PageLabel.mine,

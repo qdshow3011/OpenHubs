@@ -220,6 +220,7 @@ abstract class MakeRealProfileState with _$MakeRealProfileState {
     String? defaultExitTarget,
     @Default(false) bool safeMode,
     @Default([]) List<MitmModuleSource> mitmModules,
+    String? panelHost,
   }) = _MakeRealProfileState;
 }
 

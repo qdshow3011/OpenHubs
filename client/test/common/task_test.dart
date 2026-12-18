@@ -21,6 +21,51 @@ void main() {
     expect(await encodeYamlTask({'enabled': true}), contains('enabled: true'));
   });
 
+  group('withPanelDirectRules', () {
+    test('panel direct rule leads and is not duplicated', () {
+      expect(
+        withPanelDirectRules([
+          'DOMAIN-SUFFIX,example.com,Proxy',
+          'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+          'MATCH,Proxy',
+        ]),
+        [
+          'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+          'DOMAIN-SUFFIX,example.com,Proxy',
+          'MATCH,Proxy',
+        ],
+      );
+    });
+
+    test('a custom panel host gets its own direct rule', () {
+      expect(
+        withPanelDirectRules(['MATCH,Proxy'], panelHost: 'Panel.Example.com'),
+        [
+          'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+          'DOMAIN,panel.example.com,DIRECT',
+          'MATCH,Proxy',
+        ],
+      );
+      expect(
+        withPanelDirectRules(['MATCH,Proxy'], panelHost: '203.0.113.7'),
+        contains('IP-CIDR,203.0.113.7/32,DIRECT,no-resolve'),
+      );
+    });
+
+    test('panel subdomains and junk hosts add nothing', () {
+      for (final host in ['aaa.getbesthubs.com', 'getbesthubs.com', '', null]) {
+        expect(withPanelDirectRules(['MATCH,Proxy'], panelHost: host), [
+          'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+          'MATCH,Proxy',
+        ]);
+      }
+      expect(withPanelDirectRules(['MATCH,Proxy'], panelHost: 'x.com,REJECT'), [
+        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+        'MATCH,Proxy',
+      ]);
+    });
+  });
+
   test('a proxy name holding control characters stays readable YAML', () {
     const name = 'HK \x1b[31m\x00\x7f\r ';
     final encoded = yaml.encode({
@@ -222,11 +267,12 @@ void main() {
         startsWith('/profiles/providers/7/rules/'),
       );
       expect(config['rules'], [
+        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
         'DOMAIN-SUFFIX,added.example,Original',
         'DOMAIN,existing.example,DIRECT',
         'MATCH,Original',
       ]);
-      expect(result.counts, (groups: 0, proxies: 0, rules: 3));
+      expect(result.counts, (groups: 0, proxies: 0, rules: 4));
     },
   );
 
@@ -284,7 +330,8 @@ void main() {
         ),
       );
       final rules = (loadYaml(real.yaml) as YamlMap)['rules'] as List;
-      return rules.take(rules.length - 2).toList();
+      // The panel direct rule leads; the profile's own two rules trail.
+      return rules.sublist(1, rules.length - 2);
     }
 
     test('go where each is mapped', () async {
@@ -357,8 +404,9 @@ DOMAIN,c.example,REJECT
 ''',
     );
 
+    // Skip the panel direct rule that now leads every assembled config.
     List<Object?> moduleRulesOf(YamlMap config) =>
-        (config['rules'] as List).take(4).toList();
+        (config['rules'] as List).skip(1).take(4).toList();
 
     Future<YamlMap> normal(Map<String, String> exitTargets) async {
       final rawConfig = await decodeJSONTask<Map<String, dynamic>>(
@@ -445,7 +493,7 @@ DOMAIN,c.example,REJECT
         ),
       );
       final config = loadYaml(real.yaml) as YamlMap;
-      final set = '${(config['rules'] as List).first}'.split(',')[1];
+      final set = '${(config['rules'] as List)[1]}'.split(',')[1];
       expect(Map.of((config['rule-providers'] as YamlMap)[set] as YamlMap), {
         'type': 'file',
         'behavior': 'domain',
@@ -592,7 +640,10 @@ DOMAIN,c.example,REJECT
     expect(config['proxy-groups'], hasLength(1));
     expect(config['proxy-groups'][0].keys, ['name', 'type', 'proxies']);
     expect(config['proxy-groups'][0]['type'], 'select');
-    expect(config['rules'], ['DOMAIN,custom.example,DIRECT']);
+    expect(config['rules'], [
+      'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+      'DOMAIN,custom.example,DIRECT',
+    ]);
   });
 
   test('makeRealProfileTask keeps the DNS keys it cannot edit', () async {
@@ -1044,6 +1095,7 @@ DOMAIN-SUFFIX,ads.example.com,REJECT
       expect(mitm['hostname'], ['-own.example.com', '*.example.com']);
       expect(mitm['url-rewrite'], ['^https://module _ reject']);
       expect(config['rules'], [
+        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
         'DOMAIN-SUFFIX,ads.example.com,REJECT',
         'MATCH,DIRECT',
       ]);

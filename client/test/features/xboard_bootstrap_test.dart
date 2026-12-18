@@ -154,7 +154,6 @@ void main() {
       expect(
         nodeEmptyReason(
           authed: false,
-          hasPlan: false,
           hasSubscriptionProfile: false,
           catalogCount: 0,
         ),
@@ -163,16 +162,6 @@ void main() {
       expect(
         nodeEmptyReason(
           authed: true,
-          hasPlan: false,
-          hasSubscriptionProfile: false,
-          catalogCount: 0,
-        ),
-        NodeEmptyReason.noPlan,
-      );
-      expect(
-        nodeEmptyReason(
-          authed: true,
-          hasPlan: true,
           hasSubscriptionProfile: false,
           catalogCount: 0,
         ),
@@ -181,7 +170,6 @@ void main() {
       expect(
         nodeEmptyReason(
           authed: true,
-          hasPlan: true,
           hasSubscriptionProfile: true,
           catalogCount: 0,
         ),
@@ -190,7 +178,6 @@ void main() {
       expect(
         nodeEmptyReason(
           authed: false,
-          hasPlan: false,
           hasSubscriptionProfile: false,
           catalogCount: 2,
         ),
@@ -202,31 +189,33 @@ void main() {
   group('subscription health', () {
     final now = DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000);
 
-    test('expired, exhausted and device limit win over ok', () {
+    test('account status drives health under balance billing', () {
       expect(
         subscriptionHealth(
           authed: true,
-          subscribe: const XboardSubscribe(
-            expiredAt: 1600000000,
-            subscribeUrl: 'x',
-          ),
+          bootstrap: const XboardBootstrap(accountStatus: 'active'),
           now: now,
         ),
-        SubscriptionHealth.expired,
+        SubscriptionHealth.ok,
       );
       expect(
         subscriptionHealth(
           authed: true,
           bootstrap: const XboardBootstrap(
-            planName: 'Pro',
-            transferEnable: 100,
-            upload: 60,
-            download: 40,
-            trafficExhausted: true,
+            accountStatus: 'insufficient_balance',
           ),
           now: now,
         ),
-        SubscriptionHealth.trafficExhausted,
+        SubscriptionHealth.insufficientBalance,
+      );
+      expect(SubscriptionHealth.insufficientBalance.canSyncNodes, isTrue);
+      expect(
+        subscriptionHealth(
+          authed: true,
+          bootstrap: const XboardBootstrap(accountStatus: 'trial'),
+          now: now,
+        ),
+        SubscriptionHealth.trial,
       );
       expect(
         subscriptionHealth(
@@ -237,23 +226,9 @@ void main() {
         ),
         SubscriptionHealth.deviceLimitReached,
       );
-      expect(
-        subscriptionHealth(
-          authed: true,
-          subscribe: const XboardSubscribe(
-            expiredAt: 1893456000,
-            transferEnable: 100,
-            upload: 10,
-            subscribeUrl: 'x',
-            plan: XboardPlan(id: 1, name: 'Pro'),
-          ),
-          now: now,
-        ),
-        SubscriptionHealth.ok,
-      );
     });
 
-    test('banned, no_plan status and unlimited traffic flag', () {
+    test('banned wins; legacy expiry/traffic fields no longer block', () {
       expect(
         subscriptionHealth(authed: true, banned: true, now: now),
         SubscriptionHealth.banned,
@@ -261,17 +236,16 @@ void main() {
       expect(
         subscriptionHealth(
           authed: true,
-          bootstrap: const XboardBootstrap(subscriptionStatus: 'no_plan'),
+          bootstrap: const XboardBootstrap(accountStatus: 'banned'),
           now: now,
         ),
-        SubscriptionHealth.noPlan,
+        SubscriptionHealth.banned,
       );
-      // Unlimited plan (quota 0): a stale exhausted flag must not block.
       expect(
         subscriptionHealth(
           authed: true,
           bootstrap: const XboardBootstrap(
-            planName: 'Pro',
+            accountStatus: 'active',
             trafficExhausted: true,
           ),
           now: now,
