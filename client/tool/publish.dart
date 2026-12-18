@@ -6,7 +6,7 @@ import 'package:args/args.dart';
 import 'src/publish/prune.dart';
 import 'src/publish/telegram.dart';
 
-const _defaultRepository = 'qdshow3011/shtong';
+const _defaultRepository = 'qdshow3011/OpenHubs';
 
 ArgParser createPublishArgParser() {
   return ArgParser()
