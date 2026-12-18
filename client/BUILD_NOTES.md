@@ -28,7 +28,7 @@ rebranded and extended. See `README.md` for the user-facing description.
   `BestHubs` / `BestHubs.exe`; core binary kept as `ShtongCore`; helper kept as
   `ShtongHelperService`; release files prefixed `besthubs-`
   (`releaseFilePrefix = 'besthubs'`).
-- Repository `chen08209/FlClash` → `qdshow3011/shtong` (release condition in
+- Repository `chen08209/FlClash` → `qdshow3011/OpenHubs` (release condition in
   `.github/workflows/build.yaml`, update-checker URLs, release template).
 - Tasker actions `com.follow.clash.action.*` → `io.shtong.app.action.*`.
 - Deleted: `site/` (upstream website), `.github/workflows/pages.yaml`,
