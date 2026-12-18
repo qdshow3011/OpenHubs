@@ -25,7 +25,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
       INPUT_TAG: ${{ inputs.tag }}
-      GH_REPO: qdshow3011/shtong
+      GH_REPO: qdshow3011/OpenHubs
       GITEE_OWNER: qdshow
       GITEE_REPO: BestHubs
     steps:
@@ -59,7 +59,7 @@ jobs:
 
           def http_json(url, headers=None, data=None, method=None, timeout=120):
               req = urllib.request.Request(url, data=data, method=method)
-              req.add_header("User-Agent", "besthubs-gitee-sync")
+              req.add_header("User-Agent", "openhubs-gitee-sync")
               for k, v in (headers or {}).items():
                   req.add_header(k, v)
               try:
@@ -93,7 +93,7 @@ jobs:
 
           def download(url, dest):
               req = urllib.request.Request(url)
-              req.add_header("User-Agent", "besthubs-gitee-sync")
+              req.add_header("User-Agent", "openhubs-gitee-sync")
               if GH_TOKEN:
                   req.add_header("Authorization", "Bearer " + GH_TOKEN)
               with urllib.request.urlopen(req, timeout=1800) as resp, open(dest, "wb") as f:
