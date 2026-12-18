@@ -393,7 +393,7 @@ take `--dry-run`, which prints the message or the releases it would delete:
 
 ```bash
 dart tool/publish.dart --dry-run telegram v0.9.5-pre.1
-gh api --paginate 'repos/qdshow3011/shtong/releases?per_page=100' | jq -s add > releases.json
+gh api --paginate 'repos/qdshow3011/OpenHubs/releases?per_page=100' | jq -s add > releases.json
 dart tool/publish.dart --dry-run prune v0.9.5-pre.1 --releases releases.json
 ```
 
@@ -431,7 +431,7 @@ listed in `SHA256SUMS`; 0.9.4 fetches `shtong-dev-<v>-*` names listed in `shtong
 ```bash
 v=0.9.5
 cd "$(mktemp -d)"
-gh release download "v$v" -R qdshow3011/shtong \
+gh release download "v$v" -R qdshow3011/OpenHubs \
   -p "shtong-$v-android-arm64.apk" -p "shtong-$v-android-armv7.apk" -p "shtong-$v-android-amd64.apk" \
   -p "shtong-$v-windows-amd64-setup.exe" -p "shtong-$v-windows-arm64-setup.exe"
 cp "shtong-$v-android-arm64.apk" "shtong-$v-android-arm64-v8a.apk"
@@ -446,7 +446,7 @@ done
 shasum -a 256 "shtong-dev-$v-android-arm64.apk" "shtong-dev-$v-android-armv7.apk" \
   "shtong-dev-$v-android-amd64.apk" "shtong-dev-$v-windows-amd64-setup.exe" \
   "shtong-dev-$v-windows-arm64-setup.exe" > "shtong-dev-$v-SHA256SUMS"
-gh release upload "v$v" -R qdshow3011/shtong \
+gh release upload "v$v" -R qdshow3011/OpenHubs \
   "shtong-$v-android-arm64-v8a.apk" "shtong-$v-android-armeabi-v7a.apk" "shtong-$v-android-x86_64.apk" \
   SHA256SUMS "shtong-dev-$v"-*
 ```
