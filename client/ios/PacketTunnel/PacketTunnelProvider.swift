@@ -25,7 +25,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private static let ipv4Dns = "198.18.0.2"
     private static let ipv6Address = "fdfe:dcba:9876::1"
     private static let ipv6Dns = "fdfe:dcba:9876::2"
-    private static let mtu = 1500
+    // 1280 avoids fragmentation black holes once encapsulated.
+    private static let mtu = 1280
     private static let maxBufferedEvents = 512
 
     private let eventLock = NSLock()

@@ -10,6 +10,11 @@ tcp-concurrent: true
 dns:
   enable: true
   ipv6: false
+  respect-rules: true
+  fallback-lazy-query: true
+  proxy-server-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
   default-nameserver:
     - 223.5.5.5
     - 119.29.29.29
@@ -78,6 +83,22 @@ dns:
     - "*.*.xboxlive.com"
     - "+.msftncsi.com"
     - "+.msftconnecttest.com"
+    - "+.push.apple.com"
+    - "captive.apple.com"
+
+sniffer:
+  enable: true
+  override-destination: false
+  force-dns-mapping: true
+  parse-pure-ip: true
+  sniff:
+    TLS:
+      ports: [443, 8443]
+    QUIC:
+      ports: [443]
+    HTTP:
+      ports: [80, 8080-8880]
+      override-destination: false
 
 proxies:
 
@@ -87,6 +108,8 @@ proxy-groups:
   - { name: "故障转移", type: fallback, proxies: [], url: "http://www.gstatic.com/generate_204", interval: 300 }
 
 rules:
+  # QUIC over nodes without real UDP relay hangs; force TCP.
+  - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT
   # Custom
   # Ad blocking
   - DOMAIN-KEYWORD,admarvel,REJECT
