@@ -11,9 +11,9 @@ void main() {
       final apps = aiMergeInternalApps(const []);
       expect(apps.map((app) => app.key), aiInternalAppKeys);
       expect(apps[2].name, '拍照识题');
-      expect(apps.last.name, '英语背单词');
+      expect(apps.last.name, '英语星图背单词');
       expect(apps.every((app) => app.slogan.isNotEmpty), isTrue);
-      expect(apps.last.slogan, '每日十分钟，单词记得牢');
+      expect(apps.last.slogan, '点亮星图，雅思词汇一颗颗摘');
     });
 
     test('old server name for learn does not resurrect', () {
@@ -21,6 +21,10 @@ void main() {
         XboardAiInternalApp(key: 'learn', name: '旧名称', sort: 4),
       ]);
       expect(apps.firstWhere((app) => app.key == 'learn').name, '拍照识题');
+      final renamed = aiMergeInternalApps(const [
+        XboardAiInternalApp(key: 'words', name: '英语背单词', sort: 8),
+      ]);
+      expect(renamed.firstWhere((app) => app.key == 'words').name, '英语星图背单词');
     });
   });
 

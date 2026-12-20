@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-/// 英语背单词纯逻辑（方案十一 1.12）：自有实现，交互参照
+/// 英语星图背单词纯逻辑（方案十一 1.12，星图升级）：自有实现，交互参照
 /// TypeWords 的设计（不复制其 GPL 代码与词库）；调度用 FSRS
 /// 三变量（难度/稳定性/可提取性）自有实现，参数为 FSRS 公开
 /// 默认权重；词库口径参照 ECDICT（MIT）字段，试用词包为自编
@@ -21,6 +21,8 @@ class AiWord {
     this.root = '',
     this.tags = const [],
     this.frequency = 0,
+    this.topic = '',
+    this.illustrationUrl = '',
   });
 
   factory AiWord.fromJson(Map<String, Object?> json) {
@@ -44,6 +46,8 @@ class AiWord {
       root: str(json['roots'] ?? json['root'] ?? json['etymology']),
       tags: tagsOf(json['tags'] ?? json['tag']),
       frequency: (json['frequency'] as num?)?.toInt() ?? 0,
+      topic: str(json['topic']),
+      illustrationUrl: str(json['illustration_url'] ?? json['illustrationUrl']),
     );
   }
 
@@ -57,6 +61,8 @@ class AiWord {
   final String root;
   final List<String> tags;
   final int frequency;
+  final String topic;
+  final String illustrationUrl;
 
   Map<String, Object?> toJson() => {
     'word': word,
@@ -69,6 +75,8 @@ class AiWord {
     'root': root,
     'tags': tags,
     'frequency': frequency,
+    'topic': topic,
+    'illustration_url': illustrationUrl,
   };
 }
 
@@ -194,17 +202,12 @@ List<AiWord> aiTrialWords() => [
 ];
 
 /// 词书清单兜底（服务端未就绪时只展示名称，不编造词数）。
+/// 首发只上雅思一本，其余词书后续版本再上，客户端不展示。
 const aiWordBookFallback = <({String id, String name})>[
-  (id: 'zk', name: '中考'),
-  (id: 'gk', name: '高考'),
-  (id: 'cet4', name: '四级'),
-  (id: 'cet6', name: '六级'),
-  (id: 'ky', name: '考研'),
   (id: 'ielts', name: '雅思'),
-  (id: 'toefl', name: '托福'),
-  (id: 'gre', name: 'GRE'),
-  (id: 'daily', name: '日常高频'),
 ];
+
+bool aiWordBookVisible(String id) => id == 'ielts';
 
 class AiWordBook {
   const AiWordBook({
@@ -245,7 +248,13 @@ class AiWordBook {
 /// Server download/sync payloads (`/ai/vocab/books/{key}/download|sync`):
 /// download carries `words`, sync carries `changed` rows whose
 /// `status` is `deleted`/`disabled` for tombstones.
-({String version, List<AiWord> words, List<String> deleted, bool hasUpdate})
+({
+  String version,
+  List<AiWord> words,
+  List<String> deleted,
+  bool hasUpdate,
+  int lockedCount,
+})
 aiWordBookPayloadFromJson(Map<String, Object?> data) {
   final changed = data['changed'];
   final rows = data['words'] ?? changed;
@@ -274,6 +283,7 @@ aiWordBookPayloadFromJson(Map<String, Object?> data) {
     words: words,
     deleted: deleted,
     hasUpdate: data['has_update'] is bool ? data['has_update'] == true : true,
+    lockedCount: (data['locked_count'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -611,4 +621,208 @@ List<AiWord> aiWordDistractors(
         return (a.word.hashCode ^ seed).compareTo(b.word.hashCode ^ seed);
       });
   return candidates.take(count).toList();
+}
+
+/// 英语星图背单词权益（服务端契约 GET ai/vocab/entitlement）：
+/// 免费版词书限量 + AI 陪练每日少量；3 天 Pro 体验与 Pro 终身
+/// 买断不限。价格以服务端下发为准，缺省值只作离线兜底展示。
+class AiVocabEntitlement {
+  const AiVocabEntitlement({
+    this.isPro = false,
+    this.inTrial = false,
+    this.trialEndsAt,
+    this.proPurchasedAt,
+    this.refundableUntil,
+    this.promoPriceCents = 29800,
+    this.regularPriceCents = 49800,
+    this.promoActive = true,
+    this.freeWordLimit = 500,
+    this.coachFreeDaily = 10,
+    this.coachUsedToday = 0,
+  });
+
+  factory AiVocabEntitlement.fromJson(Map<String, Object?> json) {
+    DateTime? timeOf(Object? raw) => switch (raw) {
+      num() => DateTime.fromMillisecondsSinceEpoch(
+        raw > 100000000000 ? raw.toInt() : raw.toInt() * 1000,
+      ),
+      String() => DateTime.tryParse(raw),
+      _ => null,
+    };
+    int intOf(String key, int fallback) =>
+        (json[key] as num?)?.toInt() ?? fallback;
+    // 服务端价格在 prices 嵌套对象内（promo_cents/regular_cents/
+    // promo_active），平铺字段作兼容兜底。
+    final prices = json['prices'] is Map
+        ? Map<String, Object?>.from(json['prices'] as Map)
+        : const <String, Object?>{};
+    int priceOf(String nested, String flat, int fallback) =>
+        (prices[nested] as num?)?.toInt() ?? intOf(flat, fallback);
+    return AiVocabEntitlement(
+      isPro: json['is_pro'] == true,
+      inTrial: json['in_trial'] == true,
+      trialEndsAt: timeOf(json['trial_ends_at']),
+      proPurchasedAt: timeOf(json['pro_purchased_at']),
+      refundableUntil: timeOf(json['refundable_until']),
+      promoPriceCents: priceOf('promo_cents', 'promo_price_cents', 29800),
+      regularPriceCents: priceOf('regular_cents', 'regular_price_cents', 49800),
+      promoActive: (prices['promo_active'] ?? json['promo_active']) != false,
+      freeWordLimit: intOf('free_word_limit', 500),
+      coachFreeDaily: intOf('coach_free_daily', 10),
+      coachUsedToday: intOf('coach_used_today', 0),
+    );
+  }
+
+  final bool isPro;
+  final bool inTrial;
+  final DateTime? trialEndsAt;
+  final DateTime? proPurchasedAt;
+  final DateTime? refundableUntil;
+  final int promoPriceCents;
+  final int regularPriceCents;
+  final bool promoActive;
+  final int freeWordLimit;
+  final int coachFreeDaily;
+  final int coachUsedToday;
+
+  bool get fullAccess => isPro || inTrial;
+  int get priceCents => promoActive ? promoPriceCents : regularPriceCents;
+  int get coachRemaining =>
+      fullAccess ? -1 : math.max(0, coachFreeDaily - coachUsedToday);
+
+  bool refundableAt(DateTime now) =>
+      isPro && refundableUntil != null && now.isBefore(refundableUntil!);
+
+  int trialDaysLeft(DateTime now) {
+    final end = trialEndsAt;
+    if (!inTrial || end == null) return 0;
+    final hours = end.difference(now).inHours;
+    return hours <= 0 ? 0 : (hours / 24).ceil();
+  }
+
+  AiVocabEntitlement copyWith({int? coachUsedToday}) => AiVocabEntitlement(
+    isPro: isPro,
+    inTrial: inTrial,
+    trialEndsAt: trialEndsAt,
+    proPurchasedAt: proPurchasedAt,
+    refundableUntil: refundableUntil,
+    promoPriceCents: promoPriceCents,
+    regularPriceCents: regularPriceCents,
+    promoActive: promoActive,
+    freeWordLimit: freeWordLimit,
+    coachFreeDaily: coachFreeDaily,
+    coachUsedToday: coachUsedToday ?? this.coachUsedToday,
+  );
+}
+
+enum AiStarState { unlearned, learning, mastered, litToday, locked }
+
+AiStarState aiStarStateOf(
+  AiWordProgress progress, {
+  required bool locked,
+  required DateTime now,
+}) {
+  if (locked) return AiStarState.locked;
+  if (progress.isNew) return AiStarState.unlearned;
+  final last = DateTime.fromMillisecondsSinceEpoch(progress.lastReviewAt);
+  final litToday =
+      progress.lastReviewAt > 0 &&
+      last.year == now.year &&
+      last.month == now.month &&
+      last.day == now.day;
+  if (litToday) return AiStarState.litToday;
+  return progress.mastered ? AiStarState.mastered : AiStarState.learning;
+}
+
+class AiStarPoint {
+  const AiStarPoint({
+    required this.word,
+    required this.x,
+    required this.y,
+    required this.arm,
+  });
+
+  final AiWord word;
+  final double x;
+  final double y;
+  final String arm;
+}
+
+/// 话题旋臂：有 topic 按话题分臂；无 topic 按首字母分组兜底。
+String aiStarArmOf(AiWord word) {
+  if (word.topic.trim().isNotEmpty) return word.topic.trim();
+  final first = word.word.isEmpty ? '#' : word.word[0].toUpperCase();
+  return RegExp(r'[A-Z]').hasMatch(first) ? first : '#';
+}
+
+/// 确定性星图布局：每条旋臂是一条对数螺线，词沿臂由内向外排，
+/// 同一词书每次打开位置一致。返回星点与旋臂名（按臂内词数降序）。
+({List<AiStarPoint> stars, List<String> arms}) aiStarLayout(
+  List<AiWord> words,
+) {
+  final byArm = <String, List<AiWord>>{};
+  for (final word in words) {
+    byArm.putIfAbsent(aiStarArmOf(word), () => []).add(word);
+  }
+  final arms = byArm.keys.toList()
+    ..sort((a, b) {
+      final byCount = byArm[b]!.length.compareTo(byArm[a]!.length);
+      return byCount != 0 ? byCount : a.compareTo(b);
+    });
+  final stars = <AiStarPoint>[];
+  for (var armIndex = 0; armIndex < arms.length; armIndex++) {
+    final arm = arms[armIndex];
+    final members = [...byArm[arm]!]
+      ..sort((a, b) => a.word.toLowerCase().compareTo(b.word.toLowerCase()));
+    final baseAngle = arms.isEmpty ? 0.0 : armIndex * 2 * math.pi / arms.length;
+    for (var i = 0; i < members.length; i++) {
+      final word = members[i];
+      final t = members.length <= 1 ? 0.5 : i / (members.length - 1);
+      final radius = 0.14 + 0.8 * math.pow(t, 0.72).toDouble();
+      final jitter =
+          ((word.word.toLowerCase().hashCode & 0xffff) / 0xffff - 0.5) * 0.05;
+      final angle = baseAngle + t * 1.9 + jitter;
+      stars.add(
+        AiStarPoint(
+          word: word,
+          x: radius * math.cos(angle),
+          y: radius * math.sin(angle) * 0.82,
+          arm: arm,
+        ),
+      );
+    }
+  }
+  return (stars: stars, arms: arms);
+}
+
+enum AiQuestionType { meaningToWord, fillSentence, listening, spelling }
+
+extension AiQuestionTypeLabel on AiQuestionType {
+  String get label => switch (this) {
+    AiQuestionType.meaningToWord => '看义选词',
+    AiQuestionType.fillSentence => '看图补句',
+    AiQuestionType.listening => '听音辨词',
+    AiQuestionType.spelling => '拼写',
+  };
+}
+
+AiQuestionType aiQuestionTypeAt(int position, AiWord word) {
+  final type = AiQuestionType.values[position.abs() % 4];
+  if (type == AiQuestionType.fillSentence && word.example.trim().isEmpty) {
+    return AiQuestionType.meaningToWord;
+  }
+  return type;
+}
+
+/// 例句挖空：把目标词（含常见词形变化后缀）替换成下划线。
+String aiBlankExample(AiWord word) {
+  final example = word.example.trim();
+  if (example.isEmpty) return '';
+  final escaped = RegExp.escape(word.word);
+  final pattern = RegExp(
+    '\\b$escaped(?:s|es|ed|ing|d)?\\b',
+    caseSensitive: false,
+  );
+  if (!pattern.hasMatch(example)) return example;
+  return example.replaceFirst(pattern, '______');
 }

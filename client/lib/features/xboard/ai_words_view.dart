@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:shtong/common/common.dart';
+import 'package:shtong/enum/enum.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import 'ai_internal_app_framework.dart';
 import 'ai_internal_apps.dart';
@@ -15,10 +19,10 @@ import 'ai_words.dart';
 import 'models.dart';
 import 'state.dart';
 
-/// 英语背单词（方案十一 1.12）：试用词包 100 词内置打开即背；
-/// 正式词书在管理后台统一管理，客户端选择之后才下载；本体
-/// （学习/复习/测试/生词本/查词/本地发音）免费不扣费，试用锁定
-/// 与余额为零均可背；仅 AI 例句/讲解按 Token 扣费并预估明示。
+/// 英语星图背单词：首发只上雅思一本（加内置试用词包），星图
+/// 首页按话题旋臂点亮进度，FSRS 复习，四种主动回忆题型，
+/// AI 陪练（出题/造句批改/口语跟读）。免费版词书限量、陪练
+/// 每日少量；3 天 Pro 体验与 Pro 终身买断（扣账户余额）不限。
 class AiWordsAppPage extends AiInternalPage {
   const AiWordsAppPage({
     super.key,
@@ -35,14 +39,18 @@ class AiWordsAppPage extends AiInternalPage {
   AiInternalPageState<AiWordsAppPage> createState() => _AiWordsState();
 }
 
-enum _WordsMode { learn, review, test, notebook }
+enum _WordsMode { starmap, learn, review, test, coach, notebook }
 
 class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   final _input = TextEditingController();
   final _spelling = TextEditingController();
+  final _coachWord = TextEditingController();
+  final _coachSentence = TextEditingController();
   final _tts = FlutterTts();
+  final _speech = SpeechToText();
+  final _starKey = GlobalKey();
 
-  var _mode = _WordsMode.learn;
+  var _mode = _WordsMode.starmap;
   var _bookId = 'trial';
   var _trialWords = aiTrialWords();
   var _catalog = <AiWordBook>[
@@ -62,12 +70,19 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   var _history = <String, Map<String, int>>{};
   var _downloading = false;
   var _downloadCancelled = false;
+  AiVocabEntitlement? _entitlement;
+  var _lockedCounts = <String, int>{};
+  var _listMode = false;
+  var _studyPhase = true;
+  bool? _firstCorrect;
+  var _listening = false;
+  var _transcript = '';
+  String? _coachResult;
+  var _coachBusy = false;
 
   var _queue = <AiWord>[];
   var _pos = 0;
-  var _revealed = false;
   var _answered = false;
-  var _lastCorrect = false;
   var _options = <AiWord>[];
   var _testCorrect = 0;
   var _testWrong = <AiWord>[];
@@ -97,6 +112,33 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       _words.where((word) => _of(word).due(DateTime.now())).length;
   int get _learnedCount => _words.where((word) => !_of(word).isNew).length;
   int get _masteredCount => _words.where((word) => _of(word).mastered).length;
+
+  /// 免费版限量外的词锁定：已下载全量时按位置判定；服务端只下发
+  /// 限量内词时，locked_count 的差额在星图上补锁定星占位。
+  Set<String> get _lockedKeys {
+    final entitlement = _entitlement;
+    if (entitlement == null || entitlement.fullAccess || _bookId == 'trial') {
+      return const {};
+    }
+    return {
+      for (var i = entitlement.freeWordLimit; i < _words.length; i++)
+        _words[i].word.toLowerCase(),
+    };
+  }
+
+  bool _isLocked(AiWord word, [Set<String>? keys]) =>
+      (keys ?? _lockedKeys).contains(word.word.toLowerCase());
+
+  int get _lockedPlaceholderCount {
+    final entitlement = _entitlement;
+    if (entitlement == null || entitlement.fullAccess || _bookId == 'trial') {
+      return 0;
+    }
+    final beyond = math.max(0, _words.length - entitlement.freeWordLimit);
+    return math.max(0, (_lockedCounts[_bookId] ?? 0) - beyond);
+  }
+
+  int get _lockedTotal => _lockedKeys.length + _lockedPlaceholderCount;
 
   String get _todayKey {
     final now = DateTime.now();
@@ -129,7 +171,10 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     _syncTimer?.cancel();
     _input.dispose();
     _spelling.dispose();
+    _coachWord.dispose();
+    _coachSentence.dispose();
     unawaited(_tts.stop());
+    unawaited(_speech.stop());
     super.dispose();
   }
 
@@ -175,10 +220,15 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
           entry.key: '${entry.value}',
       };
       _customWords = decodeWords(prefs['aiWordsCustom']);
+      _lockedCounts = {
+        for (final entry in decodeMap(prefs['aiWordsLockedCounts']).entries)
+          entry.key: (entry.value as num?)?.toInt() ?? 0,
+      };
       _bookId = prefs['aiWordsCurrentBook'] is String
           ? prefs['aiWordsCurrentBook']! as String
           : 'trial';
-      if (_bookId != 'trial' && !_downloaded.containsKey(_bookId)) {
+      if (_bookId != 'trial' &&
+          (!_downloaded.containsKey(_bookId) || !aiWordBookVisible(_bookId))) {
         _bookId = 'trial';
       }
       _dailyGoal = (prefs['aiWordsGoal'] as num?)?.toInt().clamp(5, 100) ?? 20;
@@ -213,6 +263,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       }),
     );
     await savePref('aiWordsBookVersions', jsonEncode(_bookVersions));
+    await savePref('aiWordsLockedCounts', jsonEncode(_lockedCounts));
     await savePref(
       'aiWordsCustom',
       jsonEncode([for (final word in _customWords) word.toJson()]),
@@ -250,6 +301,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     }
     final catalog = await notifier.aiWordBooks();
     final trial = await notifier.aiTrialWordPack();
+    final entitlement = await notifier.aiVocabEntitlement();
     final bookKeys = <String>{_bookId, 'trial', ..._downloaded.keys};
     var remoteProgress = <String, AiWordProgress>{};
     int? remoteGoal;
@@ -267,7 +319,10 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     }
     if (!mounted) return;
     setState(() {
-      final formal = catalog?.where((book) => !book.isTrial).toList();
+      if (entitlement != null) _entitlement = entitlement;
+      final formal = catalog
+          ?.where((book) => !book.isTrial && aiWordBookVisible(book.id))
+          .toList();
       if (formal != null && formal.isNotEmpty) {
         _catalog = formal;
         _catalogFromServer = true;
@@ -293,27 +348,37 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     await _persist();
   }
 
+  List<AiWord> get _unlockedWords {
+    final keys = _lockedKeys;
+    return [
+      for (final word in _words)
+        if (!_isLocked(word, keys)) word,
+    ];
+  }
+
   void _startQueue() {
     final now = DateTime.now();
+    final pool = _unlockedWords;
     final queue = switch (_mode) {
       _WordsMode.learn =>
-        _words.where((word) => _of(word).isNew).take(_dailyGoal).toList(),
+        pool.where((word) => _of(word).isNew).take(_dailyGoal).toList(),
       _WordsMode.review =>
-        _words.where((word) => _of(word).due(now) || _of(word).wrong).toList(),
+        pool.where((word) => _of(word).due(now) || _of(word).wrong).toList(),
       _WordsMode.test => () {
-        final learned = _words.where((word) => !_of(word).isNew).toList();
-        final pool = learned.length >= 4 ? learned : _words;
-        final shuffled = [...pool]
+        final learned = pool.where((word) => !_of(word).isNew).toList();
+        final source = learned.length >= 4 ? learned : pool;
+        final shuffled = [...source]
           ..shuffle(math.Random(now.millisecondsSinceEpoch ~/ 60000));
         return shuffled.take(10).toList();
       }(),
-      _WordsMode.notebook => const <AiWord>[],
+      _ => const <AiWord>[],
     };
     setState(() {
       _queue = queue;
       _pos = 0;
-      _revealed = _mode == _WordsMode.learn;
+      _studyPhase = _mode == _WordsMode.learn;
       _answered = false;
+      _firstCorrect = null;
       _testCorrect = 0;
       _testWrong = [];
       _testDone = false;
@@ -321,8 +386,24 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       _spelling.clear();
       _buildOptions();
     });
-    if (_autoSpeak && _mode == _WordsMode.learn && queue.isNotEmpty) {
-      unawaited(_speak(queue.first.word));
+    _autoSpeakCurrent();
+  }
+
+  AiQuestionType? get _questionType {
+    final current = _current;
+    if (current == null) return null;
+    return aiQuestionTypeAt(_pos, current);
+  }
+
+  void _autoSpeakCurrent() {
+    final current = _current;
+    if (current == null || !_autoSpeak) return;
+    if (_mode == _WordsMode.learn && _studyPhase) {
+      unawaited(_speak(current.word));
+    } else if (!_studyPhase &&
+        _questionType == AiQuestionType.listening &&
+        !_answered) {
+      unawaited(_speak(current.word));
     }
   }
 
@@ -334,7 +415,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       _options = [];
       return;
     }
-    final distractors = aiWordDistractors(current, _words, seed: _pos);
+    final distractors = aiWordDistractors(current, _unlockedWords, seed: _pos);
     _options = [current, ...distractors]
       ..shuffle(math.Random(current.word.hashCode ^ _pos));
   }
@@ -342,8 +423,9 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   void _next() {
     setState(() {
       _pos++;
-      _revealed = _mode == _WordsMode.learn;
+      _studyPhase = _mode == _WordsMode.learn;
       _answered = false;
+      _firstCorrect = null;
       _aiExample = null;
       _spelling.clear();
       _buildOptions();
@@ -351,10 +433,24 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
         _testDone = true;
       }
     });
-    final current = _current;
-    if (_autoSpeak && _mode == _WordsMode.learn && current != null) {
-      unawaited(_speak(current.word));
-    }
+    _autoSpeakCurrent();
+  }
+
+  /// 首次作答即定正确率，之后改选不回滚。
+  void _answer(bool correct) {
+    if (_answered) return;
+    setState(() {
+      _answered = true;
+      _firstCorrect = correct;
+      if (_mode == _WordsMode.test) {
+        final current = _current;
+        if (correct) {
+          _testCorrect++;
+        } else if (current != null) {
+          _testWrong = [..._testWrong, current];
+        }
+      }
+    });
   }
 
   void _record({bool isNew = false, bool correct = true}) {
@@ -382,16 +478,19 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     setState(() {
       _progress = {..._progress, current.word.toLowerCase(): next};
     });
-    _record(isNew: before.isNew, correct: rating != AiFsrsRating.again);
+    _record(
+      isNew: before.isNew,
+      correct: _firstCorrect ?? rating != AiFsrsRating.again,
+    );
     markEffectiveUse();
     await _persist();
     _scheduleSync();
     _next();
   }
 
-  Future<void> _speak(String text) async {
+  Future<void> _speak(String text, {bool? uk}) async {
     try {
-      await _tts.setLanguage(_accentUk ? 'en-GB' : 'en-US');
+      await _tts.setLanguage((uk ?? _accentUk) ? 'en-GB' : 'en-US');
       await _tts.setSpeechRate(_speechRate);
       await _tts.speak(text);
     } catch (_) {
@@ -431,41 +530,47 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   }
 
   Future<void> _aiAssist(String kind, AiWord word) async {
-    final estimate = model == null ? null : aiPriceHintCents(model!.priceHint);
-    final confirmed = await dialogs.showCommonDialog<bool>(
-      child: Builder(
-        builder: (dialogContext) => AlertDialog(
-          title: kind == 'example' ? 'AI 例句' : 'AI 讲解',
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('取消'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('生成'),
-            ),
-          ],
-          child: Text(
-            'AI 功能按模型 Token 按量扣费'
-            '${estimate == null ? '，预估以所选模型价格为准' : '，预估约 ${formatCents(estimate)}'}'
-            '；余额不足不生成不扣费，失败不扣费。AI 内容可能有误，释义以词库为准。',
-          ),
-        ),
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    if (_entitlement?.coachRemaining == 0) {
+      await _showPaywall(reason: '今日免费 AI 陪练次数已用完');
+      return;
+    }
     final prompt = kind == 'example'
-        ? '为英语单词 ${word.word}（${word.meaning}）生成一个适合初学者的英文例句，'
+        ? '为英语单词 ${word.word}（${word.meaning}）生成一个适合雅思学习的英文例句，'
               '并给出中文翻译，只输出例句与翻译。'
         : '讲解英语单词 ${word.word}：词根词源、记忆法、易混词辨析，简洁分点。';
     final result = await runInternalApp(
       prompt,
-      options: {'mode': kind == 'example' ? 'ai_example' : 'ai_explain'},
+      options: {
+        'action': kind == 'example' ? 'ai_example' : 'ai_explain',
+        'word': word.word,
+      },
       runningStatus: '正在生成…',
+      entitlementCovered: true,
     );
-    if (result == null || !mounted) return;
+    if (!mounted) return;
+    if (result == null) {
+      await _afterCoachFailure();
+      return;
+    }
     setState(() => _aiExample = result.text);
+    unawaited(_refreshEntitlement());
+  }
+
+  Future<void> _refreshEntitlement() async {
+    final entitlement = await ref
+        .read(xboardProvider.notifier)
+        .aiVocabEntitlement();
+    if (!mounted || entitlement == null) return;
+    setState(() => _entitlement = entitlement);
+  }
+
+  Future<void> _afterCoachFailure() async {
+    await _refreshEntitlement();
+    if (!mounted) return;
+    if ((error ?? '').contains('免费 AI 陪练') ||
+        _entitlement?.coachRemaining == 0) {
+      await _showPaywall(reason: '今日免费 AI 陪练次数已用完');
+    }
   }
 
   Future<void> _downloadBook(AiWordBook book, {bool update = false}) async {
@@ -518,13 +623,14 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       for (final word in words) word.word.toLowerCase(),
     });
     setState(() {
+      _lockedCounts = {..._lockedCounts, book.id: result.lockedCount};
       _downloaded = {..._downloaded, book.id: words};
       if (result.version.isNotEmpty) {
         _bookVersions = {..._bookVersions, book.id: result.version};
       }
       _progress = migration.merged;
       _bookId = book.id;
-      _mode = _WordsMode.learn;
+      _mode = _WordsMode.starmap;
     });
     await _persist();
     _scheduleSync();
@@ -622,7 +728,124 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     dialogs.showBanner('已加入生词本并排入复习');
   }
 
+  Widget _illustration(AiWord word, {double height = 170}) {
+    final url = word.illustrationUrl.trim();
+    final placeholder = Container(
+      height: height,
+      decoration: const ShapeDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xff1e3a8a), Color(0xff6d28d9)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(Radius.circular(18)),
+        ),
+      ),
+      child: Center(
+        child: Text(
+          word.word.isEmpty ? '?' : word.word[0].toUpperCase(),
+          style: AppTextStyle.custom(
+            context,
+            size: 64,
+            leading: 72,
+            weight: FontWeight.w700,
+          ).copyWith(color: const Color(0xffffffff)),
+        ),
+      ),
+    );
+    if (url.isEmpty) return placeholder;
+    return ClipRSuperellipse(
+      borderRadius: BorderRadius.circular(18),
+      child: Image.network(
+        url,
+        height: height,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stack) => placeholder,
+        loadingBuilder: (context, child, progress) =>
+            progress == null ? child : placeholder,
+      ),
+    );
+  }
+
+  /// 词卡：插画、音标、英美发音、释义、例句与朗读、搭配词族。
+  Widget _wordCard(AiWord word, {bool showIllustration = true}) {
+    final progress = _of(word);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (showIllustration) ...[
+          _illustration(word),
+          const SizedBox(height: 12),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                word.word,
+                style: AppTextStyle.custom(
+                  context,
+                  size: 34,
+                  leading: 40,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ),
+            barIconButton(
+              AppGlyphs.star,
+              progress.favorite ? '取消收藏' : '收藏',
+              () => unawaited(_toggleFavorite(word)),
+            ),
+          ],
+        ),
+        Text(
+          [
+            if (word.phonetic.isNotEmpty) word.phonetic,
+            if (word.pos.isNotEmpty) word.pos,
+            if (word.topic.isNotEmpty) '话题：${word.topic}',
+          ].join('  '),
+          style: AppTextStyle.subheadline
+              .of(context)
+              .copyWith(color: context.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 8),
+        actionButtons([
+          ('英音', () => unawaited(_speak(word.word, uk: true))),
+          ('美音', () => unawaited(_speak(word.word, uk: false))),
+          if (word.example.isNotEmpty)
+            ('读例句', () => unawaited(_speak(word.example))),
+        ]),
+        const SizedBox(height: 10),
+        Text(
+          word.meaning.isEmpty ? '暂无释义' : word.meaning,
+          style: AppTextStyle.custom(context, size: 19, leading: 26),
+        ),
+        if (word.example.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(word.example),
+        ],
+        if (word.phrase.isNotEmpty ||
+            word.synonyms.isNotEmpty ||
+            word.root.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            [
+              if (word.phrase.isNotEmpty) '短语：${word.phrase}',
+              if (word.synonyms.isNotEmpty) '近义词：${word.synonyms}',
+              if (word.root.isNotEmpty) '词根词源：${word.root}',
+            ].join('\n'),
+          ),
+        ],
+      ],
+    );
+  }
+
   Future<void> _showWordCard(AiWord word) async {
+    if (_isLocked(word)) {
+      await _showPaywall(reason: '该词在免费版限量之外');
+      return;
+    }
     await dialogs.showCommonDialog<void>(
       child: Builder(
         builder: (dialogContext) => AlertDialog(
@@ -639,28 +862,18 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
               },
               child: const Text('加入生词本'),
             ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                setState(() => _mode = _WordsMode.coach);
+                _coachWord.text = word.word;
+              },
+              child: const Text('AI 陪练'),
+            ),
           ],
           child: SizedBox(
             width: 480,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('${word.phonetic}  ${word.pos}'),
-                const SizedBox(height: 6),
-                Text(word.meaning.isEmpty ? '暂无释义' : word.meaning),
-                if (word.example.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(word.example),
-                ],
-                const SizedBox(height: 8),
-                actionButtons([
-                  ('发音', () => unawaited(_speak(word.word))),
-                  if (word.example.isNotEmpty)
-                    ('读例句', () => unawaited(_speak(word.example))),
-                ]),
-              ],
-            ),
+            child: SingleChildScrollView(child: _wordCard(word)),
           ),
         ),
       ),
@@ -725,7 +938,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       child: Builder(
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
-            title: '选择正式词书',
+            title: '选择词书（首发雅思）',
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
@@ -740,8 +953,8 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
                   children: [
                     Text(
                       _catalogFromServer
-                          ? '词库由管理后台统一管理，选择后才下载该本，未选不下载。'
-                          : '服务端词库尚未就绪，以下为词书清单，下载将在服务端上线后可用；试用词包可直接背。',
+                          ? '首发只上雅思一本，托福/四六级/考研后续版本再上。选择后才下载，未选不下载。'
+                          : '服务端词库尚未就绪，雅思词书下载将在服务端上线后可用；试用词包可直接背。',
                     ),
                     const SizedBox(height: 8),
                     for (final book in _catalog)
@@ -843,31 +1056,40 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
           '待复习 $_dueCount · 已学 $_learnedCount · 已掌握 $_masteredCount · '
           '连续打卡 $_streak 天',
         ),
+        _entitlementBanner(),
         if (_bookId == 'trial')
-          actionButtons([('选择正式词书', () => unawaited(_showBooks()))]),
+          actionButtons([('下载雅思词书', () => unawaited(_showBooks()))]),
         const SizedBox(height: 6),
         choiceChips(
-          options: const ['学习', '复习', '测试', '生词本'],
+          options: const ['星图', '学习', '复习', '测试', 'AI陪练', '生词本'],
           selected: switch (_mode) {
+            _WordsMode.starmap => '星图',
             _WordsMode.learn => '学习',
             _WordsMode.review => '复习',
             _WordsMode.test => '测试',
+            _WordsMode.coach => 'AI陪练',
             _WordsMode.notebook => '生词本',
           },
           onChanged: (value) {
             setState(() {
               _mode = switch (value) {
+                '学习' => _WordsMode.learn,
                 '复习' => _WordsMode.review,
                 '测试' => _WordsMode.test,
+                'AI陪练' => _WordsMode.coach,
                 '生词本' => _WordsMode.notebook,
-                _ => _WordsMode.learn,
+                _ => _WordsMode.starmap,
               };
             });
             _startQueue();
           },
         ),
         const SizedBox(height: 10),
-        if (_mode == _WordsMode.notebook)
+        if (_mode == _WordsMode.starmap)
+          ..._starMapWidgets()
+        else if (_mode == _WordsMode.coach)
+          ..._coachWidgets()
+        else if (_mode == _WordsMode.notebook)
           ..._notebookWidgets()
         else if (_testDone)
           ..._testResultWidgets()
@@ -959,14 +1181,17 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   List<Widget> _emptyQueueWidgets() {
     return [
       Text(switch (_mode) {
-        _WordsMode.learn => '本词书新词已学完，或今日目标已完成。可切换词书或调高每日目标。',
+        _WordsMode.learn =>
+          _lockedTotal > 0
+              ? '免费版可学的新词已学完，还有 $_lockedTotal 词锁定，升级 Pro 解锁全部雅思词。'
+              : '本词书新词已学完，或今日目标已完成。可调高每日目标。',
         _WordsMode.review => '暂无到期复习词。学新词后按 FSRS 自动排入复习。',
         _WordsMode.test => '暂无可测试的单词，先学几个新词。',
-        _WordsMode.notebook => '',
+        _ => '',
       }),
       const SizedBox(height: 10),
       actionButtons([
-        ('选择正式词书', () => unawaited(_showBooks())),
+        ('下载雅思词书', () => unawaited(_showBooks())),
         ('重新开始', _startQueue),
       ]),
     ];
@@ -1011,110 +1236,193 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     ];
   }
 
-  List<Widget> _cardWidgets(AiWord word) {
-    final progress = _of(word);
-    final now = DateTime.now();
+  List<Widget> _optionWidgets(AiWord word) {
     return [
-      smallNote('第 ${_pos + 1}/${_queue.length} 个'),
-      Container(
-        padding: const EdgeInsets.all(20),
-        decoration: ShapeDecoration(
-          color: contentBoxColor,
-          shape: AppShape.all(22).copyWith(
-            side: BorderSide(color: context.colorScheme.outlineVariant),
+      for (final option in _options)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _answered
+                ? null
+                : () => _answer(
+                    option.word.toLowerCase() == word.word.toLowerCase(),
+                  ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: ShapeDecoration(
+                color:
+                    _answered &&
+                        option.word.toLowerCase() == word.word.toLowerCase()
+                    ? const Color(0xffdbeafe)
+                    : contentBoxColor,
+                shape: AppShape.all(14),
+              ),
+              child: Text(
+                option.word,
+                style: AppTextStyle.custom(context, size: 18, leading: 24),
+              ),
+            ),
           ),
         ),
-        child: Column(
+    ];
+  }
+
+  List<Widget> _questionWidgets(AiWord word) {
+    final type = _questionType ?? AiQuestionType.meaningToWord;
+    return [
+      sectionTitle(type.label),
+      switch (type) {
+        AiQuestionType.meaningToWord => Text(
+          '${word.pos.isEmpty ? '' : '${word.pos} '}${word.meaning.isEmpty ? '暂无释义' : word.meaning}',
+          style: AppTextStyle.custom(context, size: 20, leading: 28),
+        ),
+        AiQuestionType.fillSentence => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    word.word,
-                    style: AppTextStyle.custom(
-                      context,
-                      size: 34,
-                      leading: 40,
-                      weight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                barIconButton(
-                  AppGlyphs.star,
-                  progress.favorite ? '取消收藏' : '收藏',
-                  () => unawaited(_toggleFavorite(word)),
-                ),
-              ],
-            ),
-            Text(
-              '${word.phonetic}  ${word.pos}',
-              style: AppTextStyle.subheadline
-                  .of(context)
-                  .copyWith(color: context.colorScheme.onSurfaceVariant),
-            ),
+            _illustration(word, height: 140),
             const SizedBox(height: 10),
-            if (_revealed || _answered)
-              Text(
-                word.meaning.isEmpty ? '暂无释义' : word.meaning,
-                style: AppTextStyle.custom(context, size: 19, leading: 26),
-              )
-            else
-              actionButtons([('显示释义', () => setState(() => _revealed = true))]),
-            if ((_revealed || _answered) && word.example.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(word.example),
-            ],
-            if ((_revealed || _answered) &&
-                (word.phrase.isNotEmpty ||
-                    word.synonyms.isNotEmpty ||
-                    word.root.isNotEmpty)) ...[
-              const SizedBox(height: 8),
-              Text(
-                [
-                  if (word.phrase.isNotEmpty) '短语：${word.phrase}',
-                  if (word.synonyms.isNotEmpty) '近义词：${word.synonyms}',
-                  if (word.root.isNotEmpty) '词根词源：${word.root}',
-                ].join('\n'),
-              ),
-            ],
-            if (_aiExample != null) ...[
-              const SizedBox(height: 10),
-              Text('AI 生成（可能有误）：$_aiExample'),
-            ],
-            const SizedBox(height: 12),
+            Text(
+              aiBlankExample(word),
+              style: AppTextStyle.custom(context, size: 18, leading: 26),
+            ),
+            const SizedBox(height: 6),
+            Text('释义提示：${word.meaning}'),
+          ],
+        ),
+        AiQuestionType.listening => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('听发音，选出你听到的单词。'),
+            const SizedBox(height: 8),
             actionButtons([
-              ('发音', () => unawaited(_speak(word.word))),
-              if (word.example.isNotEmpty)
-                ('读例句', () => unawaited(_speak(word.example))),
-              ('AI 例句', () => unawaited(_aiAssist('example', word))),
-              ('AI 讲解', () => unawaited(_aiAssist('explain', word))),
-              ('已掌握跳过', () => unawaited(_markMastered(word))),
+              ('播放英音', () => unawaited(_speak(word.word, uk: true))),
+              ('播放美音', () => unawaited(_speak(word.word, uk: false))),
             ]),
           ],
         ),
-      ),
-      const SizedBox(height: 14),
-      if (_mode == _WordsMode.learn) ...[
-        TextField(
-          controller: _spelling,
-          decoration: const InputDecoration.collapsed(hintText: null),
-          autocorrect: false,
+        AiQuestionType.spelling => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${word.meaning.isEmpty ? '暂无释义' : word.meaning}'
+              '${word.phonetic.isEmpty ? '' : '  ${word.phonetic}'}',
+              style: AppTextStyle.custom(context, size: 20, leading: 28),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _spelling,
+              decoration: const InputDecoration.collapsed(hintText: null),
+              autocorrect: false,
+              onSubmitted: (_) => _checkSpelling(word),
+            ),
+            const SizedBox(height: 10),
+            actionButtons([('检查拼写', () => _checkSpelling(word))]),
+          ],
+        ),
+      },
+      const SizedBox(height: 12),
+      if (type != AiQuestionType.spelling) ..._optionWidgets(word),
+    ];
+  }
+
+  void _checkSpelling(AiWord word) {
+    if (_answered) return;
+    final typed = _spelling.text.trim().toLowerCase();
+    if (typed.isEmpty) {
+      dialogs.showBanner('先输入拼写再检查', level: BannerLevel.warning);
+      return;
+    }
+    _answer(typed == word.word.toLowerCase());
+  }
+
+  List<Widget> _cardWidgets(AiWord word) {
+    final progress = _of(word);
+    final now = DateTime.now();
+    final studying = _mode == _WordsMode.learn && _studyPhase;
+    return [
+      smallNote('第 ${_pos + 1}/${_queue.length} 个'),
+      if (studying) ...[
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: ShapeDecoration(
+            color: contentBoxColor,
+            shape: AppShape.all(22).copyWith(
+              side: BorderSide(color: context.colorScheme.outlineVariant),
+            ),
+          ),
+          child: _wordCard(word),
+        ),
+        const SizedBox(height: 12),
+        actionButtons([
+          ('AI 例句', () => unawaited(_aiAssist('example', word))),
+          ('AI 讲解', () => unawaited(_aiAssist('explain', word))),
+          ('已掌握跳过', () => unawaited(_markMastered(word))),
+          (
+            '开始答题（${_questionType?.label ?? ''}）',
+            () {
+              setState(() {
+                _studyPhase = false;
+              });
+              _autoSpeakCurrent();
+            },
+          ),
+        ]),
+      ] else if (!_answered) ...[
+        ..._questionWidgets(word),
+        if (_mode == _WordsMode.review)
+          actionButtons([
+            (
+              '想不起来，看答案',
+              () {
+                _answer(false);
+              },
+            ),
+          ]),
+      ] else ...[
+        Text(
+          _firstCorrect == true
+              ? '回答正确，这颗星点亮了。'
+              : '回答错误，正确答案是 ${word.word}，已排入加强复习。',
+          style: AppTextStyle.subheadline.of(context, emphasized: true),
         ),
         const SizedBox(height: 10),
-        actionButtons([
-          ('不认识', () => unawaited(_rate(AiFsrsRating.again))),
-          ('模糊', () => unawaited(_rate(AiFsrsRating.hard))),
-          ('认识', () => unawaited(_rate(AiFsrsRating.good))),
-        ]),
-        smallNote(
-          '下次复习：认识约 ${AiFsrs.previewDays(progress, AiFsrsRating.good, now)} 天后，'
-          '模糊约 ${AiFsrs.previewDays(progress, AiFsrsRating.hard, now)} 天后。',
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: ShapeDecoration(
+            color: contentBoxColor,
+            shape: AppShape.all(22).copyWith(
+              side: BorderSide(color: context.colorScheme.outlineVariant),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _wordCard(word),
+              if (_aiExample != null) ...[
+                const SizedBox(height: 10),
+                Text('AI 生成（可能有误）：$_aiExample'),
+              ],
+              const SizedBox(height: 12),
+              actionButtons([
+                ('AI 例句', () => unawaited(_aiAssist('example', word))),
+                ('AI 讲解', () => unawaited(_aiAssist('explain', word))),
+                (
+                  'AI 陪练',
+                  () {
+                    setState(() => _mode = _WordsMode.coach);
+                    _coachWord.text = word.word;
+                  },
+                ),
+              ]),
+            ],
+          ),
         ),
-      ] else if (_mode == _WordsMode.review) ...[
-        if (!_revealed)
-          actionButtons([('显示释义', () => setState(() => _revealed = true))])
-        else
+        const SizedBox(height: 14),
+        if (_mode == _WordsMode.test)
+          actionButtons([('下一题', _next)])
+        else ...[
+          sectionTitle('记忆程度（FSRS 排复习）'),
           actionButtons([
             for (final rating in AiFsrsRating.values)
               (
@@ -1122,53 +1430,652 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
                 () => unawaited(_rate(rating)),
               ),
           ]),
-      ] else if (_mode == _WordsMode.test) ...[
-        sectionTitle('选择正确释义'),
-        for (final option in _options)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _answered
-                  ? null
-                  : () {
-                      final correct =
-                          option.word.toLowerCase() == word.word.toLowerCase();
-                      setState(() {
-                        _answered = true;
-                        _revealed = true;
-                        _lastCorrect = correct;
-                        if (correct) {
-                          _testCorrect++;
-                        } else {
-                          _testWrong = [..._testWrong, word];
-                        }
-                      });
-                    },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: ShapeDecoration(
-                  color:
-                      _answered &&
-                          option.word.toLowerCase() == word.word.toLowerCase()
-                      ? const Color(0xffdbeafe)
-                      : contentBoxColor,
-                  shape: AppShape.all(14),
-                ),
-                child: Text(option.meaning),
-              ),
-            ),
-          ),
-        if (_answered) ...[
-          Text(_lastCorrect ? '回答正确。' : '回答错误，正确释义已标出。'),
-          const SizedBox(height: 8),
-          actionButtons([('下一题', _next)]),
         ],
       ],
     ];
+  }
+
+  String _dateText(DateTime? time) => time == null
+      ? ''
+      : '${time.year}-${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')}';
+
+  Widget _entitlementBanner() {
+    final entitlement = _entitlement;
+    final now = DateTime.now();
+    final (title, detail) = switch (entitlement) {
+      null => ('权益状态未同步', '免费版前 500 词可用，AI 陪练每日 10 次，以服务端为准。'),
+      AiVocabEntitlement(isPro: true) => (
+        'Pro 终身版',
+        entitlement.refundableAt(now)
+            ? '全部雅思词与 AI 陪练不限次；${_dateText(entitlement.refundableUntil)} 前可退回余额。'
+            : '全部雅思词与 AI 陪练不限次。',
+      ),
+      AiVocabEntitlement(inTrial: true) => (
+        'Pro 体验中 · 剩余 ${entitlement.trialDaysLeft(now)} 天',
+        '体验到 ${_dateText(entitlement.trialEndsAt)}，全部词与 AI 陪练不限次，进度保留。',
+      ),
+      _ => (
+        '免费版',
+        '雅思前 ${entitlement.freeWordLimit} 词可用'
+            '${_lockedTotal > 0 ? '，$_lockedTotal 词已锁定' : ''}；'
+            'AI 陪练今日剩余 ${entitlement.coachRemaining}/${entitlement.coachFreeDaily} 次。',
+      ),
+    };
+    final price = (entitlement ?? const AiVocabEntitlement()).priceCents;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: ShapeDecoration(
+        color: const Color(0xff111827),
+        shape: AppShape.all(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: AppTextStyle.subheadline
+                .of(context, emphasized: true)
+                .copyWith(color: const Color(0xfffbbf24)),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            detail,
+            style: AppTextStyle.footnote
+                .of(context)
+                .copyWith(color: const Color(0xffe5e7eb)),
+          ),
+          const SizedBox(height: 8),
+          actionButtons([
+            if (entitlement?.isPro != true)
+              (
+                '开通 Pro · ${formatCents(price)} 终身',
+                () => unawaited(_showPaywall()),
+              ),
+            if (entitlement != null && entitlement.refundableAt(now))
+              ('申请退款', () => unawaited(_refund())),
+            ('刷新权益', () => unawaited(_refreshEntitlement())),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showPaywall({String? reason}) async {
+    final entitlement = _entitlement ?? const AiVocabEntitlement();
+    if (entitlement.isPro) return;
+    final go = await dialogs.showCommonDialog<bool>(
+      child: Builder(
+        builder: (dialogContext) => AlertDialog(
+          title: '英语星图背单词 Pro',
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('先用免费版'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text('开通 · ${formatCents(entitlement.priceCents)}'),
+            ),
+          ],
+          child: Text(
+            [
+              ?reason,
+              '终身买断${entitlement.promoActive ? '特惠 ${formatCents(entitlement.promoPriceCents)}（常规 ${formatCents(entitlement.regularPriceCents)}）' : ' ${formatCents(entitlement.regularPriceCents)}'}，从账户余额扣除，赠送余额可抵。',
+              '解锁全部雅思词、全部题型，AI 陪练不限次。',
+              '买断后 7 天内可退回余额，逾期不退。',
+              '余额不足可先充值 ¥600/¥900 档，充后买断，余款两边通用。',
+            ].join('\n\n'),
+          ),
+        ),
+      ),
+    );
+    if (go == true && mounted) await _purchase();
+  }
+
+  Future<void> _goRecharge() async {
+    final go = await dialogs.showCommonDialog<bool>(
+      child: Builder(
+        builder: (dialogContext) => AlertDialog(
+          title: '余额不足',
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('去充值'),
+            ),
+          ],
+          child: const Text(
+            '开通 Pro 需从账户余额扣除，当前余额不足。请先在「我的」充值'
+            '（¥600/¥900 档，赠送余额可抵），再回来开通；余款在 '
+            'OpenHubs 与 BestHubs 两边通用。',
+          ),
+        ),
+      ),
+    );
+    if (go == true && mounted) {
+      widget.onTabSelected?.call(PageLabel.mine);
+    }
+  }
+
+  Future<void> _purchase() async {
+    final entitlement = _entitlement ?? const AiVocabEntitlement();
+    final balance = widget.balanceCents;
+    if (balance != null && balance < entitlement.priceCents) {
+      await _goRecharge();
+      return;
+    }
+    final confirmed = await dialogs.showCommonDialog<bool>(
+      child: Builder(
+        builder: (dialogContext) => AlertDialog(
+          title: '确认开通 Pro',
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('确认扣款'),
+            ),
+          ],
+          child: Text(
+            '将从账户余额扣除 ${formatCents(entitlement.priceCents)} 开通'
+            '英语星图背单词 Pro 终身版（赠送余额可抵）。'
+            '${balance == null ? '' : '当前余额 ${formatCents(balance)}。'}'
+            '7 天内可退回余额。',
+          ),
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final updated = await ref.read(xboardProvider.notifier).aiVocabPurchase();
+      if (!mounted) return;
+      setState(() => _entitlement = updated);
+      dialogs.showBanner('Pro 已开通，全部雅思词与 AI 陪练已解锁');
+      _startQueue();
+    } catch (failure) {
+      if (!mounted) return;
+      final raw = failure.toString();
+      if (raw.contains('余额') || raw.toLowerCase().contains('balance')) {
+        await _goRecharge();
+      } else {
+        dialogs.showBanner(
+          aiAppHumanError(failure),
+          level: BannerLevel.warning,
+        );
+      }
+    }
+  }
+
+  Future<void> _refund() async {
+    final confirmed = await dialogs.showCommonDialog<bool>(
+      child: Builder(
+        builder: (dialogContext) => AlertDialog(
+          title: '申请退款',
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('确认退款'),
+            ),
+          ],
+          child: const Text(
+            '买断价将退回账户余额（赠送部分冲回），Pro 权益随即关闭，'
+            '学习进度保留。确认退款？',
+          ),
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final updated = await ref.read(xboardProvider.notifier).aiVocabRefund();
+      if (!mounted) return;
+      setState(() => _entitlement = updated);
+      dialogs.showBanner('已退款到余额，回到免费版，进度保留');
+      _startQueue();
+    } catch (failure) {
+      if (!mounted) return;
+      dialogs.showBanner(aiAppHumanError(failure), level: BannerLevel.warning);
+    }
+  }
+
+  List<({AiStarPoint point, AiStarState state})> _starPoints() {
+    final now = DateTime.now();
+    final words = [..._words];
+    final placeholders = _lockedPlaceholderCount;
+    if (placeholders > 0) {
+      final arms = {for (final word in words) aiStarArmOf(word)}.toList();
+      for (var i = 0; i < placeholders; i++) {
+        words.add(
+          AiWord(word: '', topic: arms.isEmpty ? '雅思' : arms[i % arms.length]),
+        );
+      }
+    }
+    final layout = aiStarLayout(words);
+    final keys = _lockedKeys;
+    return [
+      for (final point in layout.stars)
+        (
+          point: point,
+          state: aiStarStateOf(
+            _of(point.word),
+            locked: point.word.word.isEmpty || _isLocked(point.word, keys),
+            now: now,
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _starMapWidgets() {
+    final total = _words.length + _lockedPlaceholderCount;
+    if (_words.isEmpty) {
+      return [
+        const Text('还没有词书星图。下载雅思词书后，全部词汇会按话题旋臂排成星图，学一词点亮一颗星。'),
+        const SizedBox(height: 10),
+        actionButtons([
+          ('下载雅思词书', () => unawaited(_showBooks())),
+          (
+            '先用试用词包',
+            () {
+              setState(() => _bookId = 'trial');
+              unawaited(_persist());
+              _startQueue();
+            },
+          ),
+        ]),
+      ];
+    }
+    final inviteCode =
+        ref.read(xboardProvider).invite?.codes.firstOrNull?.code ?? '';
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              '已点亮 $_learnedCount/$total · 已掌握 $_masteredCount'
+              '${_lockedTotal > 0 ? ' · 锁定 $_lockedTotal' : ''}',
+              style: AppTextStyle.subheadline.of(context, emphasized: true),
+            ),
+          ),
+          TextButton(
+            onPressed: () => setState(() => _listMode = !_listMode),
+            child: Text(_listMode ? '星图模式' : '列表模式'),
+          ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      if (_listMode)
+        ..._starListWidgets()
+      else ...[
+        RepaintBoundary(
+          key: _starKey,
+          child: Container(
+            height: 520,
+            decoration: ShapeDecoration(
+              color: const Color(0xff050914),
+              shape: AppShape.all(20),
+            ),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: InteractiveViewer(
+                    minScale: 0.6,
+                    maxScale: 6,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final size = Size(
+                          constraints.maxWidth,
+                          constraints.maxHeight,
+                        );
+                        final points = _starPoints();
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: (details) =>
+                              _tapStar(details.localPosition, size, points),
+                          child: CustomPaint(
+                            size: size,
+                            painter: _StarMapPainter(
+                              points,
+                              labelStyle: AppTextStyle.caption1
+                                  .of(context)
+                                  .copyWith(color: const Color(0xff94a3b8)),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  bottom: 10,
+                  child: Text(
+                    '英语星图背单词 · 已点亮 $_learnedCount/$total 颗星'
+                    '${inviteCode.isEmpty ? ' · OpenHubs' : ' · 邀请码 $inviteCode'}',
+                    style: AppTextStyle.footnote
+                        .of(context)
+                        .copyWith(color: const Color(0xffcbd5e1)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        smallNote('拖动缩放星图，点星开词卡。金色为今日点亮，白色已掌握，蓝色学习中，灰色未学，暗红锁定。'),
+        actionButtons([
+          ('分享星图', () => unawaited(_shareStarMap(save: false))),
+          ('保存星图图片', () => unawaited(_shareStarMap(save: true))),
+          (
+            '开始学习',
+            () {
+              setState(() => _mode = _WordsMode.learn);
+              _startQueue();
+            },
+          ),
+        ]),
+      ],
+    ];
+  }
+
+  void _tapStar(
+    Offset local,
+    Size size,
+    List<({AiStarPoint point, AiStarState state})> points,
+  ) {
+    ({AiStarPoint point, AiStarState state})? nearest;
+    var best = 30.0;
+    for (final entry in points) {
+      final center = _StarMapPainter.centerOf(entry.point, size);
+      final distance = (center - local).distance;
+      if (distance < best) {
+        best = distance;
+        nearest = entry;
+      }
+    }
+    if (nearest == null) return;
+    if (nearest.state == AiStarState.locked ||
+        nearest.point.word.word.isEmpty) {
+      unawaited(_showPaywall(reason: '这颗星在免费版限量之外'));
+      return;
+    }
+    unawaited(_showWordCard(nearest.point.word));
+  }
+
+  List<Widget> _starListWidgets() {
+    final now = DateTime.now();
+    final keys = _lockedKeys;
+    final sorted = [..._words]
+      ..sort((a, b) {
+        int rank(AiWord word) => switch (aiStarStateOf(
+          _of(word),
+          locked: _isLocked(word, keys),
+          now: now,
+        )) {
+          AiStarState.litToday => 0,
+          AiStarState.mastered => 1,
+          AiStarState.learning => 2,
+          AiStarState.unlearned => 3,
+          AiStarState.locked => 4,
+        };
+        final byRank = rank(a).compareTo(rank(b));
+        return byRank != 0 ? byRank : a.word.compareTo(b.word);
+      });
+    final shown = sorted.take(300).toList();
+    return [
+      if (_lockedTotal > 0) smallNote('免费版锁定 $_lockedTotal 词，升级 Pro 后全部解锁。'),
+      for (final word in shown)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => unawaited(_showWordCard(word)),
+            child: Row(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: ShapeDecoration(
+                    color: _StarMapPainter.colorOf(
+                      aiStarStateOf(
+                        _of(word),
+                        locked: _isLocked(word, keys),
+                        now: now,
+                      ),
+                    ),
+                    shape: AppShape.full,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _isLocked(word, keys)
+                        ? '${word.word} · 已锁定'
+                        : '${word.word}  ${word.meaning}',
+                  ),
+                ),
+                if (word.topic.isNotEmpty) Text(word.topic),
+              ],
+            ),
+          ),
+        ),
+      if (sorted.length > shown.length)
+        smallNote('列表只显示前 ${shown.length} 词（已点亮优先），全部词汇请用星图模式查看。'),
+    ];
+  }
+
+  Future<void> _shareStarMap({required bool save}) async {
+    final boundary =
+        _starKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null) {
+      dialogs.showBanner('星图尚未渲染完成，请稍后再试', level: BannerLevel.warning);
+      return;
+    }
+    final image = await boundary.toImage(pixelRatio: 2.5);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) return;
+    final bytes = data.buffer.asUint8List();
+    if (save) {
+      await aiSaveImageToAlbum(bytes, 'openhubs-wordstar');
+    } else {
+      await aiShareBytes(bytes, 'openhubs-wordstar.png', 'image/png');
+    }
+  }
+
+  AiWord? get _coachTarget {
+    final text = _coachWord.text.trim().toLowerCase();
+    if (text.isEmpty) return null;
+    return _lookup(text) ?? AiWord(word: _coachWord.text.trim());
+  }
+
+  List<Widget> _coachWidgets() {
+    if (_coachWord.text.trim().isEmpty) {
+      final seed = _unlockedWords
+          .where((word) => _of(word).due(DateTime.now()) || _of(word).isNew)
+          .firstOrNull;
+      if (seed != null) _coachWord.text = seed.word;
+    }
+    final entitlement = _entitlement;
+    final remaining = entitlement == null
+        ? '权益未同步，免费版每日 10 次'
+        : entitlement.fullAccess
+        ? 'Pro/体验期不限次'
+        : '今日免费剩余 ${entitlement.coachRemaining}/${entitlement.coachFreeDaily} 次';
+    final target = _coachTarget;
+    final speakingTarget = target == null
+        ? ''
+        : (target.example.isNotEmpty ? target.example : target.word);
+    return [
+      sectionTitle('AI 陪练'),
+      smallNote('$remaining。出题、造句批改、口语跟读合计计数，失败不计数。'),
+      const Text('目标单词'),
+      const SizedBox(height: 6),
+      TextField(
+        controller: _coachWord,
+        decoration: const InputDecoration.collapsed(hintText: null),
+        autocorrect: false,
+        onChanged: (_) => setState(() {}),
+      ),
+      const SizedBox(height: 12),
+      actionButtons([
+        ('AI 出题', _coachBusy ? null : () => unawaited(_coachQuiz())),
+      ]),
+      const SizedBox(height: 16),
+      const Text('造句批改：用目标单词造一个英文句子'),
+      const SizedBox(height: 6),
+      TextField(
+        controller: _coachSentence,
+        decoration: const InputDecoration.collapsed(hintText: null),
+        autocorrect: false,
+      ),
+      const SizedBox(height: 8),
+      actionButtons([
+        ('提交批改', _coachBusy ? null : () => unawaited(_coachSentenceReview())),
+      ]),
+      const SizedBox(height: 16),
+      const Text('口语跟读'),
+      const SizedBox(height: 6),
+      Text(speakingTarget.isEmpty ? '先填目标单词' : '跟读：$speakingTarget'),
+      const SizedBox(height: 8),
+      actionButtons([
+        if (speakingTarget.isNotEmpty)
+          ('播放示范', () => unawaited(_speak(speakingTarget))),
+        (_listening ? '停止录音' : '开始跟读', () => unawaited(_toggleListening())),
+        (
+          '提交评分',
+          _coachBusy || _transcript.trim().isEmpty
+              ? null
+              : () => unawaited(_coachSpeaking(speakingTarget)),
+        ),
+      ]),
+      if (_transcript.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text('识别结果：$_transcript'),
+      ],
+      if (_coachResult != null) ...[
+        const SizedBox(height: 16),
+        sectionTitle('陪练结果'),
+        SelectableText(_coachResult!),
+      ],
+    ];
+  }
+
+  Future<void> _runCoach(
+    String action,
+    String prompt,
+    Map<String, Object?> extra,
+  ) async {
+    final target = _coachTarget;
+    if (target == null) {
+      dialogs.showBanner('先填目标单词', level: BannerLevel.warning);
+      return;
+    }
+    if (_entitlement?.coachRemaining == 0) {
+      await _showPaywall(reason: '今日免费 AI 陪练次数已用完');
+      return;
+    }
+    setState(() => _coachBusy = true);
+    final result = await runInternalApp(
+      prompt,
+      options: {'action': action, 'word': target.word, ...extra},
+      runningStatus: 'AI 陪练正在处理…',
+      entitlementCovered: true,
+    );
+    if (!mounted) return;
+    setState(() => _coachBusy = false);
+    if (result == null) {
+      await _afterCoachFailure();
+      return;
+    }
+    setState(() => _coachResult = result.text);
+    unawaited(_refreshEntitlement());
+  }
+
+  Future<void> _coachQuiz() async {
+    final target = _coachTarget;
+    if (target == null) {
+      dialogs.showBanner('先填目标单词', level: BannerLevel.warning);
+      return;
+    }
+    final todayWords = [
+      for (final word in _unlockedWords)
+        if (!_of(word).isNew &&
+            aiStarStateOf(_of(word), locked: false, now: DateTime.now()) ==
+                AiStarState.litToday)
+          word.word,
+    ].take(10).join('、');
+    await _runCoach(
+      'ai_quiz',
+      '围绕雅思单词 ${target.word}（${target.meaning}）出 3 道练习题：'
+          '1 道选择、1 道填空、1 道造句，附答案与简短解析。'
+          '${todayWords.isEmpty ? '' : '可结合今日新词：$todayWords。'}',
+      const {},
+    );
+  }
+
+  Future<void> _coachSentenceReview() async {
+    final sentence = _coachSentence.text.trim();
+    if (sentence.isEmpty) {
+      dialogs.showBanner('先写一句英文再提交批改', level: BannerLevel.warning);
+      return;
+    }
+    await _runCoach(
+      'ai_sentence',
+      '批改这句使用目标单词的英文造句：语法、搭配、地道程度逐项点评，'
+          '给出修改后版本与一句中文说明。句子：$sentence',
+      {'sentence': sentence},
+    );
+  }
+
+  Future<void> _toggleListening() async {
+    if (_listening) {
+      await _speech.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    final available = await _speech.initialize(
+      onStatus: (status) {
+        if ((status == 'done' || status == 'notListening') && mounted) {
+          setState(() => _listening = false);
+        }
+      },
+      onError: (_) {
+        if (mounted) setState(() => _listening = false);
+      },
+    );
+    if (!available) {
+      dialogs.showBanner('语音识别不可用，请检查麦克风权限后重试', level: BannerLevel.warning);
+      return;
+    }
+    setState(() {
+      _listening = true;
+      _transcript = '';
+    });
+    await _speech.listen(
+      listenOptions: SpeechListenOptions(localeId: 'en_US'),
+      onResult: (result) {
+        if (mounted) setState(() => _transcript = result.recognizedWords);
+      },
+    );
+  }
+
+  Future<void> _coachSpeaking(String targetSentence) async {
+    await _runCoach(
+      'ai_speaking',
+      '口语跟读评分：目标句「$targetSentence」，学习者识别文本'
+          '「${_transcript.trim()}」。按完整度、发音可懂度、流利度打分'
+          '（百分制），指出读错或漏读的词，给一句纠正建议。',
+      {'target': targetSentence, 'transcript': _transcript.trim()},
+    );
   }
 
   List<Widget> _notebookWidgets() {
@@ -1201,7 +2108,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
                   behavior: HitTestBehavior.opaque,
                   onTap: () => unawaited(_showWordCard(word)),
                   child: Text(
-                    '${word.word}  ${word.meaning}'
+                    '${word.word}  ${_isLocked(word) ? '已锁定（Pro 解锁）' : word.meaning}'
                     '${_of(word).wrong ? ' · 错词' : ''}'
                     '${_of(word).favorite ? ' · 收藏' : ''}'
                     '${_of(word).mastered ? ' · 已掌握' : ''}',
@@ -1237,9 +2144,14 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
               ? null
               : () => setState(() {
                   _mode = _WordsMode.review;
-                  _queue = entries;
+                  _queue = [
+                    for (final word in entries)
+                      if (!_isLocked(word)) word,
+                  ];
+                  _studyPhase = false;
+                  _answered = false;
+                  _firstCorrect = null;
                   _pos = 0;
-                  _revealed = false;
                   _buildOptions();
                 }),
         ),
@@ -1260,4 +2172,90 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       ]),
     ];
   }
+}
+
+/// 星图画布：深空底、旋臂微光、词为星。数千颗星只用圆点绘制，
+/// 发光只给已点亮的星画一圈光晕，保证低端设备帧率。
+class _StarMapPainter extends CustomPainter {
+  const _StarMapPainter(this.points, {required this.labelStyle});
+
+  final List<({AiStarPoint point, AiStarState state})> points;
+  final TextStyle labelStyle;
+
+  static Offset centerOf(AiStarPoint point, Size size) => Offset(
+    (point.x * 0.47 + 0.5) * size.width,
+    (point.y * 0.47 + 0.5) * size.height,
+  );
+
+  static Color colorOf(AiStarState state) => switch (state) {
+    AiStarState.unlearned => const Color(0xff475569),
+    AiStarState.learning => const Color(0xff38bdf8),
+    AiStarState.mastered => const Color(0xffffffff),
+    AiStarState.litToday => const Color(0xfffbbf24),
+    AiStarState.locked => const Color(0xff7f1d1d),
+  };
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final corePaint = Paint()
+      ..color = const Color(0xfffde68a).withValues(alpha: 0.9);
+    canvas.drawCircle(center, 5, corePaint);
+    canvas.drawCircle(
+      center,
+      16,
+      Paint()..color = const Color(0xfff59e0b).withValues(alpha: 0.18),
+    );
+    final armPaint = Paint()
+      ..color = const Color(0xff334155).withValues(alpha: 0.35)
+      ..strokeWidth = 1;
+    final byArm = <String, List<Offset>>{};
+    for (final entry in points) {
+      byArm
+          .putIfAbsent(entry.point.arm, () => [])
+          .add(centerOf(entry.point, size));
+    }
+    for (final centers in byArm.values) {
+      if (centers.length < 2) continue;
+      final path = Path()..moveTo(centers.first.dx, centers.first.dy);
+      for (final point in centers.skip(1)) {
+        path.lineTo(point.dx, point.dy);
+      }
+      canvas.drawPath(path, armPaint..style = PaintingStyle.stroke);
+    }
+    final paint = Paint();
+    for (final entry in points) {
+      final offset = centerOf(entry.point, size);
+      final color = colorOf(entry.state);
+      final radius = switch (entry.state) {
+        AiStarState.litToday => 3.4,
+        AiStarState.mastered => 2.8,
+        AiStarState.learning => 2.4,
+        AiStarState.unlearned => 1.5,
+        AiStarState.locked => 1.6,
+      };
+      if (entry.state == AiStarState.litToday ||
+          entry.state == AiStarState.mastered) {
+        canvas.drawCircle(
+          offset,
+          radius * 3,
+          Paint()..color = color.withValues(alpha: 0.16),
+        );
+      }
+      canvas.drawCircle(offset, radius, paint..color = color);
+    }
+    for (final entry in byArm.entries) {
+      if (entry.key.length == 1 && entry.key.codeUnitAt(0) < 128) continue;
+      final anchor = entry.value[entry.value.length ~/ 2];
+      final painter = TextPainter(
+        text: TextSpan(text: entry.key, style: labelStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      painter.paint(canvas, anchor + const Offset(6, -6));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StarMapPainter oldDelegate) =>
+      !identical(oldDelegate.points, points);
 }

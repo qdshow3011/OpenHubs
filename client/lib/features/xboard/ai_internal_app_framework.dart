@@ -165,13 +165,16 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     String input, {
     Map<String, Object?> options = const {},
     String? runningStatus,
+    bool entitlementCovered = false,
   }) async {
     if (busy) return null;
-    if (widget.trialLocked) {
+    // 英语星图 AI 陪练由词书权益覆盖（免费每日次数/体验/Pro），
+    // 服务端按权益放行或报 coach_daily_limit，不走余额守卫。
+    if (widget.trialLocked && !entitlementCovered) {
       setState(() => error = '试用期暂不可用，充值后即可使用，本次未扣费。');
       return null;
     }
-    if (balanceBlocked) {
+    if (balanceBlocked && !entitlementCovered) {
       setState(() => error = '余额不足，请充值后再试，本次未扣费。');
       return null;
     }
@@ -184,7 +187,13 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       busy = true;
       error = null;
       status = runningStatus;
-      _retry = () => unawaited(runInternalApp(input, options: options));
+      _retry = () => unawaited(
+        runInternalApp(
+          input,
+          options: options,
+          entitlementCovered: entitlementCovered,
+        ),
+      );
     });
     try {
       final result = await ref
@@ -250,6 +259,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
             input,
             options: options,
             runningStatus: runningStatus,
+            entitlementCovered: entitlementCovered,
           );
         }
       }

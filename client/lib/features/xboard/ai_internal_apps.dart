@@ -43,7 +43,7 @@ const aiInternalAppSlogans = <String, String>{
   'ppt': '给个主题，还你一份 PPT',
   'data': '上传表格，结论自己说话',
   'skydive': '开口吩咐，电脑自己干活',
-  'words': '每日十分钟，单词记得牢',
+  'words': '点亮星图，雅思词汇一颗颗摘',
 };
 
 List<XboardAiInternalApp> aiBuiltInInternalApps() => [
@@ -51,7 +51,7 @@ List<XboardAiInternalApp> aiBuiltInInternalApps() => [
     app.copyWith(
       slogan: aiInternalAppSlogans[app.key] ?? '',
       keywords: aiInternalAppKeywords[app.key] ?? const [],
-      // 英语背单词本体不需要 VPN （方案十二第6项）; the rest stay
+      // 英语星图背单词本体不需要 VPN （方案十二第6项）; the rest stay
       // unannotated until the panel marks them.
       requiresVpn: app.key == 'words' ? false : null,
     ),
@@ -109,8 +109,8 @@ const _aiBuiltInApps = <XboardAiInternalApp>[
   ),
   XboardAiInternalApp(
     key: 'words',
-    name: '英语背单词',
-    description: '试用词包打开即背，词书选择后下载',
+    name: '英语星图背单词',
+    description: '雅思词星图点亮进度，FSRS 复习加 AI 陪练',
     icon: 'book',
     sort: 8,
     placeholder: '输入单词查词，或添加生词',
@@ -149,8 +149,9 @@ List<XboardAiInternalApp> aiMergeInternalApps(
     }
     merged[app.key] = XboardAiInternalApp(
       key: app.key,
-      // 方案十一 1.9: 旧名称已改名拍照识题，旧服务端名称不复活。
-      name: app.key == 'learn'
+      // 方案十一 1.9: 旧名称已改名拍照识题，旧服务端名称不复活；
+      // 英语星图背单词同理，旧名「英语背单词」不复活。
+      name: app.key == 'learn' || app.key == 'words'
           ? base.name
           : (app.name.isEmpty ? base.name : app.name),
       description: app.description.isEmpty ? base.description : app.description,
@@ -166,7 +167,9 @@ List<XboardAiInternalApp> aiMergeInternalApps(
       defaultModel: app.defaultModel,
       models: app.models,
       config: app.config,
-      slogan: app.slogan.isEmpty ? base.slogan : app.slogan,
+      slogan: app.key == 'words' || app.slogan.isEmpty
+          ? base.slogan
+          : app.slogan,
       recommended: app.recommended,
       recommendSort: app.recommendSort,
       defaultMode: app.defaultMode,
@@ -414,6 +417,9 @@ int? aiPriceHintCents(String hint) {
 String aiAppHumanError(Object error) {
   final raw = error.toString();
   final lower = raw.toLowerCase();
+  if (lower.contains('coach_daily_limit')) {
+    return '今日免费 AI 陪练次数已用完，升级 Pro 后不限次。';
+  }
   if (raw.contains('余额不足') ||
       lower.contains('insufficient') ||
       lower.contains('balance')) {

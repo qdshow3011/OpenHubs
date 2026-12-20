@@ -1029,6 +1029,7 @@ class Xboard extends _$Xboard {
       List<AiWord> words,
       List<String> deleted,
       bool hasUpdate,
+      int lockedCount,
     })?
   >
   aiWordBookWords(String bookId, {String sinceVersion = ''}) async {
@@ -1038,6 +1039,26 @@ class Xboard extends _$Xboard {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<AiVocabEntitlement?> aiVocabEntitlement() async {
+    try {
+      await _ensureAiSession();
+      return await _api().aiVocabEntitlement();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 购买/退款失败把服务端错误原样抛给页面（余额不足等要明示）。
+  Future<AiVocabEntitlement> aiVocabPurchase() async {
+    await _ensureAiSession();
+    return _api().aiVocabPurchase();
+  }
+
+  Future<AiVocabEntitlement> aiVocabRefund() async {
+    await _ensureAiSession();
+    return _api().aiVocabRefund();
   }
 
   Future<({String version, List<AiWord> words})?> aiTrialWordPack() async {

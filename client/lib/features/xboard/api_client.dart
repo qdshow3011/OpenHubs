@@ -1236,7 +1236,13 @@ class XboardApiClient {
   }
 
   Future<
-    ({String version, List<AiWord> words, List<String> deleted, bool hasUpdate})
+    ({
+      String version,
+      List<AiWord> words,
+      List<String> deleted,
+      bool hasUpdate,
+      int lockedCount,
+    })
   >
   aiWordBookWords(String bookId, {String sinceVersion = ''}) async {
     final since = int.tryParse(sinceVersion) ?? 0;
@@ -1252,6 +1258,27 @@ class XboardApiClient {
     final data = await _get('/api/v1/user/ai/vocab/trial');
     final payload = aiWordBookPayloadFromJson(data);
     return (version: payload.version, words: payload.words);
+  }
+
+  Future<AiVocabEntitlement> aiVocabEntitlement() async {
+    final data = await _get('/api/v1/user/ai/vocab/entitlement');
+    return AiVocabEntitlement.fromJson(
+      xboardAsMap(data['entitlement']) ?? data,
+    );
+  }
+
+  Future<AiVocabEntitlement> aiVocabPurchase() async {
+    final data = await _post('/api/v1/user/ai/vocab/entitlement/purchase', {});
+    return AiVocabEntitlement.fromJson(
+      xboardAsMap(data['entitlement']) ?? data,
+    );
+  }
+
+  Future<AiVocabEntitlement> aiVocabRefund() async {
+    final data = await _post('/api/v1/user/ai/vocab/entitlement/refund', {});
+    return AiVocabEntitlement.fromJson(
+      xboardAsMap(data['entitlement']) ?? data,
+    );
   }
 
   Future<

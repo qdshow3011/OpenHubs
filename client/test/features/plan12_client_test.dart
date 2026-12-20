@@ -35,7 +35,7 @@ void main() {
       expect(byKey['ppt'], '给个主题，还你一份 PPT');
       expect(byKey['data'], '上传表格，结论自己说话');
       expect(byKey['skydive'], '开口吩咐，电脑自己干活');
-      expect(byKey['words'], '每日十分钟，单词记得牢');
+      expect(byKey['words'], '点亮星图，雅思词汇一颗颗摘');
     });
   });
 
@@ -646,6 +646,7 @@ void main() {
         XboardAiInternalApp(key: 'words', name: '英语背单词（服务端）'),
       ]);
       expect(merged.any((a) => a.key == 'search'), isFalse);
+      expect(merged.firstWhere((a) => a.key == 'words').name, '英语星图背单词');
       expect(merged.length, 7);
       expect(aiAppCategoryLabel('top'), isNotEmpty);
       expect(aiPriceHintCents('¥0.16'), 16);
