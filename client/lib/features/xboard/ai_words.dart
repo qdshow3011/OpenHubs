@@ -484,7 +484,8 @@ abstract final class AiFsrs {
 
   /// Interval in days for target retention 0.9.
   static int intervalDays(double stability) {
-    if (stability <= 0) return 0;
+    if (stability.isNaN || stability <= 0) return 0;
+    if (!stability.isFinite) return 36500;
     final days = stability / _factor * (math.pow(0.9, 1 / _decay) - 1);
     return days.round().clamp(1, 36500);
   }
@@ -509,7 +510,11 @@ abstract final class AiFsrs {
     final nowMs = now.millisecondsSinceEpoch;
     double stability;
     double difficulty;
-    if (progress.isNew) {
+    // A record seeded outside FSRS (a wrong word queued from a test, a
+    // custom word) can carry reps without stability; recall math on a
+    // zero stability divides by it and yields Infinity, so seed it as
+    // a first review instead.
+    if (progress.isNew || progress.stability <= 0) {
       stability = _initialStability(grade);
       difficulty = _initialDifficulty(grade);
     } else {

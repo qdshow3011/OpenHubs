@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -520,6 +521,18 @@ void main() {
       expect(future.due(now), isFalse);
       final defaults = AiWordProgress.fromJson(const {});
       expect(defaults.difficulty, 5);
+      // A wrong word queued from a test carries reps but no stability;
+      // preview/review must seed it instead of dividing by zero.
+      const seeded = AiWordProgress(reps: 1, wrong: true);
+      for (final rating in AiFsrsRating.values) {
+        expect(AiFsrs.review(seeded, rating, now).stability.isFinite, isTrue);
+        expect(
+          AiFsrs.previewDays(seeded, rating, now),
+          inInclusiveRange(0, 36500),
+        );
+      }
+      expect(AiFsrs.intervalDays(double.infinity), 36500);
+      expect(AiFsrs.intervalDays(double.nan), 0);
       expect(defaults.copyWith(reps: 2).reps, 2);
       expect(defaults.copyWith().difficulty, 5);
     });
@@ -660,6 +673,24 @@ void main() {
 
   group('wordstar page drive', () {
     testWidgets('modes, answering, notebook, coach and books', (tester) async {
+      // The page stops TTS/speech on dispose; without handlers that
+      // MissingPluginException lands in whichever test runs next in
+      // the shared bundle isolate.
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      for (final channel in const [
+        'flutter_tts',
+        'plugin.csdcorp.com/speech_to_text',
+      ]) {
+        messenger.setMockMethodCallHandler(
+          MethodChannel(channel),
+          (call) async => 1,
+        );
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(MethodChannel(channel), null),
+        );
+      }
       await mockPreferences();
       tester.view.physicalSize = const Size(1200, 4800);
       tester.view.devicePixelRatio = 1;
