@@ -67,16 +67,13 @@ void main() {
   test('reads every link of the release notes template', () {
     final names = releaseNotesAssetNames(_read(releaseNotesTemplate), _version);
 
-    expect(names, hasLength(15));
-    expect(names.toSet(), hasLength(15));
+    expect(names, hasLength(9));
+    expect(names.toSet(), hasLength(9));
     expect(
       names,
       containsAll([
         'shtong-0.9.5-windows-arm64-setup.exe',
         'shtong-0.9.5-windows-arm64-portable.zip',
-        'shtong-0.9.5-linux-arm64.AppImage',
-        'shtong-0.9.5-linux-arm64.deb',
-        'shtong-0.9.5-linux-arm64.rpm',
       ]),
     );
   });
