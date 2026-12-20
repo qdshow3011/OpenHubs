@@ -103,7 +103,7 @@ void main() {
         aiFilterApps(apps, '翻译').map((app) => app.key),
         contains('translate'),
       );
-      expect(aiFilterApps(apps, '点亮星图').map((app) => app.key), ['words']);
+      expect(aiFilterApps(apps, '单词记得牢').map((app) => app.key), ['words']);
       expect(aiFilterApps(apps, '做PPT').map((app) => app.key), ['ppt']);
       expect(aiFilterApps(apps, '背单词').map((app) => app.key), ['words']);
       expect(aiFilterApps(apps, '查资料'), isEmpty);
@@ -646,7 +646,7 @@ void main() {
         XboardAiInternalApp(key: 'words', name: '英语背单词（服务端）'),
       ]);
       expect(merged.any((a) => a.key == 'search'), isFalse);
-      expect(merged.firstWhere((a) => a.key == 'words').name, '英语星图背单词');
+      expect(merged.firstWhere((a) => a.key == 'words').name, '雅思星图背单词');
       expect(merged.length, 7);
       expect(aiAppCategoryLabel('top'), isNotEmpty);
       expect(aiPriceHintCents('¥0.16'), 16);

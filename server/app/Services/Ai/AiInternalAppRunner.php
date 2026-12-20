@@ -499,14 +499,14 @@ return [
 ];
 }
 
-// ---------------- 英语背单词（方案 1.12：本体免费，AI 例句/讲解/词表按 Token 扣费） ----------------
+// ---------------- 雅思星图背单词（本体免费，AI 陪练按权益/Token） ----------------
 
 private function runWords(User $user, string $model, string $input, array $options): array
 {
 $app = AiInternalApp::findByKey('words');
 $config = is_array($app?->config) ? $app->config : [];
 if (($config['ai_enabled'] ?? true) === false) {
-throw new AiQuotaException('英语背单词 AI 功能暂时关闭，背单词本体仍可正常使用', 403, 'words_ai_disabled');
+throw new AiQuotaException('雅思星图背单词 AI 功能暂时关闭，背单词本体仍可正常使用', 403, 'words_ai_disabled');
 }
 $action = (string) ($options['action'] ?? '');
 $word = trim((string) ($options['word'] ?? '')) ?: trim($input);
@@ -519,7 +519,7 @@ $prompts = [
 . '明示为 AI 生成、可能有误。'],
 ];
 if (!isset($prompts[$action])) {
-throw new AiQuotaException('背单词本体（学习/复习/测试/生词本/查词）免费不扣费，请走词库接口；'
+throw new AiQuotaException('背单词本体（星图/学新词/复习/练习/生词本/查词）免费不扣费，请走词库接口；'
 . 'AI 功能请指定 action=ai_example/ai_explain/ai_wordlist', 400, 'words_action_required');
 }
 if ($word === '') {
@@ -529,7 +529,7 @@ throw new AiQuotaException('请输入单词或主题', 400, 'input_required');
 $level = trim((string) ($options['level'] ?? ''));
 $scene = trim((string) ($options['scene'] ?? ''));
 $reply = $this->gateway->handleChatText($user, $model, [
-['role' => 'system', 'content' => '你是英语背单词 AI 助手。' . $instruction
+['role' => 'system', 'content' => '你是雅思星图背单词 AI 陪练。' . $instruction
 . ($level !== '' ? "用户水平：{$level}。" : '') . ($scene !== '' ? "场景：{$scene}。" : '')],
 ['role' => 'user', 'content' => $word],
 ], ['endpoint_label' => 'app:words+' . $action]);

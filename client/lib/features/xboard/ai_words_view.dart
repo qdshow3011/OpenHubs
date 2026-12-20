@@ -19,10 +19,11 @@ import 'ai_words.dart';
 import 'models.dart';
 import 'state.dart';
 
-/// 英语星图背单词：首发只上雅思一本（加内置试用词包），星图
-/// 首页按话题旋臂点亮进度，FSRS 复习，四种主动回忆题型，
-/// AI 陪练（出题/造句批改/口语跟读）。免费版词书限量、陪练
-/// 每日少量；3 天 Pro 体验与 Pro 终身买断（扣账户余额）不限。
+/// 雅思星图背单词：打开直达星图首屏，19 个话题星团、学会一词
+/// 点亮一颗星、点星进词卡（一词一画、英美发音）；学新词与
+/// FSRS 复习走四题型（选义/看图补句/听音辨词/拼写），每日
+/// 计划可按考试日期反推。旧试用词包与旧入口文案已删除，词库
+/// 只用服务端雅思词书。
 class AiWordsAppPage extends AiInternalPage {
   const AiWordsAppPage({
     super.key,
@@ -51,8 +52,9 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   final _starKey = GlobalKey();
 
   var _mode = _WordsMode.starmap;
-  var _bookId = 'trial';
-  var _trialWords = aiTrialWords();
+  var _bookId = 'ielts';
+  var _autoDownloadTried = false;
+  DateTime? _examDate;
   var _catalog = <AiWordBook>[
     for (final book in aiWordBookFallback)
       AiWordBook(id: book.id, name: book.name),
@@ -94,16 +96,14 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   @override
   bool get bodyTrialExempt => true;
 
-  List<AiWord> get _words =>
-      _bookId == 'trial' ? _trialWords : (_downloaded[_bookId] ?? const []);
+  List<AiWord> get _words => _downloaded[_bookId] ?? const [];
 
-  String get _bookName => _bookId == 'trial'
-      ? '试用词包 · 100 个简单单词'
-      : _catalog
-                .where((book) => book.id == _bookId)
-                .map((book) => book.name)
-                .firstOrNull ??
-            _bookId;
+  String get _bookName =>
+      _catalog
+          .where((book) => book.id == _bookId)
+          .map((book) => book.name)
+          .firstOrNull ??
+      '雅思';
 
   AiWordProgress _of(AiWord word) =>
       _progress[word.word.toLowerCase()] ?? const AiWordProgress();
@@ -117,7 +117,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   /// 限量内词时，locked_count 的差额在星图上补锁定星占位。
   Set<String> get _lockedKeys {
     final entitlement = _entitlement;
-    if (entitlement == null || entitlement.fullAccess || _bookId == 'trial') {
+    if (entitlement == null || entitlement.fullAccess) {
       return const {};
     }
     return {
@@ -131,7 +131,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
 
   int get _lockedPlaceholderCount {
     final entitlement = _entitlement;
-    if (entitlement == null || entitlement.fullAccess || _bookId == 'trial') {
+    if (entitlement == null || entitlement.fullAccess) {
       return 0;
     }
     final beyond = math.max(0, _words.length - entitlement.freeWordLimit);
@@ -224,13 +224,8 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
         for (final entry in decodeMap(prefs['aiWordsLockedCounts']).entries)
           entry.key: (entry.value as num?)?.toInt() ?? 0,
       };
-      _bookId = prefs['aiWordsCurrentBook'] is String
-          ? prefs['aiWordsCurrentBook']! as String
-          : 'trial';
-      if (_bookId != 'trial' &&
-          (!_downloaded.containsKey(_bookId) || !aiWordBookVisible(_bookId))) {
-        _bookId = 'trial';
-      }
+      _bookId = 'ielts';
+      _examDate = DateTime.tryParse('${prefs['aiWordsExamDate'] ?? ''}');
       _dailyGoal = (prefs['aiWordsGoal'] as num?)?.toInt().clamp(5, 100) ?? 20;
       _accentUk = prefs['aiWordsAccentUk'] == true;
       _reminderOn = prefs['aiWordsReminder'] == true;
@@ -300,9 +295,8 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       return;
     }
     final catalog = await notifier.aiWordBooks();
-    final trial = await notifier.aiTrialWordPack();
     final entitlement = await notifier.aiVocabEntitlement();
-    final bookKeys = <String>{_bookId, 'trial', ..._downloaded.keys};
+    final bookKeys = <String>{_bookId, ..._downloaded.keys};
     var remoteProgress = <String, AiWordProgress>{};
     int? remoteGoal;
     var remoteHistory = <String, Map<String, int>>{};
@@ -327,9 +321,6 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
         _catalog = formal;
         _catalogFromServer = true;
       }
-      if (trial != null && trial.words.isNotEmpty) {
-        _trialWords = trial.words;
-      }
       if (pulled) {
         _progress = aiMergeWordProgress(_progress, remoteProgress);
         if (remoteGoal != null) {
@@ -346,6 +337,11 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     });
     _startQueue();
     await _persist();
+    if (_words.isEmpty && !_autoDownloadTried && !_downloading) {
+      _autoDownloadTried = true;
+      final book = _catalog.where((item) => item.id == 'ielts').firstOrNull;
+      if (book != null) await _downloadBook(book);
+    }
   }
 
   List<AiWord> get _unlockedWords {
@@ -359,11 +355,25 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   void _startQueue() {
     final now = DateTime.now();
     final pool = _unlockedWords;
+    final today = _history[_todayKey] ?? const <String, int>{};
+    final plan = aiDailyPlan(
+      total: _words.length + _lockedPlaceholderCount,
+      learned: _learnedCount,
+      dueReview: _dueCount,
+      dailyGoal: _dailyGoal,
+      todayNew: today['new'] ?? 0,
+      todayReview: today['review'] ?? 0,
+      examDate: _examDate,
+      now: now,
+    );
     final queue = switch (_mode) {
-      _WordsMode.learn =>
-        pool.where((word) => _of(word).isNew).take(_dailyGoal).toList(),
-      _WordsMode.review =>
-        pool.where((word) => _of(word).due(now) || _of(word).wrong).toList(),
+      _WordsMode.learn => aiNewWordsQueue(
+        pool,
+        _progress,
+        targetToday: plan.newTargetToday,
+        todayNew: today['new'] ?? 0,
+      ),
+      _WordsMode.review => aiReviewQueue(pool, _progress, now),
       _WordsMode.test => () {
         final learned = pool.where((word) => !_of(word).isNew).toList();
         final source = learned.length >= 4 ? learned : pool;
@@ -605,8 +615,8 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     if (result == null || (result.words.isEmpty && result.deleted.isEmpty)) {
       setAppError(
         _catalogFromServer
-            ? '词书下载失败，未留下残缺词库，请检查网络后重试；试用词包可继续使用。'
-            : '服务端词库尚未就绪，正式词书暂不能下载；试用词包 100 词可直接背。',
+            ? '雅思词书下载失败，未留下残缺词库，请检查网络后重试。'
+            : '服务端雅思词库尚未就绪，暂不能下载，请稍后重试。',
       );
       return;
     }
@@ -647,7 +657,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     setState(() {
       _downloaded = {..._downloaded}..remove(book.id);
       _bookVersions = {..._bookVersions}..remove(book.id);
-      if (_bookId == book.id) _bookId = 'trial';
+      if (_bookId == book.id) _bookId = 'ielts';
     });
     await _persist();
     _startQueue();
@@ -656,7 +666,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
 
   AiWord? _lookup(String query) {
     final needle = query.trim().toLowerCase();
-    for (final word in [..._words, ..._trialWords, ..._customWords]) {
+    for (final word in [..._words, ..._customWords]) {
       if (word.word.toLowerCase() == needle) return word;
     }
     for (final words in _downloaded.values) {
@@ -743,14 +753,23 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
         ),
       ),
       child: Center(
-        child: Text(
-          word.word.isEmpty ? '?' : word.word[0].toUpperCase(),
-          style: AppTextStyle.custom(
-            context,
-            size: 64,
-            leading: 72,
-            weight: FontWeight.w700,
-          ).copyWith(color: const Color(0xffffffff)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              word.word.isEmpty ? '?' : word.word[0].toUpperCase(),
+              style: AppTextStyle.custom(
+                context,
+                size: 64,
+                leading: 72,
+                weight: FontWeight.w700,
+              ).copyWith(color: const Color(0xffffffff)),
+            ),
+            Text(
+              '${aiIeltsTopicOf(word)} · 一词一画待生成',
+              style: const TextStyle(color: Color(0xffdbeafe)),
+            ),
+          ],
         ),
       ),
     );
@@ -801,9 +820,13 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
         ),
         Text(
           [
-            if (word.phonetic.isNotEmpty) word.phonetic,
+            if (word.displayPhoneticUk.isNotEmpty)
+              '英 ${word.displayPhoneticUk}',
+            if (word.displayPhoneticUs.isNotEmpty &&
+                word.displayPhoneticUs != word.displayPhoneticUk)
+              '美 ${word.displayPhoneticUs}',
             if (word.pos.isNotEmpty) word.pos,
-            if (word.topic.isNotEmpty) '话题：${word.topic}',
+            '话题：${aiIeltsTopicOf(word)}',
           ].join('  '),
           style: AppTextStyle.subheadline
               .of(context)
@@ -938,7 +961,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
       child: Builder(
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
-            title: '选择词书（首发雅思）',
+            title: '雅思词书',
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
@@ -953,8 +976,8 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
                   children: [
                     Text(
                       _catalogFromServer
-                          ? '首发只上雅思一本，托福/四六级/考研后续版本再上。选择后才下载，未选不下载。'
-                          : '服务端词库尚未就绪，雅思词书下载将在服务端上线后可用；试用词包可直接背。',
+                          ? '只上雅思一本。词量、来源与许可以下方服务端下发为准；扩充词量走服务端导入后在此更新。'
+                          : '服务端雅思词库尚未就绪，下载将在服务端上线后可用。',
                     ),
                     const SizedBox(height: 8),
                     for (final book in _catalog)
@@ -1045,130 +1068,204 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  AiDailyPlan get _plan {
     final today = _history[_todayKey] ?? const <String, int>{};
-    return appScaffold(
-      onHistory: () => unawaited(_showHistory()),
-      body: pageList([
-        smallNote(
-          '$_bookName · 今日新词 ${today['new'] ?? 0}/$_dailyGoal · '
-          '待复习 $_dueCount · 已学 $_learnedCount · 已掌握 $_masteredCount · '
-          '连续打卡 $_streak 天',
-        ),
-        _entitlementBanner(),
-        if (_bookId == 'trial')
-          actionButtons([('下载雅思词书', () => unawaited(_showBooks()))]),
-        const SizedBox(height: 6),
-        choiceChips(
-          options: const ['星图', '学习', '复习', '测试', 'AI陪练', '生词本'],
-          selected: switch (_mode) {
-            _WordsMode.starmap => '星图',
-            _WordsMode.learn => '学习',
-            _WordsMode.review => '复习',
-            _WordsMode.test => '测试',
-            _WordsMode.coach => 'AI陪练',
-            _WordsMode.notebook => '生词本',
-          },
-          onChanged: (value) {
-            setState(() {
-              _mode = switch (value) {
-                '学习' => _WordsMode.learn,
-                '复习' => _WordsMode.review,
-                '测试' => _WordsMode.test,
-                'AI陪练' => _WordsMode.coach,
-                '生词本' => _WordsMode.notebook,
-                _ => _WordsMode.starmap,
-              };
-            });
+    return aiDailyPlan(
+      total: _words.length + _lockedPlaceholderCount,
+      learned: _learnedCount,
+      dueReview: _dueCount,
+      dailyGoal: _dailyGoal,
+      todayNew: today['new'] ?? 0,
+      todayReview: today['review'] ?? 0,
+      examDate: _examDate,
+      now: DateTime.now(),
+    );
+  }
+
+  Future<void> _setExamInDays(int? days) async {
+    setState(() {
+      _examDate = days == null
+          ? null
+          : DateTime.now().add(Duration(days: days));
+    });
+    await savePref('aiWordsExamDate', _examDate?.toIso8601String() ?? '');
+    _startQueue();
+  }
+
+  List<Widget> _dailyPlanWidgets() {
+    final today = _history[_todayKey] ?? const <String, int>{};
+    final plan = _plan;
+    return [
+      const SizedBox(height: 14),
+      sectionTitle('今日计划'),
+      Text(
+        '新词 ${today['new'] ?? 0}/${plan.newTargetToday} · '
+        '复习 ${today['review'] ?? 0}/${plan.reviewTargetToday} · '
+        '待复习 $_dueCount · 剩余 ${plan.remaining} 词 · '
+        '连续打卡 $_streak 天',
+      ),
+      const SizedBox(height: 4),
+      smallNote(
+        _examDate == null
+            ? '未设考试日期，按每日 $_dailyGoal 词推进；设日期后按剩余天数反推每日新词。'
+            : '考试 ${_dateText(_examDate)}，还剩 ${plan.daysLeft} 天，'
+                  '每日新词目标 ${plan.newTargetToday}，'
+                  '${plan.onTrack ? '进度跟得上。' : '今日新词未达标。'}',
+      ),
+      const SizedBox(height: 8),
+      actionButtons([
+        (
+          '学新词',
+          () {
+            setState(() => _mode = _WordsMode.learn);
             _startQueue();
           },
         ),
-        const SizedBox(height: 10),
-        if (_mode == _WordsMode.starmap)
-          ..._starMapWidgets()
-        else if (_mode == _WordsMode.coach)
-          ..._coachWidgets()
-        else if (_mode == _WordsMode.notebook)
-          ..._notebookWidgets()
-        else if (_testDone)
-          ..._testResultWidgets()
-        else if (_current == null)
-          ..._emptyQueueWidgets()
-        else
-          ..._cardWidgets(_current!),
-        const SizedBox(height: 16),
-        sectionTitle('设置'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final goal in const [5, 10, 20, 30, 50, 100])
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  setState(() => _dailyGoal = goal);
-                  unawaited(_persist());
-                  if (_mode == _WordsMode.learn) _startQueue();
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: ShapeDecoration(
-                    color: goal == _dailyGoal
-                        ? const Color(0xff0a84ff)
-                        : contentBoxColor,
-                    shape: AppShape.all(16),
-                  ),
-                  child: Text(
-                    '每日 $goal 词',
-                    style: TextStyle(
+        (
+          '复习 $_dueCount',
+          () {
+            setState(() => _mode = _WordsMode.review);
+            _startQueue();
+          },
+        ),
+        (
+          '四题型练习',
+          () {
+            setState(() => _mode = _WordsMode.test);
+            _startQueue();
+          },
+        ),
+        (
+          'AI陪练',
+          () {
+            setState(() => _mode = _WordsMode.coach);
+            _startQueue();
+          },
+        ),
+        (
+          '生词本',
+          () {
+            setState(() => _mode = _WordsMode.notebook);
+            _startQueue();
+          },
+        ),
+      ]),
+      const SizedBox(height: 8),
+      actionButtons([
+        for (final days in const [30, 60, 90, 180])
+          ('考试在$days天后', () => unawaited(_setExamInDays(days))),
+        if (_examDate != null)
+          ('清除考试日期', () => unawaited(_setExamInDays(null))),
+      ]),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return appScaffold(
+      onHistory: () => unawaited(_showHistory()),
+      body: pageList([
+        if (_mode == _WordsMode.starmap) ...[
+          ..._starMapWidgets(),
+          ..._dailyPlanWidgets(),
+          const SizedBox(height: 14),
+          _entitlementBanner(),
+        ] else ...[
+          actionButtons([
+            (
+              '返回星图',
+              () {
+                setState(() => _mode = _WordsMode.starmap);
+                _startQueue();
+              },
+            ),
+          ]),
+          const SizedBox(height: 10),
+          if (_mode == _WordsMode.coach)
+            ..._coachWidgets()
+          else if (_mode == _WordsMode.notebook)
+            ..._notebookWidgets()
+          else if (_testDone)
+            ..._testResultWidgets()
+          else if (_current == null)
+            ..._emptyQueueWidgets()
+          else
+            ..._cardWidgets(_current!),
+        ],
+        if (_mode == _WordsMode.starmap) ...[
+          const SizedBox(height: 16),
+          sectionTitle('设置'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final goal in const [5, 10, 20, 30, 50, 100])
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    setState(() => _dailyGoal = goal);
+                    unawaited(_persist());
+                    if (_mode == _WordsMode.learn) _startQueue();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: ShapeDecoration(
                       color: goal == _dailyGoal
-                          ? const Color(0xffffffff)
-                          : context.colorScheme.onSurface,
+                          ? const Color(0xff0a84ff)
+                          : contentBoxColor,
+                      shape: AppShape.all(16),
+                    ),
+                    child: Text(
+                      '每日 $goal 词',
+                      style: TextStyle(
+                        color: goal == _dailyGoal
+                            ? const Color(0xffffffff)
+                            : context.colorScheme.onSurface,
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        actionButtons([
-          (
-            _accentUk ? '英音' : '美音',
-            () {
-              setState(() => _accentUk = !_accentUk);
-              unawaited(savePref('aiWordsAccentUk', _accentUk));
-            },
+            ],
           ),
-          (
-            '语速${_speechRate <= 0.4 ? '慢' : '中'}',
-            () {
-              setState(() => _speechRate = _speechRate <= 0.4 ? 0.55 : 0.35);
-            },
-          ),
-          (
-            _autoSpeak ? '自动发音开' : '自动发音关',
-            () {
-              setState(() => _autoSpeak = !_autoSpeak);
-            },
-          ),
-          (
-            _reminderOn ? '复习提醒开' : '复习提醒关',
-            () {
-              setState(() => _reminderOn = !_reminderOn);
-              unawaited(savePref('aiWordsReminder', _reminderOn));
-              dialogs.showBanner(
-                _reminderOn ? '已开启：到期复习将在应用内提示（避开夜间静默）' : '已关闭复习提醒',
-              );
-            },
-          ),
-          ('词书清单', () => unawaited(_showBooks())),
-          if (_downloading)
-            ('取消下载', () => setState(() => _downloadCancelled = true)),
-        ]),
+          const SizedBox(height: 8),
+          actionButtons([
+            (
+              _accentUk ? '英音' : '美音',
+              () {
+                setState(() => _accentUk = !_accentUk);
+                unawaited(savePref('aiWordsAccentUk', _accentUk));
+              },
+            ),
+            (
+              '语速${_speechRate <= 0.4 ? '慢' : '中'}',
+              () {
+                setState(() => _speechRate = _speechRate <= 0.4 ? 0.55 : 0.35);
+              },
+            ),
+            (
+              _autoSpeak ? '自动发音开' : '自动发音关',
+              () {
+                setState(() => _autoSpeak = !_autoSpeak);
+              },
+            ),
+            (
+              _reminderOn ? '复习提醒开' : '复习提醒关',
+              () {
+                setState(() => _reminderOn = !_reminderOn);
+                unawaited(savePref('aiWordsReminder', _reminderOn));
+                dialogs.showBanner(
+                  _reminderOn ? '已开启：到期复习将在应用内提示（避开夜间静默）' : '已关闭复习提醒',
+                );
+              },
+            ),
+            ('词书清单', () => unawaited(_showBooks())),
+            if (_downloading)
+              ('取消下载', () => setState(() => _downloadCancelled = true)),
+          ]),
+        ],
       ]),
       bottom: inputBar(
         controller: _input,
@@ -1259,7 +1356,9 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
                 shape: AppShape.all(14),
               ),
               child: Text(
-                option.word,
+                _questionType == AiQuestionType.chooseMeaning
+                    ? (option.meaning.isEmpty ? option.word : option.meaning)
+                    : option.word,
                 style: AppTextStyle.custom(context, size: 18, leading: 24),
               ),
             ),
@@ -1269,13 +1368,34 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   }
 
   List<Widget> _questionWidgets(AiWord word) {
-    final type = _questionType ?? AiQuestionType.meaningToWord;
+    final type = _questionType ?? AiQuestionType.chooseMeaning;
     return [
       sectionTitle(type.label),
       switch (type) {
-        AiQuestionType.meaningToWord => Text(
-          '${word.pos.isEmpty ? '' : '${word.pos} '}${word.meaning.isEmpty ? '暂无释义' : word.meaning}',
-          style: AppTextStyle.custom(context, size: 20, leading: 28),
+        AiQuestionType.chooseMeaning => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              word.word,
+              style: AppTextStyle.custom(
+                context,
+                size: 32,
+                leading: 38,
+                weight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              [
+                if (word.displayPhoneticUk.isNotEmpty)
+                  '英 ${word.displayPhoneticUk}',
+                if (word.displayPhoneticUs.isNotEmpty)
+                  '美 ${word.displayPhoneticUs}',
+                if (word.pos.isNotEmpty) word.pos,
+              ].join('  '),
+            ),
+            const SizedBox(height: 6),
+            const Text('选出正确释义。'),
+          ],
         ),
         AiQuestionType.fillSentence => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1507,7 +1627,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     final go = await dialogs.showCommonDialog<bool>(
       child: Builder(
         builder: (dialogContext) => AlertDialog(
-          title: '英语星图背单词 Pro',
+          title: '雅思星图背单词 Pro',
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -1584,7 +1704,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
           ],
           child: Text(
             '将从账户余额扣除 ${formatCents(entitlement.priceCents)} 开通'
-            '英语星图背单词 Pro 终身版（赠送余额可抵）。'
+            '雅思星图背单词 Pro 终身版（赠送余额可抵）。'
             '${balance == null ? '' : '当前余额 ${formatCents(balance)}。'}'
             '7 天内可退回余额。',
           ),
@@ -1678,19 +1798,26 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
     final total = _words.length + _lockedPlaceholderCount;
     if (_words.isEmpty) {
       return [
-        const Text('还没有词书星图。下载雅思词书后，全部词汇会按话题旋臂排成星图，学一词点亮一颗星。'),
-        const SizedBox(height: 10),
-        actionButtons([
-          ('下载雅思词书', () => unawaited(_showBooks())),
-          (
-            '先用试用词包',
-            () {
-              setState(() => _bookId = 'trial');
-              unawaited(_persist());
-              _startQueue();
-            },
+        Container(
+          height: 420,
+          decoration: ShapeDecoration(
+            color: const Color(0xff050914),
+            shape: AppShape.all(20),
           ),
-        ]),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                _downloading
+                    ? '正在下载雅思词书，星图马上点亮…'
+                    : '雅思星图待点亮：下载词书后，全部词汇按 19 个话题星团排布，学会一词点亮一颗星。',
+                style: const TextStyle(color: Color(0xffcbd5e1)),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        actionButtons([('下载雅思词书', () => unawaited(_showBooks()))]),
       ];
     }
     final inviteCode =
@@ -1700,7 +1827,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
         children: [
           Expanded(
             child: Text(
-              '已点亮 $_learnedCount/$total · 已掌握 $_masteredCount'
+              '$_bookName星图 · 已点亮 $_learnedCount/$total · 已掌握 $_masteredCount'
               '${_lockedTotal > 0 ? ' · 锁定 $_lockedTotal' : ''}',
               style: AppTextStyle.subheadline.of(context, emphasized: true),
             ),
@@ -1759,7 +1886,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
                   right: 14,
                   bottom: 10,
                   child: Text(
-                    '英语星图背单词 · 已点亮 $_learnedCount/$total 颗星'
+                    '雅思星图背单词 · 已点亮 $_learnedCount/$total 颗星'
                     '${inviteCode.isEmpty ? ' · OpenHubs' : ' · 邀请码 $inviteCode'}',
                     style: AppTextStyle.footnote
                         .of(context)
@@ -1771,7 +1898,10 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
           ),
         ),
         const SizedBox(height: 6),
-        smallNote('拖动缩放星图，点星开词卡。金色为今日点亮，白色已掌握，蓝色学习中，灰色未学，暗红锁定。'),
+        smallNote(
+          '拖动缩放星图，点星开词卡。金色今日点亮，白色已掌握，蓝色学习中，灰色未学，暗红锁定。'
+          '话题星团：${aiStarLayout(_words).arms.join('、')}。',
+        ),
         actionButtons([
           ('分享星图', () => unawaited(_shareStarMap(save: false))),
           ('保存星图图片', () => unawaited(_shareStarMap(save: true))),
@@ -2080,7 +2210,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
 
   List<Widget> _notebookWidgets() {
     final all = <String, AiWord>{
-      for (final word in [..._words, ..._trialWords, ..._customWords])
+      for (final word in [..._words, ..._customWords])
         word.word.toLowerCase(): word,
     };
     final entries = [
@@ -2174,7 +2304,7 @@ class _AiWordsState extends AiInternalPageState<AiWordsAppPage> {
   }
 }
 
-/// 星图画布：深空底、旋臂微光、词为星。数千颗星只用圆点绘制，
+/// 星图画布：深空底、话题星团、词为星。数千颗星只用圆点绘制，
 /// 发光只给已点亮的星画一圈光晕，保证低端设备帧率。
 class _StarMapPainter extends CustomPainter {
   const _StarMapPainter(this.points, {required this.labelStyle});
@@ -2206,9 +2336,6 @@ class _StarMapPainter extends CustomPainter {
       16,
       Paint()..color = const Color(0xfff59e0b).withValues(alpha: 0.18),
     );
-    final armPaint = Paint()
-      ..color = const Color(0xff334155).withValues(alpha: 0.35)
-      ..strokeWidth = 1;
     final byArm = <String, List<Offset>>{};
     for (final entry in points) {
       byArm
@@ -2217,11 +2344,16 @@ class _StarMapPainter extends CustomPainter {
     }
     for (final centers in byArm.values) {
       if (centers.length < 2) continue;
-      final path = Path()..moveTo(centers.first.dx, centers.first.dy);
-      for (final point in centers.skip(1)) {
-        path.lineTo(point.dx, point.dy);
+      var sum = Offset.zero;
+      for (final point in centers) {
+        sum += point;
       }
-      canvas.drawPath(path, armPaint..style = PaintingStyle.stroke);
+      final centroid = sum / centers.length.toDouble();
+      canvas.drawCircle(
+        centroid,
+        34,
+        Paint()..color = const Color(0xff1d4ed8).withValues(alpha: 0.07),
+      );
     }
     final paint = Paint();
     for (final entry in points) {
@@ -2245,13 +2377,16 @@ class _StarMapPainter extends CustomPainter {
       canvas.drawCircle(offset, radius, paint..color = color);
     }
     for (final entry in byArm.entries) {
-      if (entry.key.length == 1 && entry.key.codeUnitAt(0) < 128) continue;
-      final anchor = entry.value[entry.value.length ~/ 2];
+      var sum = Offset.zero;
+      for (final point in entry.value) {
+        sum += point;
+      }
+      final anchor = sum / entry.value.length.toDouble();
       final painter = TextPainter(
         text: TextSpan(text: entry.key, style: labelStyle),
         textDirection: TextDirection.ltr,
       )..layout();
-      painter.paint(canvas, anchor + const Offset(6, -6));
+      painter.paint(canvas, anchor + Offset(-painter.width / 2, 10));
     }
   }
 

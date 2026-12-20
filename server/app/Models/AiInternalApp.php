@@ -122,14 +122,14 @@ class AiInternalApp extends Model
             'requires_vpn' => null,
         ],
         'words' => [
-            'name' => '英语背单词',
-            'description' => '试用词包打开即背；正式词书后台词库选择后下载，FSRS 记忆调度',
+            'name' => '雅思星图背单词',
+            'description' => '19 个话题星团，一词一画，学会点亮一颗星；FSRS 复习与每日计划',
             'icon' => 'book',
-            'placeholder' => '输入单词查词，或添加生词',
+            'placeholder' => '点星看词，或输入单词查词',
             'desktop_only' => false,
-            'slogan' => '每日十分钟，单词记得牢',
+            'slogan' => '一词一画，点亮雅思星图',
             'recommend_sort' => 10,
-            'search_keywords' => ['背单词','英语','单词','词汇','学习','vocabulary','english'],
+            'search_keywords' => ['雅思','星图','背单词','英语','单词','词汇','IELTS','vocabulary'],
             'launched_at' => '2026-12-16 00:00:00',
             'requires_vpn' => false,
         ],
@@ -291,6 +291,22 @@ class AiInternalApp extends Model
             if ($key === 'learn' && $app->icon === 'school') { // 旧版行（改名前）
                 $update = ['name' => $def['name'], 'description' => $def['description'],
                     'icon' => $def['icon'], 'placeholder' => $def['placeholder']];
+            }
+            // 雅思星图重做：旧背单词行改名并换入口文案，不覆盖后台
+            // 已改成其他名称的行。
+            if ($key === 'words' && in_array($app->name, ['英语背单词', '英语星图背单词'], true)) {
+                $update = array_merge($update, [
+                    'name' => $def['name'],
+                    'description' => $def['description'],
+                    'placeholder' => $def['placeholder'],
+                    'slogan' => $def['slogan'],
+                ]);
+                try {
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('v2_ai_internal_app', 'search_keywords')) {
+                        $update['search_keywords'] = $def['search_keywords'];
+                    }
+                } catch (\Throwable) {
+                }
             }
             if (empty($app->slogan) || rtrim((string)$app->slogan, '。') === rtrim((string)$def['slogan'], '。')
                 && $app->slogan !== $def['slogan']) {

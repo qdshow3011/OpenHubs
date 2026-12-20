@@ -79,7 +79,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
   /// models without image input). Default: the pool's allowed.
   bool modelUsable(XboardAiAppModel row) => row.allowed;
 
-  /// 英语背单词本体免费：试用锁定不拦本体，只拦 AI 功能
+  /// 雅思星图背单词本体免费：试用锁定不拦本体，只拦 AI 功能
   /// （runInternalApp 仍按试用/余额守卫）。
   bool get bodyTrialExempt => false;
 
@@ -168,7 +168,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     bool entitlementCovered = false,
   }) async {
     if (busy) return null;
-    // 英语星图 AI 陪练由词书权益覆盖（免费每日次数/体验/Pro），
+    // 雅思星图 AI 陪练由词书权益覆盖（免费每日次数/体验/Pro），
     // 服务端按权益放行或报 coach_daily_limit，不走余额守卫。
     if (widget.trialLocked && !entitlementCovered) {
       setState(() => error = '试用期暂不可用，充值后即可使用，本次未扣费。');

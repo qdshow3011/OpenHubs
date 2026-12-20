@@ -11,7 +11,7 @@ void main() {
       final apps = aiMergeInternalApps(const []);
       expect(apps.map((app) => app.key), aiInternalAppKeys);
       expect(apps[2].name, '拍照识题');
-      expect(apps.last.name, '英语星图背单词');
+      expect(apps.last.name, '雅思星图背单词');
       expect(apps.every((app) => app.slogan.isNotEmpty), isTrue);
       expect(apps.last.slogan, '点亮星图，雅思词汇一颗颗摘');
     });
@@ -24,7 +24,7 @@ void main() {
       final renamed = aiMergeInternalApps(const [
         XboardAiInternalApp(key: 'words', name: '英语背单词', sort: 8),
       ]);
-      expect(renamed.firstWhere((app) => app.key == 'words').name, '英语星图背单词');
+      expect(renamed.firstWhere((app) => app.key == 'words').name, '雅思星图背单词');
     });
   });
 
@@ -204,19 +204,15 @@ void main() {
   });
 
   group('plan11 words', () {
-    test('trial pack is exactly 100 unique simple words', () {
-      final words = aiTrialWords();
-      expect(words.length, 100);
-      expect(words.map((word) => word.word).toSet().length, 100);
+    test('19 ielts topic clusters, no built-in trial pack', () {
+      expect(aiIeltsTopics.length, 19);
+      expect(aiIeltsTopics.toSet().length, 19);
+      expect(aiIeltsTopicOf(const AiWord(word: 'school', topic: '教育')), '教育学习');
       expect(
-        words.every(
-          (word) =>
-              word.phonetic.isNotEmpty &&
-              word.meaning.isNotEmpty &&
-              word.example.isNotEmpty,
-        ),
-        isTrue,
+        aiIeltsTopicOf(const AiWord(word: 'pollution', meaning: '环境污染')),
+        '环境自然',
       );
+      expect(aiIeltsTopicOf(const AiWord(word: 'however')), '综合学术');
     });
 
     test('FSRS intervals grow with rating and review', () {
@@ -347,7 +343,9 @@ void main() {
     });
 
     test('distractors exclude target and duplicate meanings', () {
-      final words = aiTrialWords();
+      final words = [
+        for (var i = 0; i < 8; i++) AiWord(word: 'word$i', meaning: '释义$i'),
+      ];
       final options = aiWordDistractors(words.first, words);
       expect(options.length, 3);
       expect(options.any((word) => word.word == words.first.word), isFalse);

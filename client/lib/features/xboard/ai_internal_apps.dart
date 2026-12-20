@@ -43,7 +43,7 @@ const aiInternalAppSlogans = <String, String>{
   'ppt': '给个主题，还你一份 PPT',
   'data': '上传表格，结论自己说话',
   'skydive': '开口吩咐，电脑自己干活',
-  'words': '点亮星图，雅思词汇一颗颗摘',
+  'words': '一词一画，点亮雅思星图',
 };
 
 List<XboardAiInternalApp> aiBuiltInInternalApps() => [
@@ -51,7 +51,7 @@ List<XboardAiInternalApp> aiBuiltInInternalApps() => [
     app.copyWith(
       slogan: aiInternalAppSlogans[app.key] ?? '',
       keywords: aiInternalAppKeywords[app.key] ?? const [],
-      // 英语星图背单词本体不需要 VPN （方案十二第6项）; the rest stay
+      // 雅思星图背单词本体不需要 VPN （方案十二第6项）; the rest stay
       // unannotated until the panel marks them.
       requiresVpn: app.key == 'words' ? false : null,
     ),
@@ -109,11 +109,11 @@ const _aiBuiltInApps = <XboardAiInternalApp>[
   ),
   XboardAiInternalApp(
     key: 'words',
-    name: '英语星图背单词',
-    description: '雅思词星图点亮进度，FSRS 复习加 AI 陪练',
+    name: '雅思星图背单词',
+    description: '19 个话题星团，一词一画，学会点亮一颗星；FSRS 复习与每日计划',
     icon: 'book',
     sort: 8,
-    placeholder: '输入单词查词，或添加生词',
+    placeholder: '点星看词，或输入单词查词',
   ),
 ];
 
@@ -150,18 +150,20 @@ List<XboardAiInternalApp> aiMergeInternalApps(
     merged[app.key] = XboardAiInternalApp(
       key: app.key,
       // 方案十一 1.9: 旧名称已改名拍照识题，旧服务端名称不复活；
-      // 英语星图背单词同理，旧名「英语背单词」不复活。
+      // 雅思星图背单词同理，旧名「英语背单词/英语星图背单词」不复活。
       name: app.key == 'learn' || app.key == 'words'
           ? base.name
           : (app.name.isEmpty ? base.name : app.name),
-      description: app.description.isEmpty ? base.description : app.description,
+      description: app.key == 'words' || app.description.isEmpty
+          ? base.description
+          : app.description,
       icon: app.icon.isEmpty ? base.icon : app.icon,
       sort: app.sort == 0 ? base.sort : app.sort,
       enabled: true,
       desktopOnly: app.desktopOnly || base.desktopOnly,
       // 方案第8项： image wording is fixed client-side so a panel
       // still sending the old sentence cannot resurrect it.
-      placeholder: app.key == 'image'
+      placeholder: app.key == 'image' || app.key == 'words'
           ? base.placeholder
           : (app.placeholder.isEmpty ? base.placeholder : app.placeholder),
       defaultModel: app.defaultModel,
