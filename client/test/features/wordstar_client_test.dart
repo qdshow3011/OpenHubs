@@ -49,8 +49,11 @@ class _FakeWordsXboard extends Xboard {
       Map<String, Map<String, int>> history,
     })?
   >
-  aiWordProgress(String bookKey) async =>
-      (progress: const {}, dailyGoal: 20, history: const {});
+  aiWordProgress(String bookKey) async => (
+    progress: const <String, AiWordProgress>{},
+    dailyGoal: 20,
+    history: const <String, Map<String, int>>{},
+  );
 
   @override
   Future<bool> aiSaveWordProgress(
@@ -77,7 +80,7 @@ class _FakeWordsXboard extends Xboard {
       AiWord(word: 'ability', meaning: '能力', topic: '教育'),
       AiWord(word: 'absorb', meaning: '吸收', topic: '环境'),
     ],
-    deleted: const [],
+    deleted: const <String>[],
     hasUpdate: true,
     lockedCount: 10,
   );
@@ -273,7 +276,7 @@ void main() {
       expect(entitlement.trialEndsAt!.millisecondsSinceEpoch, 1767225600000);
       expect(entitlement.proPurchasedAt!.millisecondsSinceEpoch, 1767225600000);
       expect(entitlement.coachRemaining, -1);
-      final free = const AiVocabEntitlement(coachUsedToday: 99);
+      const free = AiVocabEntitlement(coachUsedToday: 99);
       expect(free.coachRemaining, 0);
       expect(free.copyWith(coachUsedToday: 9).coachRemaining, 1);
       expect(free.coachUsedToday, 99);
