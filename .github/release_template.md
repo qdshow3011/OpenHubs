@@ -40,14 +40,7 @@
             </td>
         </tr>
         <tr>
-            <td>Linux</td>
             <td>
-                <a href="https://github.com/qdshow3011/shtong/releases/download/TAG/shtong-VERSION-linux-amd64.AppImage"><img src="https://img.shields.io/badge/AppImage-x64-f84e29.svg?logo=linux"> </a><br>
-                <a href="https://github.com/qdshow3011/shtong/releases/download/TAG/shtong-VERSION-linux-amd64.deb"><img src="https://img.shields.io/badge/DebPackage-x64-FF9966.svg?logo=debian"> </a><br>
-                <a href="https://github.com/qdshow3011/shtong/releases/download/TAG/shtong-VERSION-linux-amd64.rpm"><img src="https://img.shields.io/badge/RpmPackage-x64-F1B42F.svg?logo=redhat"> </a><br>
-                <a href="https://github.com/qdshow3011/shtong/releases/download/TAG/shtong-VERSION-linux-arm64.AppImage"><img src="https://img.shields.io/badge/AppImage-ARM64-f84e29.svg?logo=linux"> </a><br>
-                <a href="https://github.com/qdshow3011/shtong/releases/download/TAG/shtong-VERSION-linux-arm64.deb"><img src="https://img.shields.io/badge/DebPackage-ARM64-FF9966.svg?logo=debian"> </a><br>
-                <a href="https://github.com/qdshow3011/shtong/releases/download/TAG/shtong-VERSION-linux-arm64.rpm"><img src="https://img.shields.io/badge/RpmPackage-ARM64-F1B42F.svg?logo=redhat"> </a>
             </td>
         </tr>
     </tbody>
