@@ -6,7 +6,6 @@ import 'package:shtong/features/xboard/ai_internal_apps_view.dart';
 import 'package:shtong/features/xboard/ai_words.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
-import 'package:shtong/state.dart';
 
 import '../helpers/preferences.dart';
 import '../helpers/test_app.dart';
