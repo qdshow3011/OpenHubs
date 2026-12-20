@@ -13,7 +13,7 @@ void main() {
       expect(apps[2].name, '拍照识题');
       expect(apps.last.name, '雅思星图背单词');
       expect(apps.every((app) => app.slogan.isNotEmpty), isTrue);
-      expect(apps.last.slogan, '点亮星图，雅思词汇一颗颗摘');
+      expect(apps.last.slogan, '一词一画，点亮雅思星图');
     });
 
     test('old server name for learn does not resurrect', () {

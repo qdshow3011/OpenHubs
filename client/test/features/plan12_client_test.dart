@@ -35,7 +35,7 @@ void main() {
       expect(byKey['ppt'], '给个主题，还你一份 PPT');
       expect(byKey['data'], '上传表格，结论自己说话');
       expect(byKey['skydive'], '开口吩咐，电脑自己干活');
-      expect(byKey['words'], '点亮星图，雅思词汇一颗颗摘');
+      expect(byKey['words'], '一词一画，点亮雅思星图');
     });
   });
 
@@ -103,7 +103,7 @@ void main() {
         aiFilterApps(apps, '翻译').map((app) => app.key),
         contains('translate'),
       );
-      expect(aiFilterApps(apps, '单词记得牢').map((app) => app.key), ['words']);
+      expect(aiFilterApps(apps, '点亮雅思星图').map((app) => app.key), ['words']);
       expect(aiFilterApps(apps, '做PPT').map((app) => app.key), ['ppt']);
       expect(aiFilterApps(apps, '背单词').map((app) => app.key), ['words']);
       expect(aiFilterApps(apps, '查资料'), isEmpty);
