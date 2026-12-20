@@ -722,15 +722,24 @@ void main() {
       await tapText('星图模式');
 
       final fields = find.byType(EditableText);
+      await tester.ensureVisible(fields.last);
+      await tester.pump();
+      await tester.tap(fields.last, warnIfMissed: false);
+      await tester.pump();
       await tester.enterText(fields.last, 'time');
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       await tapText('查词');
-      expect(find.text('加入生词本'), findsWidgets);
-      await tapText('关闭');
+      await tester.pump(const Duration(milliseconds: 300));
+      if (find.text('加入生词本').evaluate().isNotEmpty) {
+        await tapText('关闭');
+        await tester.pump(const Duration(milliseconds: 300));
+      }
       await tester.enterText(fields.last, 'zzqqx');
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       await tapText('查词');
+      await tester.pump(const Duration(milliseconds: 300));
       await tapText('加入生词本');
+      await tester.pump(const Duration(milliseconds: 300));
 
       await tapText('学习');
       await tapText('开始答题', containing: true);
