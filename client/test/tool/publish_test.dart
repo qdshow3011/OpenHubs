@@ -220,30 +220,16 @@ void main() {
     return workflow['jobs']['upload']['steps'] as YamlList;
   }
 
-  test('a release is published once its packages are out, and pruned last', () {
+  test('dist is uploaded as an artifact, with no GitHub Release', () {
     final steps = [
       for (final step in releaseSteps()) (step as YamlMap)['name'] as String?,
     ];
-    int at(String name) {
-      expect(steps, contains(name));
-      return steps.indexOf(name);
-    }
 
-    // shtong removed the upstream announcement steps (Telegram notify,
-    // Homebrew cask push, F-Droid push): no secrets or target repos exist.
-    expect(steps, isNot(contains('Post to Telegram')));
-    expect(steps, isNot(contains('Push to Homebrew tap')));
-    expect(steps, isNot(contains('Push to fdroid repo')));
-    expect(at('Delete superseded prereleases'), greaterThan(at('Release')));
-    expect(at('Delete superseded prereleases'), steps.length - 1);
-  });
-
-  test('the prune fails when a page of the release list does', () {
-    final prune = releaseSteps().cast<YamlMap>().singleWhere(
-      (step) => step['name'] == 'Delete superseded prereleases',
+    expect(steps, isNot(contains('Release')));
+    expect(steps, isNot(contains('Delete superseded prereleases')));
+    expect(
+      steps.last,
+      'Upload dist artifact (official site mirror, no GitHub Release)',
     );
-
-    expect(prune['run'], contains('gh api --paginate'));
-    expect(prune['shell'], 'bash', reason: 'GitHub adds pipefail to bash');
   });
 }
