@@ -474,7 +474,7 @@ jobs:
 
   upload:
     permissions:
-      contents: write
+      contents: read
     # ios-experimental is in needs only so this job waits for the unsigned
     # IPA artifact before publishing; the if: below deliberately does not
     # require it, so an iOS failure (or a skipped job on dispatch) never
@@ -577,21 +577,9 @@ jobs:
           (cd client/dist && sha256sum "$name" >> "$(basename "$sums")")
           ls -la client/dist/
 
-      - name: Release
-        uses: softprops/action-gh-release@v2
+      - name: Upload dist artifact (official site mirror, no GitHub Release)
+        uses: actions/upload-artifact@v4
         with:
-          files: ./client/dist/*
-          body_path: './client/release.md'
-          prerelease: ${{ env.IS_STABLE != 'true' }}
-          make_latest: ${{ env.IS_STABLE == 'true' }}
-
-      # Runs last, so a failed cleanup holds back no announcement or package.
-      - name: Delete superseded prereleases
-        shell: bash
-        working-directory: client
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s add > releases.json
-          dart tool/publish.dart prune "$TAG" --releases releases.json
+          name: dist-${{ github.ref_name }}
+          path: ./client/dist/*
+          retention-days: 7
