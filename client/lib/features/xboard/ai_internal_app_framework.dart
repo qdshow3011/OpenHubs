@@ -180,9 +180,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       busy = true;
       error = null;
       status = runningStatus;
-      _retry = () => unawaited(
-        runInternalApp(input, options: options),
-      );
+      _retry = () => unawaited(runInternalApp(input, options: options));
     });
     try {
       final result = await ref
