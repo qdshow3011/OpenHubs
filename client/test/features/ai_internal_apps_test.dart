@@ -8,14 +8,15 @@ import 'package:shtong/features/xboard/models.dart';
 
 void main() {
   group('internal app list merge', () {
-    test('built-in seven in shelf order, skydive desktop only', () {
+    test('built-in six in shelf order, skydive desktop only', () {
       final apps = aiMergeInternalApps(const []);
       expect(apps.map((app) => app.key), aiInternalAppKeys);
-      expect(apps.length, 7);
+      expect(apps.length, 6);
       expect(apps.map((app) => app.key), isNot(contains('search')));
       expect(apps.first.name, '图像生成');
       expect(apps[5].desktopOnly, isTrue);
-      expect(apps.last.key, 'words');
+      expect(apps.last.key, 'skydive');
+      expect(apps.map((app) => app.key), isNot(contains('words')));
       expect(apps[2].name, '拍照识题');
       expect(apps.first.placeholder, '输入图像描述');
     });

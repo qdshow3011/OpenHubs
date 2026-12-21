@@ -11,7 +11,6 @@ import 'package:shtong/ui/ui.dart' show BannerLevel;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'ai_web_chat.dart';
-import 'ai_words.dart';
 import 'api_client.dart';
 import 'models.dart';
 
@@ -1012,98 +1011,6 @@ class Xboard extends _$Xboard {
       await _ensureAiSession();
       await _api().aiDeleteChatHistory(id);
     } catch (_) {}
-  }
-
-  Future<List<AiWordBook>?> aiWordBooks() async {
-    try {
-      await _ensureAiSession();
-      return await _api().aiWordBooks();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<
-    ({
-      String version,
-      List<AiWord> words,
-      List<String> deleted,
-      bool hasUpdate,
-      int lockedCount,
-    })?
-  >
-  aiWordBookWords(String bookId, {String sinceVersion = ''}) async {
-    try {
-      await _ensureAiSession();
-      return await _api().aiWordBookWords(bookId, sinceVersion: sinceVersion);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<AiVocabEntitlement?> aiVocabEntitlement() async {
-    try {
-      await _ensureAiSession();
-      return await _api().aiVocabEntitlement();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// 购买/退款失败把服务端错误原样抛给页面（余额不足等要明示）。
-  Future<AiVocabEntitlement> aiVocabPurchase() async {
-    await _ensureAiSession();
-    return _api().aiVocabPurchase();
-  }
-
-  Future<AiVocabEntitlement> aiVocabRefund() async {
-    await _ensureAiSession();
-    return _api().aiVocabRefund();
-  }
-
-  Future<({String version, List<AiWord> words})?> aiTrialWordPack() async {
-    try {
-      await _ensureAiSession();
-      return await _api().aiTrialWordPack();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<
-    ({
-      Map<String, AiWordProgress> progress,
-      int? dailyGoal,
-      Map<String, Map<String, int>> history,
-    })?
-  >
-  aiWordProgress(String bookKey) async {
-    try {
-      await _ensureAiSession();
-      return await _api().aiWordProgress(bookKey);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<bool> aiSaveWordProgress(
-    Map<String, AiWordProgress> progress, {
-    required String bookKey,
-    int? dailyGoal,
-    Map<String, Map<String, int>> history = const {},
-  }) async {
-    try {
-      await _ensureAiSession();
-      await _api().aiSaveWordProgress(
-        progress,
-        bookKey: bookKey,
-        dailyGoal: dailyGoal,
-        history: history,
-      );
-      return true;
-    } catch (_) {
-      return false;
-    }
   }
 
   Future<List<XboardAiAppRecommendation>> aiAppRecommendations() {

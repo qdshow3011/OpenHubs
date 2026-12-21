@@ -14,7 +14,6 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'ai_internal_app_framework.dart';
 import 'ai_ppt_data_view.dart';
 import 'ai_skydive_view.dart';
-import 'ai_words_view.dart';
 import 'models.dart';
 
 /// Opens one app page by key: built-ins get their dedicated page;
@@ -88,17 +87,6 @@ Widget aiInternalAppPage({
     ),
     'skydive' => page(
       () => AiSkydiveAppPage(
-        app: app,
-        overview: overview,
-        onClose: onClose,
-        trialLocked: trialLocked,
-        balanceCents: balanceCents,
-        onBackToAi: onBackToAi,
-        onTabSelected: onTabSelected,
-      ),
-    ),
-    'words' => page(
-      () => AiWordsAppPage(
         app: app,
         overview: overview,
         onClose: onClose,

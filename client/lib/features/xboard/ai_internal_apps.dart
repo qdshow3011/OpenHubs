@@ -21,7 +21,7 @@ abstract final class AiBubbleColors {
   static const replyText = Color(0xff1c1c1e);
 }
 
-/// The seven internal apps in shelf order （方案十二第4项： the old
+/// The six internal apps in shelf order （方案十二第4项： the old
 /// 联网搜索 app is gone, its ability lives in the AI chat). The
 /// server list renames/reorders these; it can never add an external
 /// entry because unknown keys — `search` included — are dropped.
@@ -32,8 +32,11 @@ const aiInternalAppKeys = [
   'ppt',
   'data',
   'skydive',
-  'words',
 ];
+
+/// Retired app keys: never resurrect from a server registry row,
+/// even if the panel still sends one (search, words).
+const aiRetiredAppKeys = {'search', 'words'};
 
 /// 方案十二第2项宣传语（后台可改，服务端下发优先）。
 const aiInternalAppSlogans = <String, String>{
@@ -43,7 +46,6 @@ const aiInternalAppSlogans = <String, String>{
   'ppt': '给个主题，还你一份 PPT',
   'data': '上传表格，结论自己说话',
   'skydive': '开口吩咐，电脑自己干活',
-  'words': '一词一画，点亮雅思星图',
 };
 
 List<XboardAiInternalApp> aiBuiltInInternalApps() => [
@@ -51,9 +53,6 @@ List<XboardAiInternalApp> aiBuiltInInternalApps() => [
     app.copyWith(
       slogan: aiInternalAppSlogans[app.key] ?? '',
       keywords: aiInternalAppKeywords[app.key] ?? const [],
-      // 雅思星图背单词本体不需要 VPN （方案十二第6项）; the rest stay
-      // unannotated until the panel marks them.
-      requiresVpn: app.key == 'words' ? false : null,
     ),
 ];
 
@@ -107,21 +106,13 @@ const _aiBuiltInApps = <XboardAiInternalApp>[
     desktopOnly: true,
     placeholder: '说出或输入指令，如：打开浏览器搜索今天的天气',
   ),
-  XboardAiInternalApp(
-    key: 'words',
-    name: '雅思星图背单词',
-    description: '19 个话题星团，一词一画，学会点亮一颗星；FSRS 复习与每日计划',
-    icon: 'book',
-    sort: 8,
-    placeholder: '点星看词，或输入单词查词',
-  ),
 ];
 
 /// Server registry over the built-ins （方案2第6项 应用仓库化）:
 /// the panel is the app warehouse — built-ins merge as before, and
 /// apps the admin added by hand (unknown keys, program_type=chat)
 /// join the shelf with their synced name/注释/program. Disabled
-/// entries drop out; the retired `search` key never resurrects.
+/// entries drop out; retired keys (aiRetiredAppKeys) never resurrect.
 /// An empty or unreachable server list is the built-ins alone, so
 /// the page never blanks.
 List<XboardAiInternalApp> aiMergeInternalApps(
@@ -136,7 +127,7 @@ List<XboardAiInternalApp> aiMergeInternalApps(
       // without a stored program still never render.
       if (!app.enabled ||
           app.key.isEmpty ||
-          app.key == 'search' ||
+          aiRetiredAppKeys.contains(app.key) ||
           !app.isGenericChat) {
         continue;
       }
@@ -149,29 +140,24 @@ List<XboardAiInternalApp> aiMergeInternalApps(
     }
     merged[app.key] = XboardAiInternalApp(
       key: app.key,
-      // 方案十一 1.9: 旧名称已改名拍照识题，旧服务端名称不复活；
-      // 雅思星图背单词同理，旧名「英语背单词/英语星图背单词」不复活。
-      name: app.key == 'learn' || app.key == 'words'
+      // 方案十一 1.9: 旧名称已改名拍照识题，旧服务端名称不复活。
+      name: app.key == 'learn'
           ? base.name
           : (app.name.isEmpty ? base.name : app.name),
-      description: app.key == 'words' || app.description.isEmpty
-          ? base.description
-          : app.description,
+      description: app.description.isEmpty ? base.description : app.description,
       icon: app.icon.isEmpty ? base.icon : app.icon,
       sort: app.sort == 0 ? base.sort : app.sort,
       enabled: true,
       desktopOnly: app.desktopOnly || base.desktopOnly,
       // 方案第8项： image wording is fixed client-side so a panel
       // still sending the old sentence cannot resurrect it.
-      placeholder: app.key == 'image' || app.key == 'words'
+      placeholder: app.key == 'image'
           ? base.placeholder
           : (app.placeholder.isEmpty ? base.placeholder : app.placeholder),
       defaultModel: app.defaultModel,
       models: app.models,
       config: app.config,
-      slogan: app.key == 'words' || app.slogan.isEmpty
-          ? base.slogan
-          : app.slogan,
+      slogan: app.slogan.isEmpty ? base.slogan : app.slogan,
       recommended: app.recommended,
       recommendSort: app.recommendSort,
       defaultMode: app.defaultMode,

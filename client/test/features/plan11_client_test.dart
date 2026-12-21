@@ -1,19 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/features/xboard/ai_internal_apps.dart';
-import 'package:shtong/features/xboard/ai_words.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/views/main_tabs/home_view.dart';
 
 void main() {
   group('plan11 internal apps', () {
-    test('seven apps （方案十二取消联网搜索）, 拍照识题 third, words last', () {
+    test('six apps （方案十二取消联网搜索）, 拍照识题 third, skydive last', () {
       final apps = aiMergeInternalApps(const []);
       expect(apps.map((app) => app.key), aiInternalAppKeys);
       expect(apps[2].name, '拍照识题');
-      expect(apps.last.name, '雅思星图背单词');
+      expect(apps.length, 6);
+      expect(apps.last.name, 'Skydive');
       expect(apps.every((app) => app.slogan.isNotEmpty), isTrue);
-      expect(apps.last.slogan, '一词一画，点亮雅思星图');
+      expect(apps.any((app) => app.key == 'words'), isFalse);
     });
 
     test('old server name for learn does not resurrect', () {
@@ -21,10 +21,11 @@ void main() {
         XboardAiInternalApp(key: 'learn', name: '旧名称', sort: 4),
       ]);
       expect(apps.firstWhere((app) => app.key == 'learn').name, '拍照识题');
-      final renamed = aiMergeInternalApps(const [
-        XboardAiInternalApp(key: 'words', name: '英语背单词', sort: 8),
+      // Retired words key never resurrects from a server row.
+      final retired = aiMergeInternalApps(const [
+        XboardAiInternalApp(key: 'words', name: '雅思星图背单词', sort: 8),
       ]);
-      expect(renamed.firstWhere((app) => app.key == 'words').name, '雅思星图背单词');
+      expect(retired.any((app) => app.key == 'words'), isFalse);
     });
   });
 
@@ -155,9 +156,7 @@ void main() {
       expect(result.recommendations!.single.key, 'words');
       expect(result.defaultModel, 'free-1');
       final apps = aiMergeInternalApps(result.apps);
-      final words = apps.firstWhere((app) => app.key == 'words');
-      expect(words.defaultMode, 'auto_free');
-      expect(words.defaultModelSource, 'free');
+      expect(apps.any((app) => app.key == 'words'), isFalse);
     });
 
     test('chat settings rule/source parse, server default wins', () {
@@ -203,152 +202,4 @@ void main() {
     });
   });
 
-  group('plan11 words', () {
-    test('19 ielts topic clusters, no built-in trial pack', () {
-      expect(aiIeltsTopics.length, 19);
-      expect(aiIeltsTopics.toSet().length, 19);
-      expect(aiIeltsTopicOf(const AiWord(word: 'school', topic: '教育')), '教育学习');
-      expect(
-        aiIeltsTopicOf(const AiWord(word: 'pollution', meaning: '环境污染')),
-        '环境自然',
-      );
-      expect(aiIeltsTopicOf(const AiWord(word: 'however')), '综合学术');
-    });
-
-    test('FSRS intervals grow with rating and review', () {
-      final now = DateTime(2026, 12, 16);
-      const fresh = AiWordProgress();
-      expect(
-        AiFsrs.previewDays(fresh, AiFsrsRating.easy, now),
-        greaterThan(AiFsrs.previewDays(fresh, AiFsrsRating.hard, now)),
-      );
-      final learned = AiFsrs.review(fresh, AiFsrsRating.good, now);
-      expect(learned.reps, 1);
-      expect(learned.dueAt, greaterThan(now.millisecondsSinceEpoch));
-      final again = AiFsrs.review(learned, AiFsrsRating.again, now);
-      expect(again.lapses, 1);
-      expect(again.wrong, isTrue);
-      expect(
-        AiFsrs.retrievability(learned, now.add(const Duration(days: 30))),
-        lessThan(1),
-      );
-    });
-
-    test('progress merge and trial migration keep records', () {
-      final local = {
-        'time': const AiWordProgress(reps: 2, updatedAt: 10, favorite: true),
-      };
-      final remote = {
-        'time': const AiWordProgress(reps: 3, updatedAt: 20),
-        'day': const AiWordProgress(reps: 1, updatedAt: 5),
-      };
-      final merged = aiMergeWordProgress(local, remote);
-      expect(merged['time']!.reps, 3);
-      expect(merged['time']!.favorite, isTrue);
-      expect(merged.containsKey('day'), isTrue);
-
-      final migration = aiMigrateTrialProgress(
-        {
-          'time': const AiWordProgress(reps: 2, mastered: true, updatedAt: 10),
-          'zzz': const AiWordProgress(reps: 1, updatedAt: 10),
-        },
-        const {},
-        {'time'},
-      );
-      expect(migration.migrated, 2);
-      expect(migration.mastered, 1);
-      expect(migration.merged.containsKey('time'), isTrue);
-    });
-
-    test('server vocab book/word/progress fields parse as served', () {
-      final book = AiWordBook.fromJson(const {
-        'id': 4,
-        'key': 'cet4',
-        'name': '四级',
-        'description': '子集',
-        'source': 'ECDICT',
-        'is_trial': false,
-        'version': 1,
-        'word_count': 3500,
-        'download_size': 1063269,
-      });
-      expect(book.id, 'cet4');
-      expect(book.sizeBytes, 1063269);
-      expect(book.version, '1');
-      expect(book.isTrial, isFalse);
-      final trial = AiWordBook.fromJson(const {
-        'id': 1,
-        'key': 'trial',
-        'name': '试用词包',
-        'is_trial': true,
-      });
-      expect(trial.isTrial, isTrue);
-
-      final download = aiWordBookPayloadFromJson(const {
-        'version': 1,
-        'word_count': 1,
-        'words': [
-          {
-            'word': 'state',
-            'phonetic': 'steit',
-            'meaning': 'n. 州',
-            'phrases': 'in a state',
-            'roots': 'sta-',
-            'tags': ['cet4'],
-            'frequency': 137,
-            'status': 'active',
-          },
-        ],
-      });
-      expect(download.version, '1');
-      expect(download.hasUpdate, isTrue);
-      expect(download.words.single.phrase, 'in a state');
-      expect(download.words.single.root, 'sta-');
-
-      final sync = aiWordBookPayloadFromJson(const {
-        'version': 2,
-        'has_update': true,
-        'changed': [
-          {'word': 'new', 'meaning': '新', 'status': 'active'},
-          {'word': 'gone', 'meaning': '旧', 'status': 'deleted'},
-          {'word': 'off', 'meaning': '停', 'status': 'disabled'},
-        ],
-      });
-      expect(sync.words.map((word) => word.word), ['new']);
-      expect(sync.deleted, ['gone', 'off']);
-      final current = aiWordBookPayloadFromJson(const {
-        'version': 2,
-        'has_update': false,
-        'changed': [],
-      });
-      expect(current.hasUpdate, isFalse);
-
-      const progress = AiWordProgress(
-        reps: 1,
-        lapses: 1,
-        favorite: true,
-        wrong: true,
-        updatedAt: 123,
-      );
-      final item = aiWordProgressToServerItem('state', progress);
-      expect(item['word'], 'state');
-      expect(item['wrong_count'], 1);
-      expect(item['client_updated_at'], 123);
-      expect((item['state'] as Map)['reps'], 1);
-      final restored = aiWordProgressFromServerItem(item);
-      expect(restored.reps, 1);
-      expect(restored.favorite, isTrue);
-      expect(restored.wrong, isTrue);
-      expect(restored.updatedAt, 123);
-    });
-
-    test('distractors exclude target and duplicate meanings', () {
-      final words = [
-        for (var i = 0; i < 8; i++) AiWord(word: 'word$i', meaning: '释义$i'),
-      ];
-      final options = aiWordDistractors(words.first, words);
-      expect(options.length, 3);
-      expect(options.any((word) => word.word == words.first.word), isFalse);
-    });
-  });
 }

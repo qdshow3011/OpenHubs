@@ -8,7 +8,6 @@ import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/models/profile.dart';
 
 import 'ai_web_chat.dart';
-import 'ai_words.dart';
 import 'latency_report.dart';
 import 'models.dart';
 import 'traffic_report.dart';
@@ -1223,130 +1222,6 @@ class XboardApiClient {
   Future<List<XboardAiRecommendation>> aiRecommendations() async {
     final data = await _get('/api/v1/user/ai/recommendations');
     return xboardAiRecommendationsFromJson(data['recommendations']) ?? const [];
-  }
-
-  Future<List<AiWordBook>> aiWordBooks() async {
-    final data = await _get('/api/v1/user/ai/vocab/books');
-    final items = data['books'] ?? data['items'] ?? data['list'];
-    if (items is! List) return const [];
-    return [
-      for (final item in items)
-        if (xboardAsMap(item) case final map?) AiWordBook.fromJson(map),
-    ];
-  }
-
-  Future<
-    ({
-      String version,
-      List<AiWord> words,
-      List<String> deleted,
-      bool hasUpdate,
-      int lockedCount,
-    })
-  >
-  aiWordBookWords(String bookId, {String sinceVersion = ''}) async {
-    final since = int.tryParse(sinceVersion) ?? 0;
-    final data = since > 0
-        ? await _get('/api/v1/user/ai/vocab/books/$bookId/sync', {
-            'since_version': since,
-          })
-        : await _get('/api/v1/user/ai/vocab/books/$bookId/download');
-    return aiWordBookPayloadFromJson(data);
-  }
-
-  Future<({String version, List<AiWord> words})> aiTrialWordPack() async {
-    final data = await _get('/api/v1/user/ai/vocab/trial');
-    final payload = aiWordBookPayloadFromJson(data);
-    return (version: payload.version, words: payload.words);
-  }
-
-  Future<AiVocabEntitlement> aiVocabEntitlement() async {
-    final data = await _get('/api/v1/user/ai/vocab/entitlement');
-    return AiVocabEntitlement.fromJson(
-      xboardAsMap(data['entitlement']) ?? data,
-    );
-  }
-
-  Future<AiVocabEntitlement> aiVocabPurchase() async {
-    final data = await _post('/api/v1/user/ai/vocab/entitlement/purchase', {});
-    return AiVocabEntitlement.fromJson(
-      xboardAsMap(data['entitlement']) ?? data,
-    );
-  }
-
-  Future<AiVocabEntitlement> aiVocabRefund() async {
-    final data = await _post('/api/v1/user/ai/vocab/entitlement/refund', {});
-    return AiVocabEntitlement.fromJson(
-      xboardAsMap(data['entitlement']) ?? data,
-    );
-  }
-
-  Future<
-    ({
-      Map<String, AiWordProgress> progress,
-      int? dailyGoal,
-      Map<String, Map<String, int>> history,
-    })
-  >
-  aiWordProgress(String bookKey) async {
-    final data = await _get('/api/v1/user/ai/vocab/progress', {
-      'book_key': bookKey,
-    });
-    final items = data['items'];
-    final state = xboardAsMap(data['state']);
-    final rawHistory = xboardAsMap(state?['history']);
-    return (
-      progress: {
-        if (items is List)
-          for (final item in items)
-            if (xboardAsMap(item) case final map?)
-              if (xboardAsString(map['word']).isNotEmpty)
-                xboardAsString(map['word']).toLowerCase():
-                    aiWordProgressFromServerItem(map),
-      },
-      dailyGoal: (state?['daily_goal'] as num?)?.toInt(),
-      history: {
-        if (rawHistory != null)
-          for (final entry in rawHistory.entries)
-            entry.key: {
-              for (final item in (xboardAsMap(entry.value) ?? const {}).entries)
-                item.key: (item.value as num?)?.toInt() ?? 0,
-            },
-      },
-    );
-  }
-
-  Future<void> aiSaveWordProgress(
-    Map<String, AiWordProgress> progress, {
-    required String bookKey,
-    int? dailyGoal,
-    Map<String, Map<String, int>> history = const {},
-  }) async {
-    final entries = progress.entries.toList();
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (entries.isEmpty) {
-      await _postBool('/api/v1/user/ai/vocab/progress/sync', {
-        'book_key': bookKey,
-        'items': const [],
-        'state': {'daily_goal': ?dailyGoal, 'history': history},
-        'state_client_updated_at': now,
-      });
-      return;
-    }
-    for (var start = 0; start < entries.length; start += 5000) {
-      final chunk = entries.skip(start).take(5000);
-      await _postBool('/api/v1/user/ai/vocab/progress/sync', {
-        'book_key': bookKey,
-        'items': [
-          for (final entry in chunk)
-            aiWordProgressToServerItem(entry.key, entry.value),
-        ],
-        if (start == 0) ...{
-          'state': {'daily_goal': ?dailyGoal, 'history': history},
-          'state_client_updated_at': now,
-        },
-      });
-    }
   }
 
   Stream<AiChatStreamEvent> _aiChatStream({

@@ -15,13 +15,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shtong/providers/providers.dart';
 
 void main() {
-  group('plan12 apps: seven, no 联网搜索', () {
+  group('plan12 apps: six, no 联网搜索', () {
     test('built-ins and server search rows never surface search', () {
       final apps = aiMergeInternalApps(const [
         XboardAiInternalApp(key: 'search', name: '联网搜索', sort: 2),
       ]);
       expect(apps.map((app) => app.key), aiInternalAppKeys);
-      expect(apps.length, 7);
+      expect(apps.length, 6);
       expect(apps.any((app) => app.name == '联网搜索'), isFalse);
     });
 
@@ -35,7 +35,7 @@ void main() {
       expect(byKey['ppt'], '给个主题，还你一份 PPT');
       expect(byKey['data'], '上传表格，结论自己说话');
       expect(byKey['skydive'], '开口吩咐，电脑自己干活');
-      expect(byKey['words'], '一词一画，点亮雅思星图');
+      expect(byKey.containsKey('words'), isFalse);
     });
   });
 
@@ -44,7 +44,7 @@ void main() {
 
     test('initial order is newest first', () {
       final sorted = aiSortAppsByUsage(apps, const {});
-      expect(sorted.first.key, 'words');
+      expect(sorted.first.key, 'skydive');
       expect(sorted.last.key, 'image');
     });
 
@@ -56,7 +56,7 @@ void main() {
       };
       final sorted = aiSortAppsByUsage(apps, usage);
       expect(sorted.take(3).map((app) => app.key), ['data', 'ppt', 'image']);
-      expect(sorted[3].key, 'words');
+      expect(sorted[3].key, 'skydive');
     });
 
     test('released_at from panel drives initial order', () {
@@ -103,9 +103,9 @@ void main() {
         aiFilterApps(apps, '翻译').map((app) => app.key),
         contains('translate'),
       );
-      expect(aiFilterApps(apps, '点亮雅思星图').map((app) => app.key), ['words']);
+      expect(aiFilterApps(apps, '点亮雅思星图'), isEmpty);
       expect(aiFilterApps(apps, '做PPT').map((app) => app.key), ['ppt']);
-      expect(aiFilterApps(apps, '背单词').map((app) => app.key), ['words']);
+      expect(aiFilterApps(apps, '背单词'), isEmpty);
       expect(aiFilterApps(apps, '查资料'), isEmpty);
       expect(aiFilterApps(apps, ''), apps);
     });
@@ -639,15 +639,15 @@ void main() {
 
     test('internal apps helpers', () {
       final builtIns = aiBuiltInInternalApps();
-      expect(builtIns.length, 7);
+      expect(builtIns.length, 6);
       expect(builtIns.any((a) => a.key == 'search'), isFalse);
       final merged = aiMergeInternalApps(const [
         XboardAiInternalApp(key: 'search', name: '联网搜索'),
         XboardAiInternalApp(key: 'words', name: '英语背单词（服务端）'),
       ]);
       expect(merged.any((a) => a.key == 'search'), isFalse);
-      expect(merged.firstWhere((a) => a.key == 'words').name, '雅思星图背单词');
-      expect(merged.length, 7);
+      expect(merged.any((a) => a.key == 'words'), isFalse);
+      expect(merged.length, 6);
       expect(aiAppCategoryLabel('top'), isNotEmpty);
       expect(aiPriceHintCents('¥0.16'), 16);
       expect(aiParseNumber('1,234.5'), 1234.5);

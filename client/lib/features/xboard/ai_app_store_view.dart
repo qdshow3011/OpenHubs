@@ -23,7 +23,7 @@ Glyph aiInternalAppGlyph(String icon) => switch (icon.trim().toLowerCase()) {
   'search' => AppGlyphs.search,
   'language' || 'translate' => AppGlyphs.language,
   'sparkle' || 'learn' => AppGlyphs.camera,
-  'book' || 'words' => AppGlyphs.language,
+  'book' => AppGlyphs.language,
   'layers' || 'ppt' || 'slides' => AppGlyphs.layers,
   'data' || 'chart' => AppGlyphs.dataUsage,
   'devices' || 'desktop' || 'skydive' => AppGlyphs.devices,
@@ -37,7 +37,6 @@ Color aiInternalAppColor(String key) => switch (key) {
   'ppt' => const Color(0xffff9500),
   'data' => const Color(0xffaf52de),
   'skydive' => const Color(0xff7c5cff),
-  'words' => const Color(0xff00a2a8),
   _ => const Color(0xff0a84ff),
 };
 

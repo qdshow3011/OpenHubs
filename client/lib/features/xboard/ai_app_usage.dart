@@ -25,7 +25,6 @@ const aiInternalAppKeywords = <String, List<String>>{
   'ppt': ['做 PPT', '演示文稿', '幻灯片', '汇报', 'slides'],
   'data': ['表格', '数据', '统计', '图表', 'Excel', '分析'],
   'skydive': ['电脑', '操作电脑', '自动化', 'agent'],
-  'words': ['星图', '背单词', '单词', '英语', '雅思', '词汇', 'IELTS', 'vocabulary'],
 };
 
 /// Shelf order fallback when the panel reports no release time:

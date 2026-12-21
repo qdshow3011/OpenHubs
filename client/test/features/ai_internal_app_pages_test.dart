@@ -172,7 +172,7 @@ void main() {
     expect(find.text('外部应用'), findsNothing);
   });
 
-  testWidgets('app list renders seven internal apps and opens one', (
+  testWidgets('app list renders six internal apps and opens one', (
     tester,
   ) async {
     await mockPreferences();
@@ -197,6 +197,7 @@ void main() {
     await tester.pump();
     expect(find.text('应用'), findsWidgets);
     expect(find.text('联网搜索'), findsNothing);
+    expect(find.text('雅思星图背单词'), findsNothing);
     for (final app in aiMergeInternalApps(const [])) {
       expect(find.text(app.name), findsWidgets);
     }

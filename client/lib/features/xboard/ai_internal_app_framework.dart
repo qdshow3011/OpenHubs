@@ -79,10 +79,6 @@ abstract class AiInternalPageState<T extends AiInternalPage>
   /// models without image input). Default: the pool's allowed.
   bool modelUsable(XboardAiAppModel row) => row.allowed;
 
-  /// 雅思星图背单词本体免费：试用锁定不拦本体，只拦 AI 功能
-  /// （runInternalApp 仍按试用/余额守卫）。
-  bool get bodyTrialExempt => false;
-
   bool get requireImageModel => app.key == 'learn';
   List<XboardAiAppModel> get pool =>
       aiAppModelPool(widget.app, widget.overview);
@@ -165,16 +161,13 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     String input, {
     Map<String, Object?> options = const {},
     String? runningStatus,
-    bool entitlementCovered = false,
   }) async {
     if (busy) return null;
-    // 雅思星图 AI 陪练由词书权益覆盖（免费每日次数/体验/Pro），
-    // 服务端按权益放行或报 coach_daily_limit，不走余额守卫。
-    if (widget.trialLocked && !entitlementCovered) {
+    if (widget.trialLocked) {
       setState(() => error = '试用期暂不可用，充值后即可使用，本次未扣费。');
       return null;
     }
-    if (balanceBlocked && !entitlementCovered) {
+    if (balanceBlocked) {
       setState(() => error = '余额不足，请充值后再试，本次未扣费。');
       return null;
     }
@@ -188,11 +181,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       error = null;
       status = runningStatus;
       _retry = () => unawaited(
-        runInternalApp(
-          input,
-          options: options,
-          entitlementCovered: entitlementCovered,
-        ),
+        runInternalApp(input, options: options),
       );
     });
     try {
@@ -259,7 +248,6 @@ abstract class AiInternalPageState<T extends AiInternalPage>
             input,
             options: options,
             runningStatus: runningStatus,
-            entitlementCovered: entitlementCovered,
           );
         }
       }
