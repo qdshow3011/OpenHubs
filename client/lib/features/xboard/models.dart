@@ -2908,6 +2908,9 @@ class XboardAiInternalApp {
     this.programType = 'builtin',
     this.isBuiltin = true,
     this.programWelcome = '',
+    this.category = '',
+    this.categoryLabel = '',
+    this.featured = false,
   });
 
   factory XboardAiInternalApp.fromJson(Map<String, Object?> json) {
@@ -3003,6 +3006,16 @@ class XboardAiInternalApp {
       programWelcome: xboardAsString(
         (xboardAsMap(json['program']))?['welcome'],
       ),
+      category: xboardAsString(
+        json['category'] ?? (xboardAsMap(json['config']))?['category'],
+      ),
+      categoryLabel: xboardAsString(
+        json['category_label'] ??
+            (xboardAsMap(json['config']))?['category_label'],
+      ),
+      featured: xboardAsBool(
+        json['featured'] ?? (xboardAsMap(json['config']))?['featured'],
+      ),
     );
   }
 
@@ -3050,6 +3063,12 @@ class XboardAiInternalApp {
   final bool isBuiltin;
   final String programWelcome;
 
+  /// AI应用商店分类 slug（work/culture/health/travel/shopping/
+  /// home/fun）与中文名、精选位，后台 config 下发。
+  final String category;
+  final String categoryLabel;
+  final bool featured;
+
   bool get isGenericChat => programType == 'chat';
 
   XboardAiInternalApp copyWith({
@@ -3067,6 +3086,11 @@ class XboardAiInternalApp {
     List<String>? vpnNodeScope,
     int? usageCount,
     int? lastUsedAt,
+    String? category,
+    String? categoryLabel,
+    bool? featured,
+    String? programType,
+    String? programWelcome,
   }) {
     return XboardAiInternalApp(
       key: key,
@@ -3095,11 +3119,50 @@ class XboardAiInternalApp {
       vpnNodeScope: vpnNodeScope ?? this.vpnNodeScope,
       usageCount: usageCount ?? this.usageCount,
       lastUsedAt: lastUsedAt ?? this.lastUsedAt,
-      programType: programType,
+      programType: programType ?? this.programType,
       isBuiltin: isBuiltin,
-      programWelcome: programWelcome,
+      programWelcome: programWelcome ?? this.programWelcome,
+      category: category ?? this.category,
+      categoryLabel: categoryLabel ?? this.categoryLabel,
+      featured: featured ?? this.featured,
     );
   }
+}
+
+/// 角色形象包（AI应用商店）：余额购买，购买后可换助手形象/名字/语气。
+class XboardAiPersonaPack {
+  const XboardAiPersonaPack({
+    required this.key,
+    this.name = '',
+    this.description = '',
+    this.icon = '',
+    this.priceCents = 0,
+    this.assistantName = '',
+    this.owned = false,
+    this.active = false,
+  });
+
+  factory XboardAiPersonaPack.fromJson(Map<String, Object?> json) {
+    return XboardAiPersonaPack(
+      key: xboardAsString(json['key']),
+      name: xboardAsString(json['name']),
+      description: xboardAsString(json['description']),
+      icon: xboardAsString(json['icon']),
+      priceCents: xboardAsInt(json['price_cents']),
+      assistantName: xboardAsString(json['assistant_name']),
+      owned: xboardAsBool(json['owned']),
+      active: xboardAsBool(json['active']),
+    );
+  }
+
+  final String key;
+  final String name;
+  final String description;
+  final String icon;
+  final int priceCents;
+  final String assistantName;
+  final bool owned;
+  final bool active;
 }
 
 class XboardAiRecommendation {

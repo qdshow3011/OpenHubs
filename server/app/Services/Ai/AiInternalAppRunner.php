@@ -88,7 +88,6 @@ return match ($app->key) {
 'ppt' => $this->runPpt($user, $model, $input, $options),
 'data' => $this->runData($user, $model, $input, $options),
 'skydive' => $this->runSkydive($user, $model, $input, $options),
-'words' => $this->runWords($user, $model, $input, $options),
 default => $app->programType() === 'chat'
 ? $this->runGenericChat($app, $user, $model, $input, $options)
 : throw new AiQuotaException('应用不存在', 404, 'app_not_found'),
@@ -107,6 +106,11 @@ $system = trim((string) ($program['system_prompt'] ?? ''));
 if ($system === '') {
 $system = '你是「' . $app->name . '」，' . trim((string) ($app->description ?? ''))
 . '。回答简洁、准确；不确定时明确说明，不编造。';
+}
+// AI应用商店形象包：已启用形象的名字/语气叠加到应用 system prompt
+$personaPrompt = app(AiPersonaService::class)->activeSystemPrompt((int) $user->id);
+if ($personaPrompt !== null) {
+$system .= "\n\n" . $personaPrompt;
 }
 $image = $options['image'] ?? null;
 $reply = $this->gateway->handleChatText($user, $model, [
@@ -495,53 +499,6 @@ return [
 'stages' => ['上传图片', '识别题干', '核对确认', '生成讲解'],
 'billing' => ['token_cents' => $reply['cost_cents'], 'total_cents' => $reply['cost_cents']],
 ], fn ($v) => $v !== null),
-],
-];
-}
-
-// ---------------- 雅思星图背单词（本体免费，AI 陪练按权益/Token） ----------------
-
-private function runWords(User $user, string $model, string $input, array $options): array
-{
-$app = AiInternalApp::findByKey('words');
-$config = is_array($app?->config) ? $app->config : [];
-if (($config['ai_enabled'] ?? true) === false) {
-throw new AiQuotaException('雅思星图背单词 AI 功能暂时关闭，背单词本体仍可正常使用', 403, 'words_ai_disabled');
-}
-$action = (string) ($options['action'] ?? '');
-$word = trim((string) ($options['word'] ?? '')) ?: trim($input);
-$prompts = [
-'ai_example' => ['AI 例句', '为英文单词生成 3 条例句（附中文翻译与难度标注），例句自然、贴近日常与考试语境；'
-. '明示为 AI 生成、可能有误，释义以词库为准。'],
-'ai_explain' => ['AI 讲解', '讲解英文单词的词根词源、记忆法、易混词辨析与常见搭配；'
-. '明示为 AI 生成、可能有误，释义以词库为准。'],
-'ai_wordlist' => ['AI 生成词表', '按用户主题生成英文词表（每行：单词 | 音标 | 中文释义），20 个以内；'
-. '明示为 AI 生成、可能有误。'],
-];
-if (!isset($prompts[$action])) {
-throw new AiQuotaException('背单词本体（星图/学新词/复习/练习/生词本/查词）免费不扣费，请走词库接口；'
-. 'AI 功能请指定 action=ai_example/ai_explain/ai_wordlist', 400, 'words_action_required');
-}
-if ($word === '') {
-throw new AiQuotaException('请输入单词或主题', 400, 'input_required');
-}
-[$label, $instruction] = $prompts[$action];
-$level = trim((string) ($options['level'] ?? ''));
-$scene = trim((string) ($options['scene'] ?? ''));
-$reply = $this->gateway->handleChatText($user, $model, [
-['role' => 'system', 'content' => '你是雅思星图背单词 AI 陪练。' . $instruction
-. ($level !== '' ? "用户水平：{$level}。" : '') . ($scene !== '' ? "场景：{$scene}。" : '')],
-['role' => 'user', 'content' => $word],
-], ['endpoint_label' => 'app:words+' . $action]);
-return [
-'model' => $reply['model'],
-'cost_cents' => $reply['cost_cents'],
-'result' => [
-'text' => $reply['text'],
-'extra' => [
-'kind' => 'words', 'action' => $action, 'ai_label' => $label, 'word' => $word,
-'billing' => ['token_cents' => $reply['cost_cents'], 'total_cents' => $reply['cost_cents']],
-],
 ],
 ];
 }

@@ -25,6 +25,14 @@ const aiInternalAppKeywords = <String, List<String>>{
   'ppt': ['做 PPT', '演示文稿', '幻灯片', '汇报', 'slides'],
   'data': ['表格', '数据', '统计', '图表', 'Excel', '分析'],
   'skydive': ['电脑', '操作电脑', '自动化', 'agent'],
+  'writing': ['写作', '文案', '公文', '邮件', '文章', '润色'],
+  'docqa': ['总结', '长文', '文档', '摘要', '问答'],
+  'resume': ['简历', '面试', '求职', '岗位'],
+  'contract': ['合同', '审查', '条款', '风险', '法务'],
+  'code': ['代码', '编程', 'bug', '程序', '开发'],
+  'travel': ['旅行', '旅游', '行程', '攻略', '机票', '酒店'],
+  'recipe': ['菜谱', '做菜', '食谱', '烹饪', '食材'],
+  'adcopy': ['广告', '文案', '标题', '卖点', '营销', '推广'],
 };
 
 /// Shelf order fallback when the panel reports no release time:

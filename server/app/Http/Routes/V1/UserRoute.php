@@ -16,6 +16,7 @@ use App\Http\Controllers\V1\User\TelegramController;
 use App\Http\Controllers\V1\User\TicketController;
 use App\Http\Controllers\V1\User\UserController;
 use App\Http\Controllers\V1\User\AiController;
+use App\Http\Controllers\V1\User\AiAppsController;
 use App\Http\Controllers\V1\User\BalanceController;
 use App\Http\Controllers\V1\User\AnnualFeeController;
 use App\Http\Controllers\V1\User\ClientSyncController;
@@ -130,6 +131,9 @@ class UserRoute
             $router->get('/stat/vpnUsageByNode', [StatController::class, 'vpnUsageByNode']);
             // AI 大模型
             $router->get('/ai/overview', [AiController::class, 'overview']);
+            // 方案九：大模型三分类（每类前3）与应用仓库同步
+            $router->get('/ai/model-categories', [AiController::class, 'modelCategories']);
+            $router->get('/ai/app-store', [AiController::class, 'appStore']);
             // 方案3：本人密钥清单返回完整密钥（listKeys/toOwnerArray）
             $router->get('/ai/keys', [AiController::class, 'listKeys']);
             $router->post('/ai/keys', [AiController::class, 'createKey']);
@@ -140,8 +144,24 @@ class UserRoute
             $router->get('/ai/usage', [AiController::class, 'usage']);
             // AI用量聚合（图表页：按日/按模型/按来源+额度/预测/本月对比）
             $router->get('/ai/usage-summary', [AiController::class, 'usageSummary']);
+            // AI应用修改方案：内部应用（更多/应用列表）
+            $router->get('/ai/apps', [AiAppsController::class, 'index']);
+            // AI应用商店第一批：角色形象包（列表/购买/启用）
+            $router->get('/ai/persona-packs', [AiAppsController::class, 'personaPacks']);
+            $router->post('/ai/persona-packs/{key}/buy', [AiAppsController::class, 'buyPersonaPack']);
+            $router->post('/ai/persona-packs/{key}/activate', [AiAppsController::class, 'activatePersonaPack']);
+            $router->post('/ai/apps/{key}/run', [AiAppsController::class, 'run']);
+            $router->get('/ai/apps/{key}/history', [AiAppsController::class, 'history']);
+            $router->post('/ai/apps/history/{id}/delete', [AiAppsController::class, 'deleteHistory']);
+            // 方案12：应用使用次数（有效操作计数/未登录合并）、AI历史会话（含原联网搜索迁移）
+            $router->post('/ai/apps/{key}/usage', [AiAppsController::class, 'recordUsage']);
+            $router->post('/ai/apps/usage/merge', [AiAppsController::class, 'mergeUsage']);
+            $router->get('/ai/chat-history', [AiController::class, 'chatHistory']);
+            $router->post('/ai/chat-history/{id}/delete', [AiController::class, 'deleteChatHistory']);
             // 应用推荐清单（只读下发）
             $router->get('/ai/app-recommendations', [AiController::class, 'appRecommendations']);
+            // 方案11「为你推荐」：最新应用宣传语（整卡直达应用）
+            $router->get('/ai/recommendations', [AiController::class, 'recommendations']);
             // 方案五第14项：新建会话「为你推荐」问题（轮换约4条，后台可配置）
             $router->get('/ai/suggested-questions', [AiController::class, 'suggestedQuestions'])
                 ->middleware('throttle:60,1');

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\V1\User;
 
 use App\Http\Controllers\Controller;
-use App\Models\AiAppRecommendation;
 use App\Models\AiAssistant;
 use App\Models\AiChatSetting;
 use App\Models\AiMemory;
@@ -77,15 +76,30 @@ class AiController extends Controller
                 'ranking' => \App\Services\Ai\ModelRankingService::current(),
             ],
             'models' => $models,
+            // 更新建议第3项：大模型三分类（顶级/开源/免费），客户端下发
+            // 顶级4/开源3/免费3 共 10 个（一公司一模型），后台顶级20/开源10/免费10、12h同步
+            'model_categories' => app(\App\Services\Ai\AiModelCategoryService::class)->clientPayload(),
             // v0.1.20 模型配置页：七家精选分组（含参数展示值），客户端/个人中心共用
             'featured_models' => AiModel::featuredGroups(),
-            // v0.1.20 应用推荐清单（只读下发，管理后台维护）
-            'app_recommendations' => AiAppRecommendation::enabledList(),
+            // AI应用修改方案：应用列表只放内部应用（外部条目已归档清除）；
+            // app_store/app_recommendations 旧字段兼容下发内部应用列表（action_type=internal）
+            'app_store' => app(\App\Services\Ai\AiInternalAppService::class)->legacyList($user),
+            'app_recommendations' => app(\App\Services\Ai\AiInternalAppService::class)->legacyList($user),
+            'internal_apps' => app(\App\Services\Ai\AiInternalAppService::class)->userPayload($user)['apps'],
+            // 方案11「为你推荐」：最新应用宣传语，整卡点击直达对应应用
+            'recommendations' => app(\App\Services\Ai\AiInternalAppService::class)->recommendations($user),
             // 对话开关：图片输入开/关、默认对话模型（后台 AI系统配置）
-            'chat_settings' => [
-                'image_input_enabled' => (bool) config('ai.chat_image_input_enabled', true),
-                'default_model' => config('ai.chat_default_model'),
-            ],
+            // 方案11 默认模型不写死：按后台口径从可用免费模型自动选（顺延/无免费明示）
+            'chat_settings' => (function () {
+                $default = app(\App\Services\Ai\AiInternalAppService::class)->mainChatDefaultModelInfo();
+                return [
+                    'image_input_enabled' => (bool) config('ai.chat_image_input_enabled', true),
+                    'default_model' => $default['model'],
+                    'default_model_source' => $default['source'],
+                    'default_model_notice' => $default['notice'],
+                    'default_model_rule' => $default['rule'],
+                ];
+            })(),
             'scene_models' => app(AiSceneModelService::class)->resolved(),
             // v0.2.0 阶段2：应用助手（预设+自建）、跨会话记忆、对话设置、工具开关与定价
             'assistants' => Schema::hasTable('v2_ai_assistant') ? AiAssistant::listForUser($user->id) : [],
@@ -94,13 +108,18 @@ class AiController extends Controller
                 : [],
             'chat_setting' => Schema::hasTable('v2_ai_chat_setting')
                 ? AiChatSetting::forUser($user->id)->toPublicArray()
-                : ['memory_enabled' => true, 'custom_instruction' => null],
+                : ['memory_enabled' => true, 'custom_instruction' => null, 'web_search_enabled' => true, 'auto_vpn_enabled' => true],
             'tools' => [
                 'web_search_enabled' => (bool) config('ai.web_search_enabled', true),
                 'web_search_price_cents' => (int) config('ai.web_search_price_cents', 16),
+                // 方案12：联网融入对话（默认开、按账号记住）、单次来源上限、自动联网尝试次数
+                'web_search_default_enabled' => (bool) config('ai.web_search_default_enabled', true),
+                'web_search_max_results' => (int) config('ai.web_search_max_results', 5),
+                'auto_vpn_max_attempts' => (int) config('ai.auto_vpn_max_attempts', 3),
+                'web_search_notice' => '联网费用与模型费用分开列示；未实际检索、检索失败、取消或无结果不收联网费',
                 'image_generation_enabled' => (bool) config('ai.image_generation_enabled', true),
                 'image_model' => (string) config('ai.image_model', ''),
-                'image_price_cents' => (int) config('ai.image_price_cents', 35),
+                'image_price_cents' => (int) \App\Services\Billing\PricingService::get('image_price_cents'),
             ],
             'keys' => $keys,
             'usage_summary' => $usageSummary,
@@ -293,10 +312,41 @@ class AiController extends Controller
         ]);
     }
 
-    /** 应用推荐清单（只读）：启用的应用按排序下发，含各平台官方下载地址与地区标注 */
-    public function appRecommendations()
+    /** 应用列表（AI应用修改方案）：只下发内部应用，外部条目已归档清除 */
+    public function appRecommendations(Request $request)
     {
-        return $this->success(['apps' => AiAppRecommendation::enabledList()]);
+        $user = User::find($request->user()->id);
+        return $this->success(['apps' => app(\App\Services\Ai\AiInternalAppService::class)->legacyList($user)]);
+    }
+
+    /** 「为你推荐」（方案 1.11）：最新应用宣传语，后台可配宣传语/是否推荐/排序 */
+    public function recommendations(Request $request)
+    {
+        $user = User::find($request->user()->id);
+        return $this->success([
+            'recommendations' => app(\App\Services\Ai\AiInternalAppService::class)->recommendations($user),
+        ]);
+    }
+
+    /** 应用列表同步（客户端「更多」）：内部应用按后台排序下发 */
+    public function appStore(Request $request)
+    {
+        $user = User::find($request->user()->id);
+        $apps = app(\App\Services\Ai\AiInternalAppService::class)->legacyList($user);
+        return $this->success([
+            'apps' => $apps,
+            'updated_at' => \Illuminate\Support\Facades\Schema::hasTable('v2_ai_internal_app')
+                ? (\App\Models\AiInternalApp::max('updated_at')
+                    ? \Carbon\Carbon::parse(\App\Models\AiInternalApp::max('updated_at'))->timestamp
+                    : null)
+                : null,
+        ]);
+    }
+
+    /** 大模型三分类：顶级4/开源3/免费3 共 10 个（一公司一模型），含首字延迟 */
+    public function modelCategories()
+    {
+        return $this->success(app(\App\Services\Ai\AiModelCategoryService::class)->clientPayload());
     }
 
     /**
@@ -357,12 +407,36 @@ class AiController extends Controller
         if (empty($payload['model']) && config('ai.chat_default_model')) {
             $payload['model'] = config('ai.chat_default_model');
         }
+        // 方案12历史追问：带 chat_history_id 时注入该会话上下文（含原联网搜索迁移记录）
+        if ($request->filled('chat_history_id') && Schema::hasTable('v2_ai_chat_history')) {
+            $hist = \App\Models\AiChatHistory::where('user_id', $user->id)
+                ->find((int)$request->input('chat_history_id'));
+            if ($hist && is_array($payload['messages'] ?? null)) {
+                $prior = [];
+                foreach ((array)($hist->messages ?? []) as $m) {
+                    if (is_array($m) && in_array($m['role'] ?? '', ['user','assistant'], true)
+                        && is_string($m['content'] ?? null) && $m['content'] !== '') {
+                        $prior[] = ['role'=>$m['role'],'content'=>mb_substr($m['content'],0,4000)];
+                    }
+                }
+                if (!empty($hist->sources)) {
+                    $prior[] = ['role'=>'system','content'=>'该历史会话原来源：'
+                        . json_encode($hist->sources, JSON_UNESCAPED_UNICODE)];
+                }
+                $payload['messages'] = array_merge($prior, $payload['messages']);
+            }
+        }
         // 图片输入开关关闭时明确拒绝带图消息，不静默丢图
         if (!config('ai.chat_image_input_enabled', true) && $this->messagesContainImage($payload['messages'] ?? [])) {
             return response()->json(['error' => ['message' => '图片输入已关闭', 'code' => 'image_input_disabled']], 403);
         }
         // system 注入：助手提示 + 自定义指令 + 跨会话记忆（临时对话跳过后两项）
         $systemParts = [];
+        // AI应用商店形象包：已启用形象的名字/语气注入 system（默认形象不注入）
+        $personaPrompt = app(\App\Services\Ai\AiPersonaService::class)->activeSystemPrompt((int) $user->id);
+        if ($personaPrompt !== null) {
+            $systemParts[] = $personaPrompt;
+        }
         if ($assistant && trim((string) $assistant['system_prompt']) !== '') {
             $systemParts[] = trim((string) $assistant['system_prompt']);
         }
@@ -381,18 +455,57 @@ class AiController extends Controller
         if ($systemParts !== [] && is_array($payload['messages'] ?? null)) {
             array_unshift($payload['messages'], ['role' => 'system', 'content' => implode("\n\n", $systemParts)]);
         }
-        // 联网搜索：OpenRouter web 插件；插件费预留并在无实报时固定结算
-        if ($request->boolean('web_search')) {
+        // 方案12：联网融入AI对话。开关默认开、按账号记住（chat_setting）；
+        // 需外部信息自动检索、纯创作不检索；明示要求优先；图片提问联网。
+        $setting = Schema::hasTable('v2_ai_chat_setting') ? AiChatSetting::forUser($user->id) : null;
+        $switchOn = $setting ? (bool)($setting->web_search_enabled ?? true)
+            : (bool) config('ai.web_search_default_enabled', true);
+        $explicitParam = $request->has('web_search') ? $request->boolean('web_search') : null;
+        [$doSearch, $webReason] = \App\Services\Ai\AiWebChatService::decide(
+            is_array($payload['messages'] ?? null) ? $payload['messages'] : [], $switchOn, $explicitParam);
+        $lastUser = \App\Services\Ai\AiWebChatService::lastUser(
+            is_array($payload['messages'] ?? null) ? $payload['messages'] : []);
+        if ($doSearch) {
             if (!config('ai.web_search_enabled', true)) {
-                return response()->json(['error' => ['message' => '联网搜索已关闭', 'code' => 'web_search_disabled']], 403);
+                if (in_array($webReason, ['user_requested', 'explicit_param'], true)) {
+                    return response()->json(['error' => ['message' => '联网功能暂时不可用，可关闭联网后继续提问', 'code' => 'web_search_disabled']], 403);
+                }
+                $doSearch = false; $webReason = 'web_unavailable';
+            } else {
+                $price = (int) config('ai.web_search_price_cents', 16);
+                // 余额不足以支付联网费：发送前提示，可充值或关联网继续（不卡死对话）
+                if ($price > 0 && (int)$user->balance < $price
+                    && \App\Services\Billing\PricingService::isBalanceMode()) {
+                    return response()->json(['error' => [
+                        'message' => '余额不足以支付本次联网费用（' . $price . ' 分），请充值，或关闭联网后继续提问',
+                        'code' => 'web_search_insufficient_balance',
+                        'web_price_cents' => $price, 'balance_cents' => (int)$user->balance,
+                    ]], 402);
+                }
+                $payload['plugins'] = [['id' => 'web',
+                    'max_results' => max(1, min(20, (int) config('ai.web_search_max_results', 5)))]];
+                if (is_array($payload['messages'] ?? null)) {
+                    array_unshift($payload['messages'], ['role' => 'system',
+                        'content' => \App\Services\Ai\AiWebChatService::systemPrompt($lastUser['image'])]);
+                }
+                $options = [
+                    'reserve_extra_cents' => $price,
+                    'web_search' => true,
+                    'web_fee_cents' => $price,
+                    'web_reason' => $webReason,
+                    'endpoint_label' => 'chat+web_search',
+                ];
             }
-            $payload['plugins'] = [['id' => 'web', 'max_results' => 5]];
-            $price = (int) config('ai.web_search_price_cents', 16);
-            $options = [
-                'reserve_extra_cents' => $price,
-                'flat_fee_cents' => $price,
-                'endpoint_label' => 'chat+web_search',
-            ];
+        }
+        if (!$doSearch) {
+            $options = ['web_reason' => $webReason,
+                'web_notice' => in_array($webReason, ['switch_off', 'user_no_web', 'explicit_off'], true)
+                    && \App\Services\Ai\AiWebChatService::needsExternal($lastUser['text'], $lastUser['image'])
+                    ? '未联网，以下可能不是最新情况' : null];
+            if ($options['web_notice'] && is_array($payload['messages'] ?? null)) {
+                array_unshift($payload['messages'], ['role' => 'system',
+                    'content' => '本次未联网检索。回答涉及最新信息时须在开头明示「未联网，以下可能不是最新情况」，不要把记忆写成查证结论。']);
+            }
         }
         try {
             return $this->gateway->handle('chat', $payload, $user, null, [], $options);
@@ -509,6 +622,8 @@ class AiController extends Controller
         $validated = $request->validate([
             'memory_enabled' => 'nullable|boolean',
             'custom_instruction' => 'nullable|string|max:2000',
+            'web_search_enabled' => 'nullable|boolean',
+            'auto_vpn_enabled' => 'nullable|boolean',
         ]);
         $setting = AiChatSetting::forUser($request->user()->id);
         if (array_key_exists('memory_enabled', $validated)) {
@@ -517,8 +632,39 @@ class AiController extends Controller
         if (array_key_exists('custom_instruction', $validated)) {
             $setting->custom_instruction = $validated['custom_instruction'];
         }
+        if (array_key_exists('web_search_enabled', $validated) && $validated['web_search_enabled'] !== null) {
+            $setting->web_search_enabled = (bool) $validated['web_search_enabled'];
+        }
+        if (array_key_exists('auto_vpn_enabled', $validated) && $validated['auto_vpn_enabled'] !== null) {
+            $setting->auto_vpn_enabled = (bool) $validated['auto_vpn_enabled'];
+        }
         $setting->save();
         return $this->success($setting->toPublicArray());
+    }
+
+    /** AI历史会话（含原联网搜索迁移记录，标 source_label=原联网搜索） */
+    public function chatHistory(Request $request)
+    {
+        // 懒迁移兜底：迁移后新增的旧记录/失败记录在此重试，不静默丢失
+        try { app(\App\Services\Ai\AiSearchHistoryMigrationService::class)->migrate((int)$request->user()->id); } catch (\Throwable) {}
+        $items = [];
+        if (Schema::hasTable('v2_ai_chat_history')) {
+            $perPage = min(100, max(1, (int)$request->input('per_page', 50)));
+            $items = \App\Models\AiChatHistory::where('user_id', $request->user()->id)
+                ->orderByDesc('id')->limit($perPage)->get()
+                ->map(fn ($h) => $h->toPublicArray())->all();
+        }
+        return $this->success(['items' => $items]);
+    }
+
+    public function deleteChatHistory(Request $request, int $id)
+    {
+        if (Schema::hasTable('v2_ai_chat_history')) {
+            $hist = \App\Models\AiChatHistory::where('user_id', $request->user()->id)->find($id);
+            if (!$hist) return $this->fail([404, '历史会话不存在', 'history_not_found']);
+            $hist->delete();
+        }
+        return $this->success(true);
     }
 
     private function messagesContainImage($messages): bool

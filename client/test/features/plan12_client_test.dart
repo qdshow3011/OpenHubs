@@ -21,7 +21,7 @@ void main() {
         XboardAiInternalApp(key: 'search', name: '联网搜索', sort: 2),
       ]);
       expect(apps.map((app) => app.key), aiInternalAppKeys);
-      expect(apps.length, 6);
+      expect(apps.length, 14);
       expect(apps.any((app) => app.name == '联网搜索'), isFalse);
     });
 
@@ -639,7 +639,7 @@ void main() {
 
     test('internal apps helpers', () {
       final builtIns = aiBuiltInInternalApps();
-      expect(builtIns.length, 6);
+      expect(builtIns.length, 14);
       expect(builtIns.any((a) => a.key == 'search'), isFalse);
       final merged = aiMergeInternalApps(const [
         XboardAiInternalApp(key: 'search', name: '联网搜索'),
@@ -647,7 +647,7 @@ void main() {
       ]);
       expect(merged.any((a) => a.key == 'search'), isFalse);
       expect(merged.any((a) => a.key == 'words'), isFalse);
-      expect(merged.length, 6);
+      expect(merged.length, 14);
       expect(aiAppCategoryLabel('top'), isNotEmpty);
       expect(aiPriceHintCents('¥0.16'), 16);
       expect(aiParseNumber('1,234.5'), 1234.5);

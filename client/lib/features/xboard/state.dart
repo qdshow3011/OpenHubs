@@ -946,6 +946,26 @@ class Xboard extends _$Xboard {
     }
   }
 
+  Future<({List<XboardAiPersonaPack> packs, int? balanceCents})?>
+  aiPersonaPacks() async {
+    try {
+      await _ensureAiSession();
+      return await _api().aiPersonaPacks();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, Object?>> aiBuyPersonaPack(String key) async {
+    await _ensureAiSession();
+    return _api().aiBuyPersonaPack(key);
+  }
+
+  Future<Map<String, Object?>> aiActivatePersonaPack(String key) async {
+    await _ensureAiSession();
+    return _api().aiActivatePersonaPack(key);
+  }
+
   Future<XboardAiAppRunResult> aiRunInternalApp(
     String key, {
     required String model,

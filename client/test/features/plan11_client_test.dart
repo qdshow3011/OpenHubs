@@ -10,8 +10,8 @@ void main() {
       final apps = aiMergeInternalApps(const []);
       expect(apps.map((app) => app.key), aiInternalAppKeys);
       expect(apps[2].name, '拍照识题');
-      expect(apps.length, 6);
-      expect(apps.last.name, 'Skydive');
+      expect(apps.length, 14);
+      expect(apps[5].name, 'Skydive');
       expect(apps.every((app) => app.slogan.isNotEmpty), isTrue);
       expect(apps.any((app) => app.key == 'words'), isFalse);
     });

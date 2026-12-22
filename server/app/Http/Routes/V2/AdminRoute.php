@@ -25,6 +25,7 @@ use App\Http\Controllers\V2\Admin\ThemeController;
 use App\Http\Controllers\V2\Admin\TrafficResetController;
 use App\Http\Controllers\V2\Admin\AiController;
 use App\Http\Controllers\V2\Admin\AiAppRegistryController;
+use App\Http\Controllers\V2\Admin\AiPersonaPackController;
 use App\Http\Controllers\V2\Admin\BalanceController;
 use App\Http\Controllers\V2\Admin\BillingController;
 use App\Http\Controllers\V2\Admin\DualAppController;
@@ -124,20 +125,15 @@ class AdminRoute
                 $router->post('/internal-apps/create', [AiAppRegistryController::class, 'create']);
                 $router->post('/internal-apps/registry-update', [AiAppRegistryController::class, 'update']);
                 $router->post('/internal-apps/delete', [AiAppRegistryController::class, 'delete']);
+                // AI应用商店第一批：角色形象包后台管理（增删改/价格/上下架/排序）
+                $router->get('/persona-packs', [AiPersonaPackController::class, 'index']);
+                $router->post('/persona-packs/create', [AiPersonaPackController::class, 'create']);
+                $router->post('/persona-packs/update', [AiPersonaPackController::class, 'update']);
+                $router->post('/persona-packs/delete', [AiPersonaPackController::class, 'delete']);
                 // 方案12：原联网搜索历史迁移状态/重试（日志归档）
                 $router->get('/search-history-migration', [AiController::class, 'searchHistoryMigration']);
                 $router->post('/search-history-migration/retry', [AiController::class, 'retrySearchHistoryMigration']);
                 // 方案11 词库管理：词书/单词增删改、导入导出、上下架、版本回滚（记审计）
-                $router->get('/vocab/books', [\App\Http\Controllers\V2\Admin\VocabController::class, 'books']);
-                $router->post('/vocab/books/save', [\App\Http\Controllers\V2\Admin\VocabController::class, 'saveBook']);
-                $router->post('/vocab/books/delete', [\App\Http\Controllers\V2\Admin\VocabController::class, 'deleteBook']);
-                $router->get('/vocab/words', [\App\Http\Controllers\V2\Admin\VocabController::class, 'words']);
-                $router->post('/vocab/words/save', [\App\Http\Controllers\V2\Admin\VocabController::class, 'saveWord']);
-                $router->post('/vocab/words/delete', [\App\Http\Controllers\V2\Admin\VocabController::class, 'deleteWord']);
-                $router->post('/vocab/import', [\App\Http\Controllers\V2\Admin\VocabController::class, 'import']);
-                $router->get('/vocab/export', [\App\Http\Controllers\V2\Admin\VocabController::class, 'export']);
-                $router->get('/vocab/versions', [\App\Http\Controllers\V2\Admin\VocabController::class, 'versions']);
-                $router->post('/vocab/rollback', [\App\Http\Controllers\V2\Admin\VocabController::class, 'rollback']);
             });
 
             // 双 App 统一管理：注册/流水/订单/设备来源、公告知识库投放、双站文案版本
@@ -177,12 +173,13 @@ class AdminRoute
                 $router->post('/payment-channels/simulate-webhook', [BillingController::class, 'simulatePaymentWebhook']);
                 $router->get('/payment-reconciliation', [BillingController::class, 'paymentReconciliation']);
                 $router->post('/payment-channels/simulate-full-chain', [BillingController::class, 'simulatePaymentFullChain']);
-                // 财务管理：充值/邀请/返佣/OP余额
+                // 财务管理：充值/邀请/赠送账户余额/OP余额
                 $router->get('/finance-overview', [BillingController::class, 'financeOverview']);
                 $router->get('/recharge-management', [BillingController::class, 'rechargeManagement']);
                 $router->post('/recharge-management/manual-credit', [BillingController::class, 'manualCreditRecharge']);
                 $router->get('/invite-management', [BillingController::class, 'inviteManagement']);
                 $router->post('/commission-rate/save', [BillingController::class, 'saveCommissionRate']);
+                $router->post('/creator-invite/save', [BillingController::class, 'saveCreatorInvite']);
                 $router->get('/openrouter-balance', [BillingController::class, 'openRouterBalance']);
                 $router->post('/openrouter-balance/threshold', [BillingController::class, 'openRouterBalance']);
             });

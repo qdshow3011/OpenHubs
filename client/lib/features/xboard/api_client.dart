@@ -1128,6 +1128,33 @@ class XboardApiClient {
     return XboardAiAppsResult.fromJson(data);
   }
 
+  /// 角色形象包列表（含 owned/active 与余额）。
+  Future<({List<XboardAiPersonaPack> packs, int? balanceCents})>
+  aiPersonaPacks() async {
+    final data = await _get('/api/v1/user/ai/persona-packs');
+    final items = data['packs'] ?? data['items'] ?? data['list'];
+    return (
+      packs: items is List
+          ? [
+              for (final item in items)
+                if (xboardAsMap(item) case final map?)
+                  XboardAiPersonaPack.fromJson(map),
+            ]
+          : const <XboardAiPersonaPack>[],
+      balanceCents: data['balance_cents'] == null
+          ? null
+          : xboardAsInt(data['balance_cents']),
+    );
+  }
+
+  Future<Map<String, Object?>> aiBuyPersonaPack(String key) {
+    return _post('/api/v1/user/ai/persona-packs/$key/buy', const {});
+  }
+
+  Future<Map<String, Object?>> aiActivatePersonaPack(String key) {
+    return _post('/api/v1/user/ai/persona-packs/$key/activate', const {});
+  }
+
   Future<XboardAiAppRunResult> aiRunInternalApp(
     String key, {
     required String model,

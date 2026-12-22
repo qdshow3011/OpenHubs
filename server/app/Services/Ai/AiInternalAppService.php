@@ -7,7 +7,7 @@ use App\Models\AiModel;
 use App\Models\User;
 
 /**
- * 内部应用目录（AI应用修改方案）：八个内部应用 + 模型池 10（顶级5/开源2/免费3）。
+ * 内部应用目录（AI应用修改方案）：八个内部应用 + 模型池 10（顶级4/开源3/免费3）。
  *
  * 可用模型判定：
  * - 后台已配置 allowed_models（非 null）时以配置为准；
@@ -30,7 +30,7 @@ class AiInternalAppService
     }
 
     /**
-     * 模型池 10：顶级5/开源2/免费3（来自 AiModelCategoryService::clientPayload，一公司一模型）。
+     * 模型池 10：顶级4/开源3/免费3（来自 AiModelCategoryService::clientPayload，一公司一模型）。
      * image 应用专用池在 poolForApp() 里做生图模型注入。
      *
      * @return array<int,array{id:string,name:string,category:string,price_hint:string,_price:float,_capabilities:array,_kind:string}>
@@ -373,6 +373,9 @@ class AiInternalAppService
             'requires_vpn' => $app->requires_vpn === null ? null : (bool)$app->requires_vpn,
             'vpn_scenes' => array_values((array)($app->vpn_scenes ?? [])),
             'vpn_node_scope' => array_values((array)($app->vpn_node_scope ?? [])),
+            'category' => $app->storeCategory(),
+            'category_label' => $app->storeCategoryLabel(),
+            'featured' => $app->isFeatured(),
             'action_type' => 'internal',
             'action_value' => $app->key,
         ], $apps);
@@ -388,6 +391,10 @@ class AiInternalAppService
             'description' => $app->description ?? '',
             'icon' => $app->icon ?? $app->key,
             'sort' => (int) $app->sort,
+            // AI应用商店：分类（slug+中文标签）与精选位，后台可配（存 config）
+            'category' => $app->storeCategory(),
+            'category_label' => $app->storeCategoryLabel(),
+            'featured' => $app->isFeatured(),
             'enabled' => (bool) $app->enabled,
             'desktop_only' => (bool) $app->desktop_only,
             'placeholder' => $app->placeholder ?? '',
@@ -424,6 +431,12 @@ class AiInternalAppService
         $stats = app(AiAppUsageService::class)->statsFor((int)$user->id);
         $apps = AiAppUsageService::sortApps(AiInternalApp::visibleApps(), $stats);
         return [
+            // AI应用商店分类清单（客户端分类页/各分类榜单用，顺序即展示顺序）
+            'categories' => array_map(
+                fn ($slug, $label) => ['key' => $slug, 'label' => $label],
+                array_keys(AiInternalApp::CATEGORIES),
+                array_values(AiInternalApp::CATEGORIES)
+            ),
             'apps' => array_map(fn (AiInternalApp $app) => $this->appPayload($app, $stats[$app->key] ?? []), $apps),
             'recommendations' => $this->recommendations($user),
             'usage_stats' => $stats === [] ? new \stdClass() : $stats,
@@ -475,6 +488,9 @@ class AiInternalAppService
             'icon' => $app->icon ?? $app->key,
             'icon_url' => null,
             'category' => 'internal',
+            'store_category' => $app->storeCategory(),
+            'category_label' => $app->storeCategoryLabel(),
+            'featured' => $app->isFeatured(),
             'action_type' => 'internal',
             'action_value' => $app->key,
             'downloads' => ['ios' => null, 'android' => null, 'windows' => null, 'macos' => null, 'web' => null],

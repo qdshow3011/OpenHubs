@@ -27,6 +27,15 @@ Glyph aiInternalAppGlyph(String icon) => switch (icon.trim().toLowerCase()) {
   'layers' || 'ppt' || 'slides' => AppGlyphs.layers,
   'data' || 'chart' => AppGlyphs.dataUsage,
   'devices' || 'desktop' || 'skydive' => AppGlyphs.devices,
+  'writing' || 'compose' || 'pen' => AppGlyphs.compose,
+  'doc' || 'document' || 'book' => AppGlyphs.textShort,
+  'resume' || 'account' || 'briefcase' => AppGlyphs.account,
+  'contract' || 'gavel' || 'shield' => AppGlyphs.gavel,
+  'code' => AppGlyphs.code,
+  'travel' || 'locate' || 'plane' => AppGlyphs.locate,
+  'recipe' || 'home' || 'chef' => AppGlyphs.home,
+  'adcopy' || 'star' || 'megaphone' => AppGlyphs.star,
+  'persona' || 'palette' => AppGlyphs.palette,
   _ => AppGlyphs.grid,
 };
 
@@ -37,19 +46,24 @@ Color aiInternalAppColor(String key) => switch (key) {
   'ppt' => const Color(0xffff9500),
   'data' => const Color(0xffaf52de),
   'skydive' => const Color(0xff7c5cff),
+  'writing' => const Color(0xff5856d6),
+  'docqa' => const Color(0xff007aff),
+  'resume' => const Color(0xff30b0c7),
+  'contract' => const Color(0xff8e8e93),
+  'code' => const Color(0xff1c1c1e),
+  'travel' => const Color(0xff00c7be),
+  'recipe' => const Color(0xffff6482),
+  'adcopy' => const Color(0xffffcc00),
   _ => const Color(0xff0a84ff),
 };
 
-/// 应用页（方案2第6项 应用仓库化）: the catalog syncs from the
-/// panel registry — built-ins plus admin-added programs, name and
-/// 注释 as stored there. Each card shows 安装 when not installed
-/// and 卸载 once installed; only installed apps open. Order is the shared usage
-/// order （初始从新到旧、使用后按次数）, a search box filters by
-/// name/slogan/keywords without disturbing that order, and the
-/// list never re-sorts under the user's finger — it reorders when
-/// they come back from an app. As a tab （菜单「应用」) the shell
-/// supplies the bottom menu; as an overlay from 首页 it carries a
-/// back row instead.
+/// AI应用商店（2026-12-22 定稿）：原「AI应用」页面整体改为商店页，
+/// 式样照 Pickle Mini app store——活动横幅、精选推荐大卡、热门
+/// 应用榜、新发现横滑大卡、新上架、分类热门榜，底部悬浮导航
+/// 为你推荐/娱乐/分类/搜索。目录从后台注册表同步（分类/精选/
+/// 上下架/排序后台可配），无免费额度、无额度包；用量按 Token
+/// 扣同一余额。榜单按钮未用「开始」（安装并打开）、已用「打开」，
+/// 长按可卸载。角色形象包在商店内余额购买。
 class AiAppStoreView extends ConsumerStatefulWidget {
   const AiAppStoreView({
     super.key,
@@ -78,6 +92,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
   bool? _trialLocked;
   int? _balanceCents;
   XboardAiInternalApp? _openApp;
+  var _tab = 0;
+  var _packs = const <XboardAiPersonaPack>[];
   final _searchController = TextEditingController();
 
   bool get _isDesktop =>
@@ -89,7 +105,6 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
     final initial = widget.initialAppKey;
     if (initial != null) {
       if (initial == 'search') {
-        // 旧直达联网搜索： jump to the AI chat with the note.
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           dialogs.showBanner(localizeZh('联网搜索已融入 AI 应用，直接提问即可联网'));
@@ -118,16 +133,12 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
     super.dispose();
   }
 
-  /// A specific app page carries its own bottom menu; hide the
-  /// shell's while it is up so the two never stack.
   void _syncShellBar() {
     if (!widget.asTab) return;
     ref.read(aiDrawerOpenProvider.notifier).set(_openApp != null);
   }
 
   Future<void> _load() async {
-    // Clear the old external-entry cache and pins so no residue of
-    // the former store can surface again.
     try {
       await Preferences().clearAiAppStoreCache();
       await AiChatStore().savePrefs({'pinnedStoreApps': const <String>[]});
@@ -135,25 +146,16 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
     final installed = await AiAppInstallStore().load();
     if (mounted) {
       setState(() => _installed = installed);
-      final openNow = _openApp;
-      if (openNow != null && !installed.contains(openNow.key)) {
-        setState(() => _openApp = null);
-        _syncShellBar();
-        dialogs.showBanner(localizeZh('该应用尚未安装，请先点「安装」'));
-      }
       final initial = widget.initialAppKey;
       if (initial != null &&
           initial != 'search' &&
           !aiInternalAppKeys.contains(initial) &&
-          _openApp == null) {
-        if (installed.contains(initial)) {
-          for (final app in _apps) {
-            if (app.key == initial) setState(() => _openApp = app);
-          }
-          _syncShellBar();
-        } else {
-          dialogs.showBanner(localizeZh('该应用尚未安装，请先点「安装」'));
+          _openApp == null &&
+          installed.contains(initial)) {
+        for (final app in _apps) {
+          if (app.key == initial) setState(() => _openApp = app);
         }
+        _syncShellBar();
       }
     }
     final localUsage = await AiAppUsageStore().load();
@@ -171,32 +173,34 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
       if (ok) await AiAppUsageStore().markAllMerged();
     }
     final result = await ref.read(xboardProvider.notifier).aiInternalApps();
-    if (!mounted || result == null) return;
-    setState(() {
-      _apps = aiMergeInternalApps(result.apps);
-      _usage = aiMergeAppUsage(_usage, aiUsageFromAppsResult(result));
-      _orderedKeys = null;
-      _trialLocked = result.trialLocked;
-      _balanceCents = result.balanceCents;
-      final open = _openApp;
-      if (open != null) {
-        for (final app in _apps) {
-          if (app.key == open.key) _openApp = app;
-        }
-      } else {
-        final initial = widget.initialAppKey;
-        if (initial != null && _installed.contains(initial)) {
+    if (mounted && result != null) {
+      setState(() {
+        _apps = aiMergeInternalApps(result.apps);
+        _usage = aiMergeAppUsage(_usage, aiUsageFromAppsResult(result));
+        _orderedKeys = null;
+        _trialLocked = result.trialLocked;
+        _balanceCents = result.balanceCents;
+        final open = _openApp;
+        if (open != null) {
           for (final app in _apps) {
-            if (app.key == initial) _openApp = app;
+            if (app.key == open.key) _openApp = app;
           }
         }
-      }
-    });
-    _syncShellBar();
+      });
+      _syncShellBar();
+    }
+    await _loadPacks();
   }
 
-  /// Sorted snapshot: recomputed on load and on return from an app,
-  /// held steady while browsing so rows never jump.
+  Future<void> _loadPacks() async {
+    final result = await ref.read(xboardProvider.notifier).aiPersonaPacks();
+    if (!mounted || result == null) return;
+    setState(() {
+      _packs = result.packs;
+      _balanceCents = result.balanceCents ?? _balanceCents;
+    });
+  }
+
   List<XboardAiInternalApp> get _orderedApps {
     final byKey = {for (final app in _apps) app.key: app};
     var keys = _orderedKeys;
@@ -207,6 +211,9 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
     return [for (final key in keys) ?byKey[key]];
   }
 
+  bool _used(XboardAiInternalApp app) =>
+      (_usage[app.key]?.count ?? 0) > 0 || app.usageCount > 0;
+
   Future<void> _backFromApp() async {
     final localUsage = await AiAppUsageStore().load();
     if (!mounted) return;
@@ -214,37 +221,81 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
       _usage = aiMergeAppUsage(localUsage, _usage);
       _orderedKeys = null;
       _openApp = null;
-      _searchController.clear();
     });
     _syncShellBar();
   }
 
-  void _open(XboardAiInternalApp app) {
-    if (!_installed.contains(app.key)) {
-      dialogs.showBanner(
-        localizeZh('尚未安装，请先点「安装」'),
-        level: BannerLevel.warning,
-      );
-      return;
-    }
+  Future<void> _open(XboardAiInternalApp app) async {
     if (app.desktopOnly && !_isDesktop) {
       dialogs.showBanner('${app.name} 请到电脑端使用', level: BannerLevel.warning);
       return;
     }
+    if (!_installed.contains(app.key)) {
+      final updated = await AiAppInstallStore().setInstalled(app.key, true);
+      if (!mounted) return;
+      setState(() => _installed = updated);
+    }
+    if (!mounted) return;
     setState(() => _openApp = app);
     _syncShellBar();
   }
 
-  Future<void> _toggleInstall(XboardAiInternalApp app) async {
-    final install = !_installed.contains(app.key);
-    final updated = await AiAppInstallStore().setInstalled(app.key, install);
+  Future<void> _uninstall(XboardAiInternalApp app) async {
+    if (!_installed.contains(app.key)) return;
+    final updated = await AiAppInstallStore().setInstalled(app.key, false);
     if (!mounted) return;
-    setState(() {
-      _installed = updated;
-      if (!install && _openApp?.key == app.key) _openApp = null;
-    });
-    _syncShellBar();
-    dialogs.showBanner(install ? '${app.name} 已安装，点开即可使用' : '${app.name} 已卸载');
+    setState(() => _installed = updated);
+    dialogs.showBanner('${app.name} 已卸载，长按可重新开始');
+  }
+
+  Future<void> _buyPack(XboardAiPersonaPack pack) async {
+    if (pack.owned) {
+      await _activatePack(pack);
+      return;
+    }
+    final price = (pack.priceCents / 100).toStringAsFixed(2);
+    final choice = await dialogs.showCommonDialog<String>(
+      child: Builder(
+        builder: (dialogContext) => AlertDialog(
+          title: localizeZh('购买形象包'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop('buy'),
+              child: Text(localizeZh('确认购买')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(localizeZh('取消')),
+            ),
+          ],
+          child: Text(
+            localizeZh(
+              '「${pack.name}」¥$price，从账户余额扣除（赠送账户余额可抵）。购买后可随时切换形象与语气。',
+            ),
+          ),
+        ),
+      ),
+    );
+    if (choice != 'buy' || !mounted) return;
+    try {
+      await ref.read(xboardProvider.notifier).aiBuyPersonaPack(pack.key);
+      dialogs.showBanner(localizeZh('已购买「${pack.name}」'));
+      await _loadPacks();
+      await _activatePack(pack);
+    } catch (error) {
+      dialogs.showBanner(aiAppHumanError(error), level: BannerLevel.warning);
+    }
+  }
+
+  Future<void> _activatePack(XboardAiPersonaPack pack) async {
+    if (pack.active) return;
+    try {
+      await ref.read(xboardProvider.notifier).aiActivatePersonaPack(pack.key);
+      dialogs.showBanner(localizeZh('已换上「${pack.name}」'));
+      await _loadPacks();
+    } catch (error) {
+      dialogs.showBanner(aiAppHumanError(error), level: BannerLevel.warning);
+    }
   }
 
   @override
@@ -266,7 +317,6 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
             unawaited(_backFromApp());
           }
         },
-        // 直达首页： skip the list, close the whole stack.
         onBackToAi: widget.onClose,
         onTabSelected: (page) {
           if (page == PageLabel.apps) {
@@ -280,8 +330,6 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
         },
       );
     }
-    final query = _searchController.text.trim();
-    final visible = aiFilterApps(_orderedApps, query);
     return ColoredBox(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Column(
@@ -310,7 +358,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                 else
                   const SizedBox(width: 12),
                 Text(
-                  localizeZh('应用'),
+                  localizeZh('AI应用商店'),
                   style: AppTextStyle.custom(
                     context,
                     size: 20,
@@ -318,233 +366,663 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                     weight: FontWeight.w600,
                   ),
                 ),
+                const Spacer(),
+                if (balanceCents != null)
+                  Text(
+                    '${localizeZh('余额')} ¥${(balanceCents / 100).toStringAsFixed(2)}',
+                    style: AppTextStyle.footnote
+                        .of(context)
+                        .copyWith(color: context.colorScheme.onSurfaceVariant),
+                  ),
               ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 2, 20, 10),
-            child: Container(
-              height: 46,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: ShapeDecoration(
-                color: context.colorScheme.surfaceContainer,
-                shape: AppShape.all(23),
-              ),
-              child: Row(
-                children: [
-                  GlyphIcon(
-                    AppGlyphs.search,
-                    size: 20,
-                    color: context.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      autocorrect: false,
-                      style: AppTextStyle.custom(
-                        context,
-                        size: 16,
-                        leading: 21,
-                      ),
-                      decoration: InputDecoration.collapsed(
-                        hintText: localizeZh('搜索应用'),
-                        hintStyle: AppTextStyle.custom(
-                          context,
-                          size: 16,
-                          leading: 21,
-                        ).copyWith(color: context.colorScheme.onSurfaceVariant),
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                  if (query.isNotEmpty)
-                    Semantics(
-                      button: true,
-                      label: localizeZh('清空搜索'),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _searchController.clear()),
-                        child: const SizedBox(
-                          width: 36,
-                          height: 46,
-                          child: Center(
-                            child: GlyphIcon(AppGlyphs.close, size: 20),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
             ),
           ),
           if (trialLocked)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Text(
-                '试用期暂不可用，充值后即可使用全部应用',
+                localizeZh('试用期暂不可用，充值后即可使用全部应用'),
                 style: AppTextStyle.caption1
                     .of(context)
                     .copyWith(color: context.colorScheme.onSurfaceVariant),
               ),
             ),
-          Expanded(
-            child: visible.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-                    child: Column(
-                      children: [
-                        Text(
-                          '${localizeZh('未找到相关应用')}「$query」',
-                          textAlign: TextAlign.center,
-                          style: AppTextStyle.body
-                              .of(context)
-                              .copyWith(
-                                color: context.colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                        const SizedBox(height: 12),
-                        TonalButton(
-                          size: TonalButtonSize.bar,
-                          label: localizeZh('清空搜索'),
-                          onPressed: () =>
-                              setState(() => _searchController.clear()),
-                        ),
-                      ],
+          Expanded(child: _tabBody(context)),
+          _bottomNav(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabBody(BuildContext context) {
+    return switch (_tab) {
+      1 => _rankedList(
+        context,
+        title: '热门娱乐',
+        apps: [
+          for (final app in _orderedApps)
+            if (app.category == 'fun' || app.category == 'culture') app,
+        ],
+      ),
+      2 => _categories(context),
+      3 => _search(context),
+      _ => _forYou(context),
+    };
+  }
+
+  Widget _forYou(BuildContext context) {
+    final apps = _orderedApps;
+    final featured = apps.where((app) => app.featured).firstOrNull ??
+        (apps.isEmpty ? null : apps.first);
+    final newest = [...apps]
+      ..sort((a, b) => aiAppReleasedRank(b).compareTo(aiAppReleasedRank(a)));
+    final children = <Widget>[
+      _activityBanner(context),
+      if (featured != null) _featuredCard(context, featured),
+      _sectionTitle(context, '热门应用'),
+      for (final (index, app) in apps.take(5).indexed)
+        _row(context, app, rank: index + 1),
+      _sectionTitle(context, '新发现'),
+      SizedBox(
+        height: 148,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final app in newest.take(6)) _discoveryCard(context, app),
+          ],
+        ),
+      ),
+      _sectionTitle(context, '新上架应用'),
+      for (final app in newest.take(5)) _row(context, app),
+      if (_packs.isNotEmpty) ...[
+        _sectionTitle(context, '角色形象包'),
+        for (final pack in _packs) _packRow(context, pack),
+      ],
+      for (final entry in aiStoreCategories.entries)
+        if (apps.any((app) => app.category == entry.key)) ...[
+          _sectionTitle(context, '${entry.value}热门'),
+          for (final (index, app)
+              in apps.where((app) => app.category == entry.key).take(5).indexed)
+            _row(context, app, rank: index + 1),
+        ],
+    ];
+    return ListView(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + context.bottomInset),
+      children: children,
+    );
+  }
+
+  Widget _rankedList(
+    BuildContext context, {
+    required String title,
+    required List<XboardAiInternalApp> apps,
+  }) {
+    return ListView(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + context.bottomInset),
+      children: [
+        _sectionTitle(context, title),
+        if (apps.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text(
+              localizeZh('暂无应用'),
+              style: AppTextStyle.body
+                  .of(context)
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+          ),
+        for (final (index, app) in apps.indexed)
+          _row(context, app, rank: index + 1),
+      ],
+    );
+  }
+
+  Widget _categories(BuildContext context) {
+    final apps = _orderedApps;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + context.bottomInset),
+      children: [
+        _sectionTitle(context, '分类'),
+        for (final entry in aiStoreCategories.entries)
+          if (apps.any((app) => app.category == entry.key)) ...[
+            _sectionTitle(context, entry.value),
+            for (final (index, app)
+                in apps
+                    .where((app) => app.category == entry.key)
+                    .indexed)
+              _row(context, app, rank: index + 1),
+          ],
+      ],
+    );
+  }
+
+  Widget _search(BuildContext context) {
+    final query = _searchController.text.trim();
+    final visible = aiFilterApps(_orderedApps, query);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 2, 20, 10),
+          child: Container(
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: ShapeDecoration(
+              color: context.colorScheme.surfaceContainer,
+              shape: AppShape.all(23),
+            ),
+            child: Row(
+              children: [
+                GlyphIcon(
+                  AppGlyphs.search,
+                  size: 20,
+                  color: context.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    autocorrect: false,
+                    style: AppTextStyle.custom(context, size: 16, leading: 21),
+                    decoration: InputDecoration.collapsed(
+                      hintText: localizeZh('搜索应用'),
+                      hintStyle: AppTextStyle.custom(
+                        context,
+                        size: 16,
+                        leading: 21,
+                      ).copyWith(color: context.colorScheme.onSurfaceVariant),
                     ),
-                  )
-                : ListView(
-                    padding: EdgeInsets.fromLTRB(
-                      20,
-                      8,
-                      20,
-                      24 +
-                          context.bottomInset +
-                          MediaQuery.viewInsetsOf(context).bottom,
-                    ),
-                    children: [for (final app in visible) _card(context, app)],
+                    onChanged: (_) => setState(() {}),
                   ),
+                ),
+                if (query.isNotEmpty)
+                  Semantics(
+                    button: true,
+                    label: localizeZh('清空搜索'),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _searchController.clear()),
+                      child: const SizedBox(
+                        width: 36,
+                        height: 46,
+                        child: Center(
+                          child: GlyphIcon(AppGlyphs.close, size: 20),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: visible.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                  child: Text(
+                    '${localizeZh('未找到相关应用')}「$query」',
+                    textAlign: TextAlign.center,
+                    style: AppTextStyle.body
+                        .of(context)
+                        .copyWith(color: context.colorScheme.onSurfaceVariant),
+                  ),
+                )
+              : ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    8,
+                    20,
+                    24 + context.bottomInset,
+                  ),
+                  children: [for (final app in visible) _row(context, app)],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _activityBanner(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: ShapeDecoration(
+        color: context.colorScheme.surfaceContainer,
+        shape: AppShape.all(22),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  localizeZh('邀请活动'),
+                  style: AppTextStyle.footnote
+                      .of(context)
+                      .copyWith(color: context.colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  localizeZh('邀好友注册，双方各得 5GB'),
+                  style: AppTextStyle.custom(
+                    context,
+                    size: 18,
+                    leading: 23,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          GlyphIcon(
+            AppGlyphs.star,
+            size: 40,
+            color: context.colorScheme.onSurfaceVariant,
           ),
         ],
       ),
     );
   }
 
-  Widget _card(BuildContext context, XboardAiInternalApp app) {
-    final desktopBlocked = app.desktopOnly && !_isDesktop;
-    final installed = _installed.contains(app.key);
+  Widget _featuredCard(BuildContext context, XboardAiInternalApp app) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(top: 14),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => unawaited(_open(app)),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: ShapeDecoration(
+            color: context.colorScheme.surfaceContainerLow,
+            shape: AppShape.all(24),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      localizeZh('精选推荐'),
+                      style: AppTextStyle.footnote
+                          .of(context)
+                          .copyWith(color: context.colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      localizeZh(app.name),
+                      style: AppTextStyle.custom(
+                        context,
+                        size: 24,
+                        leading: 29,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      localizeZh(
+                        app.slogan.isEmpty ? app.description : app.slogan,
+                      ),
+                      style: AppTextStyle.subheadline
+                          .of(context)
+                          .copyWith(color: context.colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 16),
+                    _pillButton(context, app),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              _appIcon(context, app, size: 72),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _discoveryCard(BuildContext context, XboardAiInternalApp app) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => unawaited(_open(app)),
+        child: Container(
+          width: 210,
+          padding: const EdgeInsets.all(16),
+          decoration: ShapeDecoration(
+            color: context.colorScheme.surfaceContainerLow,
+            shape: AppShape.all(20),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _appIcon(context, app, size: 44),
+              const SizedBox(height: 10),
+              Text(
+                localizeZh(app.name),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.custom(
+                  context,
+                  size: 16,
+                  leading: 21,
+                  weight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                localizeZh(app.description),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.footnote
+                    .of(context)
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(BuildContext context, String title) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 22, 0, 8),
+      child: Row(
+        children: [
+          Text(
+            localizeZh(title),
+            style: AppTextStyle.custom(
+              context,
+              size: 21,
+              leading: 26,
+              weight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 4),
+          GlyphIcon(
+            AppGlyphs.chevronForward,
+            size: 18,
+            color: context.colorScheme.onSurfaceVariant,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _appIcon(
+    BuildContext context,
+    XboardAiInternalApp app, {
+    double size = 52,
+  }) {
+    final blocked = app.desktopOnly && !_isDesktop;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(
+        color: aiInternalAppColor(
+          app.key,
+        ).withValues(alpha: blocked ? 0.35 : 0.14),
+        shape: AppShape.all(size * 0.3),
+      ),
+      child: GlyphIcon(
+        aiInternalAppGlyph(app.icon),
+        size: size * 0.54,
+        color: aiInternalAppColor(app.key).withValues(alpha: blocked ? 0.45 : 1),
+      ),
+    );
+  }
+
+  Widget _pillButton(BuildContext context, XboardAiInternalApp app) {
+    final label = _used(app) ? '打开' : '开始';
+    return Semantics(
+      button: true,
+      label: localizeZh(label),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => unawaited(_open(app)),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          decoration: ShapeDecoration(
+            color: context.colorScheme.surfaceContainer,
+            shape: AppShape.all(18),
+          ),
+          child: Text(
+            localizeZh(label),
+            style: AppTextStyle.subheadline.of(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, XboardAiInternalApp app, {int? rank}) {
+    final blocked = app.desktopOnly && !_isDesktop;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: Semantics(
-        button: !desktopBlocked,
+        button: !blocked,
         label: app.name,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => _open(app),
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: ShapeDecoration(
-              color: context.colorScheme.surfaceContainerLowest,
-              shape: AppShape.all(22).copyWith(
-                side: BorderSide(color: context.colorScheme.outlineVariant),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: ShapeDecoration(
-                    color: aiInternalAppColor(
-                      app.key,
-                    ).withValues(alpha: desktopBlocked ? 0.35 : 0.14),
-                    shape: AppShape.all(16),
-                  ),
-                  child: GlyphIcon(
-                    aiInternalAppGlyph(app.icon),
-                    size: 28,
-                    color: aiInternalAppColor(
-                      app.key,
-                    ).withValues(alpha: desktopBlocked ? 0.45 : 1),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        localizeZh(app.name),
-                        style:
-                            AppTextStyle.custom(
-                              context,
-                              size: 17,
-                              leading: 22,
-                              weight: FontWeight.w600,
-                            ).copyWith(
-                              color: desktopBlocked
-                                  ? context.colorScheme.onSurfaceVariant
-                                  : context.colorScheme.onSurface,
-                            ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        desktopBlocked
-                            ? '请到电脑端使用'
-                            : localizeZh(app.description),
-                        style: AppTextStyle.footnote
-                            .of(context)
-                            .copyWith(
-                              color: context.colorScheme.onSurfaceVariant,
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Semantics(
-                  button: true,
-                  label: localizeZh(installed ? '卸载' : '安装'),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => unawaited(_toggleInstall(app)),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      decoration: ShapeDecoration(
-                        color: installed
-                            ? context.colorScheme.surfaceContainer
-                            : const Color(0xff0a84ff),
-                        shape: AppShape.all(18),
-                      ),
-                      child: Text(
-                        localizeZh(installed ? '卸载' : '安装'),
-                        style: AppTextStyle.subheadline
-                            .of(context)
-                            .copyWith(
-                              color: installed
-                                  ? context.colorScheme.onSurface
-                                  : const Color(0xffffffff),
-                            ),
-                      ),
+          onTap: () => unawaited(_open(app)),
+          onLongPress: () => unawaited(_uninstall(app)),
+          child: Row(
+            children: [
+              if (rank != null)
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    '$rank',
+                    style: AppTextStyle.custom(
+                      context,
+                      size: 17,
+                      leading: 22,
+                      weight: FontWeight.w600,
                     ),
                   ),
+                ),
+              _appIcon(context, app),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      localizeZh(app.name),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.custom(
+                        context,
+                        size: 17,
+                        leading: 22,
+                        weight: FontWeight.w600,
+                      ).copyWith(
+                        color: blocked
+                            ? context.colorScheme.onSurfaceVariant
+                            : context.colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      blocked
+                          ? localizeZh('请到电脑端使用')
+                          : localizeZh(app.description),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.footnote
+                          .of(context)
+                          .copyWith(color: context.colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              _pillButton(context, app),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _packRow(BuildContext context, XboardAiPersonaPack pack) {
+    final label = pack.active
+        ? '使用中'
+        : pack.owned
+        ? '换上'
+        : pack.priceCents <= 0
+        ? '免费'
+        : '¥${(pack.priceCents / 100).toStringAsFixed(2)}';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: ShapeDecoration(
+              color: const Color(0xffaf52de).withValues(alpha: 0.14),
+              shape: AppShape.all(16),
+            ),
+            child: const GlyphIcon(
+              AppGlyphs.palette,
+              size: 28,
+              color: Color(0xffaf52de),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  localizeZh(pack.name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyle.custom(
+                    context,
+                    size: 17,
+                    leading: 22,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  localizeZh(pack.description),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyle.footnote
+                      .of(context)
+                      .copyWith(color: context.colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 10),
+          Semantics(
+            button: !pack.active,
+            label: localizeZh(label),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => unawaited(_buyPack(pack)),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 8,
+                ),
+                decoration: ShapeDecoration(
+                  color: pack.active
+                      ? context.colorScheme.surfaceContainerLow
+                      : context.colorScheme.surfaceContainer,
+                  shape: AppShape.all(18),
+                ),
+                child: Text(
+                  localizeZh(label),
+                  style: AppTextStyle.subheadline.of(context).copyWith(
+                    color: pack.active
+                        ? context.colorScheme.onSurfaceVariant
+                        : context.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bottomNav(BuildContext context) {
+    final items = <(Glyph, String)>[
+      (AppGlyphs.grid, '为你推荐'),
+      (AppGlyphs.puzzle, '娱乐'),
+      (AppGlyphs.appsList, '分类'),
+      (AppGlyphs.search, '搜索'),
+    ];
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 6, 16, 10 + context.bottomInset),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        decoration: ShapeDecoration(
+          color: context.colorScheme.surfaceContainerLow,
+          shape: AppShape.all(30),
+        ),
+        child: Row(
+          children: [
+            for (final (index, item) in items.indexed)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: localizeZh(item.$2),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _tab = index),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      decoration: ShapeDecoration(
+                        color: _tab == index
+                            ? context.colorScheme.surfaceContainer
+                            : const Color(0x00000000),
+                        shape: AppShape.all(22),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GlyphIcon(
+                            item.$1,
+                            size: 22,
+                            color: _tab == index
+                                ? context.colorScheme.onSurface
+                                : context.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            localizeZh(item.$2),
+                            style: AppTextStyle.caption1.of(context).copyWith(
+                              color: _tab == index
+                                  ? context.colorScheme.onSurface
+                                  : context.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// 菜单「应用」tab （方案十二第5项）: loads the overview the app
-/// pages need, then the shared list; the shell's bottom menu stays
-/// visible under it with 应用 highlighted.
+/// 菜单「商店」tab： loads the overview the app pages need, then
+/// the store; the shell's bottom menu stays visible under it.
 class AiAppsTabView extends ConsumerStatefulWidget {
   const AiAppsTabView({super.key});
 
@@ -585,8 +1063,8 @@ class _AiAppsTabViewState extends ConsumerState<AiAppsTabView> {
                   items: [
                     DecorationListItem(
                       leading: const GlyphIcon(AppGlyphs.grid),
-                      title: Text(localizeZh('登录后使用应用')),
-                      subtitle: Text(localizeZh('登录或注册后，七个应用都在这里')),
+                      title: Text(localizeZh('登录后使用AI应用商店')),
+                      subtitle: Text(localizeZh('登录或注册后，应用都在这里')),
                       onPressed: () => ref
                           .read(currentPageLabelProvider.notifier)
                           .toPage(PageLabel.mine),

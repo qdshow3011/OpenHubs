@@ -32,7 +32,44 @@ const aiInternalAppKeys = [
   'ppt',
   'data',
   'skydive',
+  'writing',
+  'docqa',
+  'resume',
+  'contract',
+  'code',
+  'travel',
+  'recipe',
+  'adcopy',
 ];
+
+/// AI应用商店分类（slug -> 中文），后台 config.category 下发优先，
+/// 客户端出厂归类兜底。
+const aiStoreCategories = <String, String>{
+  'home': '家居生活',
+  'work': '工作学习',
+  'culture': '文化',
+  'health': '健康',
+  'travel': '旅行',
+  'shopping': '购物',
+  'fun': '娱乐',
+};
+
+const aiStoreAppCategories = <String, String>{
+  'image': 'culture',
+  'translate': 'culture',
+  'learn': 'work',
+  'ppt': 'work',
+  'data': 'work',
+  'skydive': 'work',
+  'writing': 'work',
+  'docqa': 'work',
+  'resume': 'work',
+  'contract': 'work',
+  'code': 'work',
+  'travel': 'travel',
+  'recipe': 'home',
+  'adcopy': 'shopping',
+};
 
 /// Retired app keys: never resurrect from a server registry row,
 /// even if the panel still sends one (search, words).
@@ -46,6 +83,14 @@ const aiInternalAppSlogans = <String, String>{
   'ppt': '给个主题，还你一份 PPT',
   'data': '上传表格，结论自己说话',
   'skydive': '开口吩咐，电脑自己干活',
+  'writing': '一句话，成文成稿',
+  'docqa': '长文太长，先问它',
+  'resume': '简历过关，面试不慌',
+  'contract': '签之前，先看清风险',
+  'code': '写代码，有个搭档',
+  'travel': '行程安排，明明白白',
+  'recipe': '冰箱里有什么，就吃什么',
+  'adcopy': '卖点一句话说清',
 };
 
 List<XboardAiInternalApp> aiBuiltInInternalApps() => [
@@ -53,6 +98,10 @@ List<XboardAiInternalApp> aiBuiltInInternalApps() => [
     app.copyWith(
       slogan: aiInternalAppSlogans[app.key] ?? '',
       keywords: aiInternalAppKeywords[app.key] ?? const [],
+      category: aiStoreAppCategories[app.key] ?? 'work',
+      categoryLabel:
+          aiStoreCategories[aiStoreAppCategories[app.key]] ?? '工作学习',
+      featured: app.key == 'image',
     ),
 ];
 
@@ -105,6 +154,94 @@ const _aiBuiltInApps = <XboardAiInternalApp>[
     sort: 7,
     desktopOnly: true,
     placeholder: '说出或输入指令，如：打开浏览器搜索今天的天气',
+  ),
+  XboardAiInternalApp(
+    key: 'writing',
+    name: '写作助手',
+    description: '文案、公文、邮件、文章，一键成稿可改语气',
+    icon: 'writing',
+    sort: 11,
+    placeholder: '说清要写什么，如：给客户写一封延期交付的致歉邮件',
+    programType: 'chat',
+    isBuiltin: false,
+    programWelcome: '告诉我写什么、给谁看、什么语气，我来成稿。',
+  ),
+  XboardAiInternalApp(
+    key: 'docqa',
+    name: '长文总结/文档问答',
+    description: '粘贴长文或文档内容，总结要点并答疑',
+    icon: 'doc',
+    sort: 12,
+    placeholder: '粘贴长文，或先提问再贴内容',
+    programType: 'chat',
+    isBuiltin: false,
+    programWelcome: '把长文粘贴进来，我先总结要点，你再追问细节。',
+  ),
+  XboardAiInternalApp(
+    key: 'resume',
+    name: '简历面试',
+    description: '简历优化、岗位匹配、模拟面试问答',
+    icon: 'resume',
+    sort: 13,
+    placeholder: '粘贴简历，或说目标岗位开始模拟面试',
+    programType: 'chat',
+    isBuiltin: false,
+    programWelcome: '粘贴你的简历，或告诉我目标岗位，我们开始。',
+  ),
+  XboardAiInternalApp(
+    key: 'contract',
+    name: '合同审查',
+    description: '粘贴合同条款，标出风险点与修改建议',
+    icon: 'contract',
+    sort: 14,
+    placeholder: '粘贴合同全文或关键条款',
+    programType: 'chat',
+    isBuiltin: false,
+    programWelcome: '粘贴合同，我逐条标风险。提示：不构成法律意见。',
+  ),
+  XboardAiInternalApp(
+    key: 'code',
+    name: '代码助手',
+    description: '写代码、改 bug、讲思路、补注释',
+    icon: 'code',
+    sort: 15,
+    placeholder: '描述需求，或粘贴报错与代码',
+    programType: 'chat',
+    isBuiltin: false,
+    programWelcome: '说需求或贴代码，我写给你看并讲清思路。',
+  ),
+  XboardAiInternalApp(
+    key: 'travel',
+    name: '旅行规划',
+    description: '按天排路线、预算与注意事项',
+    icon: 'travel',
+    sort: 16,
+    placeholder: '如：京都 4 天，2 人，预算 8000，爱吃爱逛',
+    programType: 'chat',
+    isBuiltin: false,
+    programWelcome: '告诉我目的地、天数、人数和预算，我排行程。',
+  ),
+  XboardAiInternalApp(
+    key: 'recipe',
+    name: '菜谱',
+    description: '按现有食材出菜谱，步骤与用量写清',
+    icon: 'recipe',
+    sort: 17,
+    placeholder: '如：冰箱有鸡蛋番茄豆腐，做两菜一汤',
+    programType: 'chat',
+    isBuiltin: false,
+    programWelcome: '告诉我现有食材和口味，我出菜谱。',
+  ),
+  XboardAiInternalApp(
+    key: 'adcopy',
+    name: '广告文案',
+    description: '产品卖点、标题、短文案多版本',
+    icon: 'adcopy',
+    sort: 18,
+    placeholder: '如：给一款降噪耳机写 5 条小红书标题',
+    programType: 'chat',
+    isBuiltin: false,
+    programWelcome: '说清产品和投放渠道，我出多版本文案。',
   ),
 ];
 
@@ -176,7 +313,14 @@ List<XboardAiInternalApp> aiMergeInternalApps(
       lastUsedAt: app.lastUsedAt,
       programType: app.programType,
       isBuiltin: app.isBuiltin,
-      programWelcome: app.programWelcome,
+      programWelcome: app.programWelcome.isEmpty
+          ? base.programWelcome
+          : app.programWelcome,
+      category: app.category.isEmpty ? base.category : app.category,
+      categoryLabel: app.categoryLabel.isEmpty
+          ? (aiStoreCategories[app.category] ?? base.categoryLabel)
+          : app.categoryLabel,
+      featured: app.featured || base.featured,
     );
   }
   final apps = merged.values.toList()

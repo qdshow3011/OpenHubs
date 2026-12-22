@@ -6018,7 +6018,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navConnect => 'Connect';
 
   @override
-  String get navApps => 'Apps';
+  String get navApps => 'Store';
 
   @override
   String get homeRouteScene => 'Scene';

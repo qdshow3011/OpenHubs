@@ -34,6 +34,9 @@ class AiAppRegistryController extends Controller
             'recommended' => 'nullable|boolean',
             'system_prompt' => 'nullable|string|max:8000',
             'welcome' => 'nullable|string|max:500',
+            // AI应用商店：分类/精选（存 config）
+            'category' => 'nullable|string|' + 'in:work,culture,health,travel,shopping,home,fun',
+            'featured' => 'nullable|boolean',
         ]);
         AiInternalApp::seedDefaults();
         if (AiInternalApp::where('key', $validated['key'])->exists()) {
@@ -56,7 +59,10 @@ class AiAppRegistryController extends Controller
             'default_model' => null,
             'default_mode' => 'auto_free',
             'allowed_models' => null,
-            'config' => [],
+            'config' => [
+                'category' => $validated['category'] ?? 'work',
+                'featured' => (bool) ($validated['featured'] ?? false),
+            ],
             'launched_at' => now(),
         ]);
         if (Schema::hasColumn('v2_ai_internal_app', 'program_type')) {
@@ -90,6 +96,9 @@ class AiAppRegistryController extends Controller
             'recommended' => 'sometimes|boolean',
             'system_prompt' => 'sometimes|nullable|string|max:8000',
             'welcome' => 'sometimes|nullable|string|max:500',
+            // AI应用商店：分类/精选（存 config）
+            'category' => 'sometimes|string|' + 'in:work,culture,health,travel,shopping,home,fun',
+            'featured' => 'sometimes|boolean',
         ]);
         AiInternalApp::seedDefaults();
         $app = AiInternalApp::where('key', $validated['key'])->first();
@@ -119,6 +128,17 @@ class AiAppRegistryController extends Controller
                 $program['welcome'] = (string) ($validated['welcome'] ?? '');
             }
             $app->program = $program;
+        }
+        // AI应用商店：分类/精选写入 config（合并，不动 config 其他键）
+        if (array_key_exists('category', $validated) || array_key_exists('featured', $validated)) {
+            $config = is_array($app->config) ? $app->config : [];
+            if (array_key_exists('category', $validated)) {
+                $config['category'] = $validated['category'];
+            }
+            if (array_key_exists('featured', $validated)) {
+                $config['featured'] = (bool) $validated['featured'];
+            }
+            $app->config = $config;
         }
         $app->save();
         $this->audit($request, 'ai.internal_app.registry_update', ['key' => $app->key]);
@@ -150,7 +170,7 @@ class AiAppRegistryController extends Controller
     private function audit(Request $request, string $action, array $detail): void
     {
         try {
-            app(\App\Services\Ai\VocabService::class)->audit($request, $action, $detail);
+            app(\App\Services\Ai\AiAuditService::class)->audit($request, $action, $detail);
         } catch (\Throwable) {
         }
     }

@@ -104,7 +104,7 @@ class AiController extends Controller
             } catch (\Throwable) {
                 \App\Models\Setting::createOrUpdate('ai_default_model_rule', json_encode($rule));
             }
-            app(\App\Services\Ai\VocabService::class)->audit($request,
+            app(\App\Services\Ai\AiAuditService::class)->audit($request,
                 'ai.default_model_rule.save', $rule);
             unset($validated['default_model_rule']);
         }
@@ -149,7 +149,7 @@ class AiController extends Controller
         $webKeys = array_intersect_key($validated, array_flip(
             ['web_search_enabled','web_search_price_cents','web_search_default_enabled','web_search_max_results','auto_vpn_max_attempts']));
         if ($webKeys !== []) {
-            app(\App\Services\Ai\VocabService::class)->audit($request, 'ai.web_search.config.save', $webKeys);
+            app(\App\Services\Ai\AiAuditService::class)->audit($request, 'ai.web_search.config.save', $webKeys);
         }
         if ($settings) {
             try {
@@ -779,6 +779,9 @@ class AiController extends Controller
             'vpn_scenes.*' => 'string|max:64',
             'vpn_node_scope' => 'sometimes|nullable|array',
             'vpn_node_scope.*' => 'string|max:64',
+            // AI应用商店：分类/精选（存 config）
+            'category' => 'sometimes|string|in:work,culture,health,travel,shopping,home,fun',
+            'featured' => 'sometimes|boolean',
         ]);
         $model = AiModel::where('model_id', $validated['model_id'])->first();
         if (!$model) {
@@ -816,7 +819,7 @@ class AiController extends Controller
         }
         $model->save();
         if ($vpnChanged !== []) {
-            app(\App\Services\Ai\VocabService::class)->audit($request,
+            app(\App\Services\Ai\AiAuditService::class)->audit($request,
                 'ai.model.vpn_annotation.save', ['model_id' => $model->model_id] + $vpnChanged);
         }
         return $this->success($this->modelAdminArray($model));
@@ -1064,6 +1067,17 @@ class AiController extends Controller
         if (array_key_exists('config', $validated)) {
             $app->config = $validated['config'] ?? [];
         }
+        // AI应用商店：分类/精选合并进 config（在 config 全量保存之后，不被覆盖）
+        if (array_key_exists('category', $validated) || array_key_exists('featured', $validated)) {
+            $config = is_array($app->config) ? $app->config : [];
+            if (array_key_exists('category', $validated)) {
+                $config['category'] = $validated['category'];
+            }
+            if (array_key_exists('featured', $validated)) {
+                $config['featured'] = (bool) $validated['featured'];
+            }
+            $app->config = $config;
+        }
         $oldDefault = ['mode' => $app->default_mode ?? 'auto_free', 'model' => $app->default_model];
         if (array_key_exists('default_mode', $validated)) {
             $app->default_mode = $validated['default_mode'];
@@ -1089,12 +1103,12 @@ class AiController extends Controller
         }
         $app->save();
         if ($plan12Changed !== []) {
-            app(\App\Services\Ai\VocabService::class)->audit($request,
+            app(\App\Services\Ai\AiAuditService::class)->audit($request,
                 'ai.internal_app.plan12.save', ['key' => $app->key] + $plan12Changed);
         }
         $newDefault = ['mode' => $app->default_mode ?? 'auto_free', 'model' => $app->default_model];
         if ($oldDefault !== $newDefault) {
-            app(\App\Services\Ai\VocabService::class)->audit($request,
+            app(\App\Services\Ai\AiAuditService::class)->audit($request,
                 'ai.internal_app.default_model.save',
                 ['key' => $app->key, 'from' => $oldDefault, 'to' => $newDefault]);
         }
@@ -1129,7 +1143,7 @@ class AiController extends Controller
     public function retrySearchHistoryMigration(Request $request)
     {
         $stats = app(\App\Services\Ai\AiSearchHistoryMigrationService::class)->migrate(null, 20000);
-        app(\App\Services\Ai\VocabService::class)->audit($request,
+        app(\App\Services\Ai\AiAuditService::class)->audit($request,
             'ai.search_history_migration.retry', $stats);
         return $this->success($stats + app(\App\Services\Ai\AiSearchHistoryMigrationService::class)->status());
     }
