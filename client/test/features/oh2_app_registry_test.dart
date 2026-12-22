@@ -22,7 +22,7 @@ void main() {
       expect(poem.description, '给个主题，写一首诗');
       expect(poem.isGenericChat, isTrue);
       expect(poem.programWelcome, '想写什么主题？');
-      expect(apps.length, 7);
+      expect(apps.length, 15);
     });
 
     test('disabled admin app and stray entries stay off the shelf', () {

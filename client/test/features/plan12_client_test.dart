@@ -44,7 +44,7 @@ void main() {
 
     test('initial order is newest first', () {
       final sorted = aiSortAppsByUsage(apps, const {});
-      expect(sorted.first.key, 'skydive');
+      expect(sorted.first.key, 'adcopy');
       expect(sorted.last.key, 'image');
     });
 
@@ -56,7 +56,7 @@ void main() {
       };
       final sorted = aiSortAppsByUsage(apps, usage);
       expect(sorted.take(3).map((app) => app.key), ['data', 'ppt', 'image']);
-      expect(sorted[3].key, 'skydive');
+      expect(sorted[3].key, 'adcopy');
     });
 
     test('released_at from panel drives initial order', () {

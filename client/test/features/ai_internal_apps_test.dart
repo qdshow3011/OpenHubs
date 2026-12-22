@@ -15,7 +15,8 @@ void main() {
       expect(apps.map((app) => app.key), isNot(contains('search')));
       expect(apps.first.name, '图像生成');
       expect(apps[5].desktopOnly, isTrue);
-      expect(apps.last.key, 'skydive');
+      expect(apps[5].key, 'skydive');
+      expect(apps.last.key, 'adcopy');
       expect(apps.map((app) => app.key), isNot(contains('words')));
       expect(apps[2].name, '拍照识题');
       expect(apps.first.placeholder, '输入图像描述');
