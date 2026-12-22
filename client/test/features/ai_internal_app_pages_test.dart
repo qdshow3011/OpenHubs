@@ -172,9 +172,7 @@ void main() {
     expect(find.text('外部应用'), findsNothing);
   });
 
-  testWidgets('AI应用商店 renders sections and opens one', (
-    tester,
-  ) async {
+  testWidgets('AI应用商店 renders sections and opens one', (tester) async {
     await mockPreferences();
     tester.view.physicalSize = const Size(1200, 4800);
     tester.view.devicePixelRatio = 1;

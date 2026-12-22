@@ -99,8 +99,7 @@ List<XboardAiInternalApp> aiBuiltInInternalApps() => [
       slogan: aiInternalAppSlogans[app.key] ?? '',
       keywords: aiInternalAppKeywords[app.key] ?? const [],
       category: aiStoreAppCategories[app.key] ?? 'work',
-      categoryLabel:
-          aiStoreCategories[aiStoreAppCategories[app.key]] ?? '工作学习',
+      categoryLabel: aiStoreCategories[aiStoreAppCategories[app.key]] ?? '工作学习',
       featured: app.key == 'image',
     ),
 ];

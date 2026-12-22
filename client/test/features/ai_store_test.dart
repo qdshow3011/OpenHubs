@@ -28,15 +28,10 @@ void main() {
     });
 
     test('分类中文定名齐全', () {
-      expect(aiStoreCategories.values, containsAll(<String>[
-        '家居生活',
-        '工作学习',
-        '文化',
-        '健康',
-        '旅行',
-        '购物',
-        '娱乐',
-      ]));
+      expect(
+        aiStoreCategories.values,
+        containsAll(<String>['家居生活', '工作学习', '文化', '健康', '旅行', '购物', '娱乐']),
+      );
     });
 
     test('服务端分类/精选下发优先于出厂归类', () {

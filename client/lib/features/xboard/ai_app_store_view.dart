@@ -412,7 +412,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
 
   Widget _forYou(BuildContext context) {
     final apps = _orderedApps;
-    final featured = apps.where((app) => app.featured).firstOrNull ??
+    final featured =
+        apps.where((app) => app.featured).firstOrNull ??
         (apps.isEmpty ? null : apps.first);
     final newest = [...apps]
       ..sort((a, b) => aiAppReleasedRank(b).compareTo(aiAppReleasedRank(a)));
@@ -487,9 +488,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
           if (apps.any((app) => app.category == entry.key)) ...[
             _sectionTitle(context, entry.value),
             for (final (index, app)
-                in apps
-                    .where((app) => app.category == entry.key)
-                    .indexed)
+                in apps.where((app) => app.category == entry.key).indexed)
               _row(context, app, rank: index + 1),
           ],
       ],
@@ -646,7 +645,9 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                       localizeZh('精选推荐'),
                       style: AppTextStyle.footnote
                           .of(context)
-                          .copyWith(color: context.colorScheme.onSurfaceVariant),
+                          .copyWith(
+                            color: context.colorScheme.onSurfaceVariant,
+                          ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -665,7 +666,9 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                       ),
                       style: AppTextStyle.subheadline
                           .of(context)
-                          .copyWith(color: context.colorScheme.onSurfaceVariant),
+                          .copyWith(
+                            color: context.colorScheme.onSurfaceVariant,
+                          ),
                     ),
                     const SizedBox(height: 16),
                     _pillButton(context, app),
@@ -770,7 +773,9 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
       child: GlyphIcon(
         aiInternalAppGlyph(app.icon),
         size: size * 0.54,
-        color: aiInternalAppColor(app.key).withValues(alpha: blocked ? 0.45 : 1),
+        color: aiInternalAppColor(
+          app.key,
+        ).withValues(alpha: blocked ? 0.45 : 1),
       ),
     );
   }
@@ -834,16 +839,17 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                       localizeZh(app.name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.custom(
-                        context,
-                        size: 17,
-                        leading: 22,
-                        weight: FontWeight.w600,
-                      ).copyWith(
-                        color: blocked
-                            ? context.colorScheme.onSurfaceVariant
-                            : context.colorScheme.onSurface,
-                      ),
+                      style:
+                          AppTextStyle.custom(
+                            context,
+                            size: 17,
+                            leading: 22,
+                            weight: FontWeight.w600,
+                          ).copyWith(
+                            color: blocked
+                                ? context.colorScheme.onSurfaceVariant
+                                : context.colorScheme.onSurface,
+                          ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -854,7 +860,9 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyle.footnote
                           .of(context)
-                          .copyWith(color: context.colorScheme.onSurfaceVariant),
+                          .copyWith(
+                            color: context.colorScheme.onSurfaceVariant,
+                          ),
                     ),
                   ],
                 ),
@@ -942,11 +950,13 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                 ),
                 child: Text(
                   localizeZh(label),
-                  style: AppTextStyle.subheadline.of(context).copyWith(
-                    color: pack.active
-                        ? context.colorScheme.onSurfaceVariant
-                        : context.colorScheme.onSurface,
-                  ),
+                  style: AppTextStyle.subheadline
+                      .of(context)
+                      .copyWith(
+                        color: pack.active
+                            ? context.colorScheme.onSurfaceVariant
+                            : context.colorScheme.onSurface,
+                      ),
                 ),
               ),
             ),
@@ -1002,11 +1012,13 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                           const SizedBox(height: 2),
                           Text(
                             localizeZh(item.$2),
-                            style: AppTextStyle.caption1.of(context).copyWith(
-                              color: _tab == index
-                                  ? context.colorScheme.onSurface
-                                  : context.colorScheme.onSurfaceVariant,
-                            ),
+                            style: AppTextStyle.caption1
+                                .of(context)
+                                .copyWith(
+                                  color: _tab == index
+                                      ? context.colorScheme.onSurface
+                                      : context.colorScheme.onSurfaceVariant,
+                                ),
                           ),
                         ],
                       ),
