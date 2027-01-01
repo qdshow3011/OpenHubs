@@ -619,8 +619,12 @@ class ListHeader extends ConsumerWidget {
               },
               onDelayTest: () {
                 ref
-                    .read(proxiesActionProvider.notifier)
-                    .delayTestPageGroup(groupName);
+                    .read(coreActionProvider.notifier)
+                    .withProbeCore(
+                      () => ref
+                          .read(proxiesActionProvider.notifier)
+                          .delayTestPageGroup(groupName),
+                    );
               },
               onToggle: () {
                 onChange(groupName);

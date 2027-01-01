@@ -496,19 +496,14 @@ class ProxiesAction extends _$ProxiesAction {
   }
 
   Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
-    await ref.read(coreActionProvider.notifier).withProbeCore(() async {
-      await _runDelayTests([(proxies: proxies, testUrl: testUrl)]);
-    });
+    await _runDelayTests([(proxies: proxies, testUrl: testUrl)]);
     ref.read(sortNumProvider.notifier).add();
   }
 
   Future<void> delayTestGroups(List<Group> groups) async {
-    await ref.read(coreActionProvider.notifier).withProbeCore(() async {
-      await _runDelayTests([
-        for (final group in groups)
-          (proxies: group.all, testUrl: group.testUrl),
-      ]);
-    });
+    await _runDelayTests([
+      for (final group in groups) (proxies: group.all, testUrl: group.testUrl),
+    ]);
     ref.read(sortNumProvider.notifier).add();
   }
 

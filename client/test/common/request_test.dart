@@ -172,7 +172,7 @@ void main() {
 
     tearDown(() => directory.delete(recursive: true));
 
-    const release = '/$repository/releases/download/v1.2.3';
+    const release = '/downloads/v1.2.3';
     final sumsPath = '$release/${updateChecksumsName('v1.2.3')}';
 
     Request requestAt(Map<String, ResponseBody Function()> byPath) {

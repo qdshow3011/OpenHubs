@@ -347,7 +347,7 @@ class SetupAction extends _$SetupAction {
     if (!_isCurrent(request)) {
       return true;
     }
-    final wasRunning = ref.read(coreStatusProvider) == CoreStatus.connected;
+    final wasRunning = request.previousStartTime != null;
     if (coreInTunnel) {
       ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
     }

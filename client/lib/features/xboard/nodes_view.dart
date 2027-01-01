@@ -438,8 +438,12 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
               ? null
               : () => unawaited(
                   ref
-                      .read(proxiesActionProvider.notifier)
-                      .delayTestGroups(groups),
+                      .read(coreActionProvider.notifier)
+                      .withProbeCore(
+                        () => ref
+                            .read(proxiesActionProvider.notifier)
+                            .delayTestGroups(groups),
+                      ),
                 ),
         ),
         IconButtonData(

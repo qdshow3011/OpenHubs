@@ -101,8 +101,12 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
       return;
     }
     await ref
-        .read(proxiesActionProvider.notifier)
-        .delayTestPageGroup(group.name);
+        .read(coreActionProvider.notifier)
+        .withProbeCore(
+          () => ref
+              .read(proxiesActionProvider.notifier)
+              .delayTestPageGroup(group.name),
+        );
   }
 
   Group? get currentGroup {
