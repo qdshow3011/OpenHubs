@@ -325,17 +325,25 @@ class ProfilesAction extends _$ProfilesAction {
         : null;
     try {
       ref.read(profilesProvider.notifier).put(profile);
-      final beforeFile = await profile.file;
-      final beforeBytes = await beforeFile.exists()
-          ? await beforeFile.readAsBytes()
-          : null;
+      List<int>? beforeBytes;
+      try {
+        final beforeFile = await profile.file;
+        beforeBytes = await beforeFile.exists()
+            ? await beforeFile.readAsBytes()
+            : null;
+      } catch (_) {
+        beforeBytes = null;
+      }
       final updated = await profile.update(
         validate: (path, key) => _core.validateProfile(path, key),
       );
       // Identical subscription bytes: profile.update already skipped
       // the core validate; applying the same profile again would
       // still reload the running config every silent sync round.
-      final afterBytes = await (await updated.file).readAsBytes();
+      List<int> afterBytes = const [];
+      try {
+        afterBytes = await (await updated.file).readAsBytes();
+      } catch (_) {}
       final unchanged =
           beforeBytes != null &&
           beforeBytes.length == afterBytes.length &&

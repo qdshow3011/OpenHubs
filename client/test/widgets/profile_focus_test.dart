@@ -185,9 +185,9 @@ void main() {
     );
 
     for (final (label, source) in [
-      ('url', l.remote),
-      ('file', l.local),
-      ('mine', l.custom),
+      ('url', '手动链接'),
+      ('file', '手动文件'),
+      ('mine', '自定义'),
     ]) {
       expect(
         find.descendant(
