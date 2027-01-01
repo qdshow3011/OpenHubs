@@ -138,7 +138,7 @@ void main() {
       });
       await expectLater(
         request.newestRelease(UpdateChannel.stable),
-        throwsA(isA<DioException>()),
+        throwsA(isA<StateError>()),
       );
     });
 
