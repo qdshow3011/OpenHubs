@@ -184,7 +184,7 @@ class Request {
         );
       }
     }
-    throw lastError ?? StateError('latest-openhubs.json unreachable');
+    throw StateError('latest-openhubs.json unreachable: $lastError');
   }
 
   Future<String> downloadVerifiedRelease({

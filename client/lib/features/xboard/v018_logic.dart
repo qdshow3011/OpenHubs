@@ -21,6 +21,8 @@ const panelHosts = {
   'api2.getopenhubs.com',
   'aaa.getopenhubs.com',
   'getopenhubs.com',
+  // 存量订阅链接曾由 admin.open-hubs.com 下发, 认它才能换域重试。
+  'admin.open-hubs.com',
 };
 
 bool isOfficialHost(String host) => panelHosts.contains(host);

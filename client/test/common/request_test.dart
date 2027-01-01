@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
-import 'package:shtong/common/app_update.dart';
 import 'package:shtong/common/constant.dart';
 import 'package:shtong/common/exception.dart';
 import 'package:shtong/common/release_asset.dart';

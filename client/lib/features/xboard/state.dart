@@ -7,7 +7,6 @@ import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
-import 'package:shtong/ui/ui.dart' show BannerLevel;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'ai_web_chat.dart';
