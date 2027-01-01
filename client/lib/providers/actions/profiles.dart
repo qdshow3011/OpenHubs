@@ -349,7 +349,7 @@ class ProfilesAction extends _$ProfilesAction {
           beforeBytes.length == afterBytes.length &&
           List.generate(
             beforeBytes.length,
-            (i) => beforeBytes[i] == afterBytes[i],
+            (i) => beforeBytes![i] == afterBytes[i],
           ).every((same) => same);
       // The download can take minutes; edits and deletes made meanwhile win.
       final latest = ref.read(profilesProvider).getProfile(profile.id);
