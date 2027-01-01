@@ -263,8 +263,10 @@ void main() {
     expect(xboardTrafficPriceLine(null), '流量 ¥0.95/GB');
     expect(XboardPricing.fromJson({}), isNull);
     final yuan = XboardPricing.fromJson({
-      'recharge_tiers_yuan': [240, 456],
-      'traffic_price_yuan_per_gb': 0.95,
+      'pricing': {
+        'recharge_tiers_yuan': [240, 456],
+        'traffic_price_yuan_per_gb': 0.95,
+      },
     })!;
     expect(yuan.rechargeTiersCents, [24000, 45600]);
     const empty = XboardPricing();
