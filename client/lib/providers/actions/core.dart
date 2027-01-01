@@ -101,12 +101,19 @@ class CoreAction extends _$CoreAction {
     _probeSessionActive = true;
     try {
       ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
-      final result = await startLifecycle();
-      if (!await _applyLifecycleResult(result)) {
-        throw StateError('探活核心未启动');
+      try {
+        final result = await startLifecycle();
+        if (!await _applyLifecycleResult(result)) {
+          throw StateError('探活核心未启动');
+        }
+        await ref.read(setupActionProvider.notifier).applyProfile(force: true);
+        await ref.read(proxiesActionProvider.notifier).updateGroups();
+      } catch (error) {
+        commonPrint.log(
+          'probe core start failed: $error',
+          logLevel: LogLevel.debug,
+        );
       }
-      await ref.read(setupActionProvider.notifier).applyProfile(force: true);
-      await ref.read(proxiesActionProvider.notifier).updateGroups();
       return await run();
     } finally {
       _probeSessionActive = false;

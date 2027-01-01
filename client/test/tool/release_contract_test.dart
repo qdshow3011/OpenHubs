@@ -72,8 +72,8 @@ void main() {
     expect(
       names,
       containsAll([
-        'shtong-0.9.5-windows-arm64-setup.exe',
-        'shtong-0.9.5-windows-arm64-portable.zip',
+        'OpenHubs-0.9.5-windows-arm64-setup.exe',
+        'OpenHubs-0.9.5-windows-arm64-portable.zip',
       ]),
     );
   });
@@ -82,13 +82,13 @@ void main() {
     expect(
       updaterAssetNames(_version),
       unorderedEquals([
-        'shtong-0.9.5-android-arm64.apk',
-        'shtong-0.9.5-android-armv7.apk',
-        'shtong-0.9.5-android-amd64.apk',
-        'shtong-0.9.5-windows-amd64-setup.exe',
-        'shtong-0.9.5-windows-arm64-setup.exe',
-        'shtong-0.9.5-macos-arm64.dmg',
-        'shtong-0.9.5-macos-amd64.dmg',
+        'OpenHubs-0.9.5-android-arm64.apk',
+        'OpenHubs-0.9.5-android-armv7.apk',
+        'OpenHubs-0.9.5-android-amd64.apk',
+        'OpenHubs-0.9.5-windows-amd64-setup.exe',
+        'OpenHubs-0.9.5-windows-arm64-setup.exe',
+        'OpenHubs-0.9.5-macos-arm64.dmg',
+        'OpenHubs-0.9.5-macos-amd64.dmg',
       ]),
     );
   });
@@ -118,10 +118,11 @@ void main() {
     test('names each reader of a missing file', () async {
       await _writeRelease(temp.path);
       File(
-        p.join(temp.path, 'shtong-0.9.5-windows-arm64-setup.exe'),
+        p.join(temp.path, 'OpenHubs-0.9.5-windows-arm64-setup.exe'),
       ).deleteSync();
 
-      const missing = 'shtong-0.9.5-windows-arm64-setup.exe, which is missing';
+      const missing =
+          'OpenHubs-0.9.5-windows-arm64-setup.exe, which is missing';
       expect(releaseContractFailures(Directory.current.path, temp.path), [
         '$releaseNotesTemplate looks for $missing',
         'in-app updater looks for $missing',
@@ -130,7 +131,7 @@ void main() {
 
     test('catches a checksum file that misstates an installer', () async {
       await _writeRelease(temp.path);
-      final sums = File(p.join(temp.path, 'shtong-0.9.5-SHA256SUMS'));
+      final sums = File(p.join(temp.path, 'OpenHubs-0.9.5-SHA256SUMS'));
       sums.writeAsStringSync(
         sums
             .readAsLinesSync()
@@ -144,7 +145,7 @@ void main() {
 
       const failure =
           'in-app updater finds no matching sha256 for '
-          'shtong-0.9.5-android-arm64.apk in shtong-0.9.5-SHA256SUMS';
+          'OpenHubs-0.9.5-android-arm64.apk in OpenHubs-0.9.5-SHA256SUMS';
       expect(releaseContractFailures(Directory.current.path, temp.path), [
         failure,
       ]);
@@ -153,7 +154,7 @@ void main() {
     test('catches an installer left from an earlier run that neither list '
         'names', () async {
       await _writeRelease(temp.path);
-      const stale = 'shtong-0.9.5-android-arm64.apk';
+      const stale = 'OpenHubs-0.9.5-android-arm64.apk';
       writeManifest(temp.path, [
         for (final entry in readManifest(temp.path))
           if (entry.name != stale) entry,

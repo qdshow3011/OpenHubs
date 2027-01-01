@@ -212,7 +212,10 @@ class _DesktopDashboard extends StatelessWidget {
                   const RepaintBoundary(child: OutboundModeBar()),
                 ),
                 sized(controlHeight, row(switches)),
-                const RepaintBoundary(child: ScenePickCard()),
+                sized(
+                  sceneHeight,
+                  const RepaintBoundary(child: ScenePickCard()),
+                ),
                 sized(
                   middleHeight,
                   row(const [(1, IntranetIpCard()), (1, ProfilesCard())]),
@@ -239,7 +242,7 @@ class _DesktopDashboard extends StatelessWidget {
             controlHeight,
             row([(2, const OutboundModeBar()), ...switches]),
           ),
-          const RepaintBoundary(child: ScenePickCard()),
+          sized(sceneHeight, const RepaintBoundary(child: ScenePickCard())),
           sized(
             middleHeight,
             row([
