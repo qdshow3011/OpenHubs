@@ -44,7 +44,7 @@ class AppPath {
     _dataDir = ResolveOnce(supportDirectory);
     _downloadDir = ResolveOnce(downloadDirectory);
     _tempDir = ResolveOnce(temporaryDirectory);
-    cacheDirectory().then(cacheDir.complete, onError: cacheDir.completeError);
+    cacheDirectory().then(cacheDir.complete);
   }
 
   factory AppPath() {

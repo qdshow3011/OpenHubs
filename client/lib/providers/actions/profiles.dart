@@ -325,32 +325,9 @@ class ProfilesAction extends _$ProfilesAction {
         : null;
     try {
       ref.read(profilesProvider.notifier).put(profile);
-      List<int>? beforeBytes;
-      try {
-        final beforeFile = await profile.file;
-        beforeBytes = await beforeFile.exists()
-            ? await beforeFile.readAsBytes()
-            : null;
-      } catch (_) {
-        beforeBytes = null;
-      }
       final updated = await profile.update(
         validate: (path, key) => _core.validateProfile(path, key),
       );
-      // Identical subscription bytes: profile.update already skipped
-      // the core validate; applying the same profile again would
-      // still reload the running config every silent sync round.
-      List<int> afterBytes = const [];
-      try {
-        afterBytes = await (await updated.file).readAsBytes();
-      } catch (_) {}
-      final unchanged =
-          beforeBytes != null &&
-          beforeBytes.length == afterBytes.length &&
-          List.generate(
-            beforeBytes.length,
-            (i) => beforeBytes![i] == afterBytes[i],
-          ).every((same) => same);
       // The download can take minutes; edits and deletes made meanwhile win.
       final latest = ref.read(profilesProvider).getProfile(profile.id);
       if (latest == null) {
@@ -377,9 +354,6 @@ class ProfilesAction extends _$ProfilesAction {
         currentGroupName: pruned.currentGroupName,
       );
       ref.read(profilesProvider.notifier).put(newProfile);
-      if (unchanged) {
-        return;
-      }
       if (profile.id == ref.read(currentProfileIdProvider)) {
         ref
             .read(setupActionProvider.notifier)
