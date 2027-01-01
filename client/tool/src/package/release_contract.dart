@@ -14,7 +14,7 @@ typedef ReleaseLookup = ({String reader, String name});
 List<String> releaseNotesAssetNames(String template, String version) {
   return [
     for (final match in RegExp(
-      r'releases/download/TAG/([^"]+)"',
+      r'downloads/TAG/([^"]+)"',
     ).allMatches(template))
       _placeholderFree(
         match[1]!.replaceAll('VERSION', version),
