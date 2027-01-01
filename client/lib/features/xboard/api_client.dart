@@ -870,10 +870,8 @@ class XboardApiClient {
   Future<Map<String, Object?>> rewardOverview() =>
       _get('/api/v1/user/reward/overview');
 
-  Future<Map<String, Object?>> rewardActivateDays(int? days) => _post(
-    '/api/v1/user/reward/activate-days',
-    {if (days != null) 'days': days},
-  );
+  Future<Map<String, Object?>> rewardActivateDays(int? days) =>
+      _post('/api/v1/user/reward/activate-days', {'days': ?days});
 
   Future<Map<String, Object?>> rewardFirstConnect() =>
       _post('/api/v1/user/reward/first-connect', const {});
@@ -921,9 +919,7 @@ class XboardApiClient {
   });
 
   Future<List<XboardTicket>> ticketFetch({int? id}) async {
-    final items = await _getList('/api/v1/user/ticket/fetch', {
-      if (id != null) 'id': id,
-    });
+    final items = await _getList('/api/v1/user/ticket/fetch', {'id': ?id});
     return [for (final item in items) XboardTicket.fromJson(item)];
   }
 

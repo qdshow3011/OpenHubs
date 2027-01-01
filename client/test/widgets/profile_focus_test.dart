@@ -174,7 +174,6 @@ void main() {
 
   testWidgets('a card without traffic names its source under the title and '
       'has no subscription info button', (tester) async {
-    final l = currentAppLocalizations;
     await pumpProfiles(
       tester,
       profiles: [

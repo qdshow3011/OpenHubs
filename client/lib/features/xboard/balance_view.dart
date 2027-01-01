@@ -843,8 +843,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                         DateTime.fromMillisecondsSinceEpoch(
                           log.createdAt * 1000,
                         ).show,
-                      '${appLocalizations.xboardBalance} '
-                          '${formatCents(log.balanceAfter)}',
+                      '${appLocalizations.xboardBalance} ${formatCents(log.balanceAfter)}',
                     ].join(' · '),
                   ),
                   trailing: Text(formatSignedCents(log.amount)),

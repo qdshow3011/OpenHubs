@@ -18,8 +18,7 @@ String alipayFormHtml(String action, Map<String, String> fields) {
       .replaceAll('>', '&gt;');
   final inputs = [
     for (final entry in fields.entries)
-      '<input type="hidden" name="${esc(entry.key)}" '
-          'value="${esc(entry.value)}">',
+      '<input type="hidden" name="${esc(entry.key)}" value="${esc(entry.value)}">',
   ].join();
   return '<!DOCTYPE html><html><head><meta charset="utf-8">'
       '<meta name="viewport" content="width=device-width,'
