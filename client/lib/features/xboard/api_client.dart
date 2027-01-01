@@ -11,7 +11,7 @@ import 'package:shtong/models/profile.dart';
 import 'ai_web_chat.dart';
 import 'latency_report.dart';
 import 'models.dart';
-import 'scheme3.dart';
+import 'scheme3.dart' hide ApiHostFailover;
 import 'v018_logic.dart';
 import 'traffic_report.dart';
 

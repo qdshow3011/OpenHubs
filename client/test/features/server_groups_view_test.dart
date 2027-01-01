@@ -60,7 +60,7 @@ class _FakeXboard extends Xboard {
   Future<void> refreshAiOverview() async {}
 
   @override
-  Future<XboardServerGroups> fetchServerGroups() async {
+  Future<XboardServerGroups> fetchServerGroups({bool force = false}) async {
     calls.add('groups');
     if (failFetch) throw Exception('offline');
     state = state.copyWith(serverGroups: _payload);

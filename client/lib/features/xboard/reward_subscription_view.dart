@@ -155,7 +155,7 @@ class _RewardCenterViewState extends ConsumerState<RewardCenterView> {
     return Scaffold(
       title: localizeZh('奖励中心'),
       body: ListTextScope(
-        scale: ListTextScale.small,
+        scale: ListTextScale.compact,
         child: ListView(
           padding: context.listInsets.page().copyWith(
             top: context.sectionsTopPadding,

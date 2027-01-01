@@ -29,6 +29,7 @@ class XboardState {
     this.rechargePricing,
     this.accountLabel = '',
     this.groupsFetchedAt,
+    this.loginPhase = '',
     this.phone = '',
     this.tickets = const [],
     this.invite,
@@ -62,6 +63,7 @@ class XboardState {
   final XboardPricing? rechargePricing;
   final String accountLabel;
   final DateTime? groupsFetchedAt;
+  final String loginPhase;
   final String phone;
   final List<XboardTicket> tickets;
   final XboardInviteInfo? invite;
@@ -127,6 +129,7 @@ class XboardState {
     XboardPricing? rechargePricing,
     String? accountLabel,
     DateTime? groupsFetchedAt,
+    String? loginPhase,
     String? phone,
     List<XboardTicket>? tickets,
     XboardInviteInfo? invite,
@@ -164,6 +167,7 @@ class XboardState {
       rechargePricing: rechargePricing ?? this.rechargePricing,
       accountLabel: accountLabel ?? this.accountLabel,
       groupsFetchedAt: groupsFetchedAt ?? this.groupsFetchedAt,
+      loginPhase: loginPhase ?? this.loginPhase,
       phone: phone ?? this.phone,
       tickets: tickets ?? this.tickets,
       invite: invite ?? this.invite,
@@ -499,6 +503,22 @@ class Xboard extends _$Xboard {
   }) => _guarded(
     () => _api().subscriptionOverage(capCents: capCents, stop: stop),
   );
+
+  Future<void> reportAlipayClientResult({
+    required String tradeNo,
+    required String resultStatus,
+    String memo = '',
+  }) => reportClientResult(
+    tradeNo: tradeNo,
+    resultStatus: resultStatus,
+    memo: memo,
+  );
+
+  Future<void> refreshBillingState() async {
+    try {
+      await syncAccount(importProfile: false);
+    } catch (_) {}
+  }
 
   Future<void> reportClientResult({
     required String tradeNo,

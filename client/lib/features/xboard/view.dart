@@ -413,9 +413,7 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
       onAuthed();
       return;
     }
-    ref
-        .read(currentPageLabelProvider.notifier)
-        .toPage(isPureVpnFlavor ? PageLabel.dashboard : PageLabel.ai);
+    ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.ai);
     final navigator = Navigator.of(context);
     if (navigator.canPop()) navigator.popUntil((route) => route.isFirst);
   }

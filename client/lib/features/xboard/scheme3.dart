@@ -343,8 +343,8 @@ bool isAccountSubscriptionUrl(String url) {
   const panelHosts = {
     'www.getopenhubs.com',
     'api2.getopenhubs.com',
+    'aaa.getopenhubs.com',
     'getopenhubs.com',
-    'www.getopenhubs.com',
   };
   if (!panelHosts.contains(uri.host)) return false;
   final segments = uri.pathSegments.where((p) => p.isNotEmpty).toList();
