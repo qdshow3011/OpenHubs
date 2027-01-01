@@ -2,7 +2,7 @@ import 'package:fluwx/fluwx.dart';
 
 /// Universal link registered for the WeChat mobile app; the server
 /// hosts the apple-app-site-association for this domain.
-const weChatUniversalLink = 'https://getopenhubs.com/app/';
+const _weChatUniversalLink = 'https://getopenhubs.com/app/';
 
 final _fluwx = Fluwx();
 String? _registeredAppId;
@@ -17,7 +17,7 @@ Future<String?> launchWeChatAppPay(Map<String, String> params) async {
     if (_registeredAppId != appId) {
       final registered = await _fluwx.registerApi(
         appId: appId,
-        universalLink: weChatUniversalLink,
+        universalLink: _weChatUniversalLink,
       );
       if (!registered) return '微信支付初始化失败，请稍后重试';
       _registeredAppId = appId;

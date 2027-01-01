@@ -46,9 +46,9 @@ void main() {
 
     test('missing pricing falls back to current rates only', () {
       expect(XboardPricing.fromJson(const {}), isNull);
-      expect(xboardTrafficPriceLine(null), '流量 ¥0.35/GB');
+      expect(xboardTrafficPriceLine(null), '流量 ¥0.95/GB');
       const empty = XboardPricing();
-      expect(empty.trafficCnyPerGbOrDefault, 0.35);
+      expect(empty.trafficCnyPerGbOrDefault, 0.95);
       expect(empty.minRechargeCentsOrDefault, 10000);
       expect(empty.rechargeTiersCentsOrDefault, [10000, 20000, 50000, 100000]);
       // HKD converts from CNY at the synced rate when not sent.

@@ -165,7 +165,11 @@ void main() {
       expect(result.isAdmin, isTrue);
       final request = adapter.requests.single;
       expect(request.method, 'POST');
-      expect(request.data, {'email': 'a@example.com', 'password': 'secret'});
+      expect(request.data, {
+        'account': 'a@example.com',
+        'email': 'a@example.com',
+        'password': 'secret',
+      });
       expect(request.headers['Authorization'], isNull);
     });
 

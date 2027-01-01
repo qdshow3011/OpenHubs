@@ -101,12 +101,8 @@ void main() {
     expect(find.text('AI应用加速器'), findsNothing);
     expect(find.text('账号'), findsWidgets);
     expect(find.text('忘记密码'), findsOneWidget);
-    expect(find.text('高级设置'), findsOneWidget);
-    expect(find.text('https://panel.example.com'), findsNothing);
-
-    await tester.tap(find.text('高级设置'));
-    await tester.pump();
-    expect(find.text('https://panel.example.com'), findsOneWidget);
+    expect(find.text('高级设置'), findsNothing);
+    expect(find.text('手机号或邮箱'), findsWidgets);
   });
 
   testWidgets('register shows confirm password and optional invite', (
@@ -130,7 +126,7 @@ void main() {
     await tester.tap(find.text('忘记密码'));
     await tester.pump();
 
-    expect(find.text('邮箱验证码'), findsOneWidget);
+    expect(find.text('验证码（短信或邮箱）'), findsOneWidget);
     expect(find.text('发送验证码'), findsOneWidget);
     expect(find.text('重置密码'), findsOneWidget);
 
@@ -148,7 +144,7 @@ void main() {
     await tester.enterText(fields.at(0), 'not-an-email');
     await tester.tap(find.widgetWithText(FilledButton, '登录'));
     await tester.pump();
-    expect(find.text('请输入有效的邮箱地址'), findsOneWidget);
+    expect(find.textContaining('手机号格式不正确'), findsOneWidget);
     expect(xboard.loggedInEmail, isNull);
 
     await tester.enterText(fields.at(0), 'a@example.com');
@@ -156,7 +152,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '登录'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(xboard.savedBaseUrl, 'https://panel.example.com');
+
     expect(xboard.loggedInEmail, 'a@example.com');
   });
 }

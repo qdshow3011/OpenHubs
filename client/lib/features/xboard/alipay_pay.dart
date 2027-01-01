@@ -6,10 +6,10 @@ import 'scheme3.dart';
 /// Universal link registered for the app; the server hosts the
 /// apple-app-site-association for this domain (same link WeChat
 /// returns through). Alipay needs it to resume the app on iOS.
-const alipayUniversalLink = 'https://getopenhubs.com/app/';
+const _alipayUniversalLink = 'https://getopenhubs.com/app/';
 
 /// URL scheme registered in Info.plist for the Alipay return.
-const alipayUrlScheme = 'openhubsalipay';
+const _alipayUrlScheme = 'openhubsalipay';
 
 final _tobias = Tobias();
 
@@ -76,7 +76,7 @@ Future<AlipayLaunchResult> launchAlipayAppPay(
   AlipayLaunchResult done(String? message, String status, [String memo = '']) {
     final elapsed = DateTime.now().millisecondsSinceEpoch - started;
     commonPrint.log(
-      'alipay launch resultStatus=$status memo=$memo elapsedMs=$elapsed',
+      'alipay launch scheme=$_alipayUrlScheme resultStatus=$status memo=$memo elapsedMs=$elapsed',
     );
     return (
       message: message,
@@ -104,11 +104,11 @@ Future<AlipayLaunchResult> launchAlipayAppPay(
     }
     final appId = alipayAppIdOf(orderStr);
     if (appId != null) {
-      await _tobias.registerApp(appId, universalLink: alipayUniversalLink);
+      await _tobias.registerApp(appId, universalLink: _alipayUniversalLink);
     }
     final result = await _tobias.pay(
       orderStr,
-      universalLink: alipayUniversalLink,
+      universalLink: _alipayUniversalLink,
     );
     final status = '${result['resultStatus'] ?? ''}';
     final memo = '${result['memo'] ?? result['result'] ?? ''}';
