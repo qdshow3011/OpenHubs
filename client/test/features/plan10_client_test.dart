@@ -50,7 +50,7 @@ void main() {
       const empty = XboardPricing();
       expect(empty.trafficCnyPerGbOrDefault, 0.95);
       expect(empty.minRechargeCentsOrDefault, 10000);
-      expect(empty.rechargeTiersCentsOrDefault, [10000, 20000, 50000, 100000]);
+      expect(empty.rechargeTiersCentsOrDefault, [24000, 45600, 84000]);
       // HKD converts from CNY at the synced rate when not sent.
       const rateOnly = XboardPricing(trafficCnyPerGb: 0.35, hkdCnyRate: 0.92);
       expect(rateOnly.trafficHkdPerGbOrNull, closeTo(0.38, 0.01));

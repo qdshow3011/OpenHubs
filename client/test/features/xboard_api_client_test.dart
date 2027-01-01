@@ -222,11 +222,13 @@ void main() {
       });
       await client.register('a@example.com', 'secret');
       expect(adapter.requests.last.data, {
+        'account': 'a@example.com',
         'email': 'a@example.com',
         'password': 'secret',
       });
       await client.register('a@example.com', 'secret', inviteCode: 'INV');
       expect(adapter.requests.last.data, {
+        'account': 'a@example.com',
         'email': 'a@example.com',
         'password': 'secret',
         'invite_code': 'INV',
@@ -240,8 +242,10 @@ void main() {
       });
       await client.forget('a@example.com', '123456', 'new-secret');
       expect(adapter.requests.last.data, {
+        'account': 'a@example.com',
         'email': 'a@example.com',
         'email_code': '123456',
+        'sms_code': '123456',
         'password': 'new-secret',
       });
       await client.sendEmailVerify('a@example.com');

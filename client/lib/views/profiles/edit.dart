@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/xboard/scheme3.dart';
 import 'package:shtong/features/form/form.dart';
 import 'package:shtong/l10n/l10n.dart';
 import 'package:shtong/models/models.dart';
@@ -130,7 +131,10 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     var profile = current.copyWith(
       url: _urlController.text,
       ageSecretKey: _ageSecretKeyController.text.trim(),
-      label: _labelController.text,
+      // 方案3五：账号权限组订阅不可改名，保存时保留原名。
+      label: isAccountSubscriptionUrl(current.url)
+          ? current.label
+          : _labelController.text,
       autoUpdate: _autoUpdate,
       autoUpdateDuration: interval != null && interval > 0
           ? Duration(minutes: interval)

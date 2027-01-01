@@ -3,7 +3,9 @@ import 'dart:math' as math;
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/xboard/scheme3.dart';
 import 'package:shtong/features/xboard/server_groups_view.dart';
+import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/state.dart';
@@ -104,6 +106,31 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         : [];
   }
 
+  String _permissionGroupsSubtitle(WidgetRef ref) {
+    final account = ref.watch(xboardProvider);
+    if (!account.authed) return '登录后加载权限组与节点';
+    final groups = account.serverGroups;
+    if (groups == null || groups.groups.isEmpty) {
+      return '正在同步权限组，点开查看/勾选';
+    }
+    final nodeCount = groups.groups.fold<int>(
+      0,
+      (sum, group) =>
+          sum + (group.nodes.isNotEmpty ? group.nodes.length : group.nodeCount),
+    );
+    final selected = [
+      for (final group in groups.groups)
+        if (groups.selected.contains(group.id)) group.name,
+    ].join('、');
+    final fetched = account.groupsFetchedAt;
+    final syncText = fetched == null
+        ? ''
+        : ' · 最近同步 ${fetched.hour.toString().padLeft(2, '0')}:'
+              '${fetched.minute.toString().padLeft(2, '0')}';
+    return '${groups.groups.length} 组 · $nodeCount 节点'
+        '${selected.isEmpty ? '' : ' · 已选 $selected'}$syncText';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer(
@@ -143,7 +170,10 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
                     items: [
                       ListItem.open(
                         leading: const GlyphIcon(AppGlyphs.proxies),
-                        title: Text(appLocalizations.xboardServerGroups),
+                        title: Text(localizeZh('我的权限组')),
+                        subtitle: Text(
+                          localizeZh(_permissionGroupsSubtitle(ref)),
+                        ),
                         widget: const XboardServerGroupsView(),
                       ),
                     ],
@@ -348,7 +378,25 @@ class ProfileItem extends ConsumerWidget {
     required this.onChanged,
   });
 
+  bool get _isAccountProfile =>
+      profile.type == ProfileType.url && isAccountSubscriptionUrl(profile.url);
+
+  ProfileSource get _source => _isAccountProfile
+      ? ProfileSource.accountSubscription
+      : switch (profile.type) {
+          ProfileType.url => ProfileSource.manualLink,
+          ProfileType.file => ProfileSource.manualFile,
+          ProfileType.custom => ProfileSource.custom,
+        };
+
   Future<void> _handleDeleteProfile(BuildContext context, WidgetRef ref) async {
+    if (_isAccountProfile) {
+      dialogs.showBanner(
+        localizeZh('账号权限组订阅不可删除；退出登录时会自动移除'),
+        level: BannerLevel.warning,
+      );
+      return;
+    }
     final profilesAction = ref.read(profilesActionProvider.notifier);
     final appLocalizations = context.appLocalizations;
     final users = await profilesAction.providerUsers(profile);
@@ -402,12 +450,8 @@ class ProfileItem extends ConsumerWidget {
       final used = info.upload + info.download;
       return '${used.traffic.show} / ${info.total.traffic.show}';
     }
-    final appLocalizations = context.appLocalizations;
-    return switch (profile.type) {
-      ProfileType.url => appLocalizations.remote,
-      ProfileType.file => appLocalizations.local,
-      ProfileType.custom => appLocalizations.custom,
-    };
+    final source = profileSourceLabel(_source);
+    return _isAccountProfile ? '$source · 不可删改名' : source;
   }
 
   Widget _buildTrailing(BuildContext context, {required bool isUpdating}) {
@@ -555,14 +599,15 @@ class ProfileItem extends ConsumerWidget {
             ),
           ],
         ),
-      PopupMenuItem(
-        danger: true,
-        glyph: AppGlyphs.delete,
-        label: appLocalizations.delete,
-        onPressed: () {
-          _handleDeleteProfile(context, ref);
-        },
-      ),
+      if (!_isAccountProfile)
+        PopupMenuItem(
+          danger: true,
+          glyph: AppGlyphs.delete,
+          label: appLocalizations.delete,
+          onPressed: () {
+            _handleDeleteProfile(context, ref);
+          },
+        ),
     ];
   }
 
