@@ -1,7 +1,7 @@
 name: shtong
 description: OpenHubs - a multi-platform proxy client based on ClashMeta, simple and easy to use, open-source and ad-free.
 publish_to: 'none'
-version: 0.2.18+2026110474
+version: 0.2.19+2026110475
 environment:
   sdk: '>=3.10.0 <4.0.0'
   flutter: '>=3.50.0'
@@ -37,6 +37,9 @@ dependencies:
   ffi: ^2.2.0
 
   dio: ^5.11.1
+  fluwx: ^6.0.7
+  tobias: ^6.0.0
+  webview_flutter: ^4.14.1
   code_forge:
     path: plugins/code_forge
   re_highlight: ^0.0.3

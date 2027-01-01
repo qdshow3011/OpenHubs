@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'models.dart';
+import 'scheme3.dart';
 import 'state.dart';
 
 /// Picks the permission groups and nodes the subscription uses.
@@ -30,6 +31,7 @@ class _XboardServerGroupsViewState
   var _loading = true;
   var _saving = false;
   var _loadFailed = false;
+  String? _refreshNotice;
 
   @override
   void initState() {
@@ -37,6 +39,7 @@ class _XboardServerGroupsViewState
     final cached = ref.read(xboardProvider).serverGroups;
     if (cached != null) {
       _apply(cached);
+      _loading = false;
     }
     unawaited(_load());
   }
@@ -52,10 +55,14 @@ class _XboardServerGroupsViewState
         : {..._selectedGroups};
   }
 
-  Future<void> _load() async {
+  /// 方案3四：有缓存完整可用、后台静默刷新；刷新失败只页顶小字，
+  /// 不整页报错盖缓存；无缓存才整页加载态。失败分级明示。
+  Future<void> _load({bool force = false}) async {
+    final hasCache = _groups != null && _groups!.isNotEmpty;
     setState(() {
-      _loading = true;
+      _loading = !hasCache;
       _loadFailed = false;
+      if (force) _refreshNotice = null;
     });
     try {
       final notifier = ref.read(xboardProvider.notifier);
@@ -63,23 +70,33 @@ class _XboardServerGroupsViewState
       if (!ref.read(xboardProvider).authed) {
         if (mounted) {
           setState(() {
-            _groups = const [];
+            if (!hasCache) _groups = const [];
             _loading = false;
+            _refreshNotice = groupsFailureNotice(
+              GroupsLoadFailure.unauthenticated,
+              hasCache: hasCache,
+            );
           });
         }
         return;
       }
-      final result = await notifier.fetchServerGroups();
+      final result = await notifier.fetchServerGroups(force: force);
       if (!mounted) return;
       setState(() {
-        _apply(result);
+        if (!_dirty) _apply(result);
         _loading = false;
+        _refreshNotice = null;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
+      final kind = classifyGroupsFailure(
+        error,
+        authed: ref.read(xboardProvider).authed,
+      );
       setState(() {
         _loading = false;
-        _loadFailed = true;
+        _loadFailed = !hasCache;
+        _refreshNotice = groupsFailureNotice(kind, hasCache: hasCache);
       });
     }
   }
@@ -243,16 +260,12 @@ class _XboardServerGroupsViewState
     final l10n = context.appLocalizations;
     final authed = ref.watch(xboardProvider.select((state) => state.authed));
     final groups = _groups;
-    final canSave = !_loading && !_saving && !_loadFailed && _dirty;
-    final canPick =
-        !_loading &&
-        !_saving &&
-        !_loadFailed &&
-        authed &&
-        (groups?.isNotEmpty ?? false);
+    final hasCache = groups != null && groups.isNotEmpty;
+    final canSave = !_saving && (!_loadFailed || hasCache) && _dirty;
+    final canPick = !_saving && authed && hasCache;
     return Scaffold(
       title: l10n.xboardServerGroups,
-      isLoading: _loading || _saving,
+      isLoading: _loading,
       actions: [
         TextButton(
           onPressed: canPick ? _toggleAll : null,
@@ -273,12 +286,19 @@ class _XboardServerGroupsViewState
             footer: l10n.xboardServerGroupsHint,
             last: true,
             items: [
+              if (_refreshNotice != null)
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.warning),
+                  title: Text(localizeZh(_refreshNotice!)),
+                  trailing: Text(l10n.retry),
+                  onPressed: () => unawaited(_load(force: true)),
+                ),
               if (_loadFailed)
                 DecorationListItem(
                   leading: const GlyphIcon(AppGlyphs.warning),
                   title: Text(l10n.xboardServerGroupsLoadFailed),
                   trailing: Text(l10n.retry),
-                  onPressed: () => unawaited(_load()),
+                  onPressed: () => unawaited(_load(force: true)),
                 )
               else if (!_loading && !authed)
                 DecorationListItem(title: Text(l10n.xboardLoginRequired))

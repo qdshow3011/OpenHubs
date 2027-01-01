@@ -438,9 +438,10 @@ class XboardTrialInfo {
 /// `traffic_price_yuan_per_gb`, `traffic_price_hkd_per_gb`,
 /// `hkd_cny_rate`, `recharge_min_cents`, `recharge_tiers_cents`,
 /// `token_price_multiplier`, `usd_cny_rate`. Legacy spellings stay
-/// readable. Display fallbacks are the current rates only (¥0.35/GB,
-/// ¥100 minimum, 100/200/500/1000 tiers) for panels that send no
-/// pricing at all; a synced value always wins.
+/// readable. Display fallbacks are the current rates only (¥0.95/GB
+/// pay-as-you-go from v0.2.41, annual-fee recharge tiers
+/// ¥240/¥456/¥840) for panels that send no pricing at all; a synced
+/// value always wins.
 class XboardPricing {
   const XboardPricing({
     this.trafficCnyPerGb,
@@ -454,8 +455,17 @@ class XboardPricing {
   });
 
   static XboardPricing? fromJson(Map<String, Object?> json) {
+    // Accepts the pricing map itself (payment-methods sends it as
+    // data.pricing) as well as a wrapper carrying it under
+    // pricing/price_params (bootstrap, balance info).
     final nested =
-        xboardAsMap(json['pricing']) ?? xboardAsMap(json['price_params']);
+        xboardAsMap(json['pricing']) ??
+        xboardAsMap(json['price_params']) ??
+        (json.containsKey('recharge_tiers_cents') ||
+                json.containsKey('recharge_min_cents') ||
+                json.containsKey('traffic_price_cents_per_gb')
+            ? json
+            : null);
     if (nested == null) return null;
     final trafficCents = xboardAsNullableInt(
       nested['traffic_price_cents_per_gb'],
@@ -484,14 +494,14 @@ class XboardPricing {
         nested['recharge_min_cents'] ?? nested['min_recharge_cents'],
       ),
       rechargeTiersCents: [
-        if (tiersRaw is List)
+        if (tiersRaw is List && tiersRaw.isNotEmpty)
           for (final tier in tiersRaw)
             if (xboardAsNullableInt(tier) case final cents? when cents > 0)
-              cents
-            else if (tiersYuanRaw is List)
-              for (final tier in tiersYuanRaw)
-                if (xboardAsNullableDouble(tier) case final yuan? when yuan > 0)
-                  (yuan * 100).round(),
+              cents,
+        if ((tiersRaw is! List || tiersRaw.isEmpty) && tiersYuanRaw is List)
+          for (final tier in tiersYuanRaw)
+            if (xboardAsNullableDouble(tier) case final yuan? when yuan > 0)
+              (yuan * 100).round(),
       ],
       balanceWarnCents: xboardAsNullableInt(nested['balance_warn_cents']),
     );
@@ -510,8 +520,8 @@ class XboardPricing {
   final List<int> rechargeTiersCents;
   final int? balanceWarnCents;
 
-  /// Display unit price: synced value, else the current ¥0.35/GB.
-  double get trafficCnyPerGbOrDefault => trafficCnyPerGb ?? 0.35;
+  /// Display unit price: synced value, else the current ¥0.95/GB.
+  double get trafficCnyPerGbOrDefault => trafficCnyPerGb ?? 0.95;
 
   /// HKD reference unit price: synced value, else converted from the
   /// CNY price at the synced rate; null when neither is known.
@@ -526,7 +536,7 @@ class XboardPricing {
 
   List<int> get rechargeTiersCentsOrDefault => rechargeTiersCents.isNotEmpty
       ? rechargeTiersCents
-      : const [10000, 20000, 50000, 100000];
+      : rechargeAnnualTiersCents;
 
   /// HKD reference for a CNY cents amount; null without a synced rate.
   double? hkdOfCents(int cents) {
@@ -538,14 +548,79 @@ class XboardPricing {
 
 /// One-line traffic price for home / mine / recharge display, always
 /// from synced pricing (current-rate fallback only when unsynced):
-/// `流量 ¥0.35/GB · 约 HK$0.38/GB（港币汇算，扣费以人民币为准）`.
+/// `流量 ¥0.95/GB · 约 HK$1.03/GB（港币汇算，扣费以人民币为准）`.
 String xboardTrafficPriceLine(XboardPricing? pricing) {
-  final cny = pricing?.trafficCnyPerGbOrDefault ?? 0.35;
+  final cny = pricing?.trafficCnyPerGbOrDefault ?? 0.95;
   final hkd = pricing?.trafficHkdPerGbOrNull;
   final base = '流量 ¥${cny.toStringAsFixed(2)}/GB';
   if (hkd == null) return base;
   return '$base · 约 HK\$${hkd.toStringAsFixed(2)}/GB'
       '（港币汇算，扣费以人民币为准）';
+}
+
+/// Server billing state (v0.2.42): the one source for two-mode
+/// copy. Subscribed pages speak plan only (overage line aside);
+/// pay-as-you-go pages speak the unit price only. Every page
+/// renders [lines] from here instead of computing its own copy.
+class XboardBillingState {
+  const XboardBillingState({
+    this.mode = '',
+    this.planName = '',
+    this.planCode = '',
+    this.quotaGb = 0,
+    this.quotaUsedGb = 0,
+    this.quotaRemainingGb = 0,
+    this.annualCents = 0,
+    this.expiresAt = 0,
+    this.daysToExpiry = 0,
+    this.expiryBanner,
+    this.expiredNotice,
+    this.lines = const {},
+  });
+
+  static XboardBillingState? fromJson(Object? value) {
+    final json = xboardAsMap(value);
+    if (json == null || json.isEmpty) return null;
+    final rawLines = xboardAsMap(json['lines']) ?? const {};
+    return XboardBillingState(
+      mode: xboardAsString(json['mode']),
+      planName: xboardAsString(json['plan_name']),
+      planCode: xboardAsString(json['plan_code']),
+      quotaGb: xboardAsInt(json['quota_gb']),
+      quotaUsedGb: xboardAsNullableDouble(json['quota_used_gb']) ?? 0,
+      quotaRemainingGb: xboardAsNullableDouble(json['quota_remaining_gb']) ?? 0,
+      annualCents: xboardAsInt(json['annual_cents']),
+      expiresAt: xboardAsEpochSeconds(json['expires_at']),
+      daysToExpiry: xboardAsInt(json['days_to_expiry']),
+      expiryBanner: xboardAsString(json['expiry_banner']).isEmpty
+          ? null
+          : xboardAsString(json['expiry_banner']),
+      expiredNotice: xboardAsString(json['expired_notice']).isEmpty
+          ? null
+          : xboardAsString(json['expired_notice']),
+      lines: {
+        for (final entry in rawLines.entries)
+          entry.key: xboardAsString(entry.value),
+      },
+    );
+  }
+
+  final String mode;
+  final String planName;
+  final String planCode;
+  final int quotaGb;
+  final double quotaUsedGb;
+  final double quotaRemainingGb;
+  final int annualCents;
+  final int expiresAt;
+  final int daysToExpiry;
+  final String? expiryBanner;
+  final String? expiredNotice;
+  final Map<String, String> lines;
+
+  bool get isSubscribed => mode == 'subscription';
+  bool get quotaExhausted => isSubscribed && quotaRemainingGb <= 0;
+  String line(String key) => lines[key] ?? '';
 }
 
 class XboardUserInfo {
@@ -815,6 +890,19 @@ class XboardServerGroups {
   final int? groupId;
 }
 
+/// Recharge quick tiers are the three subscription annual fees
+/// (v0.2.41): ¥240 basic / ¥456 standard (main) / ¥840 heavy, i.e.
+/// monthly fee x 12. Custom amounts stay unlimited.
+const rechargeAnnualTiersCents = [24000, 45600, 84000];
+
+/// Annual-tier caption under the amount; empty for other amounts.
+String rechargeAnnualTierLabel(int cents) => switch (cents) {
+  24000 => '基础套餐一年',
+  45600 => '标准套餐一年 · 主推',
+  84000 => '重度套餐一年',
+  _ => '',
+};
+
 class XboardPaymentMethod {
   const XboardPaymentMethod({
     required this.id,
@@ -823,6 +911,9 @@ class XboardPaymentMethod {
     this.icon = '',
     this.handlingFeeFixed = 0,
     this.handlingFeePercent = 0,
+    this.payType = '',
+    this.mode = '',
+    this.platforms = const [],
   });
 
   factory XboardPaymentMethod.fromJson(Map<String, Object?> json) {
@@ -833,6 +924,12 @@ class XboardPaymentMethod {
       icon: xboardAsString(json['icon']),
       handlingFeeFixed: xboardAsInt(json['handling_fee_fixed']),
       handlingFeePercent: xboardAsInt(json['handling_fee_percent']),
+      payType: xboardAsString(json['pay_type']),
+      mode: xboardAsString(json['mode']),
+      platforms: [
+        for (final item in (json['platforms'] as List? ?? const []))
+          if (item is String) item,
+      ],
     );
   }
 
@@ -842,6 +939,103 @@ class XboardPaymentMethod {
   final String icon;
   final int handlingFeeFixed;
   final int handlingFeePercent;
+
+  /// Server channel code: alipay (website), wxpay (scan), wxapp
+  /// (WeChat APP), aliapp (Alipay APP). Empty on older panels.
+  final String payType;
+
+  /// web | qr | app, as the server labels the launch shape.
+  final String mode;
+  final List<String> platforms;
+
+  bool get isAlipayApp => payType == 'aliapp';
+
+  /// mode 'app' alone is the legacy WeChat shape; an aliapp row also
+  /// carries mode 'app' and must never read as WeChat.
+  bool get isWeChatApp =>
+      payType == 'wxapp' || (mode == 'app' && !isAlipayApp && !isAlipay);
+
+  bool get isAlipay => payType == 'alipay';
+
+  bool get isWeChatScan => payType == 'wxpay' || mode == 'qr';
+}
+
+/// Payment methods a platform may show (v0.2.41): phones show
+/// WeChat APP pay plus Alipay APP pay only — Alipay website pay
+/// and WeChat scan are retired on phones; desktop/web keep Alipay
+/// website plus WeChat scan. Older panels send no pay_type; then
+/// the list stays as sent rather than hiding everything.
+List<XboardPaymentMethod> visiblePaymentMethods(
+  List<XboardPaymentMethod> methods, {
+  required bool isPhone,
+}) {
+  if (methods.every((m) => m.payType.isEmpty && m.mode.isEmpty)) {
+    return methods;
+  }
+  return [
+    for (final method in methods)
+      if (isPhone
+          ? method.isWeChatApp || method.isAlipayApp
+          : !method.isWeChatApp && !method.isAlipayApp)
+        method,
+  ];
+}
+
+/// Display label by channel code, never the raw server row name,
+/// so no gateway brand or scan wording reaches the phone page.
+String paymentMethodLabel(XboardPaymentMethod method, {required bool isPhone}) {
+  if (method.isWeChatApp) return '微信APP支付';
+  if (method.isAlipayApp) return '支付宝APP支付';
+  if (method.isAlipay) return '支付宝';
+  if (method.isWeChatScan) return '微信扫码支付';
+  return method.name;
+}
+
+/// Payment-methods answer in both shapes the panel has sent: the
+/// current object `{methods, channels, pricing, ...}` and the older
+/// bare method list. Pricing rides along so recharge tiers and the
+/// suggested amount always come from the server, never a client
+/// constant.
+class XboardPaymentMethodsResult {
+  const XboardPaymentMethodsResult({
+    this.methods = const [],
+    this.channels = const [],
+    this.pricing,
+  });
+
+  factory XboardPaymentMethodsResult.fromData(Object? data) {
+    if (data is List) {
+      return XboardPaymentMethodsResult(methods: _methodsOf(data));
+    }
+    final map = xboardAsMap(data);
+    if (map == null) return const XboardPaymentMethodsResult();
+    // _envelopeData wraps a bare list payload as {items: [...]}.
+    final items = map['items'];
+    if (items is List && map['methods'] == null) {
+      return XboardPaymentMethodsResult(methods: _methodsOf(items));
+    }
+    final methods = map['methods'];
+    final channels = map['channels'];
+    return XboardPaymentMethodsResult(
+      methods: methods is List ? _methodsOf(methods) : const [],
+      channels: channels is List
+          ? [for (final item in channels) ?xboardAsMap(item)]
+          : const [],
+      pricing: XboardPricing.fromJson(map),
+    );
+  }
+
+  static List<XboardPaymentMethod> _methodsOf(List<Object?> items) {
+    return [
+      for (final item in items)
+        if (xboardAsMap(item) case final map?)
+          XboardPaymentMethod.fromJson(map),
+    ];
+  }
+
+  final List<XboardPaymentMethod> methods;
+  final List<Map<String, Object?>> channels;
+  final XboardPricing? pricing;
 }
 
 class XboardOrder {
@@ -909,6 +1103,10 @@ class XboardCheckoutResult {
     required this.type,
     this.data,
     this.tradeNo = '',
+    this.payType = '',
+    this.mode = '',
+    this.returnMarker = '',
+    this.returnUrl = '',
   });
 
   factory XboardCheckoutResult.fromJson(Map<String, Object?> json) {
@@ -918,17 +1116,99 @@ class XboardCheckoutResult {
       tradeNo: xboardAsString(
         json['trade_no'] ?? xboardAsMap(json['data'])?['trade_no'],
       ),
+      payType: xboardAsString(json['pay_type']),
+      mode: xboardAsString(json['mode']),
+      returnMarker: xboardAsString(json['return_marker']),
+      returnUrl: xboardAsString(json['return_url']),
     );
   }
 
-  /// -1 paid, 0 QR code, 1 payment URL, 2 balance too low for method 0.
+  /// -1 paid, 0 QR code, 1 payment URL, 2 WeChat APP launch
+  /// params, 3 Alipay form payload for the in-app WebView.
+  /// Balance too low for method 0 also answers 2 with a shortfall map.
   final int type;
   final Object? data;
   final String tradeNo;
+  final String payType;
+  final String mode;
+
+  /// URL fragment the cashier returns to; the WebView watches for
+  /// it, closes, and the recharge page checks the order at once.
+  final String returnMarker;
+  final String returnUrl;
+
+  bool get isAlipayWebView => type == 3 || (type == 1 && mode == 'webview');
+
+  /// Alipay cashier form (type 3): HTTPS action plus signed
+  /// fields, submitted by the WebView so no intermediate page
+  /// shows. Null when the payload is incomplete or not HTTPS.
+  ({String action, Map<String, String> fields})? get alipayForm {
+    if (type != 3) return null;
+    final data = xboardAsMap(this.data);
+    if (data == null) return null;
+    final action = xboardAsString(data['action']);
+    if (!action.startsWith('https://')) return null;
+    final rawFields = xboardAsMap(data['fields']);
+    if (rawFields == null || rawFields.isEmpty) return null;
+    final fields = <String, String>{};
+    for (final entry in rawFields.entries) {
+      final value = entry.value;
+      if (value == null) return null;
+      fields[entry.key] = value.toString();
+    }
+    return (action: action, fields: fields);
+  }
+
+  /// Alipay APP order string (`alipay.trade.app.pay` signed
+  /// orderStr) for the native SDK, parsed defensively because the
+  /// server contract landed in parallel (v0.2.41): data may be the
+  /// bare string or a map carrying it under orderStr / order_str /
+  /// orderInfo / order_info / pay_info. A payload carrying a URL
+  /// (website pay / gateway page) is never an orderStr — the phone
+  /// must not fall back to web pay — and the Alipay markers must
+  /// be present so a half payload never launches the SDK.
+  String? get aliOrderStr {
+    if (type == -1 || type == 0 || type == 3) return null;
+    final data = this.data;
+    final raw = switch (data) {
+      final String text => text,
+      _ => () {
+        final map = xboardAsMap(data);
+        if (map == null) return '';
+        for (final key in const [
+          'orderStr',
+          'order_str',
+          'orderInfo',
+          'order_info',
+          'pay_info',
+        ]) {
+          final value = map[key];
+          if (value is String && value.isNotEmpty) return value;
+        }
+        return '';
+      }(),
+    };
+    // A bare payment URL is never an orderStr, but a real signed
+    // orderStr legitimately carries notify_url pointing at the
+    // gateway domain (pay.open-hubs.com) — rejecting on the domain
+    // or '://' anywhere killed every real order (2027-01-01).
+    if (raw.isEmpty ||
+        raw.startsWith('http://') ||
+        raw.startsWith('https://')) {
+      return null;
+    }
+    final lower = raw.toLowerCase();
+    final hasMarkers =
+        lower.contains('app_id=') &&
+        (lower.contains('biz_content=') || lower.contains('sign='));
+    return hasMarkers ? raw : null;
+  }
+
+  bool get isAlipayApp => aliOrderStr != null;
 
   bool get isPaid => type == -1;
 
-  bool get isInsufficientBalance => type == 2;
+  bool get isInsufficientBalance => type == 2 && shortfall != null;
 
   /// Fen still missing when [isInsufficientBalance], else null.
   int? get shortfall {
@@ -942,7 +1222,11 @@ class XboardCheckoutResult {
     return data == null ? null : xboardAsNullableInt(data['balance']);
   }
 
+  /// Redirect target, type 1 only. A type 0 payload is QR content
+  /// (often itself an https URL) and must never be auto-opened as a
+  /// payment link.
   String? get paymentUrl {
+    if (type != 1) return null;
     final data = this.data;
     if (data is String && data.startsWith('http')) return data;
     if (data is Map<String, Object?>) {
@@ -952,12 +1236,41 @@ class XboardCheckoutResult {
     return null;
   }
 
+  bool get isWeChatApp => type == 2 && wxAppParams != null;
+
+  /// WeChat APP launch params, type 2 only; null when any of the
+  /// seven fields is missing so a half payload never launches.
+  Map<String, String>? get wxAppParams {
+    if (type != 2) return null;
+    final data = xboardAsMap(this.data);
+    if (data == null) return null;
+    final params = <String, String>{};
+    for (final key in const [
+      'appid',
+      'partnerid',
+      'prepayid',
+      'package',
+      'noncestr',
+      'timestamp',
+      'sign',
+    ]) {
+      final value = data[key];
+      final text = value == null ? '' : value.toString();
+      if (text.isEmpty) return null;
+      params[key] = text;
+    }
+    if (int.tryParse(params['timestamp']!) == null) return null;
+    return params;
+  }
+
+  /// QR content, type 0 only.
   String? get paymentCode {
+    if (type != 0) return null;
     final data = this.data;
-    if (data is String) return data;
+    if (data is String && data.isNotEmpty) return data;
     if (data is Map<String, Object?>) {
-      final code = data['qrcode'] ?? data['code'];
-      if (code is String) return code;
+      final code = data['qrcode'] ?? data['code'] ?? data['url'];
+      if (code is String && code.isNotEmpty) return code;
     }
     return null;
   }
@@ -1019,6 +1332,32 @@ class XboardBalanceInfo {
   final List<XboardBalanceLog> logs;
 }
 
+/// Support ticket categories the panel accepts on
+/// POST /api/v1/user/tickets; labels are the Chinese names shown in
+/// the client (连接/充值/账号/其他).
+const xboardTicketCategories = ['connection', 'recharge', 'account', 'other'];
+
+String xboardTicketCategoryLabel(String category) {
+  return switch (category) {
+    'connection' || '连接' => '连接',
+    'recharge' || '充值' => '充值',
+    'account' || '账号' => '账号',
+    'other' || '其他' => '其他',
+    _ => category,
+  };
+}
+
+String xboardTicketStatusLabel(XboardTicket ticket) {
+  if (ticket.statusLabel.isNotEmpty) return ticket.statusLabel;
+  return switch (ticket.statusText) {
+    'open' || 'pending' || '待处理' || '开启' => '待处理',
+    'replied' || 'answered' || '已回复' => '已回复',
+    'closed' || 'resolved' || '已关闭' || '已解决' => '已关闭',
+    '' => ticket.status >= 2 ? '已关闭' : '待处理',
+    _ => ticket.statusText,
+  };
+}
+
 class XboardTicketMessage {
   const XboardTicketMessage({
     required this.id,
@@ -1028,11 +1367,30 @@ class XboardTicketMessage {
   });
 
   factory XboardTicketMessage.fromJson(Map<String, Object?> json) {
+    final sender = xboardAsString(
+      json['sender_type'] ?? json['role'] ?? json['from'] ?? json['sender'],
+    ).toLowerCase();
+    final isAdmin =
+        xboardAsBool(json['is_admin']) ||
+        xboardAsBool(json['from_admin']) ||
+        sender == 'admin' ||
+        sender == 'support' ||
+        sender == '客服';
+    final isMe =
+        !isAdmin &&
+        (xboardAsBool(json['is_me']) ||
+            xboardAsBool(json['isMe']) ||
+            sender == 'user' ||
+            sender == 'me' ||
+            sender == 'customer' ||
+            sender == '用户');
     return XboardTicketMessage(
       id: xboardAsInt(json['id']),
-      message: xboardAsString(json['message']),
-      isMe: xboardAsBool(json['is_me']),
-      createdAt: xboardAsInt(json['created_at']),
+      message: xboardAsString(
+        json['message'] ?? json['content'] ?? json['body'],
+      ),
+      isMe: isMe,
+      createdAt: xboardAsEpochSeconds(json['created_at']),
     );
   }
 
@@ -1046,39 +1404,70 @@ class XboardTicket {
   const XboardTicket({
     required this.id,
     this.subject = '',
+    this.category = 'other',
     this.level = 0,
     this.status = 0,
+    this.statusText = '',
+    this.statusLabel = '',
+    this.content = '',
     this.createdAt = 0,
     this.updatedAt = 0,
     this.messages = const [],
   });
 
   factory XboardTicket.fromJson(Map<String, Object?> json) {
-    final messages = json['message'];
+    final rawMessages = json['replies'] ?? json['messages'] ?? json['message'];
+    final messages = rawMessages is List
+        ? [
+            for (final item in rawMessages)
+              if (xboardAsMap(item) case final map?)
+                XboardTicketMessage.fromJson(map),
+          ]
+        : const <XboardTicketMessage>[];
+    final content = xboardAsString(json['content'] ?? json['body']);
+    final rawStatus = json['status'];
     return XboardTicket(
       id: xboardAsInt(json['id']),
-      subject: xboardAsString(json['subject']),
+      subject: xboardAsString(json['subject'] ?? json['title']),
+      category: xboardAsString(json['category'], 'other'),
       level: xboardAsInt(json['level']),
-      status: xboardAsInt(json['status']),
-      createdAt: xboardAsInt(json['created_at']),
-      updatedAt: xboardAsInt(json['updated_at']),
-      messages: messages is List
+      status: xboardAsInt(rawStatus),
+      statusText: rawStatus is String ? rawStatus : '',
+      statusLabel: xboardAsString(json['status_label'] ?? json['statusLabel']),
+      content: content,
+      createdAt: xboardAsEpochSeconds(json['created_at']),
+      updatedAt: xboardAsEpochSeconds(json['updated_at']),
+      messages: messages.isEmpty && content.isNotEmpty
           ? [
-              for (final item in messages)
-                if (item is Map<String, Object?>)
-                  XboardTicketMessage.fromJson(item),
+              XboardTicketMessage(
+                id: 0,
+                message: content,
+                isMe: true,
+                createdAt: xboardAsEpochSeconds(json['created_at']),
+              ),
             ]
-          : const [],
+          : messages,
     );
   }
 
   final int id;
   final String subject;
+  final String category;
   final int level;
   final int status;
+  final String statusText;
+  final String statusLabel;
+  final String content;
   final int createdAt;
   final int updatedAt;
   final List<XboardTicketMessage> messages;
+
+  bool get isClosed =>
+      statusText == 'closed' ||
+      statusText == 'resolved' ||
+      statusText == '已关闭' ||
+      statusText == '已解决' ||
+      (statusText.isEmpty && status >= 2);
 }
 
 class XboardInviteCode {
@@ -1428,6 +1817,7 @@ class XboardBootstrap {
     this.pricing,
     this.accountStatus = '',
     this.rechargeMinCents,
+    this.billingState,
   });
 
   factory XboardBootstrap.fromJson(Map<String, Object?> json) {
@@ -1498,6 +1888,9 @@ class XboardBootstrap {
         account['recharge_min_cents'] ?? subscription['recharge_min_cents'],
       ),
       pricing: XboardPricing.fromJson(json),
+      billingState: XboardBillingState.fromJson(
+        json['billing_state'] ?? account['billing_state'],
+      ),
     );
   }
 
@@ -1526,6 +1919,7 @@ class XboardBootstrap {
   /// status; empty on an older panel).
   final String accountStatus;
   final int? rechargeMinCents;
+  final XboardBillingState? billingState;
 
   bool get hasUser => email.isNotEmpty || planName.isNotEmpty;
 }

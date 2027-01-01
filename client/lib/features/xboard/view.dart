@@ -19,11 +19,17 @@ import 'balance_view.dart';
 import 'api_client.dart';
 import 'devices_view.dart';
 import 'models.dart';
+import 'scheme3.dart';
+import 'scheme4.dart';
 import 'state.dart';
-import 'v018_logic.dart';
 
 class XboardView extends ConsumerStatefulWidget {
-  const XboardView({super.key});
+  const XboardView({super.key, this.onAuthed});
+
+  /// Startup flow hook (v0.2.24): when set, a successful
+  /// login/register hands control back instead of going home, so
+  /// the startup function page comes next.
+  final VoidCallback? onAuthed;
 
   @override
   ConsumerState<XboardView> createState() => _XboardViewState();
@@ -46,9 +52,12 @@ class _XboardViewState extends ConsumerState<XboardView> {
           : appLocalizations.xboard,
       body: NullStatusSwitcher(
         isLoading: !state.initialized,
-        child: state.authed
+        child: state.authed && widget.onAuthed == null
             ? _XboardAccountView(state: state)
-            : _XboardAuthView(baseUrl: state.baseUrl),
+            : _XboardAuthView(
+                baseUrl: state.baseUrl,
+                onAuthed: widget.onAuthed,
+              ),
       ),
     );
   }
@@ -76,30 +85,44 @@ class _XboardAccountView extends ConsumerWidget {
           items: [
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.account),
-              title: Text(appLocalizations.xboardLoggedInAs(state.email)),
-              subtitle: Text(switch (state.accountStatus) {
-                'trial' => appLocalizations.accountStatusTrial,
-                'insufficient_balance' =>
-                  appLocalizations.accountStatusInsufficient,
-                'banned' => appLocalizations.accountStatusBanned,
-                _ => appLocalizations.accountStatusActive,
-              }),
+              title: Text(
+                appLocalizations.xboardLoggedInAs(
+                  state.accountLabel.isEmpty ? state.email : state.accountLabel,
+                ),
+              ),
+              subtitle: Text(
+                state.billingState?.isSubscribed == true &&
+                        state.accountStatus != 'banned'
+                    ? localizeZh(state.billingState!.line('account_subtitle'))
+                    : switch (state.accountStatus) {
+                        'trial' => appLocalizations.accountStatusTrial,
+                        'insufficient_balance' =>
+                          appLocalizations.accountStatusInsufficient,
+                        'banned' => appLocalizations.accountStatusBanned,
+                        _ => appLocalizations.accountStatusActive,
+                      },
+              ),
             ),
-            if (state.balanceInfo != null || userInfo != null)
+            if (state.balanceInfo != null || userInfo != null) ...[
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.addCircle),
-                title: Text(appLocalizations.mineBalanceRecharge),
-                subtitle: Text(appLocalizations.xboardBalance),
+                title: Text(appLocalizations.xboardBalance),
                 trailing: Text(
                   formatCents(state.balanceInfo?.balance ?? userInfo!.balance),
                 ),
+              ),
+              DecorationListItem(
+                leading: const GlyphIcon(AppGlyphs.addCircle),
+                title: Text(appLocalizations.mineBalanceRecharge),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
                 onPressed: () {
                   BaseNavigator.push(context, const XboardBalanceView());
                 },
               ),
+            ],
             if (userInfo != null && userInfo.commissionBalance > 0)
               DecorationListItem(
-                title: Text(appLocalizations.xboardCommissionBalance),
+                title: Text(localizeZh('存量赠送余额（兑现中）')),
                 trailing: Text(formatCents(userInfo.commissionBalance)),
               ),
             if (subscribe?.deviceLimit != null)
@@ -131,23 +154,57 @@ class _XboardAccountView extends ConsumerWidget {
               leading: const GlyphIcon(AppGlyphs.refresh),
               title: Text(appLocalizations.syncNow),
               subtitle: Text(
-                syncStatusText(
-                  busy: state.busy,
-                  lastSyncAt: state.lastSyncAt,
-                  syncError: state.syncError,
+                localizeZh(
+                  syncStatusText(
+                    busy: state.busy,
+                    lastSyncAt: state.lastSyncAt,
+                    syncError: state.syncError,
+                  ),
                 ),
               ),
               onPressed: state.busy
                   ? null
                   : () {
                       unawaited(
+                        // 方案5四: 同步失败页面明示+重试, 不弹窗不打堆栈。
                         globalState.safeRun(
                           () => notifier.syncAccount(),
-                          silence: false,
+                          silence: true,
                           title: appLocalizations.syncNow,
                         ),
                       );
                     },
+            ),
+          ],
+        ),
+        generateSection(
+          items: [
+            DecorationListItem(
+              leading: const GlyphIcon(AppGlyphs.close),
+              title: Text(
+                appLocalizations.xboardLogout,
+                style: TextStyle(color: context.colorScheme.error),
+              ),
+              onPressed: () {
+                ref.read(autoConnectProvider.notifier).markManualDisconnect();
+                unawaited(
+                  globalState
+                      .safeRun(
+                        () => ref.read(xboardProvider.notifier).logout(),
+                        silence: false,
+                        title: appLocalizations.xboardLogout,
+                      )
+                      .then((_) {
+                        if (!ref.read(xboardProvider).authed &&
+                            context.mounted) {
+                          final navigator = Navigator.of(context);
+                          if (navigator.canPop()) {
+                            navigator.popUntil((route) => route.isFirst);
+                          }
+                        }
+                      }),
+                );
+              },
             ),
           ],
         ),
@@ -177,16 +234,16 @@ String? _healthText(BuildContext context, XboardState state) {
 enum _XboardAuthMode { login, register, forget }
 
 class _XboardAuthView extends ConsumerStatefulWidget {
-  const _XboardAuthView({required this.baseUrl});
+  const _XboardAuthView({required this.baseUrl, this.onAuthed});
 
   final String baseUrl;
+  final VoidCallback? onAuthed;
 
   @override
   ConsumerState<_XboardAuthView> createState() => _XboardAuthViewState();
 }
 
 class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
-  late final TextEditingController _urlController;
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
   late final TextEditingController _confirmPasswordController;
@@ -199,9 +256,8 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   final _codeFocus = FocusNode();
   var _mode = _XboardAuthMode.login;
   var _saving = false;
-  var _advancedExpanded = false;
+  Map<String, Object?>? _recovery;
   String? _error;
-  String? _urlError;
   String? _emailError;
   String? _passwordError;
   String? _confirmError;
@@ -209,17 +265,26 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   @override
   void initState() {
     super.initState();
-    _urlController = TextEditingController(text: widget.baseUrl);
     _emailController = TextEditingController();
     _passwordController = TextEditingController();
     _confirmPasswordController = TextEditingController();
     _codeController = TextEditingController();
     _inviteController = TextEditingController();
+    // 方案3二预热 + 找回口径明示（降级工单不假装发码）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final notifier = ref.read(xboardProvider.notifier);
+      notifier.prewarmPanel();
+      unawaited(
+        notifier.recoveryInfo().then((info) {
+          if (mounted && info != null) setState(() => _recovery = info);
+        }),
+      );
+    });
   }
 
   @override
   void dispose() {
-    _urlController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -254,31 +319,27 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   Future<void> _submit() async {
     if (_saving) return;
     final appLocalizations = context.appLocalizations;
-    final url = _urlController.text.trim();
+    final url = widget.baseUrl.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     if (!isValidPanelBaseUrl(url)) {
-      setState(() {
-        _error = appLocalizations.xboardInvalidPanelUrl;
-        _urlError = appLocalizations.xboardInvalidPanelUrl;
-        _advancedExpanded = true;
-      });
+      setState(() => _error = appLocalizations.xboardInvalidPanelUrl);
       return;
     }
-    if (email.isEmpty) {
-      setState(() => _emailError = appLocalizations.xboardEmail);
+    final identity = parseAccount(email);
+    if (!identity.isValid) {
+      setState(() => _emailError = localizeZh(identity.error ?? '请输入手机号或邮箱'));
       _emailFocus.requestFocus();
       return;
     }
-    if (!email.contains('@') || email.startsWith('@') || email.endsWith('@')) {
-      setState(() => _emailError = appLocalizations.authEmailInvalid);
-      _emailFocus.requestFocus();
+    if (_mode == _XboardAuthMode.forget &&
+        !recoveryCodeEnabled(_recovery, identity.kind)) {
+      setState(() => _error = localizeZh(recoveryNotice(_recovery)));
       return;
     }
     setState(() {
       _saving = true;
       _error = null;
-      _urlError = null;
       _emailError = null;
       _passwordError = null;
       _confirmError = null;
@@ -315,7 +376,15 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
       }
     } catch (e) {
       if (mounted) {
-        final message = userFacingErrorMessage(e, context.appLocalizations);
+        final raw = userFacingErrorMessage(e, context.appLocalizations);
+        final message = localizeZh(
+          authErrorNotice(
+            e is XboardException && e.statusCode != null
+                ? '${e.reason ?? ''} HTTP ${e.statusCode} $raw'
+                : raw,
+            isRegister: _mode == _XboardAuthMode.register,
+          ),
+        );
         setState(() {
           if (message == appLocalizations.xboardPasswordTooShort) {
             _passwordError = message;
@@ -333,13 +402,20 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
 
   /// Login/register success lands on the home tab (section 16), even
   /// with zero balance or an expired trial; home shows the status.
-  /// 方案一第2项补齐： an unauthed cold start never ran the startup
-  /// auto-connect, so login success triggers it at once (once per
-  /// launch inside the notifier).
   void _goHome() {
     if (!mounted) return;
-    unawaited(ref.read(autoConnectProvider.notifier).startupAutoConnect());
-    ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.ai);
+    ref.read(autoConnectProvider.notifier).markManualConnect();
+    // No signing terms on the startup login/register page and no
+    // consent recorded from it (user ruling 2026-12-27); the full
+    // text remains viewable from the tools page.
+    final onAuthed = widget.onAuthed;
+    if (onAuthed != null) {
+      onAuthed();
+      return;
+    }
+    ref
+        .read(currentPageLabelProvider.notifier)
+        .toPage(isPureVpnFlavor ? PageLabel.dashboard : PageLabel.ai);
     final navigator = Navigator.of(context);
     if (navigator.canPop()) navigator.popUntil((route) => route.isFirst);
   }
@@ -347,14 +423,21 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   void _sendCode() {
     final appLocalizations = context.appLocalizations;
     final email = _emailController.text.trim();
-    if (email.isEmpty) {
-      setState(() => _emailError = appLocalizations.xboardEmail);
+    final identity = parseAccount(email);
+    if (!identity.isValid) {
+      setState(() => _emailError = localizeZh(identity.error ?? '请输入手机号或邮箱'));
       _emailFocus.requestFocus();
+      return;
+    }
+    if (!recoveryCodeEnabled(_recovery, identity.kind)) {
+      setState(() => _error = localizeZh(recoveryNotice(_recovery)));
       return;
     }
     unawaited(
       globalState.safeRun(
-        () => ref.read(xboardProvider.notifier).sendEmailCode(email),
+        () => identity.kind == AccountKind.phone
+            ? ref.read(xboardProvider.notifier).sendSmsCode(email)
+            : ref.read(xboardProvider.notifier).sendEmailCode(email),
         silence: false,
         title: appLocalizations.xboardSendCode,
       ),
@@ -398,15 +481,19 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
             onChanged: _saving ? (_) {} : _setMode,
           ),
         ErrorBanner(message: _error),
+        if (isForget)
+          Text(
+            localizeZh(recoveryNotice(_recovery)),
+            style: AppTextStyle.footnote.of(context),
+          ),
         _AuthField(
-          label: l10n.xboardEmail,
+          label: localizeZh('手机号或邮箱'),
           controller: _emailController,
           focusNode: _emailFocus,
           glyph: AppGlyphs.account,
-          hintText: context.appLocalizations.authEmailHint,
           errorText: _emailError,
           enabled: !_saving,
-          keyboardType: TextInputType.emailAddress,
+          keyboardType: TextInputType.text,
           textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.email, AutofillHints.username],
           onSubmitted: (_) => _passwordFocus.requestFocus(),
@@ -475,7 +562,7 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
           ),
         if (isForget) ...[
           _AuthField(
-            label: l10n.xboardEmailCode,
+            label: localizeZh('验证码（短信或邮箱）'),
             controller: _codeController,
             focusNode: _codeFocus,
             glyph: AppGlyphs.send,
@@ -508,7 +595,17 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
                         size: 16,
                         color: context.colorScheme.onPrimary,
                       ),
-                      Text(_modeLabel(_mode, l10n)),
+                      Text(
+                        localizeZh(
+                          loginPhaseText(
+                            ref.watch(
+                              xboardProvider.select(
+                                (state) => state.loginPhase,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   )
                 : Text(
@@ -535,7 +632,6 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
               ),
             ),
           ),
-        _advancedSettings(context),
       ],
     );
     return LayoutBuilder(
@@ -573,66 +669,6 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
           ),
         );
       },
-    );
-  }
-
-  Widget _advancedSettings(BuildContext context) {
-    final l10n = context.appLocalizations;
-    final colorScheme = context.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PressSurface(
-          fill: Colors.transparent,
-          shape: AppShape.all(16),
-          onPressed: () =>
-              setState(() => _advancedExpanded = !_advancedExpanded),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              spacing: 8,
-              children: [
-                GlyphIcon(
-                  AppGlyphs.settings,
-                  size: 18,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                Expanded(
-                  child: Text(
-                    context.appLocalizations.advancedSettings,
-                    style: AppTextStyle.footnote
-                        .of(context, emphasized: true)
-                        .copyWith(color: colorScheme.onSurfaceVariant),
-                  ),
-                ),
-                GlyphIcon(
-                  _advancedExpanded
-                      ? AppGlyphs.chevronUp
-                      : AppGlyphs.chevronDown,
-                  size: 18,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (_advancedExpanded)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: _AuthField(
-              label: l10n.xboardPanelUrl,
-              controller: _urlController,
-              glyph: AppGlyphs.link,
-              hintText: l10n.xboardPanelUrlHint,
-              errorText: _urlError,
-              enabled: !_saving,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.done,
-              inputFormatters: TextInputLimits.limit(TextInputLimits.url),
-              onSubmitted: (_) => unawaited(_submit()),
-            ),
-          ),
-      ],
     );
   }
 }
@@ -680,7 +716,7 @@ class _AuthField extends StatefulWidget {
     required this.label,
     required this.controller,
     required this.glyph,
-    required this.hintText,
+    this.hintText,
     this.focusNode,
     this.errorText,
     this.enabled = true,
@@ -688,14 +724,13 @@ class _AuthField extends StatefulWidget {
     this.keyboardType,
     this.textInputAction,
     this.autofillHints,
-    this.inputFormatters,
     this.onSubmitted,
   });
 
   final String label;
   final TextEditingController controller;
   final Glyph glyph;
-  final String hintText;
+  final String? hintText;
   final FocusNode? focusNode;
   final String? errorText;
   final bool enabled;
@@ -703,7 +738,6 @@ class _AuthField extends StatefulWidget {
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final Iterable<String>? autofillHints;
-  final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onSubmitted;
 
   @override
@@ -743,7 +777,6 @@ class _AuthFieldState extends State<_AuthField> {
             autocorrect: false,
             enableSuggestions: !widget.obscure,
             autofillHints: widget.autofillHints,
-            inputFormatters: widget.inputFormatters,
             onSubmitted: widget.onSubmitted,
             decoration: InputDecoration(
               hintText: widget.hintText,

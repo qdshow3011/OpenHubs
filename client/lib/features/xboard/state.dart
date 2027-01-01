@@ -26,6 +26,10 @@ class XboardState {
     this.servers = const [],
     this.serversEtag,
     this.paymentMethods = const [],
+    this.rechargePricing,
+    this.accountLabel = '',
+    this.groupsFetchedAt,
+    this.phone = '',
     this.tickets = const [],
     this.invite,
     this.vpnUsage,
@@ -55,6 +59,10 @@ class XboardState {
   final List<XboardNode> servers;
   final String? serversEtag;
   final List<XboardPaymentMethod> paymentMethods;
+  final XboardPricing? rechargePricing;
+  final String accountLabel;
+  final DateTime? groupsFetchedAt;
+  final String phone;
   final List<XboardTicket> tickets;
   final XboardInviteInfo? invite;
   final XboardVpnUsage? vpnUsage;
@@ -102,7 +110,10 @@ class XboardState {
   int get rechargeMinCents =>
       bootstrap?.rechargeMinCents ?? pricing?.minRechargeCents ?? 10000;
 
-  XboardPricing? get pricing => aiOverview?.pricing ?? bootstrap?.pricing;
+  XboardPricing? get pricing =>
+      rechargePricing ?? aiOverview?.pricing ?? bootstrap?.pricing;
+
+  XboardBillingState? get billingState => bootstrap?.billingState;
 
   XboardState copyWith({
     String? baseUrl,
@@ -113,6 +124,10 @@ class XboardState {
     List<XboardNode>? servers,
     String? serversEtag,
     List<XboardPaymentMethod>? paymentMethods,
+    XboardPricing? rechargePricing,
+    String? accountLabel,
+    DateTime? groupsFetchedAt,
+    String? phone,
     List<XboardTicket>? tickets,
     XboardInviteInfo? invite,
     XboardVpnUsage? vpnUsage,
@@ -146,6 +161,10 @@ class XboardState {
       servers: servers ?? this.servers,
       serversEtag: serversEtag ?? this.serversEtag,
       paymentMethods: paymentMethods ?? this.paymentMethods,
+      rechargePricing: rechargePricing ?? this.rechargePricing,
+      accountLabel: accountLabel ?? this.accountLabel,
+      groupsFetchedAt: groupsFetchedAt ?? this.groupsFetchedAt,
+      phone: phone ?? this.phone,
       tickets: tickets ?? this.tickets,
       invite: invite ?? this.invite,
       vpnUsage: vpnUsage ?? this.vpnUsage,
@@ -375,9 +394,20 @@ class Xboard extends _$Xboard {
     state = state.copyWith(servers: result.nodes, serversEtag: result.etag);
   }
 
-  Future<XboardServerGroups> fetchServerGroups() async {
+  Future<XboardServerGroups> fetchServerGroups({bool force = false}) async {
+    final cached = state.serverGroups;
+    final fetchedAt = state.groupsFetchedAt;
+    if (!force &&
+        cached != null &&
+        fetchedAt != null &&
+        DateTime.now().difference(fetchedAt) < const Duration(minutes: 5)) {
+      return cached;
+    }
     final result = await _guarded(() => _api().serverGroups());
-    state = state.copyWith(serverGroups: result);
+    state = state.copyWith(
+      serverGroups: result,
+      groupsFetchedAt: DateTime.now(),
+    );
     return result;
   }
 
@@ -401,9 +431,89 @@ class Xboard extends _$Xboard {
     );
   }
 
-  Future<void> refreshPaymentMethods() async {
-    final methods = await _guarded(() => _api().getPaymentMethods());
-    state = state.copyWith(paymentMethods: methods);
+  Future<void> refreshPaymentMethods({String platform = ''}) async {
+    final result = await _guarded(
+      () => _api().getPaymentMethodsResult(platform: platform),
+    );
+    state = state.copyWith(
+      paymentMethods: result.methods,
+      rechargePricing: result.pricing,
+    );
+  }
+
+  void prewarmPanel() => unawaited(_api().prewarm());
+
+  Future<Map<String, Object?>?> recoveryInfo() => _api().recoveryInfo();
+
+  Future<void> sendSmsCode(String account) async {
+    await _guarded(() => _api().sendSmsVerify(account));
+  }
+
+  Future<void> bindPhone(String phone) async {
+    final data = await _guarded(() => _api().bindPhone(phone));
+    state = state.copyWith(
+      phone: xboardAsString(data['phone']),
+      accountLabel: xboardAsString(data['account_label']),
+    );
+  }
+
+  Future<Map<String, Object?>> rewardOverview() =>
+      _guarded(() => _api().rewardOverview());
+
+  Future<Map<String, Object?>> rewardActivateDays(int? days) =>
+      _guarded(() => _api().rewardActivateDays(days));
+
+  Future<Map<String, Object?>> subscriptionOverview() =>
+      _guarded(() => _api().subscriptionOverview());
+
+  Future<Map<String, Object?>> subscriptionOpen(
+    String planCode, {
+    required bool confirmed,
+  }) => _guarded(() => _api().subscriptionOpen(planCode, confirmed: confirmed));
+
+  Future<Map<String, Object?>> subscriptionCancel() =>
+      _guarded(() => _api().subscriptionCancel());
+
+  Future<Map<String, Object?>> subscriptionResume() =>
+      _guarded(() => _api().subscriptionResume());
+
+  Future<Map<String, Object?>> subscriptionChangePlan(
+    String planCode, {
+    bool confirmed = false,
+  }) => _guarded(
+    () => _api().subscriptionChangePlan(planCode, confirmed: confirmed),
+  );
+
+  Future<Map<String, Object?>> subscriptionCancelChangePlan() =>
+      _guarded(() => _api().subscriptionCancelChangePlan());
+
+  Future<Map<String, Object?>> subscriptionRenew({required bool confirmed}) =>
+      _guarded(() => _api().subscriptionRenew(confirmed: confirmed));
+
+  Future<Map<String, Object?>> subscriptionAutoRenew(bool enabled) =>
+      _guarded(() => _api().subscriptionAutoRenew(enabled));
+
+  Future<Map<String, Object?>> subscriptionOverage({
+    int? capCents,
+    bool stop = false,
+  }) => _guarded(
+    () => _api().subscriptionOverage(capCents: capCents, stop: stop),
+  );
+
+  Future<void> reportClientResult({
+    required String tradeNo,
+    required String resultStatus,
+    String memo = '',
+    String channel = 'aliapp',
+  }) async {
+    try {
+      await _api().reportClientResult(
+        tradeNo: tradeNo,
+        resultStatus: resultStatus,
+        memo: memo,
+        channel: channel,
+      );
+    } catch (_) {}
   }
 
   Future<void> refreshTickets() async {
@@ -1060,8 +1170,12 @@ class Xboard extends _$Xboard {
     state = state.copyWith(balanceInfo: info);
   }
 
-  Future<XboardCheckoutResult> recharge(int amount, int method) {
-    return _guarded(() => _api().recharge(amount, method));
+  Future<XboardCheckoutResult> recharge(
+    int amount,
+    int method, {
+    String platform = '',
+  }) {
+    return _guarded(() => _api().recharge(amount, method, platform: platform));
   }
 
   Future<int> checkRecharge(String tradeNo) {

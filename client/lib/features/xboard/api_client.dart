@@ -11,6 +11,7 @@ import 'package:shtong/models/profile.dart';
 import 'ai_web_chat.dart';
 import 'latency_report.dart';
 import 'models.dart';
+import 'scheme3.dart';
 import 'v018_logic.dart';
 import 'traffic_report.dart';
 
@@ -543,8 +544,11 @@ class XboardApiClient {
     String email,
     String password,
   ) async {
+    final identity = parseAccount(email);
     final data = await _post('/api/v1/passport/auth/login', {
-      'email': email,
+      'account': identity.normalized,
+      if (identity.kind == AccountKind.email) 'email': identity.normalized,
+      if (identity.kind == AccountKind.phone) 'phone': identity.normalized,
       'password': password,
     });
     return _authFrom(data);
@@ -555,8 +559,11 @@ class XboardApiClient {
     String password, {
     String? inviteCode,
   }) async {
+    final identity = parseAccount(email);
     final data = await _post('/api/v1/passport/auth/register', {
-      'email': email,
+      'account': identity.normalized,
+      if (identity.kind == AccountKind.email) 'email': identity.normalized,
+      if (identity.kind == AccountKind.phone) 'phone': identity.normalized,
       'password': password,
       if (inviteCode != null && inviteCode.isNotEmpty)
         'invite_code': inviteCode,
@@ -565,10 +572,48 @@ class XboardApiClient {
   }
 
   Future<void> forget(String email, String emailCode, String password) async {
+    final identity = parseAccount(email);
     await _post('/api/v1/passport/auth/forget', {
-      'email': email,
+      'account': identity.normalized,
+      if (identity.kind == AccountKind.email) 'email': identity.normalized,
+      if (identity.kind == AccountKind.phone) 'phone': identity.normalized,
       'email_code': emailCode,
+      'sms_code': emailCode,
       'password': password,
+    });
+  }
+
+  Future<Map<String, Object?>?> recoveryInfo() async {
+    try {
+      return await _post('/api/v1/passport/auth/recovery-info', const {});
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> sendSmsVerify(String account) async {
+    await _post('/api/v1/passport/auth/sendSmsVerify', {
+      'account': parseAccount(account).normalized,
+    });
+  }
+
+  Future<Map<String, Object?>> bindPhone(String phone) {
+    return _post('/api/v1/user/account/bind-phone', {
+      'phone': parseAccount(phone).normalized,
+    });
+  }
+
+  Future<void> reportClientResult({
+    required String tradeNo,
+    required String resultStatus,
+    String memo = '',
+    String channel = 'aliapp',
+  }) async {
+    await _post('/api/v1/user/balance/recharge/client-result', {
+      'trade_no': tradeNo,
+      'result_status': resultStatus,
+      'memo': memo,
+      'channel': channel,
     });
   }
 
@@ -786,10 +831,15 @@ class XboardApiClient {
 
   /// Starts a balance recharge of [amount] fen through payment method
   /// [method]; the result carries the same type/data shapes as checkout.
-  Future<XboardCheckoutResult> recharge(int amount, int method) {
+  Future<XboardCheckoutResult> recharge(
+    int amount,
+    int method, {
+    String platform = '',
+  }) {
     return _postCheckout('/api/v1/user/balance/recharge', {
       'amount': amount,
       'method': method,
+      if (platform.isNotEmpty) 'platform': platform,
     });
   }
 
@@ -804,12 +854,71 @@ class XboardApiClient {
     return xboardAsInt(data['status']);
   }
 
-  Future<List<XboardPaymentMethod>> getPaymentMethods() async {
-    return [
-      for (final item in await _getList('/api/v1/user/balance/payment-methods'))
-        XboardPaymentMethod.fromJson(item),
-    ];
+  Future<XboardPaymentMethodsResult> getPaymentMethodsResult({
+    String platform = '',
+  }) async {
+    final data = await _get('/api/v1/user/balance/payment-methods', {
+      if (platform.isNotEmpty) 'platform': platform,
+    });
+    return XboardPaymentMethodsResult.fromData(data);
   }
+
+  Future<List<XboardPaymentMethod>> getPaymentMethods() async {
+    return (await getPaymentMethodsResult()).methods;
+  }
+
+  Future<Map<String, Object?>> rewardOverview() =>
+      _get('/api/v1/user/reward/overview');
+
+  Future<Map<String, Object?>> rewardActivateDays(int? days) => _post(
+    '/api/v1/user/reward/activate-days',
+    {if (days != null) 'days': days},
+  );
+
+  Future<Map<String, Object?>> rewardFirstConnect() =>
+      _post('/api/v1/user/reward/first-connect', const {});
+
+  Future<Map<String, Object?>> subscriptionOverview() =>
+      _get('/api/v1/user/subscription/overview');
+
+  Future<Map<String, Object?>> subscriptionOpen(
+    String planCode, {
+    required bool confirmed,
+  }) => _post('/api/v1/user/subscription/open', {
+    'plan_code': planCode,
+    'confirmed': confirmed,
+  });
+
+  Future<Map<String, Object?>> subscriptionCancel() =>
+      _post('/api/v1/user/subscription/cancel', const {});
+
+  Future<Map<String, Object?>> subscriptionResume() =>
+      _post('/api/v1/user/subscription/resume', const {});
+
+  Future<Map<String, Object?>> subscriptionChangePlan(
+    String planCode, {
+    bool confirmed = false,
+  }) => _post('/api/v1/user/subscription/change-plan', {
+    'plan_code': planCode,
+    'confirmed': confirmed,
+  });
+
+  Future<Map<String, Object?>> subscriptionCancelChangePlan() =>
+      _post('/api/v1/user/subscription/cancel-change-plan', const {});
+
+  Future<Map<String, Object?>> subscriptionRenew({required bool confirmed}) =>
+      _post('/api/v1/user/subscription/renew', {'confirmed': confirmed});
+
+  Future<Map<String, Object?>> subscriptionAutoRenew(bool enabled) =>
+      _post('/api/v1/user/subscription/auto-renew', {'enabled': enabled});
+
+  Future<Map<String, Object?>> subscriptionOverage({
+    int? capCents,
+    bool stop = false,
+  }) => _post('/api/v1/user/subscription/overage', {
+    'cap_cents': capCents,
+    'stop': stop,
+  });
 
   Future<List<XboardTicket>> ticketFetch({int? id}) async {
     final items = await _getList('/api/v1/user/ticket/fetch', {

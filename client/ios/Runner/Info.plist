@@ -29,6 +29,15 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(FLUTTER_BUILD_NAME)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>weixin</string>
+		<string>wechat</string>
+		<string>weixinULAPI</string>
+		<string>weixinURLParamsAPI</string>
+		<string>alipays</string>
+		<string>alipay</string>
+	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -44,6 +53,7 @@
 				<string>shtong</string>
 				<string>besthubs</string>
 				<string>openhubs</string>
+				<string>openhubsalipay</string>
 			</array>
 		</dict>
 	</array>

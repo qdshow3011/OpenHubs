@@ -82,16 +82,21 @@ class _XboardInviteViewState extends ConsumerState<XboardInviteView> {
                     trailing: Text(invite.invitedCount.toString()),
                   ),
                   DecorationListItem(
-                    title: Text(appLocalizations.xboardInviteCommission),
-                    trailing: Text(formatCents(invite.commissionTotal)),
-                  ),
-                  DecorationListItem(
-                    title: Text(appLocalizations.xboardInviteRate),
-                    trailing: Text('${invite.commissionRate}%'),
+                    leading: const GlyphIcon(AppGlyphs.info),
+                    title: Text(localizeZh('邀请奖励（赠送天数与流量）')),
+                    subtitle: Text(
+                      localizeZh(
+                        '好友经邀请注册并首次连接，双方各 +5GB'
+                        '（被邀请人首周共 15GB，含试用 10GB/7天）；'
+                        '好友首个有效使用日，双方各 +7天+10GB'
+                        '（每年上限 10 人）；好友充值不产生分成。'
+                        '进度与账本在「我的—奖励中心」查看',
+                      ),
+                    ),
                   ),
                   if (invite.commissionAvailable > 0)
                     DecorationListItem(
-                      title: Text(appLocalizations.xboardCommissionBalance),
+                      title: Text(localizeZh('存量赠送余额（兑现中）')),
                       trailing: Text(formatCents(invite.commissionAvailable)),
                     ),
                   for (final code in invite.codes)

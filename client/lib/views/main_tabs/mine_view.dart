@@ -7,6 +7,7 @@ import 'package:shtong/features/xboard/balance_view.dart';
 import 'package:shtong/features/xboard/billing_view.dart';
 import 'package:shtong/features/xboard/invite_view.dart';
 import 'package:shtong/features/xboard/models.dart';
+import 'package:shtong/features/xboard/reward_subscription_view.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/view.dart';
 import 'package:shtong/ui/icons/icons.dart';
@@ -65,8 +66,12 @@ class _MineViewState extends ConsumerState<MineView> {
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.account),
                 title: Text(
-                  state.authed && state.email.isNotEmpty
-                      ? state.email
+                  state.authed &&
+                          (state.accountLabel.isNotEmpty ||
+                              state.email.isNotEmpty)
+                      ? (state.accountLabel.isEmpty
+                            ? state.email
+                            : state.accountLabel)
                       : l10n.mineAccount,
                 ),
                 subtitle: Text(_statusText(context, state)),
@@ -99,6 +104,27 @@ class _MineViewState extends ConsumerState<MineView> {
                 leading: const GlyphIcon(AppGlyphs.link),
                 title: Text(l10n.mineInvite),
                 widget: const XboardInviteView(),
+              ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.addCircle),
+                title: Text(localizeZh('奖励中心')),
+                subtitle: Text(localizeZh('赠送天数与流量、进度与账本')),
+                widget: const RewardCenterView(),
+              ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.exchanges),
+                title: Text(localizeZh('订阅')),
+                subtitle: Text(
+                  localizeZh(
+                    state.billingState
+                                ?.line('subscription_subtitle')
+                                .isNotEmpty ==
+                            true
+                        ? state.billingState!.line('subscription_subtitle')
+                        : '三档套餐，年订阅按年扣费',
+                  ),
+                ),
+                widget: const SubscriptionView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
