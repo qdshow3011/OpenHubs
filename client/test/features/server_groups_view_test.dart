@@ -187,7 +187,7 @@ void main() {
           .syncSelectedNodesAfterLogin();
       final state = container.read(xboardProvider);
       expect(state.servers.single.name, 'Old 01');
-      expect(state.syncError, contains('existing nodes are kept'));
+      expect(state.syncError, contains('已保留上次数据'));
     });
 
     test('failed groups pull alone stays quiet when refresh lands', () async {
