@@ -920,7 +920,7 @@
       +table('按密钥汇总',sum.by_key,'key_name')+'</div>';
   }
   function aiConfigText(app,model,key,base){
-    var b=base||'https://aaa.getbesthubs.com/v1';
+    var b=base||'https://www.getopenhubs.com/v1';
     var k=key||'bh-sk-请替换为你的密钥';
     var m=model||'besthubs/balanced';
     if(app==='cherry'){

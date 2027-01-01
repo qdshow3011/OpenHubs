@@ -26,11 +26,11 @@ void main() {
       expect(
         withPanelDirectRules([
           'DOMAIN-SUFFIX,example.com,Proxy',
-          'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+          'DOMAIN-SUFFIX,getopenhubs.com,DIRECT',
           'MATCH,Proxy',
         ]),
         [
-          'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+          'DOMAIN-SUFFIX,getopenhubs.com,DIRECT',
           'DOMAIN-SUFFIX,example.com,Proxy',
           'MATCH,Proxy',
         ],
@@ -41,7 +41,7 @@ void main() {
       expect(
         withPanelDirectRules(['MATCH,Proxy'], panelHost: 'Panel.Example.com'),
         [
-          'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+          'DOMAIN-SUFFIX,getopenhubs.com,DIRECT',
           'DOMAIN,panel.example.com,DIRECT',
           'MATCH,Proxy',
         ],
@@ -53,14 +53,14 @@ void main() {
     });
 
     test('panel subdomains and junk hosts add nothing', () {
-      for (final host in ['aaa.getbesthubs.com', 'getbesthubs.com', '', null]) {
+      for (final host in ['aaa.getopenhubs.com', 'getopenhubs.com', '', null]) {
         expect(withPanelDirectRules(['MATCH,Proxy'], panelHost: host), [
-          'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+          'DOMAIN-SUFFIX,getopenhubs.com,DIRECT',
           'MATCH,Proxy',
         ]);
       }
       expect(withPanelDirectRules(['MATCH,Proxy'], panelHost: 'x.com,REJECT'), [
-        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+        'DOMAIN-SUFFIX,getopenhubs.com,DIRECT',
         'MATCH,Proxy',
       ]);
     });
@@ -369,7 +369,7 @@ void main() {
         startsWith('/profiles/providers/7/rules/'),
       );
       expect(config['rules'], [
-        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+        'DOMAIN-SUFFIX,getopenhubs.com,DIRECT',
         'DOMAIN-SUFFIX,added.example,Original',
         'DOMAIN,existing.example,DIRECT',
         'MATCH,Original',
@@ -743,7 +743,7 @@ DOMAIN,c.example,REJECT
     expect(config['proxy-groups'][0].keys, ['name', 'type', 'proxies']);
     expect(config['proxy-groups'][0]['type'], 'select');
     expect(config['rules'], [
-      'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+      'DOMAIN-SUFFIX,getopenhubs.com,DIRECT',
       'DOMAIN,custom.example,DIRECT',
     ]);
   });
@@ -1197,7 +1197,7 @@ DOMAIN-SUFFIX,ads.example.com,REJECT
       expect(mitm['hostname'], ['-own.example.com', '*.example.com']);
       expect(mitm['url-rewrite'], ['^https://module _ reject']);
       expect(config['rules'], [
-        'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+        'DOMAIN-SUFFIX,getopenhubs.com,DIRECT',
         'DOMAIN-SUFFIX,ads.example.com,REJECT',
         'MATCH,DIRECT',
       ]);

@@ -8,8 +8,8 @@ void main() {
     test('matches identical hosts', () {
       expect(
         sameHost(
-          'https://aaa.getbesthubs.com/api/v1/client/subscribe?token=a',
-          'https://aaa.getbesthubs.com/api/v1/client/subscribe?token=b',
+          'https://aaa.getopenhubs.com/api/v1/client/subscribe?token=a',
+          'https://aaa.getopenhubs.com/api/v1/client/subscribe?token=b',
         ),
         isTrue,
       );
@@ -18,12 +18,12 @@ void main() {
     test('rejects different hosts and unparsable urls', () {
       expect(
         sameHost(
-          'https://aaa.getbesthubs.com/subscribe',
+          'https://aaa.getopenhubs.com/subscribe',
           'https://example.com/subscribe',
         ),
         isFalse,
       );
-      expect(sameHost('not a url', 'https://aaa.getbesthubs.com/sub'), isFalse);
+      expect(sameHost('not a url', 'https://aaa.getopenhubs.com/sub'), isFalse);
     });
   });
 
@@ -32,7 +32,7 @@ void main() {
       expect(
         shouldAdoptSubscriptionProfile(
           current: null,
-          subscribeUrl: 'https://aaa.getbesthubs.com/subscribe?token=x',
+          subscribeUrl: 'https://aaa.getopenhubs.com/subscribe?token=x',
         ),
         isTrue,
       );
@@ -40,12 +40,12 @@ void main() {
 
     test('adopts a same-host panel url profile', () {
       final current = Profile.normal(
-        url: 'https://aaa.getbesthubs.com/subscribe?token=old',
+        url: 'https://aaa.getopenhubs.com/subscribe?token=old',
       );
       expect(
         shouldAdoptSubscriptionProfile(
           current: current,
-          subscribeUrl: 'https://aaa.getbesthubs.com/subscribe?token=new',
+          subscribeUrl: 'https://aaa.getopenhubs.com/subscribe?token=new',
         ),
         isTrue,
       );
@@ -55,7 +55,7 @@ void main() {
       expect(
         shouldAdoptSubscriptionProfile(
           current: Profile.custom(),
-          subscribeUrl: 'https://aaa.getbesthubs.com/subscribe?token=x',
+          subscribeUrl: 'https://aaa.getopenhubs.com/subscribe?token=x',
         ),
         isFalse,
       );
@@ -68,7 +68,7 @@ void main() {
       expect(
         shouldAdoptSubscriptionProfile(
           current: current,
-          subscribeUrl: 'https://aaa.getbesthubs.com/subscribe?token=x',
+          subscribeUrl: 'https://aaa.getopenhubs.com/subscribe?token=x',
         ),
         isFalse,
       );

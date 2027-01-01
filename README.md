@@ -61,16 +61,11 @@ OpenHubs 是 AI 应用加速器：精选全球最佳线路与最佳大模型，�
 - AI Token 按模型单价按量扣减同一余额；
 - 注册即开通全部节点，充值入账后 AI 功能同步开通。
 
-## 双站说明
+## 站点说明
 
-同一后台、同一账号与余额，两个站点与两个 App：
-
-| 站点 | 产品 |
-| --- | --- |
-| [getopenhubs.com](https://getopenhubs.com) | OpenHubs 全功能版（AI 应用 + 联网，本仓库客户端） |
-| [getbesthubs.com](https://getbesthubs.com) | BestHubs 纯 VPN 版（只做联网） |
-
-两边账号、余额、权限组共享，任一站点注册均可在两个 App 登录使用。
+OpenHubs 全功能版（AI 应用 + 联网，本仓库客户端）官网：
+[getopenhubs.com](https://getopenhubs.com)（www 为主入口，
+api2 为备入口）。账号、余额与权限组独立。
 
 ## 平台与下载
 

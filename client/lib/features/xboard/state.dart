@@ -13,6 +13,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'ai_web_chat.dart';
 import 'api_client.dart';
 import 'models.dart';
+import 'v018_logic.dart';
 
 part 'generated/xboard.g.dart';
 
@@ -217,8 +218,11 @@ class Xboard extends _$Xboard {
     if (state.initialized) return;
     final preferences = Preferences();
     final savedBaseUrl = await preferences.getXboardBaseUrl() ?? '';
-    final baseUrl = isValidPanelBaseUrl(savedBaseUrl)
-        ? normalizePanelBaseUrl(savedBaseUrl)
+    // v0.2.18 第0项: 旧默认误指 BestHubs 的存量保存地址迁移回
+    // www.getopenhubs.com; 已保存的 getopenhubs 地址不迁移。
+    final migrated = migratePanelBaseUrl(savedBaseUrl);
+    final baseUrl = isValidPanelBaseUrl(migrated)
+        ? normalizePanelBaseUrl(migrated)
         : defaultPanelBaseUrl;
     if (baseUrl != savedBaseUrl) {
       await preferences.saveXboardBaseUrl(baseUrl);
@@ -245,8 +249,13 @@ class Xboard extends _$Xboard {
       initialized: true,
       aiOverview: cachedOverview,
     );
-    if (state.authed) {
-      await syncSelectedNodesAfterLogin(announce: false);
+    // v0.2.18 一期3: 已登录冷启动立即并行拉订阅(缓存先行显示),
+    // 不等场景/探活; 手动断开照拉不自连, 未登录不拉。
+    if (shouldLoadSubscriptionNow(
+      authed: state.authed,
+      manualDisconnected: false,
+    )) {
+      unawaited(syncSelectedNodesAfterLogin(announce: false));
     }
   }
 
@@ -284,21 +293,23 @@ class Xboard extends _$Xboard {
 
   /// Sign-in syncs the picked nodes at once, not on the 10-minute cycle.
   Future<void> syncSelectedNodesAfterLogin({bool announce = true}) async {
-    try {
-      await fetchServerGroups();
-    } catch (_) {}
+    // 权限组与账号同步并行; bootstrap 首包先显, 订阅后台热更新。
+    unawaited(() async {
+      try {
+        await fetchServerGroups();
+      } catch (_) {}
+    }());
     var refreshed = true;
+    Object? failure;
     try {
       await syncAccount();
-    } catch (_) {
+    } catch (error) {
       refreshed = false;
+      failure = error;
     }
     if (refreshed) return;
-    final message = currentAppLocalizations.xboardLoginNodeSyncFailed;
-    state = state.copyWith(syncError: message);
-    if (announce) {
-      dialogs.showBanner(message, level: BannerLevel.warning);
-    }
+    // v0.2.18 一期2: 同步失败页面明示已保留上次数据, 不弹窗。
+    state = state.copyWith(syncError: syncFailureNotice(failure));
   }
 
   /// Returns true when an invite code was supplied but rejected and
@@ -520,7 +531,8 @@ class Xboard extends _$Xboard {
       await importSubscription();
       state = state.copyWith(clearSyncError: true, lastSyncAt: DateTime.now());
       return true;
-    } catch (_) {
+    } catch (error) {
+      state = state.copyWith(syncError: syncFailureNotice(error));
       return false;
     }
   }
@@ -550,14 +562,6 @@ class Xboard extends _$Xboard {
         await refreshServers().catchError((Object _) {});
         await refreshAnnouncements().catchError((Object _) {});
       }
-      // Device, AI, balance and usage refreshes are display data; one
-      // failing (for example right after an account switch) must not
-      // brand the whole sync failed while the subscription is fine.
-      await _registerCurrentDevice().catchError((Object _) {});
-      await refreshDevices().catchError((Object _) {});
-      await refreshAiOverview().catchError((Object _) {});
-      await refreshBalance().catchError((Object _) {});
-      await refreshVpnUsage().catchError((Object _) {});
       final subscribe = state.subscribe;
       final health = subscriptionHealth(
         authed: true,
@@ -566,6 +570,7 @@ class Xboard extends _$Xboard {
         deviceCount: state.devices.isEmpty ? null : state.devices.length,
         banned: state.userInfo?.banned ?? false,
       );
+      // 订阅先导入热更新, 展示类刷新随后, 不拖慢节点可用。
       if (importProfile &&
           subscribeOk &&
           subscribe != null &&
@@ -573,11 +578,21 @@ class Xboard extends _$Xboard {
           health.canSyncNodes) {
         await importSubscription();
       }
+      await _registerCurrentDevice().catchError((Object _) {});
+      await refreshDevices().catchError((Object _) {});
+      await refreshAiOverview().catchError((Object _) {});
+      await refreshBalance().catchError((Object _) {});
+      await refreshVpnUsage().catchError((Object _) {});
       // Stamped only once the import (when asked for) has landed, so a
       // failed import is retried instead of looking fresh for 15 minutes.
       state = state.copyWith(clearSyncError: true, lastSyncAt: DateTime.now());
     } catch (error) {
-      state = state.copyWith(syncError: error.toString());
+      // 一条结构化 warning, 无堆栈刷屏; 缓存与最近同步时间保留。
+      commonPrint.log(
+        'sync failed ${syncFailureNotice(error)}',
+        logLevel: LogLevel.warning,
+      );
+      state = state.copyWith(syncError: syncFailureNotice(error));
       rethrow;
     }
   }

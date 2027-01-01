@@ -347,10 +347,12 @@ class SetupAction extends _$SetupAction {
     if (!_isCurrent(request)) {
       return true;
     }
+    final wasRunning = ref.read(coreStatusProvider) == CoreStatus.connected;
     if (coreInTunnel) {
       ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
     }
-    resetCoreTraffic();
+    // v0.2.18 一期6: traffic.reset 未连接跳过, 本地计数照常清零。
+    if (wasRunning) resetCoreTraffic();
     ref.read(trafficsProvider.notifier).clear();
     ref.read(totalTrafficProvider.notifier).value = const Traffic();
     // A silent Core is gone or hung; running again would proxy traffic to it.

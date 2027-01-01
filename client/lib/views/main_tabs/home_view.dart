@@ -250,6 +250,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
   /// A hand-picked node is never replaced behind the user's back:
   /// the scene runs on it, or the failure says why in plain words.
   Future<void> _pickCard(OpenHubsSceneCard card) async {
+    ref.read(autoConnectProvider.notifier).markManualSceneChosen();
     final setup = ref.read(setupActionProvider.notifier);
     final scenePick = ref.read(scenePickProvider.notifier);
     final auto = ref.read(autoConnectProvider);

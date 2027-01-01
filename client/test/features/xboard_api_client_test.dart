@@ -613,12 +613,12 @@ void main() {
   group('ai key test url and stream parsing', () {
     test('models uri keeps the v1 segment with or without slash', () {
       expect(
-        aiModelsUri('https://aaa.getbesthubs.com/api/ai/v1').toString(),
-        'https://aaa.getbesthubs.com/api/ai/v1/models',
+        aiModelsUri('https://aaa.getopenhubs.com/api/ai/v1').toString(),
+        'https://aaa.getopenhubs.com/api/ai/v1/models',
       );
       expect(
-        aiModelsUri('https://aaa.getbesthubs.com/api/ai/v1/').toString(),
-        'https://aaa.getbesthubs.com/api/ai/v1/models',
+        aiModelsUri('https://aaa.getopenhubs.com/api/ai/v1/').toString(),
+        'https://aaa.getopenhubs.com/api/ai/v1/models',
       );
     });
 

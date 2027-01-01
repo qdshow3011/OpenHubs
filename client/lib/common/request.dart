@@ -9,15 +9,13 @@ import 'package:shtong/common/common.dart';
 import 'package:shtong/common/release_asset.dart';
 import 'package:shtong/common/release_version.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/xboard/v018_logic.dart' as v018;
 import 'package:shtong/plugins/app.dart';
 import 'package:shtong/state.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' show join;
 
 class Request {
-  static const _releasesPerPage = 100;
-  static const _releasePages = 5;
-
   late final Dio dio;
   late final Dio _clashDio;
 
@@ -98,31 +96,64 @@ class Request {
         );
   }
 
-  Future<Response<Uint8List>> getFileResponseForUrl(String url) async {
-    try {
-      return await _download<Uint8List>(url, ResponseType.bytes);
-    } catch (e) {
-      commonPrint.log(
-        'getFileResponseForUrl error ${compactError(e)}',
-        logLevel: LogLevel.warning,
-      );
-      rethrow;
+  /// Download with official-domain fallback (v0.2.18): connection
+  /// failures and HTTP 502/503/504 on an official host retry the
+  /// other official hosts, api2 first; a single-host failure is
+  /// debug, only the final failure is one warning summary. Custom
+  /// hosts never fall back. The caller keeps the old subscription.
+  Future<Response<T>> _downloadWithFallback<T>(
+    String label,
+    String url,
+    ResponseType responseType,
+  ) async {
+    final candidates = v018.officialFallbackUrls(url);
+    Object? lastError;
+    for (var attempt = 0; attempt < candidates.length; attempt++) {
+      final candidate = candidates[attempt];
+      try {
+        return await _download<T>(candidate, responseType);
+      } catch (e) {
+        lastError = e;
+        final host = Uri.tryParse(candidate)?.host ?? '';
+        final retryable = isRetryableDownloadFailure(e);
+        final isLast = attempt == candidates.length - 1;
+        if (retryable && !isLast) {
+          commonPrint.log(
+            '$label retry host=$host stage=${downloadStageOf(e)} '
+            'attempt=${attempt + 1}/${candidates.length}',
+            logLevel: LogLevel.debug,
+          );
+          continue;
+        }
+        commonPrint.log(
+          '$label failed host=$host stage=${downloadStageOf(e)} '
+          'attempt=${attempt + 1}/${candidates.length} '
+          '${compactError(e)}',
+          logLevel: LogLevel.warning,
+        );
+        rethrow;
+      }
     }
+    throw StateError('$label failed on every official host: $lastError');
   }
 
-  Future<Response<String>> getTextResponseForUrl(String url) async {
-    try {
-      return await _download<String>(url, ResponseType.plain);
-    } catch (e) {
-      commonPrint.log(
-        'getTextResponseForUrl error ${compactError(e)}',
-        logLevel: LogLevel.warning,
+  Future<Response<Uint8List>> getFileResponseForUrl(String url) =>
+      _downloadWithFallback<Uint8List>(
+        'getFileResponseForUrl',
+        url,
+        ResponseType.bytes,
       );
-      rethrow;
-    }
-  }
 
-  /// Null when this build is current; throws when GitHub cannot be asked.
+  Future<Response<String>> getTextResponseForUrl(String url) =>
+      _downloadWithFallback<String>(
+        'getTextResponseForUrl',
+        url,
+        ResponseType.plain,
+      );
+
+  /// Null when this build is current; throws when no official host
+  /// answers. v0.2.18: the version source is the official site
+  /// latest-openhubs.json (api2 first); GitHub release paths retired.
   Future<Map<String, dynamic>?> checkForUpdate(UpdateChannel channel) async {
     final release = await newestRelease(channel);
     final remote = ReleaseVersion.tryParse(release['tag_name'] as String);
@@ -130,111 +161,30 @@ class Request {
     return remote != null && remote > installed ? release : null;
   }
 
-  Future<Map<String, dynamic>> newestRelease(UpdateChannel channel) {
-    return switch (channel) {
-      UpdateChannel.stable => latestRelease(),
-      UpdateChannel.pre => newestOfAllReleases(),
-    };
-  }
-
-  /// `releases/latest` never names a prerelease, so this reads the list. The
-  /// feed answers without the hourly API quota but carries no release body,
-  /// and holds only GitHub's ten newest entries, so each can be probed.
-  Future<Map<String, dynamic>> newestOfAllReleases() async {
-    try {
-      for (var page = 1; page <= _releasePages; page++) {
-        final response = await dio.get<List<dynamic>>(
-          'https://api.github.com/repos/$repository/releases',
-          queryParameters: {'per_page': _releasesPerPage, 'page': page},
+  Future<Map<String, dynamic>> newestRelease(UpdateChannel channel) async {
+    Object? lastError;
+    for (final url in v018.latestJsonUrls()) {
+      try {
+        final response = await dio.get<Map<String, dynamic>>(
+          url,
           options: Options(responseType: ResponseType.json),
         );
-        final listed = response.data!;
-        final releases = {
-          for (final release in listed)
-            if (release case {'draft': false, 'tag_name': final String tag})
-              tag: release as Map<String, dynamic>,
-        };
-        for (final tag in _candidates(releases.keys)) {
-          if (releases[tag] case {
-            'assets': final List<dynamic> assets,
-          } when _namesChecksums(assets, tag)) {
-            return releases[tag]!;
-          }
-        }
-        if (listed.length < _releasesPerPage) {
-          break;
-        }
+        final data = response.data;
+        if (data != null && data['tag_name'] is String) return data;
+        lastError = FormatException(
+          'latest-openhubs.json missing tag_name',
+          url,
+        );
+      } catch (error) {
+        lastError = error;
+        commonPrint.log(
+          'latest-openhubs.json retry host=${Uri.tryParse(url)?.host} '
+          'stage=${downloadStageOf(error)}',
+          logLevel: LogLevel.debug,
+        );
       }
-      throw FormatException('No ${appReleaseLine.name} release in the list');
-    } on DioException catch (error) {
-      commonPrint.log(
-        'release list API failed: ${compactError(error)}',
-        logLevel: LogLevel.warning,
-      );
     }
-    final response = await dio.get<String>(
-      'https://github.com/$repository/releases.atom',
-      options: Options(responseType: ResponseType.plain),
-    );
-    for (final tag in _candidates(releaseTagsOfFeed(response.data ?? ''))) {
-      if (await _hasChecksums(tag)) return {'tag_name': tag};
-    }
-    throw FormatException('No ${appReleaseLine.name} release in the feed');
-  }
-
-  Iterable<String> _candidates(Iterable<String> tags) =>
-      releaseTagsNewestFirst(tags, appReleaseLine).where(namesReleaseFiles);
-
-  bool _namesChecksums(List<dynamic> assets, String tag) {
-    final name = updateChecksumsName(tag);
-    return assets.any((asset) => asset is Map && asset['name'] == name);
-  }
-
-  /// The feed lists bare tags too, such as one whose release is still building.
-  Future<bool> _hasChecksums(String tag) async {
-    try {
-      await dio.headUri<void>(
-        releaseAssetUri(tag, updateChecksumsName(tag)),
-        options: Options(
-          followRedirects: false,
-          validateStatus: (status) => status != null && status < 400,
-        ),
-      );
-      return true;
-    } on DioException catch (error) {
-      if (error.response?.statusCode == HttpStatus.notFound) return false;
-      rethrow;
-    }
-  }
-
-  /// The release page redirect still answers once the hourly API quota is spent.
-  Future<Map<String, dynamic>> latestRelease() async {
-    try {
-      final response = await dio.get<Map<String, dynamic>>(
-        'https://api.github.com/repos/$repository/releases/latest',
-        options: Options(responseType: ResponseType.json),
-      );
-      return response.data!;
-    } on DioException catch (error) {
-      commonPrint.log(
-        'latest release API failed: ${compactError(error)}',
-        logLevel: LogLevel.warning,
-      );
-    }
-    final response = await dio.get<void>(
-      'https://github.com/$repository/releases/latest',
-      options: Options(
-        followRedirects: false,
-        validateStatus: (status) => status != null && status < 400,
-      ),
-    );
-    final location = response.headers.value(HttpHeaders.locationHeader);
-    final segments = Uri.tryParse(location ?? '')?.pathSegments ?? const [];
-    final tagIndex = segments.indexOf('tag') + 1;
-    if (tagIndex == 0 || tagIndex >= segments.length) {
-      throw FormatException('No release tag in the redirect', location);
-    }
-    return {'tag_name': segments[tagIndex]};
+    throw lastError ?? StateError('latest-openhubs.json unreachable');
   }
 
   Future<String> downloadVerifiedRelease({
@@ -303,19 +253,6 @@ Future<T> _releaseFile<T>(String name, Future<T> Function() fetch) async {
 
 final request = Request();
 
-final _feedLink = RegExp(r'<link\b[^>]*\bhref="([^"]+)"');
-
-@visibleForTesting
-Iterable<String> releaseTagsOfFeed(String feed) sync* {
-  for (final match in _feedLink.allMatches(feed)) {
-    final segments = Uri.tryParse(match[1]!)?.pathSegments ?? const [];
-    final tagIndex = segments.indexOf('tag') + 1;
-    if (tagIndex > 0 && tagIndex < segments.length) {
-      yield segments[tagIndex];
-    }
-  }
-}
-
 /// Some subscription servers send a gzip or zlib body without saying so in
 /// Content-Encoding, which is the only signal dart:io decompresses on.
 Uint8List decompressUnlabeled(Uint8List bytes) {
@@ -379,4 +316,51 @@ String? getFileNameForDisposition(String? disposition) {
   );
   if (fileNameKey.isEmpty) return null;
   return parameters[fileNameKey];
+}
+
+/// Official hosts a download may fall back across, api2 first.
+const officialPanelHosts = v018.officialHosts;
+
+@visibleForTesting
+List<String> officialFallbackUrls(String url) => v018.officialFallbackUrls(url);
+
+@visibleForTesting
+bool isConnectionStageFailure(Object error) {
+  if (error is DioException) {
+    return switch (error.type) {
+      DioExceptionType.connectionError ||
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout => true,
+      _ => false,
+    };
+  }
+  return error is SocketException || error is TimeoutException;
+}
+
+/// Connection failures and HTTP 502/503/504 may retry another
+/// official host; other HTTP answers are verdicts, never retried.
+@visibleForTesting
+bool isRetryableDownloadFailure(Object error) {
+  if (isConnectionStageFailure(error)) return true;
+  return error is DioException &&
+      error.type == DioExceptionType.badResponse &&
+      v018.isRetryableHttpStatus(error.response?.statusCode);
+}
+
+String downloadStageOf(Object error) {
+  if (error is DioException) {
+    return switch (error.type) {
+      DioExceptionType.connectionError => 'connect',
+      DioExceptionType.connectionTimeout => 'connect-timeout',
+      DioExceptionType.sendTimeout => 'send-timeout',
+      DioExceptionType.receiveTimeout => 'receive-timeout',
+      DioExceptionType.badCertificate => 'tls',
+      DioExceptionType.badResponse => 'http-${error.response?.statusCode ?? 0}',
+      _ => error.type.name,
+    };
+  }
+  if (error is SocketException) return 'connect';
+  if (error is TimeoutException) return 'timeout';
+  return 'other';
 }

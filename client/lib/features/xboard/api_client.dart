@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +11,7 @@ import 'package:shtong/models/profile.dart';
 import 'ai_web_chat.dart';
 import 'latency_report.dart';
 import 'models.dart';
+import 'v018_logic.dart';
 import 'traffic_report.dart';
 
 typedef LatencyReportClientFactory =
@@ -28,7 +30,7 @@ const xboardSubscriptionUserAgent = 'shtong/0.2.2 flclash';
 
 /// The panel this build ships pointed at. Advanced settings can replace it;
 /// a saved address always wins over this preset.
-const defaultPanelBaseUrl = 'https://aaa.getbesthubs.com';
+const defaultPanelBaseUrl = defaultPanelBaseUrlV018;
 
 /// How long an AI generation may take before its first byte (plan4
 /// item 4): Dio's receive timeout runs to the response headers, and a
@@ -292,7 +294,54 @@ class XboardApiClient {
              ),
            ) {
     _dio.transformer = SyncTransformer(jsonDecodeCallback: _lenientJsonDecode);
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final rewritten = failover.rewrite(options.uri);
+          if (rewritten != options.uri) {
+            options.baseUrl = '';
+            options.path = rewritten.toString();
+          }
+          handler.next(options);
+        },
+        onError: (error, handler) async {
+          final options = error.requestOptions;
+          // v0.2.18: 连接失败与 502/503/504 同等触发双向切换,
+          // 每请求双域名各至多一次; 计费类 POST 不重试防重复扣费。
+          final path = options.uri.path;
+          final billable =
+              path.contains('/ai/') ||
+              path.contains('recharge') ||
+              path.contains('checkout') ||
+              path.contains('/order/');
+          final switchable =
+              !billable &&
+              (error.type == DioExceptionType.connectionError ||
+                  error.type == DioExceptionType.connectionTimeout ||
+                  error.type == DioExceptionType.sendTimeout ||
+                  (error.type == DioExceptionType.badResponse &&
+                      isRetryableHttpStatus(error.response?.statusCode)));
+          if (switchable &&
+              options.extra['oh_failover_tried'] != true &&
+              failover.markActiveFailed(options.uri)) {
+            options.extra['oh_failover_tried'] = true;
+            options.baseUrl = '';
+            options.path = options.uri
+                .replace(host: failover.retryHostFor(options.uri))
+                .toString();
+            try {
+              handler.resolve(await _dio.fetch(options));
+              return;
+            } catch (_) {}
+          }
+          handler.next(error);
+        },
+      ),
+    );
   }
+
+  /// 双入口切换状态跨 client 实例共享（登录前后同一口径）。
+  static final failover = ApiHostFailover();
 
   final String _baseUrl;
   final Dio _dio;
@@ -1108,9 +1157,25 @@ class XboardApiClient {
   /// will surface them in plain language. Panel hosts already route
   /// direct-first with proxy fallback (ShtongHttpOverrides).
   Future<void> prewarm() async {
+    // 主备双入口都预热, failover 切换时不付握手代价。
+    unawaited(_prewarmHost(panelBackupHost));
     try {
       await _dio.getUri(
         Uri.parse('$_baseUrl/'),
+        options: Options(
+          connectTimeout: const Duration(seconds: 5),
+          receiveTimeout: const Duration(seconds: 5),
+          responseType: ResponseType.plain,
+          validateStatus: (_) => true,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _prewarmHost(String host) async {
+    try {
+      await _dio.getUri(
+        Uri.https(host, '/'),
         options: Options(
           connectTimeout: const Duration(seconds: 5),
           receiveTimeout: const Duration(seconds: 5),

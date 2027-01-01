@@ -158,7 +158,7 @@ Map<String, dynamic> inboundConfigOf(
 /// selected node: findProxy DIRECT only bypasses the mixed port, not
 /// the TUN, so the assembled rules carry the panel direct rule first
 /// instead of relying on the subscription's own first DOMAIN rule.
-const _panelDirectRule = 'DOMAIN-SUFFIX,getbesthubs.com,DIRECT';
+const _panelDirectRule = 'DOMAIN-SUFFIX,getopenhubs.com,DIRECT';
 
 @visibleForTesting
 List<String> withPanelDirectRules(List<String> rules, {String? panelHost}) {
@@ -174,8 +174,8 @@ List<String> withPanelDirectRules(List<String> rules, {String? panelHost}) {
 String? _panelHostRule(String? panelHost) {
   final host = panelHost?.trim().toLowerCase() ?? '';
   if (host.isEmpty ||
-      host == 'getbesthubs.com' ||
-      host.endsWith('.getbesthubs.com')) {
+      host == 'getopenhubs.com' ||
+      host.endsWith('.getopenhubs.com')) {
     return null;
   }
   if (RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host)) {

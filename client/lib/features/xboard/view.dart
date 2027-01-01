@@ -20,6 +20,7 @@ import 'api_client.dart';
 import 'devices_view.dart';
 import 'models.dart';
 import 'state.dart';
+import 'v018_logic.dart';
 
 class XboardView extends ConsumerStatefulWidget {
   const XboardView({super.key});
@@ -130,13 +131,11 @@ class _XboardAccountView extends ConsumerWidget {
               leading: const GlyphIcon(AppGlyphs.refresh),
               title: Text(appLocalizations.syncNow),
               subtitle: Text(
-                state.busy
-                    ? appLocalizations.syncingAccount
-                    : state.syncError != null
-                    ? appLocalizations.syncFailedRetry
-                    : state.lastSyncAt == null
-                    ? appLocalizations.updateSubscription
-                    : state.lastSyncAt!.show,
+                syncStatusText(
+                  busy: state.busy,
+                  lastSyncAt: state.lastSyncAt,
+                  syncError: state.syncError,
+                ),
               ),
               onPressed: state.busy
                   ? null

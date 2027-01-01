@@ -41,7 +41,7 @@ HTML,
                 'body' => <<<'HTML'
 <h3>四步用起来</h3>
 <ol>
-<li><strong>注册账号</strong>：打开官网 <a href="https://aaa.getbesthubs.com/" target="_blank" rel="noopener">aaa.getbesthubs.com</a>，注册只需邮箱与密码，不需要邮箱验证码；已有账号直接登录。</li>
+<li><strong>注册账号</strong>：打开官网 <a href="https://www.getopenhubs.com/" target="_blank" rel="noopener">www.getopenhubs.com</a>，注册只需邮箱与密码，不需要邮箱验证码；已有账号直接登录。</li>
 <li><strong>下载客户端</strong>：官网首页下载区按系统选安装包——Windows（安装版 / 便携版）、macOS（Intel / Apple 芯片）、Linux（AppImage / deb / rpm）、Android（APK，侧载安装，优先 arm64）。iOS 版在 TestFlight 测试中，通过邀请安装，官网暂不提供直接下载。</li>
 <li><strong>充值</strong>：没有套餐与商店，注册登录即开通全部节点，费用从余额按量扣：VPN 流量 0.35 元/G、AI Token 按量计费。先在个人中心“余额与充值”充值，最低 100 元，充值以港币或美元经境外支付通道（Stripe 为主、Paddle 备选）结算，入账折算人民币余额；通道测试模式期间明示未实付。</li>
 <li><strong>连接</strong>：打开客户端，点“一键连接”，默认智能分流模式即可上网；要用 AI 应用时，在场景里选 ChatGPT、Claude 等，节点会自动配好并验证连通；要用大模型时，进底部“AI应用”标签直接对话（点模型即自动配置），或在个人中心“AI应用”里建虚拟密钥接入其他软件。客户端为全新界面一键优选：首页、AI应用、配置、我的；启动时会自动检测登录状态，未登录跳注册/登录，登录直达首页。</li>
@@ -61,7 +61,7 @@ HTML,
 <li><strong>Android 手机 / PAD</strong>：下载 APK 侧载安装（允许安装未知应用），优先选 arm64 包；登录后即可连接。</li>
 <li><strong>iPhone / iPad</strong>：iOS 版已进入 TestFlight 测试，内部测试进行中，外部测试已提交苹果 Beta 审核，通过后可通过邀请在 TestFlight 安装；App Store 正式版上架时间待定。</li>
 </ul>
-<p>客户端登录后，服务地址默认为 <code>https://aaa.getbesthubs.com</code>，可在高级设置里修改。</p>
+<p>客户端登录后，服务地址默认为 <code>https://www.getopenhubs.com</code>，可在高级设置里修改。</p>
 <h3>一键连接与节点选择</h3>
 <ol>
 <li>客户端首页点“一键连接”，即按当前模式连接。</li>
@@ -98,7 +98,7 @@ HTML,
 <li>密钥只完整显示一次，请立即复制保存；之后页面只显示前缀，丢了只能重新建一把。</li>
 <li>每把密钥独立：可单独停用、删除、限模型、限月额度；一把泄露不影响其他密钥。</li>
 </ol>
-<p>接口 Base URL：<code>https://aaa.getbesthubs.com/v1</code>，OpenAI 兼容。支持 <code>/v1/chat/completions</code>、<code>/v1/responses</code>、<code>/v1/messages</code>、<code>/v1/embeddings</code>、<code>/v1/models</code>。</p>
+<p>接口 Base URL：<code>https://www.getopenhubs.com/v1</code>，OpenAI 兼容。支持 <code>/v1/chat/completions</code>、<code>/v1/responses</code>、<code>/v1/messages</code>、<code>/v1/embeddings</code>、<code>/v1/models</code>。</p>
 <h3>一键配置常用软件</h3>
 <p>在“我的虚拟密钥”页下方选应用与模型，会生成现成配置，复制后按提示填入即可：Cherry Studio、Cursor、Cline、Continue、Dify、OpenWebUI，以及通用 curl / 环境变量模板。注意：只有支持自定义服务商、Base URL 或 API Key 的软件才能接入，封闭的官方 App 不能替换模型接口；官方 AI 应用请用线路加速连接。</p>
 <p>安全提醒：发给软件的是 BestHubs 虚拟密钥，绝不要把 OpenRouter 真实密钥发给任何人；虚拟密钥只在服务器端保管真实密钥，客户端与配置里不会出现。</p>
@@ -140,7 +140,7 @@ HTML,
 </ul>
 <h3>捷径：常用入口</h3>
 <p><a href="/dashboard">个人中心</a>左侧栏：AI最佳模型试用、余额与充值、统一账单、虚拟密钥与模型配置、邀请好友、公告、使用文档、VPN 状态与流量、账号设置。</p>
-<p>客户端下载与官网首页：<a href="https://aaa.getbesthubs.com/" target="_blank" rel="noopener">aaa.getbesthubs.com</a>；客户端为全新界面一键优选：“首页、AI应用、配置、我的”；整体用量统计在“我的”里，按天默认最近五天，更多查询可看 30 天或自定义范围。</p>
+<p>客户端下载与官网首页：<a href="https://www.getopenhubs.com/" target="_blank" rel="noopener">www.getopenhubs.com</a>；客户端为全新界面一键优选：“首页、AI应用、配置、我的”；整体用量统计在“我的”里，按天默认最近五天，更多查询可看 30 天或自定义范围。</p>
 HTML,
             ],
         ];

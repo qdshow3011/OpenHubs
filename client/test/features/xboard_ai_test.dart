@@ -584,17 +584,17 @@ void main() {
 
   group('subscribe sync', () {
     test('same subscribe url ignores query, slash and domain', () {
-      const base = 'https://aaa.getbesthubs.com/s/token123';
+      const base = 'https://aaa.getopenhubs.com/s/token123';
       expect(sameSubscribeUrl(base, base), isTrue);
       expect(
         sameSubscribeUrl(
           base,
-          'https://aaa.getbesthubs.com/s/token123?flag=meta',
+          'https://aaa.getopenhubs.com/s/token123?flag=meta',
         ),
         isTrue,
       );
       expect(
-        sameSubscribeUrl(base, 'https://aaa.getbesthubs.com/s/token123/'),
+        sameSubscribeUrl(base, 'https://aaa.getopenhubs.com/s/token123/'),
         isTrue,
       );
       expect(
@@ -602,25 +602,25 @@ void main() {
         isTrue,
       );
       expect(
-        sameSubscribeUrl(base, 'https://aaa.getbesthubs.com/s/other'),
+        sameSubscribeUrl(base, 'https://aaa.getopenhubs.com/s/other'),
         isFalse,
       );
       expect(
-        sameSubscribeUrl(base, 'https://aaa.getbesthubs.com/s/token123/extra'),
+        sameSubscribeUrl(base, 'https://aaa.getopenhubs.com/s/token123/extra'),
         isFalse,
       );
       expect(sameSubscribeUrl(base, 'not a url'), isFalse);
       // A different token is a different subscription, same path or not.
       expect(
         sameSubscribeUrl(
-          'https://aaa.getbesthubs.com/api/v1/client/subscribe?token=aaa',
-          'https://aaa.getbesthubs.com/api/v1/client/subscribe?token=bbb',
+          'https://aaa.getopenhubs.com/api/v1/client/subscribe?token=aaa',
+          'https://aaa.getopenhubs.com/api/v1/client/subscribe?token=bbb',
         ),
         isFalse,
       );
       expect(
         sameSubscribeUrl(
-          'https://aaa.getbesthubs.com/api/v1/client/subscribe?token=token123',
+          'https://aaa.getopenhubs.com/api/v1/client/subscribe?token=token123',
           base,
         ),
         isTrue,
@@ -719,13 +719,13 @@ void main() {
     for (final template in aiOneClickTemplates) {
       final config = aiOneClickConfig(
         template,
-        baseUrl: 'https://aaa.getbesthubs.com/v1',
+        baseUrl: 'https://aaa.getopenhubs.com/v1',
         apiKey: 'bh-sk-test',
         model: 'openai/gpt-x',
       );
       expect(
         config,
-        contains('https://aaa.getbesthubs.com/v1'),
+        contains('https://aaa.getopenhubs.com/v1'),
         reason: template,
       );
       expect(config, contains('bh-sk-test'), reason: template);

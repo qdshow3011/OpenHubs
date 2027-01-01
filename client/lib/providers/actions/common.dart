@@ -253,7 +253,7 @@ class CommonAction extends _$CommonAction {
     } catch (error) {
       commonPrint.log(
         'checkForUpdate failed: ${compactError(error)}',
-        logLevel: LogLevel.warning,
+        logLevel: LogLevel.debug,
       );
       return false;
     }

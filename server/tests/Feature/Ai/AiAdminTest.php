@@ -39,7 +39,7 @@ class AiAdminTest extends TestCase
             'monthly_cap_cents' => 500000,
             'default_reserve_cents' => 80,
             'default_max_output_tokens' => 4096,
-            'base_url' => 'https://aaa.getbesthubs.com/v1',
+            'base_url' => 'https://www.getopenhubs.com/v1',
             'aliases' => ['besthubs/fast' => 'openai/gpt-6-luna'],
             // 即使传入密钥也必须被忽略，绝不保存/回显
             'openrouter_api_key' => 'attacker-supplied-key',

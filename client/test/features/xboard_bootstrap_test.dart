@@ -68,7 +68,7 @@ void main() {
     });
 
     test('preset panel is the shipped service address', () {
-      expect(defaultPanelBaseUrl, 'https://aaa.getbesthubs.com');
+      expect(defaultPanelBaseUrl, 'https://aaa.getopenhubs.com');
       expect(isValidPanelBaseUrl(defaultPanelBaseUrl), isTrue);
     });
   });

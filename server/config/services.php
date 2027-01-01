@@ -33,7 +33,7 @@ return [
         // 人民币内部结算汇率（元/credit，含充值费用与余量）
         'cny_per_credit' => (float) env('AI_CNY_PER_CREDIT', 7.60),
         'monthly_cap_cents' => (int) env('AI_MONTHLY_CAP_CENTS', 0),
-        'base_url' => env('AI_BASE_URL', 'https://aaa.getbesthubs.com/v1'),
+        'base_url' => env('AI_BASE_URL', 'https://www.getopenhubs.com/v1'),
     ],
 
     'ses' => [

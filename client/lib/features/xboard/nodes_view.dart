@@ -18,6 +18,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'state.dart';
+import 'v018_logic.dart';
 import 'view.dart';
 
 /// Merged node list: subscription proxies (pickable, with delay) joined
@@ -557,13 +558,22 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
                     subtitle: Text(auto?.name ?? _emptyText(reason)),
                     onPressed: auto == null ? null : () => _connect(auto),
                   ),
-                  if (state.syncError != null)
-                    DecorationListItem(
-                      leading: const GlyphIcon(AppGlyphs.warning),
-                      title: Text(l10n.syncFailedRetry),
-                      subtitle: Text(state.syncError!),
-                      onPressed: () => unawaited(_refresh()),
+                  DecorationListItem(
+                    leading: GlyphIcon(
+                      state.syncError != null
+                          ? AppGlyphs.warning
+                          : AppGlyphs.refresh,
                     ),
+                    title: Text(l10n.syncNow),
+                    subtitle: Text(
+                      syncStatusText(
+                        busy: state.busy,
+                        lastSyncAt: state.lastSyncAt,
+                        syncError: state.syncError,
+                      ),
+                    ),
+                    onPressed: state.busy ? null : () => unawaited(_refresh()),
+                  ),
                 ],
               ),
               if (visible.isEmpty)

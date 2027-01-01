@@ -2,7 +2,7 @@
 """Poll build processing, ensure internal beta group + tester, distribute."""
 import base64, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 API="https://api.appstoreconnect.apple.com"
-BUNDLE="com.getbesthubs.vpn"; BUILD=os.environ.get("BUILD_NUMBER","2026110462")
+BUNDLE="io.shtong.app"; BUILD=os.environ.get("BUILD_NUMBER","2026110462")
 EMAIL=os.environ.get("TESTER_EMAIL","czk@workbao.net")
 def b64url(d): return base64.urlsafe_b64encode(d).rstrip(b"=").decode()
 def make_jwt(key_path,key_id,issuer):

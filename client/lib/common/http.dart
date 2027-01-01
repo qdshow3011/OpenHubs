@@ -57,8 +57,8 @@ class ShtongHttpOverrides extends HttpOverrides {
     // mixed port, as on iOS) to reach its own server, so it goes
     // direct first and falls back to the proxy. Everything else keeps
     // the proxy first, with DIRECT behind it for a dead mixed port.
-    if (url.host == 'getbesthubs.com' ||
-        url.host.endsWith('.getbesthubs.com')) {
+    if (url.host == 'getopenhubs.com' ||
+        url.host.endsWith('.getopenhubs.com')) {
       return 'DIRECT; $proxy';
     }
     return '$proxy; DIRECT';

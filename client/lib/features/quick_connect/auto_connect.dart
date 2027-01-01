@@ -243,6 +243,17 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
     );
   }
 
+  var _manualSceneChosen = false;
+
+  /// v0.2.18 一期5: 手工选场景立即取消本次冷启动自动链,
+  /// 自动链不得再把场景/节点跳回。
+  void markManualSceneChosen() {
+    _manualSceneChosen = true;
+    ref.read(scenePickProvider.notifier).cancel();
+  }
+
+  bool get manualSceneChosen => _manualSceneChosen;
+
   void cancel() {
     ref.read(scenePickProvider.notifier).cancel();
     state = state.copyWith(
@@ -383,6 +394,7 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
           return false;
         }
         if (state.phase == AutoConnectPhase.cancelled) return false;
+        if (_manualSceneChosen && _startupInFlight) return false;
         if (pick.phase == ScenePickPhase.done && pick.nodeName != null) {
           state = state.copyWith(
             phase: AutoConnectPhase.connected,
@@ -422,7 +434,7 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
         await Future<void>.delayed(const Duration(milliseconds: 500));
       }
       if (!ref.mounted) return;
-      if (state.manualDisconnected) {
+      if (state.manualDisconnected || _manualSceneChosen) {
         _startupDone = true;
         return;
       }

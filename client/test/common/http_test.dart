@@ -140,7 +140,7 @@ void main() {
     expect(
       ShtongHttpOverrides.findProxyFor(
         container,
-        Uri.parse('https://aaa.getbesthubs.com/api/v1/user/ai/chat'),
+        Uri.parse('https://aaa.getopenhubs.com/api/v1/user/ai/chat'),
       ),
       'DIRECT; PROXY localhost:7890',
     );

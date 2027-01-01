@@ -46,7 +46,7 @@ return [
     // 全站月度 AI 成本熔断上限（人民币分），0 表示不限制
     'monthly_cap_cents' => (int) $aiSetting('ai_monthly_cap_cents', env('AI_MONTHLY_CAP_CENTS', 0)),
     // 对外展示的 AI 接口 Base URL
-    'base_url' => $aiSetting('ai_base_url', env('AI_BASE_URL', 'https://aaa.getbesthubs.com/v1')),
+    'base_url' => $aiSetting('ai_base_url', env('AI_BASE_URL', 'https://www.getopenhubs.com/v1')),
     // 预留估算：请求未指定 max_tokens 时的保守输出上限
     'default_max_output_tokens' => (int) $aiSetting('ai_default_max_output_tokens', env('AI_DEFAULT_MAX_OUTPUT_TOKENS', 2048)),
     // 对话开关（v0.1.20 设计 8.2，后台 AI系统配置可改）：图片输入开/关、默认对话模型

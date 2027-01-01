@@ -19,7 +19,7 @@ import (
 // what the config references, from the local cache when present, and
 // the provider's first fetch runs off the parse path.
 const (
-	ruleSetMirrorBase   = "https://aaa.getbesthubs.com/ruleset"
+	ruleSetMirrorBase   = "https://www.getopenhubs.com/ruleset"
 	ruleSetIntervalSecs = 172800
 )
 

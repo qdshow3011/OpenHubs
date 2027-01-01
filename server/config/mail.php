@@ -56,7 +56,7 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'support@getbesthubs.com'),
+        'address' => env('MAIL_FROM_ADDRESS', 'support@getopenhubs.com'),
         'name' => env('MAIL_FROM_NAME', 'BestHubs'),
     ],
 

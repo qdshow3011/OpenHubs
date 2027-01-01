@@ -123,7 +123,9 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     int? maxCandidates,
   }) async {
     final generation = ++_generation;
-    final previousScenario = ref.read(overseasScenarioProvider);
+    // v0.2.18 一期5: 先显后探——所选场景立即选中显示, 探测在后;
+    // 失败保留所选, 不跳回旧场景。
+    ref.read(overseasScenarioProvider.notifier).select(scenario.canonical);
     if (app != null) {
       ref.read(aiAppProvider.notifier).select(app);
     }
@@ -141,7 +143,6 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       String? detail,
     ]) {
       if (stale()) return state;
-      ref.read(overseasScenarioProvider.notifier).select(previousScenario);
       return state = ScenePickState(
         phase: ScenePickPhase.failed,
         scenario: target,
@@ -253,7 +254,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         ScenePickFailure.verifyFailed,
         [for (final attempt in result.tried) attempt.nodeName],
         localizeZh(
-          '已试 ${result.tried.length} 个节点均连通失败，已保留当前连接。'
+          '已试 ${result.tried.length} 个节点均连通失败，已保留所选场景与当前连接。'
           '可手工选节点或同步订阅后重试。',
         ),
       );

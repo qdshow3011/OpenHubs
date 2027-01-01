@@ -709,7 +709,7 @@ class CoreIOS extends CoreHandlerInterface {
           ..findProxy = (_) => 'DIRECT';
         try {
           final request = await client.getUrl(
-            Uri.parse('https://aaa.getbesthubs.com/ruleset/geo/$kind/cn.mrs'),
+            Uri.parse('https://www.getopenhubs.com/ruleset/geo/$kind/cn.mrs'),
           );
           final response = await request.close().timeout(
             const Duration(seconds: 15),
