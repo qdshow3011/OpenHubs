@@ -1,6 +1,6 @@
 <div align=center>
 
-[![Release Downloads](https://img.shields.io/badge/OpenHubs-TAG-168039.svg)](https://www.getopenhubs.com/downloads/TAG/)
+[![Release Downloads](https://img.shields.io/badge/OpenHubs-TAG-168039.svg)](https://www.getopenhubs.com/)
 
 </div>
 
@@ -51,6 +51,6 @@
 
 <div dir="ltr">
 
-**List of all changes:** [ChangeLog](https://www.getopenhubs.com/downloads/TAG/)
+**List of all changes:** [ChangeLog](https://www.getopenhubs.com/)
 
 </div>
