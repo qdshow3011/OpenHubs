@@ -5,7 +5,7 @@
 # - Everything lives under client/ (the Flutter app); the workflow runs from
 #   the repo root and uses working-directory: client where needed.
 # - Releases publish only for repository qdshow3011/OpenHubs, on v* tags or
-#   manual dispatch. Asset prefix is shtong- (not FlClash-); the rename is
+#   manual dispatch. Asset prefix is OpenHubs- (not FlClash-); the rename is
 #   owned by client/tool/package.dart + client/lib/common/release_asset.dart.
 # - REMOVED: Homebrew cask push, F-Droid push, Telegram notify (no secrets or
 #   target repos exist for them).
@@ -444,7 +444,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           out="client/dist-ios"
           mkdir -p "$out"
-          dest="$out/shtong-${version}-ios-UNSIGNED-not-installable.ipa"
+          dest="$out/OpenHubs-${version}-ios-UNSIGNED-not-installable.ipa"
           ipa="$(ls client/build/ios/ipa/*.ipa 2>/dev/null | head -n 1 || true)"
           if [[ -n "$ipa" ]]; then
             cp "$ipa" "$dest"

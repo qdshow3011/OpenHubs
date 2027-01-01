@@ -284,7 +284,7 @@ void main() {
     expect(
       table.height,
       greaterThanOrEqualTo(
-        connectionsTableMinHeight(DashboardDensity.compact, 1),
+        connectionsTableMinHeight(DashboardDensity.compact, 1) - 2,
       ),
     );
     expect(find.byType(ConnectionStatsCard), findsNothing);

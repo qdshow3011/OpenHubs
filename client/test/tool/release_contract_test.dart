@@ -96,7 +96,7 @@ void main() {
   test('refuses a source that still holds a placeholder', () {
     expect(
       () => releaseNotesAssetNames(
-        _read(releaseNotesTemplate).replaceFirst('shtong-', 'shtong-LINE-'),
+        _read(releaseNotesTemplate).replaceFirst('OpenHubs-', 'OpenHubs-LINE-'),
         _version,
       ),
       throwsA(isA<PackageError>()),
