@@ -16,6 +16,8 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:shtong/features/quick_connect/auto_connect.dart';
+import 'package:shtong/features/token_gateway/token_gateway_controller.dart';
+import 'package:shtong/features/token_gateway/token_gateway_models.dart';
 
 import 'ai_app_store_view.dart';
 import 'ai_chat_store.dart';
@@ -61,10 +63,10 @@ String _plainTextForSpeech(String text) {
       .trim();
 }
 
-/// ChatGPT-style chat (v0.2.0 阶段2): top bar is drawer button, model
+/// ChatGPT-style chat (v0.2.0 阶段2): top bar is back arrow, model
 /// name (tap to pick by hand; plan6 item 6 removed the automatic
-/// scene selection, so the pick is kept until changed by hand) and
-/// new chat; history
+/// scene selection, so the pick is kept until changed by hand),
+/// history icon and new chat; history
 /// lives in the left drawer, everything else in the seven-group
 /// settings at the drawer's bottom. Sessions persist locally.
 class AiChatTab extends ConsumerStatefulWidget {
@@ -74,7 +76,12 @@ class AiChatTab extends ConsumerStatefulWidget {
     required this.onRefresh,
     this.pendingModelId,
     this.pendingNonce = 0,
+    this.onBack,
   });
+
+  /// 完善方案4第10项：返回箭头在模型栏左侧，模型栏上提替代
+  /// 原返回图标栏；null 时左侧留空位保持模型名居中。
+  final VoidCallback? onBack;
 
   final XboardAiOverview overview;
   final Future<void> Function() onRefresh;
@@ -108,6 +115,11 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   var _searchOpen = false;
   AiDrawerOpenNotifier? _drawerNotifier;
   var _modelPickerOpen = false;
+
+  /// 完善方案4第11项：与接入AI同源（网关五类名单）选模型，两处互通.
+  final _gateway = TokenGatewayController.instance;
+  final _pickerExpanded = <String>{};
+  String? _syncedGatewayPick;
   AiSettingsMode? _settingsMode;
 
   /// 「更多」内部应用列表全屏打开；抽屉「图像」直达图像生成页。
@@ -157,6 +169,8 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     // 方案九第7项： prewarm the panel connection and let the cached
     // overview carry the page; input never waits on sync.
     ref.read(xboardProvider.notifier).prewarmAiConnection();
+    _gateway.addListener(_onGatewayChanged);
+    unawaited(_loadGatewayPick());
     unawaited(_load());
   }
 
@@ -264,6 +278,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
 
   @override
   void dispose() {
+    _gateway.removeListener(_onGatewayChanged);
     WidgetsBinding.instance.removeObserver(this);
     _inputController.removeListener(_onInputChanged);
     final drawerNotifier = _drawerNotifier;
@@ -280,6 +295,35 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     unawaited(_speech.stop());
     unawaited(_tts.stop());
     super.dispose();
+  }
+
+  /// 第11项同源同步：拉接入AI同一份五类名单（后台同步、本地缓存），
+  /// 并采纳接入AI已选模型（两处互通）。
+  Future<void> _loadGatewayPick() async {
+    await _gateway.load();
+    _adoptGatewayPick();
+  }
+
+  Future<void> _syncGatewayModels() async {
+    await _gateway.fetchCategories(
+      panelBaseUrl: ref.read(xboardProvider).baseUrl,
+    );
+    _adoptGatewayPick();
+  }
+
+  void _onGatewayChanged() {
+    if (!mounted) return;
+    _adoptGatewayPick();
+    setState(() {});
+  }
+
+  void _adoptGatewayPick() {
+    final id = _gateway.selectedModelId;
+    if (id == null || id.isEmpty || id == _syncedGatewayPick) return;
+    if (!_loaded || _session == null) return;
+    if (_overview.modelById(id) == null) return;
+    _syncedGatewayPick = id;
+    if (_session!.modelId != id) _pickModel(id);
   }
 
   Future<void> _load() async {
@@ -324,6 +368,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       _appliedNonce = widget.pendingNonce;
       _pickModel(widget.pendingModelId!);
     }
+    _adoptGatewayPick();
   }
 
   void _startNewChat() {
@@ -464,18 +509,29 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     if (manualId != null) {
       final manual = _overview.modelById(manualId);
       if (manual != null) {
-        final board = aiCategorizedModels(_overview);
-        final pool = [...board.top, ...board.open, ...board.free];
-        if (pool.isEmpty || pool.any((model) => model.id == manual.id)) {
+        // 第11项：选模池为接入AI五类名单（每类至多20），名单未同步
+        // 到时不强制回退；旧三类十模型池不再截断手工选择.
+        final categories = _gateway.categories;
+        final poolIds = categories?.all.map((model) => model.id).toSet();
+        if (poolIds == null || poolIds.isEmpty || poolIds.contains(manual.id)) {
           return (model: manual, manual: true, downgradedFrom: null);
         }
-        final sameCategory = switch (aiModelGroupOf(manual)) {
-          AiModelGroup.top => board.top,
-          AiModelGroup.open => board.open,
-          AiModelGroup.free => board.free,
+        final category = categories!.categoryOf(manual.id);
+        final peers = switch (category) {
+          'top' => categories.top,
+          'value' => categories.value,
+          'free' => categories.free,
+          'image' => categories.image,
+          'video' => categories.video,
+          _ => const <GatewayModel>[],
         };
+        XboardAiModel? peer;
+        for (final item in peers) {
+          peer = _overview.modelById(item.id);
+          if (peer != null) break;
+        }
         return (
-          model: sameCategory.firstOrNull ?? _defaultModel(),
+          model: peer ?? _defaultModel(),
           manual: false,
           downgradedFrom: manual.name,
         );
@@ -513,7 +569,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   /// Manual pick: parameters follow the new model, context is kept,
   /// the choice is remembered per session and kept until the user
   /// picks another model by hand (plan6 item 6).
-  void _pickModel(String modelId) {
+  void _pickModel(String modelId, {bool syncGateway = true}) {
     final session = _session;
     if (session == null) {
       // 会话尚未加载完时先排队，加载完成立即应用，避免点选丢失。
@@ -532,6 +588,18 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
               ));
     _updateSession(session.copyWith(modelId: modelId, params: params));
     setState(() => _notice = null);
+    // 第11项互通：首页选的模型同步为接入AI已选模型（同一持久化位）.
+    if (syncGateway && _gateway.selectedModelId != modelId) {
+      _syncedGatewayPick = modelId;
+      final categories = _gateway.categories;
+      final gatewayModel =
+          categories?.byId(modelId) ??
+          GatewayModel(id: modelId, name: model?.name ?? modelId);
+      final category = categories?.categoryOf(modelId) ?? '';
+      unawaited(
+        _gateway.selectModel(gatewayModel, category.isEmpty ? 'top' : category),
+      );
+    }
     // 方案十二第6项： completing a model pick the panel marks
     // 须 VPN auto-connects a valid node right away.
     if (model?.requiresVpn == true) {
@@ -630,7 +698,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         );
         return;
       }
-      _pickModel(vision.id);
+      _pickModel(vision.id, syncGateway: false);
       model = vision;
       setState(() => _notice = localizeZh('已切换到支持图片的免费模型 ${vision.name}'));
     }
@@ -1714,24 +1782,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           '可在模型列表换一个更快的',
         ),
     ];
-    Widget circle(Glyph glyph, VoidCallback onTap, String label) {
-      return Semantics(
-        button: true,
-        label: label,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: ShapeDecoration(
-              color: context.colorScheme.surfaceContainer,
-              shape: AppShape.all(20),
-            ),
-            child: Center(child: GlyphIcon(glyph)),
-          ),
-        ),
-      );
-    }
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -1745,19 +1795,36 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
         children: [
           Row(
             children: [
-              circle(
-                AppGlyphs.appsList,
-                () => _setDrawer(true),
-                l10n.aiChatSessions,
-              ),
+              // 完善方案4第10项：取消模型栏左侧菜单按钮，保留返回
+              // 箭头键在模型栏左侧，模型栏即顶栏.
+              if (widget.onBack != null)
+                Semantics(
+                  button: true,
+                  label: localizeZh('返回'),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onBack,
+                    child: const SizedBox(
+                      width: 40,
+                      height: 44,
+                      child: Center(
+                        child: GlyphIcon(AppGlyphs.chevronBack, size: 22),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                const SizedBox(width: 40, height: 44),
               Expanded(
                 child: Semantics(
                   button: true,
                   label: model?.name ?? l10n.aiChatPickModel,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () =>
-                        setState(() => _modelPickerOpen = !_modelPickerOpen),
+                    onTap: () {
+                      setState(() => _modelPickerOpen = !_modelPickerOpen);
+                      if (_modelPickerOpen) unawaited(_syncGatewayModels());
+                    },
                     child: SizedBox(
                       height: 44,
                       child: Row(
@@ -1777,6 +1844,21 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                         ],
                       ),
                     ),
+                  ),
+                ),
+              ),
+              // 补修：左侧菜单钮取消后，历史/搜索/设置抽屉改由
+              // 模型栏右侧历史图标打开（新建+仍最靠右）。
+              Semantics(
+                button: true,
+                label: l10n.aiChatSessions,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _setDrawer(true),
+                  child: const SizedBox(
+                    width: 40,
+                    height: 44,
+                    child: Center(child: GlyphIcon(AppGlyphs.clock, size: 22)),
                   ),
                 ),
               ),
@@ -2672,21 +2754,130 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     );
   }
 
-  /// 顶部模型下拉（第15项）：共享 [AiModelPickerPanel]，手工点选
-  /// 保持不被场景/任务覆盖；点面板外关闭。
+  /// 完善方案4第11项：首页大模型选择参照接入AI——五类（顶级/
+  /// 性价比/免费/图像/视频）、每类默认3个、「更多」展开至20个、
+  /// 只显名称；名单与接入AI同源同步（网关 categories），点选与
+  /// 接入AI互通（_pickModel 同步网关已选模型）。点面板外关闭。
   Widget _modelPickerPanel(BuildContext context) {
-    // 方案十： three categories — 顶级 4 / 开源 3 / 免费 3, ten in
-    // all; group titles carry the actual count.
-    AiModelPickerGroup group(String label, List<XboardAiModel> models) {
-      return AiModelPickerGroup(
-        title: aiModelGroupTitle(label, models.length),
-        items: [
-          for (final model in models)
-            AiModelPickerItem(
-              id: model.id,
-              name: aiModelIsSlow(model)
-                  ? '${model.name} · ${localizeZh('较慢')}'
-                  : model.name,
+    final categories = _gateway.categories;
+    final selectedId = _session?.modelId ?? _effectiveModel().model?.id;
+
+    Widget row(GatewayModel model, String category) {
+      final selected = model.id == selectedId;
+      return Semantics(
+        button: true,
+        label: model.name,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            if (!model.available) {
+              dialogs.showBanner(
+                localizeZh('${model.name} 当前暂不可用，请选其他模型'),
+                level: BannerLevel.warning,
+              );
+              return;
+            }
+            setState(() => _modelPickerOpen = false);
+            _pickModel(model.id);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: selected
+                      ? GlyphIcon(
+                          AppGlyphs.check,
+                          size: 17,
+                          color: context.colorScheme.primary,
+                        )
+                      : null,
+                ),
+                Expanded(
+                  child: Text(
+                    model.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        AppTextStyle.custom(
+                          context,
+                          size: 15,
+                          leading: 20,
+                          weight: selected ? FontWeight.w600 : FontWeight.w400,
+                        ).copyWith(
+                          color: model.available
+                              ? context.colorScheme.onSurface
+                              : context.colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.45,
+                                ),
+                        ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget section(String key, String title, List<GatewayModel> models) {
+      final expanded = _pickerExpanded.contains(key);
+      final shown = expanded
+          ? models.take(20).toList()
+          : models.take(3).toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+            child: Text(
+              localizeZh(title),
+              style: AppTextStyle.custom(
+                context,
+                size: 12,
+                leading: 16,
+                weight: FontWeight.w600,
+              ).copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+          ),
+          if (models.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                localizeZh('后台名单为空'),
+                style: AppTextStyle.custom(
+                  context,
+                  size: 14,
+                  leading: 19,
+                ).copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          for (final model in shown) row(model, key),
+          if (models.length > 3)
+            Semantics(
+              button: true,
+              label: localizeZh(expanded ? '收起' : '更多（共 ${models.length} 个）'),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() {
+                  expanded
+                      ? _pickerExpanded.remove(key)
+                      : _pickerExpanded.add(key);
+                }),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(40, 8, 16, 8),
+                  child: Text(
+                    localizeZh(expanded ? '收起' : '更多（共 ${models.length} 个）'),
+                    style: AppTextStyle.custom(
+                      context,
+                      size: 14,
+                      leading: 19,
+                      weight: FontWeight.w600,
+                    ).copyWith(color: context.colorScheme.primary),
+                  ),
+                ),
+              ),
             ),
         ],
       );
@@ -2728,28 +2919,111 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                     ),
                   ],
                 ),
-                child: Consumer(
-                  builder: (context, ref, _) {
-                    final overview =
-                        ref.watch(xboardProvider).aiOverview ?? _overview;
-                    final board = aiCategorizedModels(overview);
-                    return AiModelPickerPanel(
-                      groups: [
-                        group('顶级模型', board.top),
-                        group('开源模型', board.open),
-                        group('免费模型', board.free),
-                      ],
-                      selectedId: _effectiveModel().model?.id,
-                      searchable: true,
-                      onSync: () =>
-                          ref.read(xboardProvider.notifier).refreshAiOverview(),
-                      onClose: () => setState(() => _modelPickerOpen = false),
-                      onPick: (modelId) {
-                        setState(() => _modelPickerOpen = false);
-                        _pickModel(modelId);
-                      },
-                    );
-                  },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 8, 2),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              localizeZh('选择模型'),
+                              style: AppTextStyle.custom(
+                                context,
+                                size: 15,
+                                leading: 19,
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Semantics(
+                            button: true,
+                            label: localizeZh('同步'),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => unawaited(_syncGatewayModels()),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 8,
+                                ),
+                                child: Text(
+                                  localizeZh('同步'),
+                                  style:
+                                      AppTextStyle.custom(
+                                        context,
+                                        size: 13,
+                                        leading: 17,
+                                        weight: FontWeight.w600,
+                                      ).copyWith(
+                                        color: context.colorScheme.primary,
+                                      ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Semantics(
+                            button: true,
+                            label: localizeZh('关闭'),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () =>
+                                  setState(() => _modelPickerOpen = false),
+                              child: const SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: Center(
+                                  child: GlyphIcon(AppGlyphs.close, size: 18),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: categories == null
+                            ? Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 24,
+                                ),
+                                child: Text(
+                                  localizeZh(
+                                    _gateway.categoriesError == null
+                                        ? '正在同步模型名单…'
+                                        : '模型名单拉取失败，点上方「同步」重试',
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  style:
+                                      AppTextStyle.custom(
+                                        context,
+                                        size: 13,
+                                        leading: 18,
+                                      ).copyWith(
+                                        color: context
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                ),
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  section('top', '顶级大模型', categories.top),
+                                  section('value', '性价比大模型', categories.value),
+                                  section('free', '免费大模型', categories.free),
+                                  section('image', '图像大模型', categories.image),
+                                  section('video', '视频大模型', categories.video),
+                                  const SizedBox(height: 12),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

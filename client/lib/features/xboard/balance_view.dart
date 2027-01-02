@@ -86,6 +86,32 @@ String get paymentPlatformTag => system.isIOS
 
 bool get isPhonePlatform => system.isIOS || system.isAndroid;
 
+// Content text one point below the list defaults (title 17, subtitle
+// 15, trailing 11); section headers keep their size.
+TextStyle _rechargeTitleStyle(BuildContext context) => AppTextStyle.callout
+    .of(context)
+    .copyWith(color: context.colorScheme.onSurface);
+
+TextStyle _rechargeSubtitleStyle(BuildContext context) => AppTextStyle.custom(
+  context,
+  size: 14,
+  leading: 19,
+).copyWith(color: context.colorScheme.onSurfaceVariant);
+
+TextStyle _rechargeTrailingStyle(BuildContext context) => AppTextStyle.custom(
+  context,
+  size: 10,
+  leading: 12,
+  weight: FontWeight.w600,
+).copyWith(color: context.colorScheme.onSurfaceVariant);
+
+TextStyle _rechargeButtonStyle(BuildContext context) => AppTextStyle.custom(
+  context,
+  size: 14,
+  leading: 19,
+  weight: FontWeight.w600,
+);
+
 /// The QR code, payment link and status check a checkout or recharge
 /// result leads to, shared by the order and balance screens.
 /// Type 0 shows the QR code only; type 1 offers the external jump
@@ -123,7 +149,10 @@ class XboardPaymentResultSection extends StatelessWidget {
         if (paymentCode != null)
           DecorationListItem(
             leading: const GlyphIcon(AppGlyphs.info),
-            title: Text(localizeZh('请使用支付应用扫码完成支付')),
+            title: Text(
+              localizeZh('请使用支付应用扫码完成支付'),
+              style: _rechargeTitleStyle(context),
+            ),
           ),
         DecorationListItem(
           leading: GlyphIcon(
@@ -152,26 +181,39 @@ class XboardPaymentResultSection extends StatelessWidget {
                     )
                   : payStatusPromptText(effectiveStatus, timedOut: timedOut),
             ),
+            style: _rechargeTitleStyle(context),
           ),
         ),
         if (timedOut && effectiveStatus != 1 && effectiveStatus != 2)
           DecorationListItem(
             leading: const GlyphIcon(AppGlyphs.refresh),
-            title: Text(localizeZh('继续确认')),
+            title: Text(
+              localizeZh('继续确认'),
+              style: _rechargeTitleStyle(context),
+            ),
             onPressed: onRecheck,
           ),
         if (checkout.isAlipayWebView && onReopenAlipay != null)
           DecorationListItem(
             leading: const GlyphIcon(AppGlyphs.openExternal),
-            title: Text(localizeZh('打开支付宝收银台')),
-            subtitle: Text(localizeZh('在 App 内直接打开，支付后自动返回本页刷新')),
+            title: Text(
+              localizeZh('打开支付宝收银台'),
+              style: _rechargeTitleStyle(context),
+            ),
+            subtitle: Text(
+              localizeZh('在 App 内直接打开，支付后自动返回本页刷新'),
+              style: _rechargeSubtitleStyle(context),
+            ),
             onPressed: onReopenAlipay,
           ),
         if (paymentUrl != null && !checkout.isAlipayWebView)
           DecorationListItem(
             leading: const GlyphIcon(AppGlyphs.openExternal),
-            title: Text(appLocalizations.xboardOpenPayment),
-            subtitle: Text(paymentUrl),
+            title: Text(
+              appLocalizations.xboardOpenPayment,
+              style: _rechargeTitleStyle(context),
+            ),
+            subtitle: Text(paymentUrl, style: _rechargeSubtitleStyle(context)),
             onPressed: () {
               unawaited(openPaymentLink(paymentUrl));
             },
@@ -179,7 +221,10 @@ class XboardPaymentResultSection extends StatelessWidget {
         if (paymentUrl != null && !checkout.isAlipayWebView)
           DecorationListItem(
             leading: const GlyphIcon(AppGlyphs.copy),
-            title: Text(appLocalizations.xboardCopyPaymentLink),
+            title: Text(
+              appLocalizations.xboardCopyPaymentLink,
+              style: _rechargeTitleStyle(context),
+            ),
             onPressed: () {
               unawaited(dialogs.copy(paymentUrl));
             },
@@ -191,7 +236,10 @@ class XboardPaymentResultSection extends StatelessWidget {
             onCheck != null)
           DecorationListItem(
             leading: const GlyphIcon(AppGlyphs.refresh),
-            title: Text(appLocalizations.xboardOrderCheck),
+            title: Text(
+              appLocalizations.xboardOrderCheck,
+              style: _rechargeTitleStyle(context),
+            ),
             onPressed: onCheck,
           ),
       ],
@@ -577,6 +625,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
             onPressed: enabled ? () => _rechargeWith(method) : null,
             child: Text(
               localizeZh(amount > 0 ? '$label ${formatCents(amount)}' : label),
+              style: _rechargeButtonStyle(context),
             ),
           ),
         ),
@@ -617,7 +666,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           child: Text(
             localizeZh(hint),
-            style: context.listSubtitleStyle,
+            style: _rechargeSubtitleStyle(context),
             textAlign: TextAlign.center,
           ),
         ),
@@ -662,8 +711,14 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
             title: appLocalizations.xboardBalance,
             items: [
               DecorationListItem(
-                title: Text(appLocalizations.xboardBalance),
-                trailing: Text(balance == null ? '-' : formatCents(balance)),
+                title: Text(
+                  appLocalizations.xboardBalance,
+                  style: _rechargeTitleStyle(context),
+                ),
+                trailing: Text(
+                  balance == null ? '-' : formatCents(balance),
+                  style: _rechargeTrailingStyle(context),
+                ),
               ),
             ],
           ),
@@ -672,8 +727,14 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
               items: [
                 DecorationListItem(
                   leading: const GlyphIcon(AppGlyphs.account),
-                  title: Text(appLocalizations.registerOrLogin),
-                  subtitle: Text(localizeZh('充值前请先登录账号')),
+                  title: Text(
+                    appLocalizations.registerOrLogin,
+                    style: _rechargeTitleStyle(context),
+                  ),
+                  subtitle: Text(
+                    localizeZh('充值前请先登录账号'),
+                    style: _rechargeSubtitleStyle(context),
+                  ),
                   trailing: const GlyphIcon(AppGlyphs.chevronForward),
                   onPressed: () => unawaited(_guideToLogin()),
                 ),
@@ -689,9 +750,11 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                           ? state.billingState!.line('recharge_price')
                           : xboardTrafficPriceLine(state.pricing),
                     ),
+                    style: _rechargeTitleStyle(context),
                   ),
                   subtitle: Text(
                     localizeZh('按套餐年费充值 ¥240/¥456/¥840，自定义金额任意正数'),
+                    style: _rechargeSubtitleStyle(context),
                   ),
                 ),
               ],
@@ -702,7 +765,10 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                 items: [
                   for (final cents in _quickAmounts)
                     DecorationListItem(
-                      title: Text(formatCents(cents)),
+                      title: Text(
+                        formatCents(cents),
+                        style: _rechargeTitleStyle(context),
+                      ),
                       subtitle: Text(
                         localizeZh(
                           [
@@ -711,6 +777,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                               '约 HK\$${state.pricing!.hkdOfCents(cents)!.toStringAsFixed(2)}（港币汇算）',
                           ].where((part) => part.isNotEmpty).join(' · '),
                         ),
+                        style: _rechargeSubtitleStyle(context),
                       ),
                       trailing: _selectedCents == cents
                           ? const GlyphIcon(AppGlyphs.check)
@@ -719,6 +786,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                     ),
                   FormRow(
                     title: appLocalizations.xboardCustomAmount,
+                    titleStyle: _rechargeTitleStyle(context),
                     trailing: FormRowTextField(
                       controller: _amountController,
                       hintText: '0.00',
@@ -757,6 +825,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                               isPhone: isPhonePlatform,
                             ),
                           ),
+                          style: _rechargeTitleStyle(context),
                         ),
                         subtitle: Text(
                           localizeZh(
@@ -766,8 +835,14 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                                 ? '扫码完成支付，本页自动确认到账'
                                 : '打开支付页面完成支付',
                           ),
+                          style: _rechargeSubtitleStyle(context),
                         ),
-                        trailing: amount > 0 ? Text(formatCents(amount)) : null,
+                        trailing: amount > 0
+                            ? Text(
+                                formatCents(amount),
+                                style: _rechargeTrailingStyle(context),
+                              )
+                            : null,
                         onPressed: _busy ? null : () => _rechargeWith(method),
                       ),
                     if (visiblePaymentMethods(
@@ -775,8 +850,14 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                       isPhone: isPhonePlatform,
                     ).isEmpty)
                       DecorationListItem(
-                        title: Text(appLocalizations.xboardPaymentMethod),
-                        subtitle: Text(localizeZh('暂无可用支付方式，点击重试')),
+                        title: Text(
+                          appLocalizations.xboardPaymentMethod,
+                          style: _rechargeTitleStyle(context),
+                        ),
+                        subtitle: Text(
+                          localizeZh('暂无可用支付方式，点击重试'),
+                          style: _rechargeSubtitleStyle(context),
+                        ),
                         onPressed: () {
                           unawaited(
                             globalState.safeRun(
@@ -808,7 +889,10 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                 items: [
                   DecorationListItem(
                     leading: const GlyphIcon(AppGlyphs.addCircle),
-                    title: Text(appLocalizations.xboardRecharge),
+                    title: Text(
+                      appLocalizations.xboardRecharge,
+                      style: _rechargeTitleStyle(context),
+                    ),
                     onPressed: () => setState(() {
                       _pollTimer?.cancel();
                       _successTimer?.cancel();
@@ -826,7 +910,10 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
             items: [
               if (logs.isEmpty)
                 DecorationListItem(
-                  title: Text(appLocalizations.xboardBalanceLogsEmpty),
+                  title: Text(
+                    appLocalizations.xboardBalanceLogsEmpty,
+                    style: _rechargeTitleStyle(context),
+                  ),
                 ),
               for (final log in logs)
                 DecorationListItem(
@@ -836,6 +923,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                         : log.type.isNotEmpty
                         ? log.type
                         : log.tradeNo,
+                    style: _rechargeTitleStyle(context),
                   ),
                   subtitle: Text(
                     [
@@ -845,8 +933,12 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                         ).show,
                       '${appLocalizations.xboardBalance} ${formatCents(log.balanceAfter)}',
                     ].join(' · '),
+                    style: _rechargeSubtitleStyle(context),
                   ),
-                  trailing: Text(formatSignedCents(log.amount)),
+                  trailing: Text(
+                    formatSignedCents(log.amount),
+                    style: _rechargeTrailingStyle(context),
+                  ),
                 ),
             ],
           ),

@@ -256,7 +256,7 @@ void main() {
     expect(find.byType(AboutView), findsOneWidget);
     expect(find.text('Telegram'), findsNothing);
     expect(find.text('Project'), findsNothing);
-    expect(find.text('Core'), findsOneWidget);
+    expect(find.text('Core'), findsNothing);
     final hero = find.byWidgetPredicate(
       (widget) => widget.runtimeType.toString() == '_AboutHero',
     );
@@ -276,7 +276,7 @@ void main() {
     expect(tester.takeException(), null);
   });
 
-  testWidgets('about view sets updates between the hero and more', (
+  testWidgets('about view sets updates below the hero', (
     tester,
   ) async {
     final container = _containerFor(tester, size: const Size(1400, 2000));
@@ -301,17 +301,13 @@ void main() {
       tester.getRect(find.text(l10n.autoCheckUpdate)).top,
       lessThan(tester.getRect(find.text(l10n.updateChannel)).top),
     );
-    expect(
-      tester.getRect(find.text(l10n.updateChannel)).bottom,
-      lessThan(tester.getRect(find.widgetWithText(ListHeader, l10n.more)).top),
-    );
     expect(find.byGlyph(AppGlyphs.autoCheckUpdate), findsOneWidget);
     expect(find.byGlyph(AppGlyphs.updateChannel), findsOneWidget);
-    final titleStart = tester.getRect(find.text(l10n.core)).left;
+    final titleStart = tester.getRect(find.text(l10n.autoCheckUpdate)).left;
     expect(tester.getRect(find.text(l10n.autoCheckUpdate)).left, titleStart);
     expect(tester.getRect(find.text(l10n.updateChannel)).left, titleStart);
     final linkRowHeight = tester
-        .getSize(find.widgetWithText(ListItem, l10n.core))
+        .getSize(find.widgetWithText(ListItem, l10n.autoCheckUpdate))
         .height;
     expect(tester.getSize(find.byType(ConfigToggleItem)).height, linkRowHeight);
     expect(

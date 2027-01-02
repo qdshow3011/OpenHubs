@@ -1,12 +1,10 @@
 import 'dart:async';
 
 import 'package:shtong/common/common.dart';
-import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/view.dart';
 import 'package:shtong/features/xboard/state.dart';
-import 'package:shtong/providers/providers.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -187,147 +185,169 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
     );
   }
 
+  // 完善方案4第12项：区块标题+1号（升minus1档），非标题仍minus2档不变.
+  // context在页面scaledText之外，故标题档位按绝对系数给.
+  Widget _titledSection(
+    BuildContext context,
+    String title,
+    List<Widget> items,
+  ) {
+    return Column(
+      children: [
+        scaledText(
+          context,
+          textScaleMinus1,
+          ListHeader(title: localizeZh(title)),
+        ),
+        generateSection(items: items, atTop: true),
+      ],
+    );
+  }
+
+  String _gatewaySubtitle() {
+    if (_gateway.running) {
+      return _gateway.isIos
+          ? 'VPN 扩展内运行中，软件仍用云端地址（内存验证期）'
+          : '监听中 $tokenGatewayLocalBaseUrl · 今日请求 ${_gateway.todayRequests}';
+    }
+    final error = _gateway.gatewayError;
+    if (error != null && error.isNotEmpty) return error;
+    return _gateway.isIos ? '已关闭；开启需先开联网/VPN，软件仍用云端地址（内存验证期）' : '已关闭，本地调用不可用';
+  }
+
+  Future<void> _toggleGateway(bool value, XboardState state) async {
+    if (!value) {
+      await _gateway.stopGateway();
+      dialogs.showBanner(localizeZh('token 网关已关闭，本地调用不可用'));
+      return;
+    }
+    if (_gateway.selectedModelId == null) {
+      dialogs.showBanner(
+        localizeZh('先选一个模型，再启动 token 网关'),
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    if (!state.authed) {
+      dialogs.showBanner(
+        localizeZh('先登录，再启动 token 网关'),
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    final balance = state.balanceCents;
+    if (balance != null && balance <= 0 && !_gateway.selectedIsFree) {
+      dialogs.showBanner(
+        localizeZh('余额不足，先充值再启动 token 网关；选免费模型不受影响'),
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    await ensureCloudKey(ref).catchError((Object _) => '');
+    final ok = await _gateway.startGateway(userInitiated: true);
+    if (!ok && mounted) {
+      dialogs.showBanner(
+        _gateway.gatewayError ?? localizeZh('网关启动失败'),
+        level: BannerLevel.warning,
+      );
+    }
+  }
+
   Widget _statusSection(BuildContext context, XboardState state) {
     final selected = _gateway.selectedModelName;
-    return generateSection(
-      title: localizeZh('Token 网关'),
-      items: [
-        if (_gateway.isIos)
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.info),
-            title: Text(localizeZh('iOS 云端地址一键配置（Partial）')),
-            subtitle: Text(
-              localizeZh('iOS 本地网关待真机内存验证，当前复制云端地址+密钥+模型到其他软件，计费口径不变'),
-            ),
-            trailing: Text(localizeZh('复制')),
-            onPressed: () => unawaited(_copyCloudConfig()),
-          )
-        else
-          DecorationListItem(
-            leading: GlyphIcon(
-              _gateway.running ? AppGlyphs.check : AppGlyphs.wifiOff,
-            ),
-            title: Text(localizeZh(_gateway.running ? '网关监听中' : '网关未开启')),
-            subtitle: Text(
-              localizeZh(
-                '$tokenGatewayLocalBaseUrl · 今日请求 ${_gateway.todayRequests}'
-                '${_gateway.gatewayError == null ? '' : '\n${_gateway.gatewayError}'}',
-              ),
-            ),
-            trailing: Switch(
-              value: _gateway.running,
-              onChanged: (value) async {
-                if (value) {
-                  await ensureCloudKey(ref).catchError((Object _) => '');
-                  final ok = await _gateway.startGateway();
-                  if (!ok && mounted) {
-                    dialogs.showBanner(
-                      _gateway.gatewayError ?? localizeZh('网关启动失败'),
-                      level: BannerLevel.warning,
-                    );
-                  }
-                } else {
-                  await _gateway.stopGateway();
-                }
-              },
-            ),
-          ),
-        DecorationListItem(
-          leading: const GlyphIcon(AppGlyphs.sparkle),
-          title: Text(localizeZh('已选模型')),
-          subtitle: Text(localizeZh(selected.isEmpty ? '未选' : selected)),
-          trailing: selected.isEmpty ? null : Text(localizeZh('配置软件')),
-          onPressed: selected.isEmpty
-              ? null
-              : () {
-                  final model = _gateway.selectedModel;
-                  if (model != null) {
-                    unawaited(
-                      BaseNavigator.push(
-                        context,
-                        SoftwareConfigPage(
-                          model: model,
-                          category: _gateway.selectedCategory,
-                        ),
-                      ),
-                    );
-                  }
-                },
+    return _titledSection(context, 'Token 网关', [
+      DecorationListItem(
+        leading: GlyphIcon(
+          _gateway.running ? AppGlyphs.check : AppGlyphs.wifiOff,
         ),
-        if (_gateway.selectedIsFree &&
-            (_gateway.categories?.value.isNotEmpty ?? false))
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.sync),
-            title: Text(localizeZh('免费模型限流时一键切性价比模型')),
-            subtitle: Text(
-              localizeZh('切到 ${_gateway.categories!.value.first.name}；不会自动转付费'),
-            ),
-            onPressed: () => unawaited(
-              _gateway.selectModel(_gateway.categories!.value.first, 'value'),
-            ),
-          ),
+        title: Text(localizeZh('启动token网关')),
+        subtitle: Text(localizeZh(_gatewaySubtitle())),
+        trailing: Switch(
+          value: _gateway.gatewayEnabled || _gateway.running,
+          onChanged: (value) => unawaited(_toggleGateway(value, state)),
+        ),
+      ),
+      if (_gateway.isIos)
         DecorationListItem(
-          leading: const GlyphIcon(AppGlyphs.account),
-          title: Text(localizeZh('余额')),
+          leading: const GlyphIcon(AppGlyphs.info),
+          title: Text(localizeZh('iOS 云端地址一键配置（Partial）')),
           subtitle: Text(
-            state.balanceCents == null
-                ? localizeZh('登录后显示')
-                : formatCents(state.balanceCents!),
+            localizeZh('iOS 本地网关待真机内存验证，当前复制云端地址+密钥+模型到其他软件，计费口径不变'),
           ),
-          onPressed: () => ref
-              .read(currentPageLabelProvider.notifier)
-              .toPage(PageLabel.mine),
+          trailing: Text(localizeZh('复制')),
+          onPressed: () => unawaited(_copyCloudConfig()),
         ),
-        if (!_gateway.isIos) ...[
-          DecorationListItem(
-            title: Text(localizeZh('局域网共享')),
-            subtitle: Text(localizeZh('默认关；开启后同局域网设备可用本地密钥访问，请勿泄露密钥')),
-            trailing: Switch(
-              value: _gateway.lanSharing,
-              onChanged: (value) async {
-                if (value) {
-                  final confirmed = await dialogs.showMessage(
-                    title: localizeZh('开启局域网共享？'),
-                    message: TextSpan(
-                      text: localizeZh(
-                        '网关将绑定 0.0.0.0:$tokenGatewayPort，'
-                        '同局域网设备凭本地虚拟密钥即可消耗你的余额。',
+      DecorationListItem(
+        leading: const GlyphIcon(AppGlyphs.sparkle),
+        title: Text(localizeZh('已选模型')),
+        subtitle: Text(localizeZh(selected.isEmpty ? '未选' : selected)),
+        trailing: selected.isEmpty ? null : Text(localizeZh('配置软件')),
+        onPressed: selected.isEmpty
+            ? null
+            : () {
+                final model = _gateway.selectedModel;
+                if (model != null) {
+                  unawaited(
+                    BaseNavigator.push(
+                      context,
+                      SoftwareConfigPage(
+                        model: model,
+                        category: _gateway.selectedCategory,
                       ),
                     ),
                   );
-                  if (confirmed != true) return;
                 }
-                await _gateway.setLanSharing(value);
               },
+      ),
+      if (!_gateway.isIos) ...[
+        DecorationListItem(
+          title: Text(localizeZh('局域网共享')),
+          subtitle: Text(localizeZh('默认关；开启后同局域网设备可用本地密钥访问，请勿泄露密钥')),
+          trailing: Switch(
+            value: _gateway.lanSharing,
+            onChanged: (value) async {
+              if (value) {
+                final confirmed = await dialogs.showMessage(
+                  title: localizeZh('开启局域网共享？'),
+                  message: TextSpan(
+                    text: localizeZh(
+                      '网关将绑定 0.0.0.0:$tokenGatewayPort，'
+                      '同局域网设备凭本地虚拟密钥即可消耗你的余额。',
+                    ),
+                  ),
+                );
+                if (confirmed != true) return;
+              }
+              await _gateway.setLanSharing(value);
+            },
+          ),
+        ),
+        DecorationListItem(
+          title: Text(localizeZh('强制选定模型')),
+          subtitle: Text(localizeZh('默认关：软件请求具体模型时尊重请求；开启后一律映射已选模型')),
+          trailing: Switch(
+            value: _gateway.forceSelectedModel,
+            onChanged: (value) =>
+                unawaited(_gateway.setForceSelectedModel(value)),
+          ),
+        ),
+        DecorationListItem(
+          title: Text(localizeZh('本地地址与通用密钥')),
+          subtitle: Text(
+            '$tokenGatewayLocalBaseUrl\n'
+            '${_gateway.ensureLocalKey('general')}',
+          ),
+          trailing: Text(localizeZh('复制')),
+          onPressed: () => unawaited(
+            dialogs.copy(
+              'Base URL: $tokenGatewayLocalBaseUrl\n'
+              'API Key: ${_gateway.ensureLocalKey('general')}\n'
+              'Model: $tokenGatewayVirtualModel',
             ),
           ),
-          DecorationListItem(
-            title: Text(localizeZh('强制选定模型')),
-            subtitle: Text(localizeZh('默认关：软件请求具体模型时尊重请求；开启后一律映射已选模型')),
-            trailing: Switch(
-              value: _gateway.forceSelectedModel,
-              onChanged: (value) =>
-                  unawaited(_gateway.setForceSelectedModel(value)),
-            ),
-          ),
-          DecorationListItem(
-            title: Text(localizeZh('本地地址与通用密钥')),
-            subtitle: Text(
-              '$tokenGatewayLocalBaseUrl\n'
-              '${_gateway.ensureLocalKey('general')}',
-            ),
-            trailing: Text(localizeZh('复制')),
-            onPressed: () => unawaited(
-              dialogs.copy(
-                'Base URL: $tokenGatewayLocalBaseUrl\n'
-                'API Key: ${_gateway.ensureLocalKey('general')}\n'
-                'Model: $tokenGatewayVirtualModel',
-              ),
-            ),
-          ),
-        ],
+        ),
       ],
-    );
+    ]);
   }
 
   Future<void> _copyCloudConfig() async {
@@ -348,38 +368,32 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
     final expanded = _expanded.contains(key);
     // 完善方案3第4项：每类默认展示3个，更多展开20个口径不变.
     final shown = expanded ? models : models.take(3).toList();
-    return generateSection(
-      title: localizeZh(title),
-      items: [
-        if (models.isEmpty)
-          DecorationListItem(title: Text(localizeZh('后台名单为空'))),
-        for (final model in shown)
-          DecorationListItem(
-            leading: GlyphIcon(
-              _gateway.selectedModelId == model.id
-                  ? AppGlyphs.check
-                  : AppGlyphs.sparkle,
-            ),
-            title: Text(model.name),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onPressed: model.available
-                ? () => unawaited(_pickModel(model, key))
-                : () => dialogs.showBanner(
-                    localizeZh('${model.name} 当前暂不可用，请选其他模型'),
-                    level: BannerLevel.warning,
-                  ),
+    return _titledSection(context, title, [
+      if (models.isEmpty) DecorationListItem(title: Text(localizeZh('后台名单为空'))),
+      for (final model in shown)
+        DecorationListItem(
+          leading: GlyphIcon(
+            _gateway.selectedModelId == model.id
+                ? AppGlyphs.check
+                : AppGlyphs.sparkle,
           ),
-        if (models.length > 3)
-          DecorationListItem(
-            title: Text(
-              localizeZh(expanded ? '收起' : '更多（共 ${models.length} 个）'),
-            ),
-            onPressed: () => setState(() {
-              expanded ? _expanded.remove(key) : _expanded.add(key);
-            }),
-          ),
-      ],
-    );
+          title: Text(model.name),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onPressed: model.available
+              ? () => unawaited(_pickModel(model, key))
+              : () => dialogs.showBanner(
+                  localizeZh('${model.name} 当前暂不可用，请选其他模型'),
+                  level: BannerLevel.warning,
+                ),
+        ),
+      if (models.length > 3)
+        DecorationListItem(
+          title: Text(localizeZh(expanded ? '收起' : '更多（共 ${models.length} 个）')),
+          onPressed: () => setState(() {
+            expanded ? _expanded.remove(key) : _expanded.add(key);
+          }),
+        ),
+    ]);
   }
 }
 
@@ -657,7 +671,7 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
         result.ok
             ? '${software.name} 已接入：${result.message}'
             : '${software.name} 已写入配置，但${result.message}'
-                  '${widget.category == 'free' ? '（免费模型可能限流，可回接入AI页一键切性价比模型）' : ''}',
+                  '${widget.category == 'free' ? '（免费模型可能限流，可回接入AI页改选性价比模型）' : ''}',
       ),
       level: result.ok ? BannerLevel.info : BannerLevel.warning,
     );

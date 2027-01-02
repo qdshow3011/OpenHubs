@@ -92,6 +92,11 @@ class _XboardInviteViewState extends ConsumerState<XboardInviteView> {
                         '（每年上限 10 人）；好友充值不产生分成。'
                         '进度与账本在「我的—奖励中心」查看',
                       ),
+                      style: AppTextStyle.custom(
+                        context,
+                        size: 14,
+                        leading: 19,
+                      ).copyWith(color: context.colorScheme.onSurfaceVariant),
                     ),
                   ),
                   if (invite.commissionAvailable > 0)

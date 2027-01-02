@@ -320,6 +320,28 @@ class _RewardCenterViewState extends ConsumerState<RewardCenterView> {
   }
 }
 
+// Subscription content text one point below the list defaults
+// (title 17, subtitle 15, trailing 11); section headers keep
+// their size. The reward centre above is unchanged.
+TextStyle _subscriptionTitleStyle(BuildContext context) => AppTextStyle.callout
+    .of(context)
+    .copyWith(color: context.colorScheme.onSurface);
+
+TextStyle _subscriptionSubtitleStyle(BuildContext context) =>
+    AppTextStyle.custom(
+      context,
+      size: 14,
+      leading: 19,
+    ).copyWith(color: context.colorScheme.onSurfaceVariant);
+
+TextStyle _subscriptionTrailingStyle(BuildContext context) =>
+    AppTextStyle.custom(
+      context,
+      size: 10,
+      leading: 12,
+      weight: FontWeight.w600,
+    ).copyWith(color: context.colorScheme.onSurfaceVariant);
+
 /// 我的—订阅 (v0.2.42): annual subscription billed once a year
 /// from the fund balance. Plan cards plus a fixed bottom main
 /// button; upgrade applies now with a remaining-days difference
@@ -447,8 +469,8 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                       ),
                       style: AppTextStyle.custom(
                         context,
-                        size: 20,
-                        leading: 25,
+                        size: 19,
+                        leading: 24,
                         weight: FontWeight.w600,
                       ),
                     ),
@@ -457,8 +479,8 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                     localizeZh('年费 ${formatCentsTrim(_annualOf(plan))}'),
                     style: AppTextStyle.custom(
                       context,
-                      size: 20,
-                      leading: 25,
+                      size: 19,
+                      leading: 24,
                       weight: FontWeight.w600,
                     ),
                   ),
@@ -477,8 +499,8 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                 ),
                 style: AppTextStyle.custom(
                   context,
-                  size: 13,
-                  leading: 18,
+                  size: 12,
+                  leading: 17,
                 ).copyWith(color: colorScheme.onSurfaceVariant),
               ),
             ],
@@ -626,8 +648,14 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                     items: [
                       DecorationListItem(
                         leading: const GlyphIcon(AppGlyphs.warning),
-                        title: Text(_error!),
-                        subtitle: Text(localizeZh('点按重试')),
+                        title: Text(
+                          _error!,
+                          style: _subscriptionTitleStyle(context),
+                        ),
+                        subtitle: Text(
+                          localizeZh('点按重试'),
+                          style: _subscriptionSubtitleStyle(context),
+                        ),
                         onPressed: () => unawaited(_load()),
                       ),
                     ],
@@ -635,7 +663,12 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                 else if (d == null)
                   generateSection(
                     items: [
-                      DecorationListItem(title: Text(localizeZh('加载中…'))),
+                      DecorationListItem(
+                        title: Text(
+                          localizeZh('加载中…'),
+                          style: _subscriptionTitleStyle(context),
+                        ),
+                      ),
                     ],
                   )
                 else ...[
@@ -648,6 +681,7 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                             localizeZh(
                               xboardAsString(billing?['expiry_banner']),
                             ),
+                            style: _subscriptionTitleStyle(context),
                           ),
                         ),
                       ],
@@ -661,6 +695,7 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                             localizeZh(
                               xboardAsString(billing?['expired_notice']),
                             ),
+                            style: _subscriptionTitleStyle(context),
                           ),
                         ),
                       ],
@@ -677,6 +712,7 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                                       '每月额度对日刷新不结转，自动续订默认关'
                                 : '订阅待生效，尚未开放开通',
                           ),
+                          style: _subscriptionTitleStyle(context),
                         ),
                         subtitle: Text(
                           localizeZh(
@@ -687,18 +723,29 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                                     billingLines['subscription_subtitle'],
                                   ),
                           ),
+                          style: _subscriptionSubtitleStyle(context),
                         ),
                       ),
                       DecorationListItem(
                         leading: const GlyphIcon(AppGlyphs.exchanges),
-                        title: Text(localizeZh('资金余额')),
-                        trailing: Text(formatCents(balance)),
+                        title: Text(
+                          localizeZh('资金余额'),
+                          style: _subscriptionTitleStyle(context),
+                        ),
+                        trailing: Text(
+                          formatCents(balance),
+                          style: _subscriptionTrailingStyle(context),
+                        ),
                       ),
                       ListItem.open(
                         leading: const GlyphIcon(AppGlyphs.addCircle),
-                        title: Text(localizeZh('充值')),
+                        title: Text(
+                          localizeZh('充值'),
+                          style: _subscriptionTitleStyle(context),
+                        ),
                         subtitle: Text(
                           localizeZh('按年费充值：¥240/¥456/¥840，标准档 ¥456 够一年'),
+                          style: _subscriptionSubtitleStyle(context),
                         ),
                         widget: const XboardBalanceView(),
                       ),
@@ -716,6 +763,7 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                               ' · 年费 ${formatCentsTrim(currentAnnual)}'
                               ' · 每月 ${quota}GB',
                             ),
+                            style: _subscriptionTitleStyle(context),
                           ),
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -728,6 +776,7 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                                   '超额 ¥0.80/GB'
                                   '${xboardAsString(subscription['billing_mode_label']).isEmpty ? '' : '；${xboardAsString(subscription['billing_mode_label'])}'}',
                                 ),
+                                style: _subscriptionSubtitleStyle(context),
                               ),
                               const SizedBox(height: 6),
                               LinearProgressIndicator(
@@ -748,8 +797,12 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                                 '（年费 ${formatCentsTrim(xboardAsInt(pending['annual_cents']))}，'
                                 '每月 ${xboardAsInt(pending['quota_gb'])}GB）',
                               ),
+                              style: _subscriptionTitleStyle(context),
                             ),
-                            subtitle: Text(localizeZh('点按撤销预约，恢复原套餐')),
+                            subtitle: Text(
+                              localizeZh('点按撤销预约，恢复原套餐'),
+                              style: _subscriptionSubtitleStyle(context),
+                            ),
                             onPressed: _busy
                                 ? null
                                 : () => unawaited(
@@ -762,9 +815,13 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                           ),
                         DecorationListItem(
                           leading: const GlyphIcon(AppGlyphs.refresh),
-                          title: Text(localizeZh('自动续订')),
+                          title: Text(
+                            localizeZh('自动续订'),
+                            style: _subscriptionTitleStyle(context),
+                          ),
                           subtitle: Text(
                             localizeZh('默认关；开启后到期日从余额扣年费续 12 个月，余额不足不续不欠费'),
+                            style: _subscriptionSubtitleStyle(context),
                           ),
                           trailing: Switch(
                             value: subscription['auto_renew'] == true,
@@ -782,13 +839,17 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                         if (xboardAsInt(subscription['days_to_expiry']) <= 30)
                           DecorationListItem(
                             leading: const GlyphIcon(AppGlyphs.addCircle),
-                            title: Text(localizeZh('立即续订')),
+                            title: Text(
+                              localizeZh('立即续订'),
+                              style: _subscriptionTitleStyle(context),
+                            ),
                             subtitle: Text(
                               localizeZh(
                                 '确认后从资金余额扣年费 '
                                 '${formatCentsTrim(xboardAsInt(subscription['renewal_annual_cents']) > 0 ? xboardAsInt(subscription['renewal_annual_cents']) : currentAnnual)}'
                                 '，续 12 个月',
                               ),
+                              style: _subscriptionSubtitleStyle(context),
                             ),
                             onPressed: _busy
                                 ? null
@@ -808,12 +869,16 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                           ),
                         DecorationListItem(
                           leading: const GlyphIcon(AppGlyphs.close),
-                          title: Text(localizeZh('取消订阅并退款')),
+                          title: Text(
+                            localizeZh('取消订阅并退款'),
+                            style: _subscriptionTitleStyle(context),
+                          ),
                           subtitle: Text(
                             localizeZh(
                               '开通 7 天内低用量退全额年费，之后按剩余整月比例退回资金余额；'
                               '超额已扣不退，取消后回按量计费',
                             ),
+                            style: _subscriptionSubtitleStyle(context),
                           ),
                           onPressed: _busy
                               ? null
@@ -854,7 +919,10 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                         ),
                       DecorationListItem(
                         leading: const GlyphIcon(AppGlyphs.info),
-                        title: Text(localizeZh('订阅规则')),
+                        title: Text(
+                          localizeZh('订阅规则'),
+                          style: _subscriptionTitleStyle(context),
+                        ),
                         subtitle: Text(
                           localizeZh(
                             '年费开通一次扣清；升档立即生效按剩余天数补差价（确认后扣），'
@@ -862,6 +930,7 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                             '到期未续回按量、剩余额度清零；首月超额费封顶；'
                             '赠送天数顺延到期日不补扣',
                           ),
+                          style: _subscriptionSubtitleStyle(context),
                         ),
                       ),
                     ],
@@ -878,12 +947,14 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                                 ' · ${xboardAsString(charge['status'])}'
                                 ' · ${formatCents(xboardAsInt(charge['amount_cents']))}',
                               ),
+                              style: _subscriptionTitleStyle(context),
                             ),
                             subtitle: Text(
                               [
                                 _dateOfEpoch(charge['created_at']),
                                 xboardAsString(charge['failure_reason']),
                               ].where((part) => part.isNotEmpty).join(' · '),
+                              style: _subscriptionSubtitleStyle(context),
                             ),
                           ),
                       ],
@@ -906,8 +977,8 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                             localizeZh('我已确认年费、每月额度、超额单价与退款规则'),
                             style: AppTextStyle.custom(
                               context,
-                              size: 13,
-                              leading: 18,
+                              size: 12,
+                              leading: 17,
                             ),
                           ),
                         ),
@@ -925,8 +996,8 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                         localizeZh(mainReason),
                         style: AppTextStyle.custom(
                           context,
-                          size: 13,
-                          leading: 18,
+                          size: 12,
+                          leading: 17,
                         ).copyWith(color: context.colorScheme.onSurfaceVariant),
                         textAlign: TextAlign.center,
                       ),
@@ -946,8 +1017,8 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                         localizeZh(_busy ? '处理中…' : mainLabel),
                         style: AppTextStyle.custom(
                           context,
-                          size: 17,
-                          leading: 22,
+                          size: 16,
+                          leading: 21,
                           weight: FontWeight.w600,
                         ),
                       ),

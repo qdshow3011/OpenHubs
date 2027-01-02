@@ -52,6 +52,8 @@ class TokenGatewayController extends ChangeNotifier {
   var _iosGatewayRunning = false;
   var _loaded = false;
   var _fetching = false;
+  Future<bool>? _starting;
+  var _startGeneration = 0;
 
   ModelCategories? categories;
   String? categoriesError;
@@ -106,6 +108,10 @@ class TokenGatewayController extends ChangeNotifier {
       todayRequests = prefs.getInt('${_prefix}requests.$_todayKey') ?? 0;
     } catch (_) {}
     notifyListeners();
+    // 完善方案4第13项：上次开着则重启后自动启动，不等进接入AI页.
+    if (gatewayEnabled && !running) {
+      unawaited(restoreGatewayIfEnabled());
+    }
   }
 
   String _dayKey(DateTime time) =>
@@ -341,11 +347,45 @@ class TokenGatewayController extends ChangeNotifier {
     );
   }
 
-  Future<bool> startGateway() async {
+  Future<bool> startGateway({bool userInitiated = false}) {
+    final pending = _starting;
+    if (pending != null) {
+      if (!userInitiated) return pending;
+      return pending.then(
+        (ok) => ok ? true : startGateway(userInitiated: true),
+      );
+    }
+    final future = _startGateway(userInitiated: userInitiated);
+    _starting = future;
+    unawaited(
+      future.whenComplete(() {
+        if (identical(_starting, future)) _starting = null;
+      }),
+    );
+    return future;
+  }
+
+  Future<bool> _startFailed(String error, {required bool userInitiated}) async {
+    gatewayError = error;
+    if (userInitiated) {
+      gatewayEnabled = false;
+      await _save('enabled', false);
+    }
+    notifyListeners();
+    return false;
+  }
+
+  Future<bool> _startGateway({required bool userInitiated}) async {
+    final generation = _startGeneration;
     await load();
+    if (userInitiated && !gatewayEnabled) {
+      gatewayEnabled = true;
+      notifyListeners();
+    }
     if (isIos) {
       _syncIosGatewayConfig(enabled: true);
       final status = await IosGatewayProbe.status(reload: true);
+      if (generation != _startGeneration) return false;
       _iosGatewayRunning = status?['running'] == true;
       if (_iosGatewayRunning) {
         gatewayEnabled = true;
@@ -355,25 +395,27 @@ class TokenGatewayController extends ChangeNotifier {
         return true;
       }
       final startError = '${status?['last_start_error'] ?? ''}';
-      gatewayError = status == null
-          ? 'iOS 本地网关在 VPN 扩展内运行：先开联网/VPN，再回本页开启（内存验证期，软件仍用云端地址）'
-          : 'iOS 本地网关未启动${startError.isEmpty ? '' : '：$startError'}'
-                '（内存验证期，软件仍用云端地址）';
-      gatewayEnabled = false;
-      notifyListeners();
-      return false;
+      return _startFailed(
+        status == null
+            ? 'iOS 本地网关在 VPN 扩展内运行：先开联网/VPN，再回本页开启（内存验证期，软件仍用云端地址）'
+            : 'iOS 本地网关未启动${startError.isEmpty ? '' : '：$startError'}'
+                  '（内存验证期，软件仍用云端地址）',
+        userInitiated: userInitiated,
+      );
     }
     if ((selectedModelId ?? '').isEmpty) {
-      gatewayError = '先选一个模型再开启网关';
-      notifyListeners();
-      return false;
+      return _startFailed('先选一个模型，再启动 token 网关', userInitiated: userInitiated);
     }
     try {
       await _ensureServer().start(lan: lanSharing);
+      if (generation != _startGeneration) {
+        await _server?.stop();
+        return false;
+      }
       gatewayEnabled = true;
       gatewayError = null;
       await _save('enabled', true);
-      if (isAndroid) {
+      if (isAndroid && generation == _startGeneration) {
         try {
           await _channel.invokeMethod<void>('start');
         } catch (_) {}
@@ -381,20 +423,22 @@ class TokenGatewayController extends ChangeNotifier {
       notifyListeners();
       return true;
     } on SocketException catch (error) {
-      gatewayError = '端口 $tokenGatewayPort 启动失败：${error.message}';
-      gatewayEnabled = false;
-      notifyListeners();
-      return false;
+      return _startFailed(
+        '本地端口 $tokenGatewayPort 被占用，token 网关启动失败：${error.message}',
+        userInitiated: userInitiated,
+      );
     }
   }
 
   Future<void> stopGateway() async {
+    _startGeneration++;
     await _server?.stop();
     if (isIos) {
       _iosGatewayRunning = false;
       _syncIosGatewayConfig(enabled: false);
     }
     gatewayEnabled = false;
+    gatewayError = null;
     await _save('enabled', false);
     if (isAndroid) {
       try {

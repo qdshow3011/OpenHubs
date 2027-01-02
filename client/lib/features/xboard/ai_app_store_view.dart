@@ -419,26 +419,60 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
         ],
     ];
     return ListView(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, 96 + context.bottomInset),
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + context.bottomInset),
       children: children,
     );
   }
 
+  /// 完善方案4第8项：AI对话入口移到标题右侧靠右，无底色纯文字、
+  /// 文字缩小加粗；首页只有一个入口（底部中央凸起按钮已取消）。
+  /// 具体应用页不渲染本标题区，按钮随之隐藏、返回恢复（第9项）。
+  Widget _aiChatTextButton(BuildContext context, {Color? color}) {
+    return Semantics(
+      button: true,
+      label: localizeZh('AI对话'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onClose,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: Text(
+            localizeZh('AI对话'),
+            style: AppTextStyle.custom(
+              context,
+              size: 15,
+              leading: 20,
+              weight: FontWeight.w700,
+            ).copyWith(color: color ?? context.colorScheme.primary),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _activityBanner(BuildContext context) {
-    // 完善方案3第2项：项目标题加大，括号邀请提示缩小可点.
+    // 完善方案4第8项：标题字体-2号（30→28），AI对话在标题右侧.
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            localizeZh('AI应用加速器'),
-            style: AppTextStyle.custom(
-              context,
-              size: 30,
-              leading: 36,
-              weight: FontWeight.w700,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  localizeZh('AI应用加速器'),
+                  style: AppTextStyle.custom(
+                    context,
+                    size: 28,
+                    leading: 34,
+                    weight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              _aiChatTextButton(context),
+            ],
           ),
           const SizedBox(height: 4),
           Semantics(
@@ -707,14 +741,24 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 26),
-        Text(
-          localizeZh('AI应用加速器'),
-          style: AppTextStyle.custom(
-            context,
-            size: 36,
-            leading: 43,
-            weight: FontWeight.w700,
-          ).copyWith(color: _winInk),
+        // 完善方案4第8项 Windows 同口径：标题-2号（36→34），
+        // AI对话纯文字在标题右侧靠右，无底色、缩小加粗.
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Text(
+                localizeZh('AI应用加速器'),
+                style: AppTextStyle.custom(
+                  context,
+                  size: 34,
+                  leading: 41,
+                  weight: FontWeight.w700,
+                ).copyWith(color: _winInk),
+              ),
+            ),
+            _aiChatTextButton(context, color: _winAccent),
+          ],
         ),
         const SizedBox(height: 6),
         Semantics(
@@ -740,68 +784,6 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
         point(AppGlyphs.tools, '常用软件一键接入，本地网关统一调用'),
         point(AppGlyphs.wifi, '联网与 AI，一个账号全搞定'),
         const SizedBox(height: 18),
-        Semantics(
-          button: true,
-          label: localizeZh('AI对话'),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onClose,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 20),
-              decoration: ShapeDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xff3d8bff), Color(0xff2e7cf6)],
-                ),
-                shape: AppShape.all(20),
-                shadows: [
-                  BoxShadow(
-                    color: _winAccent.withValues(alpha: 0.35),
-                    blurRadius: 24,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  const GlyphIcon(
-                    AppGlyphs.sparkle,
-                    size: 34,
-                    color: Colors.white,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          localizeZh('AI对话'),
-                          style: AppTextStyle.custom(
-                            context,
-                            size: 23,
-                            leading: 28,
-                            weight: FontWeight.w700,
-                          ).copyWith(color: Colors.white),
-                        ),
-                        Text(
-                          localizeZh('顶级、性价比、免费、图像、视频大模型任选'),
-                          style: AppTextStyle.footnote
-                              .of(context)
-                              .copyWith(color: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const GlyphIcon(
-                    AppGlyphs.chevronForward,
-                    size: 24,
-                    color: Colors.white,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
         _windowsGrid(context, visible),
         if (_packs.isNotEmpty) ...[
           _sectionTitle(context, '角色形象包'),

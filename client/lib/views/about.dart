@@ -40,23 +40,6 @@ class AboutView extends ConsumerWidget {
     );
   }
 
-  Widget _buildLinkItem({
-    required Glyph glyph,
-    required String title,
-    required String url,
-    required String label,
-  }) {
-    return ListItem(
-      leading: _GlyphBadge(glyph: glyph),
-      title: Text(title),
-      subtitle: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: const GlyphIcon(AppGlyphs.openExternal),
-      onTap: () {
-        dialogs.openUrl(url);
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
@@ -113,17 +96,6 @@ class AboutView extends ConsumerWidget {
                 onChanged: (ref, value) => ref
                     .read(appSettingProvider.notifier)
                     .update((state) => state.copyWith(updateChannel: value)),
-              ),
-            ],
-          ),
-          generateSection(
-            title: appLocalizations.more,
-            items: [
-              _buildLinkItem(
-                glyph: AppGlyphs.cpu,
-                title: appLocalizations.core,
-                url: 'https://github.com/chen08209/Clash.Meta/tree/FlClash',
-                label: 'github.com/chen08209/Clash.Meta',
               ),
             ],
           ),
@@ -214,17 +186,6 @@ class _AboutHero extends StatelessWidget {
                 foregroundColor: colorScheme.onSurfaceVariant,
               ),
             ],
-          ),
-          const SizedBox(height: 16),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Text(
-              appLocalizations.desc,
-              textAlign: TextAlign.center,
-              style: AppTextStyle.subheadline
-                  .of(context)
-                  .copyWith(color: colorScheme.onSurfaceVariant, height: 1.5),
-            ),
           ),
           const SizedBox(height: 20),
           TonalButton(

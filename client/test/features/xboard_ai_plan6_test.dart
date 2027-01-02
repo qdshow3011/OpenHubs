@@ -79,7 +79,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // 方案2第5项：启动是新建页，经抽屉打开历史会话。
+    // 方案2第5项：启动是新建页，经模型栏右侧历史图标打开抽屉
+    // 再进历史会话（左侧菜单钮已取消，标签仍为「会话」）。
     expect(find.textContaining('第一段回答'), findsNothing);
     await tester.tap(find.bySemanticsLabel('会话'));
     await tester.pump(const Duration(milliseconds: 400));

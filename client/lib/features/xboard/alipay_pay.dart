@@ -114,6 +114,7 @@ Future<AlipayLaunchResult> launchAlipayAppPay(
     final memo = '${result['memo'] ?? result['result'] ?? ''}';
     return done(alipayResultMessage(status, memo: memo), status, memo);
   } catch (e) {
-    return done('调起支付宝失败（$e），请改用微信支付，或稍后重试', 'launch_error', '$e');
+    commonPrint.log('alipay launch error: $e');
+    return done('调起支付宝失败，请改用微信支付，或稍后重试', 'launch_error', '$e');
   }
 }

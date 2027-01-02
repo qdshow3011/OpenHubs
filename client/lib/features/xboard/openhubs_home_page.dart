@@ -140,8 +140,8 @@ class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
                 localizeZh('OpenHubs — AI 应用加速器'),
                 style: AppTextStyle.custom(
                   context,
-                  size: 28,
-                  leading: 34,
+                  size: 26,
+                  leading: 32,
                   weight: FontWeight.w700,
                 ),
               ),
@@ -188,7 +188,6 @@ class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
   }
 
   Widget _content(BuildContext context, XboardState state) {
-    final appOpen = ref.watch(aiDrawerOpenProvider);
     final l10n = context.appLocalizations;
     if (state.aiLocked) return _trialLocked(context, state);
     final overview = state.aiOverview;
@@ -244,102 +243,22 @@ class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
             ],
           ),
         Expanded(
-          child: Stack(
+          // 完善方案4第8/9项：底部中央凸起 AI对话按钮取消，入口只在
+          // 商店标题右侧（具体应用页隐藏、返回恢复）；第10项返回箭头
+          // 并入对话页模型栏左侧，不再单独占一行.
+          child: IndexedStack(
+            index: _showStore ? 0 : 1,
             children: [
-              IndexedStack(
-                index: _showStore ? 0 : 1,
-                children: [
-                  AiAppStoreView(
-                    asTab: true,
-                    overview: overview,
-                    onClose: () => setState(() => _showStore = false),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Semantics(
-                          button: true,
-                          label: localizeZh('返回'),
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => setState(() => _showStore = true),
-                            child: const SizedBox(
-                              width: 44,
-                              height: 36,
-                              child: Center(
-                                child: GlyphIcon(
-                                  AppGlyphs.chevronBack,
-                                  size: 22,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: AiChatTab(
-                          overview: overview,
-                          onRefresh: _refresh,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              AiAppStoreView(
+                asTab: true,
+                overview: overview,
+                onClose: () => setState(() => _showStore = false),
               ),
-              // 完善方案3第1项：首页底部中央 AI对话按钮，悬浮于
-              // 四页签之上居中；内容区已留安全边距.
-              // AI对话按钮仅首页显示，进入具体应用后隐藏.
-              if (_showStore && !appOpen)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 14 + context.bottomInset,
-                  child: Center(
-                    child: Semantics(
-                      button: true,
-                      label: localizeZh('AI对话'),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _showStore = false),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 26,
-                            vertical: 14,
-                          ),
-                          decoration: ShapeDecoration(
-                            color: context.colorScheme.primary,
-                            shape: AppShape.all(28),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              GlyphIcon(
-                                AppGlyphs.sparkle,
-                                size: 22,
-                                color: context.colorScheme.onPrimary,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                localizeZh('AI对话'),
-                                style:
-                                    AppTextStyle.custom(
-                                      context,
-                                      size: 17,
-                                      leading: 22,
-                                      weight: FontWeight.w600,
-                                    ).copyWith(
-                                      color: context.colorScheme.onPrimary,
-                                    ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              AiChatTab(
+                overview: overview,
+                onRefresh: _refresh,
+                onBack: () => setState(() => _showStore = true),
+              ),
             ],
           ),
         ),

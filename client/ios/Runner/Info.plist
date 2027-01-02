@@ -52,6 +52,15 @@
 				<string>flclash</string>
 				<string>shtong</string>
 				<string>openhubs</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>alipay</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
 				<string>openhubsalipay</string>
 			</array>
 		</dict>

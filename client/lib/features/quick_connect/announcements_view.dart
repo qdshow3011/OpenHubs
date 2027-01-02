@@ -151,7 +151,10 @@ class AnnouncementDetailView extends StatelessWidget {
           generateSection(
             items: [
               DecorationListItem(
-                title: Text(item.title),
+                title: Text(
+                  item.title,
+                  style: AppTextStyle.body.of(context, emphasized: true),
+                ),
                 subtitle: item.createdAt > 0
                     ? Text(
                         DateTime.fromMillisecondsSinceEpoch(
@@ -160,7 +163,14 @@ class AnnouncementDetailView extends StatelessWidget {
                       )
                     : null,
               ),
-              DecorationListItem(title: Text(item.content)),
+              DecorationListItem(
+                title: Text(
+                  item.content,
+                  style: AppTextStyle.subheadline
+                      .of(context)
+                      .copyWith(color: context.colorScheme.onSurface),
+                ),
+              ),
             ],
           ),
         ],
