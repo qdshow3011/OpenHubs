@@ -165,8 +165,9 @@ Future<ConfigPlan> _envPlan(String apiKey) async {
         '/v',
         name,
       ]);
-      final match = RegExp('$name\\s+REG_\\w+\\s+(.+)')
-          .firstMatch('${result.stdout}');
+      final match = RegExp(
+        '$name\\s+REG_\\w+\\s+(.+)',
+      ).firstMatch('${result.stdout}');
       oldValues[name] = match?.group(1)?.trim() ?? '';
     }
     final diff = [

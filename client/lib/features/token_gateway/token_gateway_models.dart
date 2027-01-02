@@ -19,9 +19,9 @@ class GatewayModel {
 
   factory GatewayModel.fromJson(Map<String, Object?> json) {
     List<String> strings(Object? raw) => raw is List
-        ? [for (final item in raw) '$item'.trim()]
-              .where((item) => item.isNotEmpty)
-              .toList()
+        ? [
+            for (final item in raw) '$item'.trim(),
+          ].where((item) => item.isNotEmpty).toList()
         : const [];
     final contextRaw = json['context_length'] ?? json['context'];
     return GatewayModel(

@@ -5,11 +5,8 @@ import 'dart:io';
 import 'token_gateway_models.dart';
 
 typedef CloudKeyResolver = Future<String> Function();
-typedef GatewayRequestLogger = void Function(
-  String softwareId,
-  String model,
-  int statusCode,
-);
+typedef GatewayRequestLogger =
+    void Function(String softwareId, String model, int statusCode);
 
 class TokenGatewayServer {
   TokenGatewayServer({
