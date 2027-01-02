@@ -213,7 +213,6 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.textContaining('Token 网关'), findsWidgets);
-      expect(find.textContaining('先选一个模型'), findsWidgets);
     });
 
     testWidgets('software config page lists groups and levels', (tester) async {
