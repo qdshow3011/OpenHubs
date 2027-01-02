@@ -258,8 +258,8 @@ void main() {
           baseUrl: tokenGatewayLocalBaseUrl,
           rootUrl: tokenGatewayLocalRootUrl,
           apiKey: 'k',
-        )['OPENAI_MODEL'],
-        'openhubs-auto',
+        )['OPENAI_BASE_URL'],
+        tokenGatewayLocalBaseUrl,
       );
     });
 
