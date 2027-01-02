@@ -570,7 +570,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                         leading: const GlyphIcon(AppGlyphs.info),
                         title: Text(
                           localizeZh(
-                            '系统同时只能一个隧道：若 BestHubs 正在联网，'
+                            '系统同时只能一个隧道：若其他 VPN 正在联网，'
                             '点按开关将由 OpenHubs 接管连接。',
                           ),
                           style: AppTextStyle.caption1.of(context),

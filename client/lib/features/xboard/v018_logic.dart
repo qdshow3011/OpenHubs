@@ -27,20 +27,20 @@ const panelHosts = {
 
 bool isOfficialHost(String host) => panelHosts.contains(host);
 
-/// 旧版默认后端误指 BestHubs 个人中心，存量保存的
-/// getbesthubs 地址是残留不是用户选择，迁移回 OpenHubs 主域名；
+/// 旧版默认后端误指其他产品个人中心，存量保存的
+/// 旧域名地址是残留不是用户选择，迁移回 OpenHubs 主域名；
 /// 已保存的 getopenhubs 地址（www/aaa/裸域/api2）一律不迁移。
-bool isLegacyBestHubsHost(String host) =>
+bool isLegacyPanelHost(String host) =>
     host == 'getbesthubs.com' || host.endsWith('.getbesthubs.com');
 
 String migratePanelBaseUrl(String saved) {
   final uri = Uri.tryParse(saved.trim());
   if (uri == null || uri.host.isEmpty) return defaultPanelBaseUrlV018;
-  if (isLegacyBestHubsHost(uri.host)) return defaultPanelBaseUrlV018;
+  if (isLegacyPanelHost(uri.host)) return defaultPanelBaseUrlV018;
   return saved.trim();
 }
 
-/// 官网更新清单（与 BestHubs 的 latest.json 分开，避免串版）。
+/// 官网更新清单（独立清单文件，避免串版）。
 List<String> latestJsonUrls() => [
   for (final host in officialHosts)
     'https://$host/downloads/latest-openhubs.json',

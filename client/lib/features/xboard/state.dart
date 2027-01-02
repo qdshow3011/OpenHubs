@@ -240,7 +240,7 @@ class Xboard extends _$Xboard {
     if (state.initialized) return;
     final preferences = Preferences();
     final savedBaseUrl = await preferences.getXboardBaseUrl() ?? '';
-    // v0.2.18 第0项: 旧默认误指 BestHubs 的存量保存地址迁移回
+    // v0.2.18 第0项: 旧默认误指其他产品的存量保存地址迁移回
     // www.getopenhubs.com; 已保存的 getopenhubs 地址不迁移。
     final migrated = migratePanelBaseUrl(savedBaseUrl);
     final baseUrl = isValidPanelBaseUrl(migrated)

@@ -9,7 +9,6 @@ const protocolSchemes = [
   'clash',
   'clashmeta',
   'shtong',
-  'besthubs',
   'openhubs',
 ];
 

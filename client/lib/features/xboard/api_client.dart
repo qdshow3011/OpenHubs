@@ -1490,8 +1490,8 @@ class XboardApiClient {
     var buffer = '';
     var yielded = false;
     var generated = false;
-    // 流式末尾 event: besthubs 帧：下一行 data 即来源/分列账单对象
-    var pendingBesthubs = false;
+    // 流式末尾 meta 帧：下一行 data 即来源/分列账单对象
+    var pendingMetaFrame = false;
     await for (final chunk in response.data.stream.cast<List<int>>().transform(
       utf8.decoder,
     )) {
@@ -1500,16 +1500,19 @@ class XboardApiClient {
       while (index >= 0) {
         final line = buffer.substring(0, index);
         buffer = buffer.substring(index + 1);
-        if (line.trim() == 'event: besthubs') pendingBesthubs = true;
+        if (line.trim() == 'event: openhubs' ||
+            line.trim() == 'event: besthubs') {
+          pendingMetaFrame = true;
+        }
         final error = aiChatStreamError(line);
         if (error != null) throw XboardException(error);
         generated = generated || aiChatStreamGenerated(line);
         final webEvent = aiChatStreamWebEvent(
           line,
-          besthubsFrame: pendingBesthubs,
+          metaFrame: pendingMetaFrame,
         );
         if (webEvent != null) {
-          pendingBesthubs = false;
+          pendingMetaFrame = false;
           yield webEvent;
         }
         final delta = aiChatStreamDelta(line);
@@ -1525,7 +1528,7 @@ class XboardApiClient {
     generated = generated || aiChatStreamGenerated(buffer);
     final webEvent = aiChatStreamWebEvent(
       buffer,
-      besthubsFrame: pendingBesthubs,
+      metaFrame: pendingMetaFrame,
     );
     if (webEvent != null) yield webEvent;
     final delta = aiChatStreamDelta(buffer);
@@ -1820,7 +1823,7 @@ Map<String, Object?> aiChatPayload({
 /// or a usage chunk carrying sources/costs beside the delta.
 AiChatStreamEvent? aiChatStreamWebEvent(
   String line, {
-  bool besthubsFrame = false,
+  bool metaFrame = false,
 }) {
   final trimmed = line.trim();
   if (!trimmed.startsWith('data:')) return null;
@@ -1836,14 +1839,15 @@ AiChatStreamEvent? aiChatStreamWebEvent(
   final web = xboardAsMap(parsed['web_search']);
   final isWebEvent =
       parsed['type'] == 'web_search' || parsed['event'] == 'web_search';
-  // 服务端 event: besthubs 帧 data={web_searched,sources,billing}，
+  // 服务端 meta 帧 data={web_searched,sources,billing}，
   // 无来源时 sources 为空也要结算分列账单，不能丢帧。
-  final isBesthubs =
-      besthubsFrame ||
+  final isMetaFrame =
+      metaFrame ||
+      parsed['openhubs'] != null ||
       parsed['besthubs'] != null ||
       parsed['web_searched'] != null ||
       parsed['billing'] != null;
-  if (!isWebEvent && !isBesthubs && web == null && parsed['sources'] == null) {
+  if (!isWebEvent && !isMetaFrame && web == null && parsed['sources'] == null) {
     return null;
   }
   final meta = aiChatWebMetaFromJson(parsed);

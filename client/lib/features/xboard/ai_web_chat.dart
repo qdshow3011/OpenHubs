@@ -146,25 +146,27 @@ List<XboardAiAppSource> aiSourcesFromJson(Object? raw) {
 ({List<XboardAiAppSource> sources, bool used, int? modelCost, int? webCost})
 aiChatWebMetaFromJson(Map<String, Object?> json) {
   final data = xboardAsMap(json['data']) ?? json;
-  // 服务端契约（方案12）：答复 besthubs.{sources,web_searched,
-  // billing:{model_fee_cents,web_fee_cents}}；流式末尾 event: besthubs
+  // 服务端契约（方案12）：答复 meta 对象 {sources,web_searched,
+  // billing:{model_fee_cents,web_fee_cents}}；流式末尾 meta 帧
   // 的 data 即该对象本身。旧 web_search/sources 形状兜底。
-  final besthubs =
+  final meta =
+      xboardAsMap(data['openhubs']) ??
+      xboardAsMap(json['openhubs']) ??
       xboardAsMap(data['besthubs']) ??
       xboardAsMap(json['besthubs']) ??
       (data['web_searched'] != null || data['billing'] != null ? data : null);
-  final billing = xboardAsMap(besthubs?['billing']);
+  final billing = xboardAsMap(meta?['billing']);
   final web =
       xboardAsMap(data['web_search']) ?? xboardAsMap(json['web_search']);
   final sources = aiSourcesFromJson(
-    besthubs?['sources'] ??
+    meta?['sources'] ??
         data['sources'] ??
         data['citations'] ??
         web?['sources'],
   );
   final used =
       sources.isNotEmpty ||
-      xboardAsBool(besthubs?['web_searched']) ||
+      xboardAsBool(meta?['web_searched']) ||
       xboardAsBool(web?['used']) ||
       xboardAsBool(data['web_search_used']);
   return (

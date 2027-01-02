@@ -390,7 +390,7 @@ void main() {
       final event = aiChatStreamWebEvent(
         'data: {"web_searched":true,"sources":[],"billing":'
         '{"model_fee_cents":2,"web_fee_cents":0}}',
-        besthubsFrame: true,
+        metaFrame: true,
       );
       expect(event, isNotNull);
       expect(event!.webSearchUsed, isTrue);
