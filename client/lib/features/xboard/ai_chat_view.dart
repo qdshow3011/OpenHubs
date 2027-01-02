@@ -116,7 +116,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   AiDrawerOpenNotifier? _drawerNotifier;
   var _modelPickerOpen = false;
 
-  /// 完善方案4第11项：与接入AI同源（网关五类名单）选模型，两处互通.
+  /// 完善方案4第11项：与调用AI同源（网关五类名单）选模型，两处互通.
   final _gateway = TokenGatewayController.instance;
   final _pickerExpanded = <String>{};
   String? _syncedGatewayPick;
@@ -297,8 +297,8 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     super.dispose();
   }
 
-  /// 第11项同源同步：拉接入AI同一份五类名单（后台同步、本地缓存），
-  /// 并采纳接入AI已选模型（两处互通）。
+  /// 第11项同源同步：拉调用AI同一份五类名单（后台同步、本地缓存），
+  /// 并采纳调用AI已选模型（两处互通）。
   Future<void> _loadGatewayPick() async {
     await _gateway.load();
     _adoptGatewayPick();
@@ -321,7 +321,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     final id = _gateway.selectedModelId;
     if (id == null || id.isEmpty || id == _syncedGatewayPick) return;
     if (!_loaded || _session == null) return;
-    if (_overview.modelById(id) == null) return;
     _syncedGatewayPick = id;
     if (_session!.modelId != id) _pickModel(id);
   }
@@ -496,6 +495,14 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     );
   }
 
+  String get _selectedCategory {
+    final id = _session?.modelId ?? _gateway.selectedModelId;
+    if (id == null || id.isEmpty) return '';
+    final fromList = _gateway.categories?.categoryOf(id) ?? '';
+    if (fromList.isNotEmpty) return fromList;
+    return id == _gateway.selectedModelId ? _gateway.selectedCategory : '';
+  }
+
   /// Effective model for the current session. A manual pick is
   /// remembered while it stays in the ten-model pool （顶级4/开源3/
   /// 免费3); rotated out of the pool it rolls over to the highest-
@@ -507,9 +514,18 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   _effectiveModel() {
     final manualId = _session?.modelId;
     if (manualId != null) {
-      final manual = _overview.modelById(manualId);
+      final listed = _gateway.categories?.byId(manualId);
+      final manual =
+          _overview.modelById(manualId) ??
+          (listed == null
+              ? null
+              : XboardAiModel(
+                  id: listed.id,
+                  name: listed.name,
+                  category: _gateway.categories!.categoryOf(listed.id),
+                ));
       if (manual != null) {
-        // 第11项：选模池为接入AI五类名单（每类至多20），名单未同步
+        // 第11项：选模池为调用AI五类名单（每类至多20），名单未同步
         // 到时不强制回退；旧三类十模型池不再截断手工选择.
         final categories = _gateway.categories;
         final poolIds = categories?.all.map((model) => model.id).toSet();
@@ -588,7 +604,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
               ));
     _updateSession(session.copyWith(modelId: modelId, params: params));
     setState(() => _notice = null);
-    // 第11项互通：首页选的模型同步为接入AI已选模型（同一持久化位）.
+    // 第11项互通：首页选的模型同步为调用AI已选模型（同一持久化位）.
     if (syncGateway && _gateway.selectedModelId != modelId) {
       _syncedGatewayPick = modelId;
       final categories = _gateway.categories;
@@ -678,14 +694,23 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       setState(() => _error = l10n.aiModelsEmpty);
       return;
     }
+    if (effective.downgradedFrom != null) {
+      setState(
+        () => _notice = localizeZh(
+          '已切换为 ${model!.name}（原选 ${effective.downgradedFrom} 当前不在名单内）',
+        ),
+      );
+    }
+    final category = _selectedCategory;
     final questionText = regenerate
         ? (session.messages.lastOrNull?.content ?? '')
         : _inputController.text.trim();
-    var mode =
-        modeOverride ??
-        (_overview.tools.webSearchEnabled
-            ? aiWebSearchModeFor(questionText, switchOn: _webSearch)
-            : AiWebSearchMode.off);
+    var mode = aiIsMediaCategory(category)
+        ? AiWebSearchMode.off
+        : modeOverride ??
+              (_overview.tools.webSearchEnabled
+                  ? aiWebSearchModeFor(questionText, switchOn: _webSearch)
+                  : AiWebSearchMode.off);
     // 图片提问： a model without vision never receives the picture;
     // roll to a free vision model when one exists, else say so.
     if (_pendingImage != null && !model.supportsVision) {
@@ -707,7 +732,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     // instead of dead-ending the chat.
     final balance = ref.read(xboardProvider).balanceCents;
     final webPrice = _overview.tools.webSearchPriceCents;
-    if (balance != null && balance <= 0 && !_modelFree(model)) {
+    if (balance != null && balance <= 0 && category != 'free' && !_modelFree(model)) {
       setState(() => _error = l10n.authInsufficientBalance);
       return;
     }
@@ -797,8 +822,15 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     });
     _persist();
     _scrollToBottom();
-    if (_imageGen && !regenerate) {
-      await _sendImageGen(history);
+    if (!regenerate && category == 'video') {
+      await _sendVideoGen(history, model);
+      return;
+    }
+    if (!regenerate && (category == 'image' || _imageGen)) {
+      await _sendImageGen(
+        history,
+        model: category == 'image' ? model.id : null,
+      );
       return;
     }
     try {
@@ -917,6 +949,11 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       webUsed = webUsed || event.webSearchUsed;
       modelCost = event.modelCostCents ?? modelCost;
       webCost = event.webCostCents ?? webCost;
+      if (event.fallbackFrom != null && event.actualModel != null) {
+        _notice = localizeZh(
+          '已切换为 ${event.actualModel}（原选 ${event.fallbackFrom} 暂时不可用）',
+        );
+      }
       if (event.isDelta) buffer.write(event.delta);
       if (!mounted || _stopRequested) break;
       setState(() {
@@ -959,14 +996,17 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
   }
 
   /// 图片生成工具：走服务端 /ai/images，图片与工具过程折叠说明入消息。
-  Future<void> _sendImageGen(List<XboardAiChatMessage> history) async {
+  Future<void> _sendImageGen(
+    List<XboardAiChatMessage> history, {
+    String? model,
+  }) async {
     final l10n = context.appLocalizations;
     final stopwatch = Stopwatch()..start();
     try {
       final prompt = history.last.content;
       final result = await ref
           .read(xboardProvider.notifier)
-          .aiGenerateImage(prompt);
+          .aiGenerateImage(prompt, model: model);
       if (!mounted) return;
       _finishReply(
         history,
@@ -1001,6 +1041,64 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       );
     } finally {
       if (mounted) setState(() => _sending = false);
+      unawaited(widget.onRefresh());
+    }
+  }
+
+  Future<void> _sendVideoGen(
+    List<XboardAiChatMessage> history,
+    XboardAiModel model,
+  ) async {
+    try {
+      final prompt = history.last.content;
+      setState(() => _webStatus = '视频生成中：已提交，正在排队…');
+      var job = await ref
+          .read(xboardProvider.notifier)
+          .aiGenerateVideo(
+            prompt,
+            model: model.id,
+            durationSeconds: aiVideoDurationFromPrompt(prompt),
+          );
+      final deadline = DateTime.now().add(const Duration(minutes: 10));
+      while (job.status != 'completed' &&
+          job.status != 'failed' &&
+          job.status != 'cancelled' &&
+          job.status != 'expired' &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(seconds: 5));
+        if (!mounted || _stopRequested) return;
+        job = await ref.read(xboardProvider.notifier).aiVideoStatus(job.jobId);
+        if (mounted) {
+          setState(
+            () => _webStatus =
+                '视频生成中：${job.status == 'in_progress' ? '正在生成画面' : '排队中'}，请稍候…',
+          );
+        }
+      }
+      if (!mounted) return;
+      if (job.status != 'completed' || job.videoUrl.isEmpty) {
+        throw XboardException(
+          job.error.isNotEmpty
+              ? '视频生成失败：${job.error}'
+              : '视频生成未完成（${job.status}），请稍后重试；未完成不扣费。',
+        );
+      }
+      _finishReply(
+        history,
+        '视频已生成：${job.videoUrl}',
+        toolNote:
+            '视频生成 · ${model.name} · ${formatCnyCents(job.costCents)}',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _failReply(history, e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _webStatus = null;
+        });
+      }
       unawaited(widget.onRefresh());
     }
   }
@@ -1204,8 +1302,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       _updateSession(session.copyWith(messages: history));
     }
     setState(
-      () => _error =
-          message ?? userFacingErrorMessage(error, context.appLocalizations),
+      () => _error = message ?? localizeZh(aiHumanFailure(error)),
     );
   }
 
@@ -2175,9 +2272,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
           ),
         if (message.content.isEmpty && _sending)
           Text(
-            _imageGen
-                ? l10n.aiChatImageGenerating
-                : _webStatus ?? l10n.aiChatThinking,
+            _webStatus ??
+                ((_imageGen || _selectedCategory == 'image')
+                    ? l10n.aiChatImageGenerating
+                    : l10n.aiChatThinking),
             style: aiChatTextStyle(
               context,
             ).copyWith(color: context.colorScheme.onSurfaceVariant),
@@ -2242,6 +2340,19 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
               ),
             ),
         ],
+        if (!isUser && message.content.startsWith('视频已生成：http'))
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: TextButton(
+              onPressed: () => unawaited(
+                launchUrl(
+                  Uri.parse(message.content.substring('视频已生成：'.length)),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+              child: Text(localizeZh('播放视频')),
+            ),
+          ),
         if (message.toolNote case final note?)
           Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -2643,7 +2754,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       ),
       child: AiComposerBar(
         controller: _inputController,
-        hintText: l10n.aiChatHint,
+        hintText: localizeZh(aiModalityHint(_selectedCategory, l10n.aiChatHint)),
         onSubmitted: (_) => unawaited(_send()),
         header: headerItems.isEmpty
             ? null
@@ -2754,282 +2865,18 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     );
   }
 
-  /// 完善方案4第11项：首页大模型选择参照接入AI——五类（顶级/
-  /// 性价比/免费/图像/视频）、每类默认3个、「更多」展开至20个、
-  /// 只显名称；名单与接入AI同源同步（网关 categories），点选与
-  /// 接入AI互通（_pickModel 同步网关已选模型）。点面板外关闭。
   Widget _modelPickerPanel(BuildContext context) {
-    final categories = _gateway.categories;
-    final selectedId = _session?.modelId ?? _effectiveModel().model?.id;
-
-    Widget row(GatewayModel model, String category) {
-      final selected = model.id == selectedId;
-      return Semantics(
-        button: true,
-        label: model.name,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            if (!model.available) {
-              dialogs.showBanner(
-                localizeZh('${model.name} 当前暂不可用，请选其他模型'),
-                level: BannerLevel.warning,
-              );
-              return;
-            }
-            setState(() => _modelPickerOpen = false);
-            _pickModel(model.id);
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 24,
-                  child: selected
-                      ? GlyphIcon(
-                          AppGlyphs.check,
-                          size: 17,
-                          color: context.colorScheme.primary,
-                        )
-                      : null,
-                ),
-                Expanded(
-                  child: Text(
-                    model.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        AppTextStyle.custom(
-                          context,
-                          size: 15,
-                          leading: 20,
-                          weight: selected ? FontWeight.w600 : FontWeight.w400,
-                        ).copyWith(
-                          color: model.available
-                              ? context.colorScheme.onSurface
-                              : context.colorScheme.onSurfaceVariant.withValues(
-                                  alpha: 0.45,
-                                ),
-                        ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    Widget section(String key, String title, List<GatewayModel> models) {
-      final expanded = _pickerExpanded.contains(key);
-      final shown = expanded
-          ? models.take(20).toList()
-          : models.take(3).toList();
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
-            child: Text(
-              localizeZh(title),
-              style: AppTextStyle.custom(
-                context,
-                size: 12,
-                leading: 16,
-                weight: FontWeight.w600,
-              ).copyWith(color: context.colorScheme.onSurfaceVariant),
-            ),
-          ),
-          if (models.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Text(
-                localizeZh('后台名单为空'),
-                style: AppTextStyle.custom(
-                  context,
-                  size: 14,
-                  leading: 19,
-                ).copyWith(color: context.colorScheme.onSurfaceVariant),
-              ),
-            ),
-          for (final model in shown) row(model, key),
-          if (models.length > 3)
-            Semantics(
-              button: true,
-              label: localizeZh(expanded ? '收起' : '更多（共 ${models.length} 个）'),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() {
-                  expanded
-                      ? _pickerExpanded.remove(key)
-                      : _pickerExpanded.add(key);
-                }),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(40, 8, 16, 8),
-                  child: Text(
-                    localizeZh(expanded ? '收起' : '更多（共 ${models.length} 个）'),
-                    style: AppTextStyle.custom(
-                      context,
-                      size: 14,
-                      leading: 19,
-                      weight: FontWeight.w600,
-                    ).copyWith(color: context.colorScheme.primary),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      );
-    }
-
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _modelPickerOpen = false),
-            child: const ColoredBox(color: Color(0x00000000)),
-          ),
-          Align(
-            alignment: Alignment.topCenter,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                context.listInsets.margin,
-                56,
-                context.listInsets.margin,
-                16,
-              ),
-              child: Container(
-                constraints: BoxConstraints(
-                  maxWidth: 560,
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.62,
-                ),
-                decoration: ShapeDecoration(
-                  color: context.colorScheme.surface,
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(color: context.colorScheme.outlineVariant),
-                  ),
-                  shadows: [
-                    BoxShadow(
-                      color: const Color(0xff000000).withValues(alpha: 0.25),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 8, 2),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              localizeZh('选择模型'),
-                              style: AppTextStyle.custom(
-                                context,
-                                size: 15,
-                                leading: 19,
-                                weight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Semantics(
-                            button: true,
-                            label: localizeZh('同步'),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => unawaited(_syncGatewayModels()),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 8,
-                                ),
-                                child: Text(
-                                  localizeZh('同步'),
-                                  style:
-                                      AppTextStyle.custom(
-                                        context,
-                                        size: 13,
-                                        leading: 17,
-                                        weight: FontWeight.w600,
-                                      ).copyWith(
-                                        color: context.colorScheme.primary,
-                                      ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Semantics(
-                            button: true,
-                            label: localizeZh('关闭'),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () =>
-                                  setState(() => _modelPickerOpen = false),
-                              child: const SizedBox(
-                                width: 36,
-                                height: 36,
-                                child: Center(
-                                  child: GlyphIcon(AppGlyphs.close, size: 18),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Flexible(
-                      child: SingleChildScrollView(
-                        child: categories == null
-                            ? Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 24,
-                                ),
-                                child: Text(
-                                  localizeZh(
-                                    _gateway.categoriesError == null
-                                        ? '正在同步模型名单…'
-                                        : '模型名单拉取失败，点上方「同步」重试',
-                                  ),
-                                  textAlign: TextAlign.center,
-                                  style:
-                                      AppTextStyle.custom(
-                                        context,
-                                        size: 13,
-                                        leading: 18,
-                                      ).copyWith(
-                                        color: context
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                      ),
-                                ),
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  section('top', '顶级大模型', categories.top),
-                                  section('value', '性价比大模型', categories.value),
-                                  section('free', '免费大模型', categories.free),
-                                  section('image', '图像大模型', categories.image),
-                                  section('video', '视频大模型', categories.video),
-                                  const SizedBox(height: 12),
-                                ],
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return AiFiveCategoryModelPanel(
+      categories: _gateway.categories,
+      selectedId: _session?.modelId ?? _effectiveModel().model?.id,
+      categoriesError: _gateway.categoriesError,
+      onSync: _syncGatewayModels,
+      onClose: () => setState(() => _modelPickerOpen = false),
+      onPick: (model, category) {
+        setState(() => _modelPickerOpen = false);
+        _pickModel(model.id);
+      },
     );
   }
+
 }

@@ -101,9 +101,13 @@ class AiChatStreamEvent {
     this.webSearchUsed = false,
     this.modelCostCents,
     this.webCostCents,
+    this.actualModel,
+    this.fallbackFrom,
   });
 
   final String? delta;
+  final String? actualModel;
+  final String? fallbackFrom;
 
   /// `searching` / `reading` / `done` / `skipped` / `failed` /
   /// `no_result`, as the panel reports the retrieval process.
@@ -124,9 +128,13 @@ class AiChatReply {
     this.webSearchUsed = false,
     this.modelCostCents,
     this.webCostCents,
+    this.actualModel,
+    this.fallbackFrom,
   });
 
   final String content;
+  final String? actualModel;
+  final String? fallbackFrom;
   final List<XboardAiAppSource> sources;
   final bool webSearchUsed;
   final int? modelCostCents;

@@ -986,8 +986,26 @@ class Xboard extends _$Xboard {
     }
   }
 
-  Future<AiGeneratedImages> aiGenerateImage(String prompt) {
-    return _guarded(() => _api().aiGenerateImage(prompt: prompt));
+  Future<AiGeneratedImages> aiGenerateImage(String prompt, {String? model}) {
+    return _guarded(() => _api().aiGenerateImage(prompt: prompt, model: model));
+  }
+
+  Future<AiVideoJob> aiGenerateVideo(
+    String prompt, {
+    String? model,
+    int? durationSeconds,
+  }) {
+    return _guarded(
+      () => _api().aiGenerateVideo(
+        prompt: prompt,
+        model: model,
+        durationSeconds: durationSeconds,
+      ),
+    );
+  }
+
+  Future<AiVideoJob> aiVideoStatus(String jobId) {
+    return _guarded(() => _api().aiVideoStatus(jobId));
   }
 
   Future<void> aiCreateAssistant({

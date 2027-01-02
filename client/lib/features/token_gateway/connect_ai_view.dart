@@ -96,12 +96,12 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
   Widget build(BuildContext context) {
     final state = ref.watch(xboardProvider);
     final categories = _gateway.categories;
-    // 完善方案3第4项：接入AI页面所有文字缩小2号.
+    // 完善方案3第4项：调用AI页面所有文字缩小2号.
     return scaledText(
       context,
       textScaleMinus2,
       Scaffold(
-        title: localizeZh('接入AI'),
+        title: localizeZh('OpenHubs-调用 AI'),
         body: ListView(
           padding: context.listInsets.page().copyWith(
             top: context.sectionsTopPadding,
@@ -114,7 +114,7 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
                 items: [
                   DecorationListItem(
                     leading: const GlyphIcon(AppGlyphs.account),
-                    title: Text(localizeZh('登录后使用接入AI')),
+                    title: Text(localizeZh('登录后使用调用AI')),
                     subtitle: Text(localizeZh('有余额即可用，计费走 OpenHubs 余额')),
                     onPressed: () => unawaited(
                       BaseNavigator.push(context, const XboardView()),
@@ -194,11 +194,7 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
   ) {
     return Column(
       children: [
-        scaledText(
-          context,
-          textScaleMinus1,
-          ListHeader(title: localizeZh(title)),
-        ),
+        scaledText(context, 1, ListHeader(title: localizeZh(title))),
         generateSection(items: items, atTop: true),
       ],
     );
@@ -206,13 +202,17 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
 
   String _gatewaySubtitle() {
     if (_gateway.running) {
+      final peak = _gateway.iosPeakFootprintMb;
       return _gateway.isIos
-          ? 'VPN 扩展内运行中，软件仍用云端地址（内存验证期）'
+          ? '本地网关运行中 $tokenGatewayLocalBaseUrl'
+                '${peak == null ? '' : ' · 扩展内存峰值 ${peak.toStringAsFixed(1)}MB'}'
           : '监听中 $tokenGatewayLocalBaseUrl · 今日请求 ${_gateway.todayRequests}';
     }
     final error = _gateway.gatewayError;
     if (error != null && error.isNotEmpty) return error;
-    return _gateway.isIos ? '已关闭；开启需先开联网/VPN，软件仍用云端地址（内存验证期）' : '已关闭，本地调用不可用';
+    return _gateway.isIos
+        ? '已关闭；开启需先开联网/VPN，软件暂用云端地址'
+        : '已关闭，本地调用不可用';
   }
 
   Future<void> _toggleGateway(bool value, XboardState state) async {
@@ -270,9 +270,17 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
       if (_gateway.isIos)
         DecorationListItem(
           leading: const GlyphIcon(AppGlyphs.info),
-          title: Text(localizeZh('iOS 云端地址一键配置（Partial）')),
+          title: Text(
+            localizeZh(
+              _gateway.iosLocalUsable ? 'iOS 本地网关地址' : 'iOS 云端地址一键配置',
+            ),
+          ),
           subtitle: Text(
-            localizeZh('iOS 本地网关待真机内存验证，当前复制云端地址+密钥+模型到其他软件，计费口径不变'),
+            localizeZh(
+              _gateway.iosLocalUsable
+                  ? '其他软件填 $tokenGatewayLocalBaseUrl 即可调用，计费走余额'
+                  : '本地网关未运行或内存峰值超限，已降级云端地址；复制地址+密钥+模型到其他软件，计费口径不变',
+            ),
           ),
           trailing: Text(localizeZh('复制')),
           onPressed: () => unawaited(_copyCloudConfig()),
@@ -353,8 +361,8 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
   Future<void> _copyCloudConfig() async {
     final key = await ensureCloudKey(ref).catchError((Object _) => '');
     await dialogs.copy(
-      'Base URL: $tokenGatewayCloudBaseUrl\n'
-      'API Key: $key\n'
+      'Base URL: ${_gateway.iosLocalUsable ? tokenGatewayLocalBaseUrl : tokenGatewayCloudBaseUrl}\n'
+      'API Key: ${_gateway.iosLocalUsable ? _gateway.ensureLocalKey('general') : key}\n'
       'Model: ${_gateway.selectedModelId ?? tokenGatewayVirtualModel}',
     );
   }
@@ -488,8 +496,8 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
                         'video' => '视频大模型',
                         _ => '已选模型',
                       }}'
-                      ' · ${_gateway.isIos ? tokenGatewayCloudBaseUrl : tokenGatewayLocalBaseUrl}'
-                      '${_gateway.isIos ? ' · iOS 云端配置（Partial）' : ''}',
+                      ' · ${_gateway.isIos && !_gateway.iosLocalUsable ? tokenGatewayCloudBaseUrl : tokenGatewayLocalBaseUrl}'
+                      '${_gateway.isIos && !_gateway.iosLocalUsable ? ' · iOS 云端配置（已降级）' : ''}',
                     ),
                   ),
                 ),
@@ -503,7 +511,7 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
                     _softwareRow(context, software),
                     if (_gateway.configured.containsKey(software.id))
                       DecorationListItem(
-                        title: Text(localizeZh('撤销 ${software.name} 接入')),
+                        title: Text(localizeZh('撤销 ${software.name} 配置')),
                         subtitle: Text(localizeZh('恢复备份并吊销独立本地密钥')),
                         onPressed: () => unawaited(undoSoftware(software)),
                       ),
@@ -566,10 +574,11 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
     try {
       await ensureCloudKey(ref).catchError((Object _) => '');
       final localKey = _gateway.ensureLocalKey(software.id);
-      final baseUrl = _gateway.isIos
+      final useCloud = _gateway.isIos && !_gateway.iosLocalUsable;
+      final baseUrl = useCloud
           ? tokenGatewayCloudBaseUrl
           : tokenGatewayLocalBaseUrl;
-      final apiKey = _gateway.isIos ? _gateway.cloudKey : localKey;
+      final apiKey = useCloud ? _gateway.cloudKey : localKey;
       if (software.level == SoftwareLevel.auto &&
           !_gateway.isIos &&
           !_gateway.isAndroid) {
@@ -669,9 +678,9 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
     dialogs.showBanner(
       localizeZh(
         result.ok
-            ? '${software.name} 已接入：${result.message}'
+            ? '${software.name} 已配置：${result.message}'
             : '${software.name} 已写入配置，但${result.message}'
-                  '${widget.category == 'free' ? '（免费模型可能限流，可回接入AI页改选性价比模型）' : ''}',
+                  '${widget.category == 'free' ? '（免费模型可能限流，可回调用AI页改选性价比模型）' : ''}',
       ),
       level: result.ok ? BannerLevel.info : BannerLevel.warning,
     );
@@ -719,7 +728,7 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
         configuredAt: DateTime.now().toIso8601String(),
       ),
     );
-    if (_gateway.isIos) {
+    if (_gateway.isIos && !_gateway.iosLocalUsable) {
       dialogs.showBanner(localizeZh('${software.name} 已标记配置（云端地址）'));
       return;
     }
@@ -727,7 +736,7 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
     dialogs.showBanner(
       localizeZh(
         result.ok
-            ? '${software.name} 已接入：${result.message}'
+            ? '${software.name} 已配置：${result.message}'
             : '${software.name} ${result.message}',
       ),
       level: result.ok ? BannerLevel.info : BannerLevel.warning,
@@ -738,7 +747,7 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
     final record = _gateway.configured[software.id];
     if (record == null) return;
     final confirmed = await dialogs.showMessage(
-      title: localizeZh('撤销 ${software.name} 接入？'),
+      title: localizeZh('撤销 ${software.name} 配置？'),
       message: TextSpan(text: localizeZh('恢复备份配置并吊销该软件独立本地密钥。')),
     );
     if (confirmed != true) return;
@@ -750,6 +759,6 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
     );
     await _gateway.revokeLocalKey(software.id);
     await _gateway.unmarkConfigured(software.id);
-    dialogs.showBanner(localizeZh('${software.name} 已撤销接入'));
+    dialogs.showBanner(localizeZh('${software.name} 已撤销配置'));
   }
 }

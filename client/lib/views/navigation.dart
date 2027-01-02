@@ -9,7 +9,7 @@ import 'package:shtong/views/views.dart';
 class Navigation implements NavigationPort {
   static Navigation? _instance;
 
-  /// Fixed order: 首页 (AI store shelf) / 接入AI (Token gateway) /
+  /// Fixed order: 首页 (AI store shelf) / 调用AI (Token gateway) /
   /// 联网 (VPN) / 我的 (account + rules).
   @override
   List<NavigationItem> getItems({

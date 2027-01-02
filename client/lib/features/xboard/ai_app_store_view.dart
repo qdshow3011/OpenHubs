@@ -16,6 +16,19 @@ import 'ai_chat_store.dart';
 import 'ai_internal_apps.dart';
 import 'ai_internal_apps_view.dart';
 import 'invite_view.dart';
+
+const _chatBubbleGlyph = Glyph([
+  GlyphPolyline([
+    GlyphVertex(4, 5, 0.8),
+    GlyphVertex(20, 5, 0.8),
+    GlyphVertex(20, 16, 0.8),
+    GlyphVertex(12, 16),
+    GlyphVertex(7, 20),
+    GlyphVertex(7, 16),
+    GlyphVertex(4, 16, 0.8),
+  ], closed: true),
+  GlyphPolyline([GlyphVertex(8, 10.5), GlyphVertex(16, 10.5)], role: GlyphRole.detail),
+]);
 import 'models.dart';
 import 'state.dart';
 import 'view.dart';
@@ -436,14 +449,25 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
         onTap: widget.onClose,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          child: Text(
-            localizeZh('AI对话'),
-            style: AppTextStyle.custom(
-              context,
-              size: 15,
-              leading: 20,
-              weight: FontWeight.w700,
-            ).copyWith(color: color ?? context.colorScheme.primary),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GlyphIcon(
+                _chatBubbleGlyph,
+                size: 19,
+                color: color ?? context.colorScheme.primary,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                localizeZh('AI对话'),
+                style: AppTextStyle.custom(
+                  context,
+                  size: 17,
+                  leading: 22,
+                  weight: FontWeight.w700,
+                ).copyWith(color: color ?? context.colorScheme.primary),
+              ),
+            ],
           ),
         ),
       ),
@@ -465,8 +489,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                   localizeZh('AI应用加速器'),
                   style: AppTextStyle.custom(
                     context,
-                    size: 28,
-                    leading: 34,
+                    size: 26,
+                    leading: 32,
                     weight: FontWeight.w700,
                   ),
                 ),
@@ -489,7 +513,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      localizeZh('（邀请好友注册，双方各得7天+10GB）'),
+                      localizeZh('邀请好友注册，双方各得7天+10GB'),
                       style: AppTextStyle.custom(context, size: 13, leading: 18)
                           .copyWith(
                             color: context.colorScheme.primary,
@@ -751,8 +775,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                 localizeZh('AI应用加速器'),
                 style: AppTextStyle.custom(
                   context,
-                  size: 34,
-                  leading: 41,
+                  size: 32,
+                  leading: 39,
                   weight: FontWeight.w700,
                 ).copyWith(color: _winInk),
               ),
@@ -770,7 +794,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
               BaseNavigator.push(context, const XboardInviteView()),
             ),
             child: Text(
-              localizeZh('（邀请好友注册，双方各得7天+10GB）'),
+              localizeZh('邀请好友注册，双方各得7天+10GB'),
               style: AppTextStyle.custom(context, size: 13, leading: 18)
                   .copyWith(
                     color: _winAccent,

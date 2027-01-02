@@ -59,7 +59,7 @@ class _MineViewState extends ConsumerState<MineView> {
       context,
       textScaleMinus1,
       Scaffold(
-        title: l10n.navMine,
+        title: localizeZh('OpenHubs-我的'),
         body: ListView(
           padding: context.listInsets.page().copyWith(
             top: context.sectionsTopPadding,

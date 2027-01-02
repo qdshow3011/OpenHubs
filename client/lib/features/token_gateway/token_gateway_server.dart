@@ -101,7 +101,7 @@ class TokenGatewayServer {
         await _sendJson(
           request,
           401,
-          _error('本地虚拟密钥无效，请在 OpenHubs 接入AI页重新配置', 'invalid_api_key'),
+          _error('本地虚拟密钥无效，请在 OpenHubs 调用AI页重新配置', 'invalid_api_key'),
         );
         return;
       }
@@ -189,7 +189,7 @@ class TokenGatewayServer {
       await _sendJson(
         request,
         400,
-        _error('尚未在 OpenHubs 接入AI页选定模型', 'no_model_selected'),
+        _error('尚未在 OpenHubs 调用AI页选定模型', 'no_model_selected'),
       );
       return;
     }
@@ -199,7 +199,7 @@ class TokenGatewayServer {
       await _sendJson(
         request,
         503,
-        _error('尚未登录或无可用 AI 虚拟密钥，请打开 OpenHubs 接入AI页完成配置', 'no_cloud_key'),
+        _error('尚未登录或无可用 AI 虚拟密钥，请打开 OpenHubs 调用AI页完成配置', 'no_cloud_key'),
       );
       return;
     }

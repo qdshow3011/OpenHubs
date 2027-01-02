@@ -1077,15 +1077,38 @@ class XboardApiClient {
   }
 
   /// 图片生成（工具）：prompt -> 图片 data URI，计费走 AI 额度账本。
-  Future<AiGeneratedImages> aiGenerateImage({required String prompt}) async {
+  Future<AiGeneratedImages> aiGenerateImage({
+    required String prompt,
+    String? model,
+  }) async {
     final data = await _post('/api/v1/user/ai/images', {
       'prompt': prompt,
+      if (model != null && model.isNotEmpty) 'model': model,
     }, receiveTimeout: aiGenerationReceiveTimeout);
     final result = aiGeneratedImagesFromJson(data);
     if (result.images.isEmpty) {
-      throw const XboardException('AI returned no image');
+      throw const XboardException('图片生成未返回图片，请换个描述重试。');
     }
     return result;
+  }
+
+  Future<AiVideoJob> aiGenerateVideo({
+    required String prompt,
+    String? model,
+    int? durationSeconds,
+  }) async {
+    final data = await _post('/api/v1/user/ai/videos', {
+      'prompt': prompt,
+      if (model != null && model.isNotEmpty) 'model': model,
+      if (durationSeconds != null && durationSeconds > 0)
+        'duration': durationSeconds,
+    }, receiveTimeout: aiGenerationReceiveTimeout);
+    return aiVideoJobFromJson(data);
+  }
+
+  Future<AiVideoJob> aiVideoStatus(String jobId) async {
+    final data = await _get('/api/v1/user/ai/videos/$jobId');
+    return aiVideoJobFromJson(data);
   }
 
   Future<XboardAiAssistant> aiCreateAssistant({
@@ -1105,7 +1128,8 @@ class XboardApiClient {
       if (modelId != null && modelId.isNotEmpty) 'model_id': modelId,
       'temperature': ?temperature,
       'top_p': ?topP,
-      if (maxTokens != null && maxTokens > 0) 'max_tokens': maxTokens,
+      'max_tokens': maxTokens == null || maxTokens < 8192 ? 8192 : maxTokens,
+    'reasoning': {'effort': 'low', 'exclude': true},
     });
     return XboardAiAssistant.fromJson(data);
   }
@@ -1544,7 +1568,7 @@ class XboardApiClient {
     // error instead of an empty stream, so the caller never retries
     // non-streaming and double-bills.
     if (!yielded && generated) {
-      throw const XboardException('AI returned no content');
+      throw const XboardException('模型没有返回正文（思考内容可能占满了输出额度），请重试或换一个模型。');
     }
   }
 
@@ -1620,15 +1644,22 @@ class XboardApiClient {
               : body;
           final content = xboardAiChatContent(data);
           if (content.isEmpty) {
-            throw const XboardException('AI returned no content');
+            throw const XboardException('模型没有返回正文（思考内容可能占满了输出额度），请重试或换一个模型。');
           }
           final meta = aiChatWebMetaFromJson(data);
+          final oh = xboardAsMap(data['openhubs']);
           return AiChatReply(
             content: content,
             sources: meta.sources,
             webSearchUsed: meta.used,
             modelCostCents: meta.modelCost,
             webCostCents: meta.webCost,
+            actualModel: xboardAsString(oh?['model']).isEmpty
+                ? null
+                : xboardAsString(oh?['model']),
+            fallbackFrom: xboardAsString(oh?['fallback_from']).isEmpty
+                ? null
+                : xboardAsString(oh?['fallback_from']),
           );
         },
       );
@@ -1807,7 +1838,8 @@ Map<String, Object?> aiChatPayload({
     if (stream) 'stream': true,
     'temperature': ?temperature,
     'top_p': ?topP,
-    if (maxTokens != null && maxTokens > 0) 'max_tokens': maxTokens,
+    'max_tokens': maxTokens == null || maxTokens < 8192 ? 8192 : maxTokens,
+    'reasoning': {'effort': 'low', 'exclude': true},
     // 方案十二第4项服务端契约：只认布尔 web_search——force 传 true
     // 必须检索，off 传 false 本次不检索（开关关/明示不要联网），
     // auto 不传，由服务端按开关+问题是否需外部信息自动判定。
@@ -1859,6 +1891,12 @@ AiChatStreamEvent? aiChatStreamWebEvent(String line, {bool metaFrame = false}) {
     webSearchUsed: meta.used,
     modelCostCents: meta.modelCost,
     webCostCents: meta.webCost,
+    actualModel: xboardAsString(parsed['model']).isEmpty
+        ? null
+        : xboardAsString(parsed['model']),
+    fallbackFrom: xboardAsString(parsed['fallback_from']).isEmpty
+        ? null
+        : xboardAsString(parsed['fallback_from']),
   );
 }
 
@@ -1879,4 +1917,38 @@ AiGeneratedImages aiGeneratedImagesFromJson(Map<String, Object?> json) {
     text: xboardAsString(data['text']),
     costCents: xboardAsInt(data['cost_cents']),
   );
+}
+
+
+typedef AiVideoJob = ({
+  String jobId,
+  String status,
+  String videoUrl,
+  String model,
+  int costCents,
+  String error,
+});
+
+AiVideoJob aiVideoJobFromJson(Map<String, Object?> json) {
+  final data = xboardAsMap(json['data']) ?? json;
+  final urls = data['urls'] ?? data['video_urls'];
+  return (
+    jobId: xboardAsString(data['job_id'] ?? data['id']),
+    status: xboardAsString(data['status'], 'pending'),
+    videoUrl: xboardAsString(
+      data['video_url'] ??
+          (urls is List && urls.isNotEmpty ? urls.first : ''),
+    ),
+    model: xboardAsString(data['model']),
+    costCents: xboardAsInt(data['cost_cents']),
+    error: xboardAsString(data['error']),
+  );
+}
+
+int? aiVideoDurationFromPrompt(String prompt) {
+  final match = RegExp(r'(\d{1,3})\s*(?:秒|s\b)').firstMatch(prompt);
+  if (match == null) return null;
+  final value = int.tryParse(match.group(1)!);
+  if (value == null || value <= 0 || value > 60) return null;
+  return value;
 }

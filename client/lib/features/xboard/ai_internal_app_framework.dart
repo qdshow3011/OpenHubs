@@ -12,8 +12,11 @@ import 'package:gal/gal.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:shtong/features/quick_connect/auto_connect.dart';
+import 'package:shtong/features/token_gateway/token_gateway_controller.dart';
+import 'package:shtong/features/token_gateway/token_gateway_models.dart';
 
 import 'ai_app_usage.dart';
+import 'api_client.dart';
 import 'ai_chat_store.dart';
 import 'ai_common.dart';
 import 'ai_composer_bar.dart';
@@ -71,6 +74,8 @@ abstract class AiInternalPageState<T extends AiInternalPage>
   final String _entrySessionId =
       'entry-${DateTime.now().millisecondsSinceEpoch}-${identityHashCode(Object())}';
   var _autoRetried = false;
+  final _gateway = TokenGatewayController.instance;
+  var _pickerOpen = false;
 
   XboardAiInternalApp get app => widget.app;
 
@@ -101,6 +106,8 @@ abstract class AiInternalPageState<T extends AiInternalPage>
   @override
   void initState() {
     super.initState();
+    _gateway.addListener(_onGatewayChanged);
+    unawaited(_gateway.load());
     unawaited(_loadPrefs());
     // 方案十二第6项： entering an app the panel marks 须 VPN
     // auto-connects a valid node; unannotated apps never trigger
@@ -146,6 +153,28 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     onPrefsLoaded(loaded);
   }
 
+  void _onGatewayChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _gateway.removeListener(_onGatewayChanged);
+    super.dispose();
+  }
+
+  String get selectedCategory {
+    final id = _gateway.selectedModelId;
+    if (id == null || id.isEmpty) return '';
+    final fromList = _gateway.categories?.categoryOf(id) ?? '';
+    return fromList.isNotEmpty ? fromList : _gateway.selectedCategory;
+  }
+
+  String get selectedModelName =>
+      _gateway.selectedModelName.isNotEmpty
+      ? _gateway.selectedModelName
+      : (model?.name ?? '选择模型');
+
   /// Page hook: restore per-app settings from the shared prefs map.
   void onPrefsLoaded(Map<String, Object?> prefs) {}
 
@@ -172,10 +201,14 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       return null;
     }
     final picked = model;
-    if (picked == null) {
+    final gatewayId = _gateway.selectedModelId;
+    if (picked == null && (gatewayId == null || gatewayId.isEmpty)) {
       setState(() => error = '当前没有可用于本应用的模型，请稍后再试。');
       return null;
     }
+    final effectiveId =
+        gatewayId != null && gatewayId.isNotEmpty ? gatewayId : picked!.id;
+    final category = selectedCategory;
     setState(() {
       busy = true;
       error = null;
@@ -183,15 +216,65 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       _retry = () => unawaited(runInternalApp(input, options: options));
     });
     try {
-      final result = await ref
-          .read(xboardProvider.notifier)
-          .aiRunInternalApp(
-            app.key,
-            model: picked.id,
-            input: input,
-            options: options,
-            sessionId: _entrySessionId,
+      final notifier = ref.read(xboardProvider.notifier);
+      final XboardAiAppRunResult result;
+      if (category == 'image') {
+        final image = await notifier.aiGenerateImage(
+          input,
+          model: effectiveId,
+        );
+        result = XboardAiAppRunResult(
+          appKey: app.key,
+          model: effectiveId,
+          costCents: image.costCents,
+          text: image.text,
+          images: image.images,
+        );
+      } else if (category == 'video') {
+        setState(() => status = '视频生成中：已提交，正在排队…');
+        var job = await notifier.aiGenerateVideo(
+          input,
+          model: effectiveId,
+          durationSeconds: aiVideoDurationFromPrompt(input),
+        );
+        final deadline = DateTime.now().add(const Duration(minutes: 10));
+        while (job.status != 'completed' &&
+            job.status != 'failed' &&
+            job.status != 'cancelled' &&
+            job.status != 'expired' &&
+            DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(seconds: 5));
+          if (!mounted) return null;
+          job = await notifier.aiVideoStatus(job.jobId);
+          if (mounted) {
+            setState(
+              () => status =
+                  '视频生成中：${job.status == 'in_progress' ? '正在生成画面' : '排队中'}，请稍候…',
+            );
+          }
+        }
+        if (job.status != 'completed' || job.videoUrl.isEmpty) {
+          throw XboardException(
+            job.error.isNotEmpty
+                ? '视频生成失败：${job.error}'
+                : '视频生成未完成（${job.status}），请稍后重试；未完成不扣费。',
           );
+        }
+        result = XboardAiAppRunResult(
+          appKey: app.key,
+          model: effectiveId,
+          costCents: job.costCents,
+          text: '视频已生成：${job.videoUrl}',
+        );
+      } else {
+        result = await notifier.aiRunInternalApp(
+          app.key,
+          model: effectiveId,
+          input: input,
+          options: options,
+          sessionId: _entrySessionId,
+        );
+      }
       if (!mounted) return null;
       markEffectiveUse();
       // Skydive 每步规划不逐条入首页历史，任务结束时汇总一条
@@ -201,7 +284,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
           store.recordAppRun(
             sessionId: 'app:${app.key}:$_entrySessionId',
             appName: app.name,
-            modelId: picked.id,
+            modelId: effectiveId,
             input: input,
             result: result,
           ),
@@ -252,7 +335,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       setState(() {
         busy = false;
         status = null;
-        error = aiAppHumanError(failure);
+        error = aiHumanFailure(failure);
       });
       return null;
     }
@@ -265,73 +348,25 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     });
   }
 
-  var _modelPickerOpen = false;
-
   Future<void> pickModel() async {
-    if (_modelPickerOpen) return;
-    _modelPickerOpen = true;
-    final current = model;
-    final String? picked;
-    try {
-      picked = await dialogs.showCommonDialog<String>(
-        child: Consumer(
-          builder: (dialogContext, ref, _) {
-            // 同步后目录更新即重建列表（对话框路由不随页面重建）。
-            final overview =
-                ref.watch(xboardProvider).aiOverview ?? widget.overview;
-            final livePool = aiAppModelPool(app, overview);
-            AiModelPickerGroup group(String category) {
-              final rows = [
-                for (final row in livePool)
-                  if (row.category == category) row,
-              ];
-              return AiModelPickerGroup(
-                title: aiModelGroupTitle(
-                  aiAppCategoryLabel(category),
-                  rows.length,
-                ),
-                items: [
-                  for (final row in rows)
-                    AiModelPickerItem(
-                      id: row.id,
-                      name: row.name,
-                      enabled: modelUsable(row),
-                    ),
-                ],
-              );
-            }
+    await _gateway.load();
+    unawaited(
+      _gateway.fetchCategories(panelBaseUrl: ref.read(xboardProvider).baseUrl),
+    );
+    if (mounted) setState(() => _pickerOpen = true);
+  }
 
-            return AiModelPickerFrame(
-              child: AiModelPickerPanel(
-                groups: [group('top'), group('open'), group('free')],
-                selectedId: current?.id,
-                searchable: true,
-                onSync: () =>
-                    ref.read(xboardProvider.notifier).refreshAiOverview(),
-                onClose: () => Navigator.of(dialogContext).pop(),
-                onPick: (id) => Navigator.of(dialogContext).pop(id),
-                onDisabledTap: (item) {
-                  final rows = livePool.where((row) => row.id == item.id);
-                  final row = rows.isEmpty ? null : rows.first;
-                  dialogs.showBanner(
-                    row?.allowed == true
-                        ? '该模型不支持图片输入，请选择支持图片的模型'
-                        : '该模型不支持${app.name}',
-                    level: BannerLevel.warning,
-                  );
-                },
-              ),
-            );
-          },
-        ),
-      );
-    } finally {
-      _modelPickerOpen = false;
-    }
-    if (picked == null || !mounted) return;
-    setState(() => _storedModelId = picked);
-    await savePref('aiAppModel_${app.key}', picked);
-    final pickedModel = widget.overview.modelById(picked);
+  Future<void> _onPickGatewayModel(
+    GatewayModel picked,
+    String category,
+  ) async {
+    setState(() {
+      _pickerOpen = false;
+      _storedModelId = picked.id;
+    });
+    await _gateway.selectModel(picked, category);
+    await savePref('aiAppModel_${app.key}', picked.id);
+    final pickedModel = widget.overview.modelById(picked.id);
     if (pickedModel?.requiresVpn == true) {
       unawaited(
         ref
@@ -455,53 +490,62 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     // (scaffold, follows light/dark), no surface tint block.
     // 点输入框与键盘外任意处立即隐藏键盘（各具体应用统一）。
     return Listener(
-      // opaque: blank areas hit no child, yet must dismiss;
-      // children still receive their own pointer events.
       behavior: HitTestBehavior.opaque,
       onPointerDown: aiDismissKeyboardOnTapOutside,
-      child: ColoredBox(
+      child: Stack(
+        children: [
+          ColoredBox(
         color: Theme.of(context).scaffoldBackgroundColor,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
+              padding: EdgeInsets.fromLTRB(
+                context.listInsets.margin,
+                8,
+                context.listInsets.margin,
+                4,
+              ),
               child: Row(
                 children: [
-                  _iconButton(AppGlyphs.chevronBack, '返回', widget.onClose),
+                  Semantics(
+                    button: true,
+                    label: localizeZh('返回'),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: widget.onClose,
+                      child: const SizedBox(
+                        width: 40,
+                        height: 44,
+                        child: Center(
+                          child: GlyphIcon(AppGlyphs.chevronBack, size: 22),
+                        ),
+                      ),
+                    ),
+                  ),
                   Expanded(
-                    child: Center(
+                    child: Semantics(
+                      button: true,
+                      label: selectedModelName,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => unawaited(pickModel()),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          decoration: ShapeDecoration(
-                            color: contentBoxColor,
-                            shape: AppShape.all(20),
-                          ),
+                        child: SizedBox(
+                          height: 44,
                           child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 150,
-                                ),
+                              Flexible(
                                 child: Text(
-                                  picked?.name ?? '选择模型',
-                                  maxLines: 1,
+                                  selectedModelName,
+                                  style: AppTextStyle.headline.of(context),
                                   overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyle.subheadline.of(
-                                    context,
-                                    emphasized: true,
-                                  ),
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              const GlyphIcon(AppGlyphs.chevronDown, size: 16),
+                              Transform.rotate(
+                                angle: _pickerOpen ? 3.14159 : 0,
+                                child: const GlyphIcon(AppGlyphs.chevronDown),
+                              ),
                             ],
                           ),
                         ),
@@ -509,13 +553,24 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                     ),
                   ),
                   for (final action in actions) action,
-                  // 方案十一 1.4: top right is the history icon only,
-                  // no text, no home icon (the bottom tab bar carries
-                  // the way back to AI应用）.
                   if (onHistory != null)
-                    _iconButton(AppGlyphs.clock, '历史记录', onHistory)
+                    Semantics(
+                      button: true,
+                      label: localizeZh('历史记录'),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onHistory,
+                        child: const SizedBox(
+                          width: 40,
+                          height: 44,
+                          child: Center(
+                            child: GlyphIcon(AppGlyphs.clock, size: 22),
+                          ),
+                        ),
+                      ),
+                    )
                   else
-                    const SizedBox(width: 44, height: 44),
+                    const SizedBox(width: 40, height: 44),
                 ],
               ),
             ),
@@ -539,6 +594,20 @@ abstract class AiInternalPageState<T extends AiInternalPage>
             if (MediaQuery.viewInsetsOf(context).bottom == 0) _tabBar(),
           ],
         ),
+          ),
+          if (_pickerOpen)
+            AiFiveCategoryModelPanel(
+              categories: _gateway.categories,
+              selectedId: _gateway.selectedModelId ?? picked?.id,
+              categoriesError: _gateway.categoriesError,
+              onSync: () => _gateway.fetchCategories(
+                panelBaseUrl: ref.read(xboardProvider).baseUrl,
+              ),
+              onClose: () => setState(() => _pickerOpen = false),
+              onPick: (model, category) =>
+                  unawaited(_onPickGatewayModel(model, category)),
+            ),
+        ],
       ),
     );
   }
@@ -624,12 +693,12 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     );
   }
 
-  /// Bottom menu: 首页/接入AI/联网/我的， same icons and words as
+  /// Bottom menu: 首页/调用AI/联网/我的， same icons and words as
   /// every other page; a specific app page highlights 首页.
   Widget _tabBar() {
     final tabs = <(Glyph, String, PageLabel)>[
       (AppGlyphs.home, '首页', PageLabel.ai),
-      (AppGlyphs.grid, '接入AI', PageLabel.connectAi),
+      (AppGlyphs.grid, '调用AI', PageLabel.connectAi),
       (AppGlyphs.wifi, '联网', PageLabel.dashboard),
       (AppGlyphs.account, '我的', PageLabel.mine),
     ];
@@ -796,7 +865,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       ),
       child: AiComposerBar(
         controller: controller,
-        hintText: hintText ?? app.placeholder,
+        hintText: aiModalityHint(selectedCategory, hintText ?? app.placeholder),
         onSubmitted: (_) => onSend(),
         leading: leading,
         trailing: [

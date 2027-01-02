@@ -68,11 +68,17 @@ class TokenGatewayController extends ChangeNotifier {
   Map<String, String> localKeys = {};
   Map<String, ConfiguredSoftware> configured = {};
   var todayRequests = 0;
+  double? iosPeakFootprintMb;
+  double? iosAvailableMb;
   var _todayKey = '';
 
   bool get isIos => !kIsWeb && Platform.isIOS;
   bool get isAndroid => !kIsWeb && Platform.isAndroid;
   bool get running => (_server?.running ?? false) || _iosGatewayRunning;
+  bool get iosLocalUsable =>
+      isIos &&
+      _iosGatewayRunning &&
+      (iosPeakFootprintMb == null || iosPeakFootprintMb! <= 45);
   GatewayModel? get selectedModel => categories?.byId(selectedModelId);
   String get selectedModelName => selectedModel?.name ?? selectedModelId ?? '';
   bool get selectedIsFree =>
@@ -108,7 +114,7 @@ class TokenGatewayController extends ChangeNotifier {
       todayRequests = prefs.getInt('${_prefix}requests.$_todayKey') ?? 0;
     } catch (_) {}
     notifyListeners();
-    // 完善方案4第13项：上次开着则重启后自动启动，不等进接入AI页.
+    // 完善方案4第13项：上次开着则重启后自动启动，不等进调用AI页.
     if (gatewayEnabled && !running) {
       unawaited(restoreGatewayIfEnabled());
     }
@@ -387,6 +393,14 @@ class TokenGatewayController extends ChangeNotifier {
       final status = await IosGatewayProbe.status(reload: true);
       if (generation != _startGeneration) return false;
       _iosGatewayRunning = status?['running'] == true;
+      iosPeakFootprintMb = (status?['peak_footprint_mb'] as num?)?.toDouble();
+      iosAvailableMb = (status?['available_mb'] as num?)?.toDouble();
+      if (_iosGatewayRunning &&
+          iosPeakFootprintMb != null &&
+          iosPeakFootprintMb! > 45) {
+        gatewayError =
+            'iOS 本地网关内存峰值 ${iosPeakFootprintMb!.toStringAsFixed(1)}MB 超过 45MB，已降级云端地址';
+      }
       if (_iosGatewayRunning) {
         gatewayEnabled = true;
         gatewayError = null;
@@ -397,9 +411,9 @@ class TokenGatewayController extends ChangeNotifier {
       final startError = '${status?['last_start_error'] ?? ''}';
       return _startFailed(
         status == null
-            ? 'iOS 本地网关在 VPN 扩展内运行：先开联网/VPN，再回本页开启（内存验证期，软件仍用云端地址）'
+            ? 'iOS 本地网关在 VPN 扩展内运行：先开联网/VPN，再回本页开启；当前软件暂用云端地址'
             : 'iOS 本地网关未启动${startError.isEmpty ? '' : '：$startError'}'
-                  '（内存验证期，软件仍用云端地址）',
+                  '，已降级云端地址',
         userInitiated: userInitiated,
       );
     }

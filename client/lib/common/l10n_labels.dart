@@ -21,7 +21,7 @@ extension PageLabelL10n on PageLabel {
       PageLabel.tools => appLocalizations.navSystemSettings,
       PageLabel.ai => appLocalizations.navHome,
       PageLabel.apps => appLocalizations.navApps,
-      PageLabel.connectAi => localizeZh('接入AI'),
+      PageLabel.connectAi => localizeZh('调用AI'),
       PageLabel.config => appLocalizations.navConfig,
       PageLabel.mine => appLocalizations.navMine,
       PageLabel.userCenter => appLocalizations.navUserCenter,

@@ -3,6 +3,8 @@ import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
+import '../token_gateway/token_gateway_models.dart';
+
 /// One selectable model row in [AiModelPickerPanel].
 class AiModelPickerItem {
   const AiModelPickerItem({
@@ -491,6 +493,350 @@ class AiHistoryRow extends StatelessWidget {
             ?trailing,
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+String aiModalityHint(String category, String fallback) => switch (category) {
+  'image' => '描述你想要的画面…',
+  'video' => '描述镜头内容与时长…',
+  _ => fallback,
+};
+
+bool aiIsMediaCategory(String category) =>
+    category == 'image' || category == 'video';
+
+String aiHumanFailure(Object error) {
+  final raw = error.toString();
+  final lower = raw.toLowerCase();
+  if (lower.contains('no content') || lower.contains('无正文') ||
+      lower.contains('empty')) {
+    return '模型没有返回正文（思考内容可能占满了输出额度），本次未按正文计费口径结算，请重试或换一个模型。';
+  }
+  if (lower.contains('402') || raw.contains('余额不足') ||
+      lower.contains('insufficient')) {
+    return '余额不足：请充值，或关闭联网/改选免费模型后继续。';
+  }
+  if (raw.contains('联网费') || lower.contains('web_search_insufficient')) {
+    return '余额不足以支付联网费：请充值，或关闭联网后继续提问。';
+  }
+  if (lower.contains('429') || raw.contains('繁忙') || lower.contains('rate')) {
+    return '模型繁忙或被限流，请稍后重试，或换一个模型。';
+  }
+  if (lower.contains('model_not_allowed') || raw.contains('不在可用目录') ||
+      raw.contains('类型不匹配') || raw.contains('不支持')) {
+    return '所选模型当前不可用或与本次调用类型不匹配，请换一个模型后重试；本次未扣费。';
+  }
+  if (lower.contains('socket') || lower.contains('connection') ||
+      lower.contains('network') || raw.contains('连接失败')) {
+    return '网络连接失败，请检查联网后重试；本次未扣费。';
+  }
+  if (lower.contains('upstream') || raw.contains('上游') ||
+      lower.contains('502') || lower.contains('503')) {
+    return 'AI 服务暂时不可用（上游未响应），请稍后重试或换一个模型。';
+  }
+  return raw.replaceFirst('Exception: ', '');
+}
+
+class AiFiveCategoryModelPanel extends StatefulWidget {
+  const AiFiveCategoryModelPanel({
+    super.key,
+    required this.categories,
+    required this.selectedId,
+    required this.onPick,
+    required this.onClose,
+    this.onSync,
+    this.categoriesError,
+  });
+
+  final ModelCategories? categories;
+  final String? selectedId;
+  final void Function(GatewayModel model, String category) onPick;
+  final VoidCallback onClose;
+  final Future<void> Function()? onSync;
+  final String? categoriesError;
+
+  @override
+  State<AiFiveCategoryModelPanel> createState() =>
+      _AiFiveCategoryModelPanelState();
+}
+
+class _AiFiveCategoryModelPanelState extends State<AiFiveCategoryModelPanel> {
+  final _expanded = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = widget.categories;
+    Widget row(GatewayModel model, String category) {
+      final selected = model.id == widget.selectedId;
+      return Semantics(
+        button: true,
+        label: model.name,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            if (!model.available) {
+              dialogs.showBanner(
+                localizeZh('${model.name} 当前暂不可用，请选其他模型'),
+                level: BannerLevel.warning,
+              );
+              return;
+            }
+            widget.onPick(model, category);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: selected
+                      ? GlyphIcon(
+                          AppGlyphs.check,
+                          size: 17,
+                          color: context.colorScheme.primary,
+                        )
+                      : null,
+                ),
+                Expanded(
+                  child: Text(
+                    model.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        AppTextStyle.custom(
+                          context,
+                          size: 15,
+                          leading: 20,
+                          weight: selected ? FontWeight.w600 : FontWeight.w400,
+                        ).copyWith(
+                          color: model.available
+                              ? context.colorScheme.onSurface
+                              : context.colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.45,
+                                ),
+                        ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget section(String key, String title, List<GatewayModel> models) {
+      final expanded = _expanded.contains(key);
+      final shown = expanded
+          ? models.take(20).toList()
+          : models.take(3).toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+            child: Text(
+              localizeZh(title),
+              style: AppTextStyle.custom(
+                context,
+                size: 12,
+                leading: 16,
+                weight: FontWeight.w600,
+              ).copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+          ),
+          if (models.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                localizeZh('后台名单为空'),
+                style: AppTextStyle.custom(
+                  context,
+                  size: 14,
+                  leading: 19,
+                ).copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          for (final model in shown) row(model, key),
+          if (models.length > 3)
+            Semantics(
+              button: true,
+              label: localizeZh(expanded ? '收起' : '更多（共 ${models.length} 个）'),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() {
+                  expanded ? _expanded.remove(key) : _expanded.add(key);
+                }),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(40, 8, 16, 8),
+                  child: Text(
+                    localizeZh(expanded ? '收起' : '更多（共 ${models.length} 个）'),
+                    style: AppTextStyle.custom(
+                      context,
+                      size: 14,
+                      leading: 19,
+                      weight: FontWeight.w600,
+                    ).copyWith(color: context.colorScheme.primary),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Positioned.fill(
+      child: Stack(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onClose,
+            child: const ColoredBox(color: Color(0x00000000)),
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                context.listInsets.margin,
+                56,
+                context.listInsets.margin,
+                16,
+              ),
+              child: Container(
+                constraints: BoxConstraints(
+                  maxWidth: 560,
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.62,
+                ),
+                decoration: ShapeDecoration(
+                  color: context.colorScheme.surface,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(color: context.colorScheme.outlineVariant),
+                  ),
+                  shadows: [
+                    BoxShadow(
+                      color: const Color(0xff000000).withValues(alpha: 0.25),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 8, 2),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              localizeZh('选择模型'),
+                              style: AppTextStyle.custom(
+                                context,
+                                size: 15,
+                                leading: 19,
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (widget.onSync != null)
+                            Semantics(
+                              button: true,
+                              label: localizeZh('同步'),
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => widget.onSync!(),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 8,
+                                  ),
+                                  child: Text(
+                                    localizeZh('同步'),
+                                    style:
+                                        AppTextStyle.custom(
+                                          context,
+                                          size: 13,
+                                          leading: 17,
+                                          weight: FontWeight.w600,
+                                        ).copyWith(
+                                          color: context.colorScheme.primary,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          Semantics(
+                            button: true,
+                            label: localizeZh('关闭'),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: widget.onClose,
+                              child: const SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: Center(
+                                  child: GlyphIcon(AppGlyphs.close, size: 18),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: categories == null
+                            ? Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 24,
+                                ),
+                                child: Text(
+                                  localizeZh(
+                                    widget.categoriesError == null
+                                        ? '正在同步模型名单…'
+                                        : '模型名单拉取失败，点上方「同步」重试',
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  style:
+                                      AppTextStyle.custom(
+                                        context,
+                                        size: 13,
+                                        leading: 18,
+                                      ).copyWith(
+                                        color: context
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                ),
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  section('top', '顶级大模型', categories.top),
+                                  section(
+                                    'value',
+                                    '性价比大模型',
+                                    categories.value,
+                                  ),
+                                  section('free', '免费大模型', categories.free),
+                                  section('image', '图像大模型', categories.image),
+                                  section('video', '视频大模型', categories.video),
+                                  const SizedBox(height: 12),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
