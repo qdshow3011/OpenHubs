@@ -1,0 +1,426 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'token_gateway_models.dart';
+import 'token_gateway_server.dart';
+
+class ConfiguredSoftware {
+  const ConfiguredSoftware({
+    required this.softwareId,
+    required this.modelId,
+    this.backupPath = '',
+    this.configuredAt = '',
+  });
+
+  factory ConfiguredSoftware.fromJson(Map<String, Object?> json) =>
+      ConfiguredSoftware(
+        softwareId: '${json['software_id'] ?? ''}',
+        modelId: '${json['model_id'] ?? ''}',
+        backupPath: '${json['backup_path'] ?? ''}',
+        configuredAt: '${json['configured_at'] ?? ''}',
+      );
+
+  final String softwareId;
+  final String modelId;
+  final String backupPath;
+  final String configuredAt;
+
+  Map<String, Object?> toJson() => {
+    'software_id': softwareId,
+    'model_id': modelId,
+    'backup_path': backupPath,
+    'configured_at': configuredAt,
+  };
+}
+
+class TokenGatewayController extends ChangeNotifier {
+  TokenGatewayController._();
+
+  static final TokenGatewayController instance = TokenGatewayController._();
+
+  static const _channel = MethodChannel('io.shtong.app/token_gateway');
+  static const _prefix = 'tokenGateway.';
+
+  TokenGatewayServer? _server;
+  var _loaded = false;
+  var _fetching = false;
+
+  ModelCategories? categories;
+  String? categoriesError;
+  bool categoriesFromCache = false;
+  String? selectedModelId;
+  String selectedCategory = '';
+  bool gatewayEnabled = false;
+  bool lanSharing = false;
+  bool forceSelectedModel = false;
+  String? gatewayError;
+  String cloudKey = '';
+  Map<String, String> localKeys = {};
+  Map<String, ConfiguredSoftware> configured = {};
+  var todayRequests = 0;
+  var _todayKey = '';
+
+  bool get isIos => !kIsWeb && Platform.isIOS;
+  bool get isAndroid => !kIsWeb && Platform.isAndroid;
+  bool get running => _server?.running ?? false;
+  GatewayModel? get selectedModel => categories?.byId(selectedModelId);
+  String get selectedModelName => selectedModel?.name ?? selectedModelId ?? '';
+  bool get selectedIsFree =>
+      selectedModelId != null &&
+      categories?.categoryOf(selectedModelId!) == 'free';
+
+  Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final prefs = await _prefs;
+      selectedModelId = prefs.getString('${_prefix}selectedModel');
+      selectedCategory = prefs.getString('${_prefix}selectedCategory') ?? '';
+      gatewayEnabled = prefs.getBool('${_prefix}enabled') ?? false;
+      lanSharing = prefs.getBool('${_prefix}lan') ?? false;
+      forceSelectedModel = prefs.getBool('${_prefix}forceModel') ?? false;
+      cloudKey = prefs.getString('${_prefix}cloudKey') ?? '';
+      localKeys = _decodeStringMap(prefs.getString('${_prefix}localKeys'));
+      configured = _decodeConfigured(prefs.getString('${_prefix}configured'));
+      final cached = prefs.getString('${_prefix}categoriesCache');
+      if (cached != null && cached.isNotEmpty) {
+        final decoded = jsonDecode(cached);
+        if (decoded is Map) {
+          categories = ModelCategories.fromJson(
+            Map<String, Object?>.from(decoded),
+          );
+          categoriesFromCache = true;
+        }
+      }
+      _todayKey = _dayKey(DateTime.now());
+      todayRequests = prefs.getInt('${_prefix}requests.$_todayKey') ?? 0;
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  String _dayKey(DateTime time) =>
+      '${time.year}-${time.month.toString().padLeft(2, '0')}-'
+      '${time.day.toString().padLeft(2, '0')}';
+
+  Map<String, String> _decodeStringMap(String? raw) {
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return {
+          for (final entry in decoded.entries) '${entry.key}': '${entry.value}',
+        };
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  Map<String, ConfiguredSoftware> _decodeConfigured(String? raw) {
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return {
+          for (final entry in decoded.entries)
+            if (entry.value is Map)
+              '${entry.key}': ConfiguredSoftware.fromJson(
+                Map<String, Object?>.from(entry.value as Map),
+              ),
+        };
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  Future<void> _save(String key, Object? value) async {
+    final prefs = await _prefs;
+    if (value == null) {
+      await prefs.remove('$_prefix$key');
+    } else if (value is bool) {
+      await prefs.setBool('$_prefix$key', value);
+    } else if (value is int) {
+      await prefs.setInt('$_prefix$key', value);
+    } else {
+      await prefs.setString('$_prefix$key', '$value');
+    }
+  }
+
+  Future<void> selectModel(GatewayModel model, String category) async {
+    selectedModelId = model.id;
+    selectedCategory = category;
+    await _save('selectedModel', model.id);
+    await _save('selectedCategory', category);
+    notifyListeners();
+  }
+
+  Future<void> setCloudKey(String key) async {
+    if (key.trim().isEmpty || key.trim() == cloudKey) return;
+    cloudKey = key.trim();
+    await _save('cloudKey', cloudKey);
+    notifyListeners();
+  }
+
+  String ensureLocalKey(String softwareId) {
+    final existing = localKeys[softwareId];
+    if (existing != null && existing.isNotEmpty) return existing;
+    final random = Random.secure();
+    final bytes = List<int>.generate(24, (_) => random.nextInt(256));
+    final key = 'oh-local-${base64UrlEncode(bytes).replaceAll('=', '')}';
+    localKeys = {...localKeys, softwareId: key};
+    unawaited(_save('localKeys', jsonEncode(localKeys)));
+    notifyListeners();
+    return key;
+  }
+
+  Future<void> revokeLocalKey(String softwareId) async {
+    localKeys = {...localKeys}..remove(softwareId);
+    await _save('localKeys', jsonEncode(localKeys));
+    notifyListeners();
+  }
+
+  Future<void> markConfigured(ConfiguredSoftware record) async {
+    configured = {...configured, record.softwareId: record};
+    await _save(
+      'configured',
+      jsonEncode({
+        for (final entry in configured.entries) entry.key: entry.value.toJson(),
+      }),
+    );
+    notifyListeners();
+  }
+
+  Future<void> unmarkConfigured(String softwareId) async {
+    configured = {...configured}..remove(softwareId);
+    await _save(
+      'configured',
+      jsonEncode({
+        for (final entry in configured.entries) entry.key: entry.value.toJson(),
+      }),
+    );
+    notifyListeners();
+  }
+
+  Future<void> fetchCategories({String? panelBaseUrl}) async {
+    if (_fetching) return;
+    _fetching = true;
+    await load();
+    final bases = <String>[
+      if (panelBaseUrl != null && panelBaseUrl.isNotEmpty) panelBaseUrl,
+      'https://www.getopenhubs.com',
+      'https://api2.getopenhubs.com',
+    ];
+    Object? lastError;
+    try {
+      for (final base in bases.toSet()) {
+        try {
+          final fetched = await _fetchFrom(base);
+          final cached = categories;
+          if (cached != null &&
+              fetched.version < cached.version &&
+              !cached.isEmpty) {
+            categoriesFromCache = true;
+            categoriesError = null;
+            return;
+          }
+          categories = fetched.withFetchedAt(DateTime.now());
+          categoriesFromCache = false;
+          categoriesError = null;
+          await _save('categoriesCache', jsonEncode(categories!.toJson()));
+          return;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      categoriesError = '$lastError';
+      categoriesFromCache = categories != null;
+    } finally {
+      _fetching = false;
+      notifyListeners();
+    }
+  }
+
+  Future<ModelCategories> _fetchFrom(String base) async {
+    final root = base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final request = await client.getUrl(
+        Uri.parse('$root/api/v1/user/ai/access-model-categories'),
+      );
+      request.headers.set('accept', 'application/json');
+      final prefs = await _prefs;
+      final authData = prefs.getString('xboardAuthData')?.trim() ?? '';
+      if (authData.isNotEmpty) {
+        request.headers.set(
+          'authorization',
+          authData.toLowerCase().startsWith('bearer ')
+              ? authData
+              : 'Bearer $authData',
+        );
+      }
+      final response = await request.close().timeout(
+        const Duration(seconds: 20),
+      );
+      final text = await utf8.decoder.bind(response).join();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('HTTP ${response.statusCode}', uri: request.uri);
+      }
+      final decoded = jsonDecode(text);
+      if (decoded is! Map) {
+        throw const FormatException('分类接口返回不是 JSON 对象');
+      }
+      final parsed = ModelCategories.fromJson(
+        Map<String, Object?>.from(decoded),
+      );
+      if (parsed.isEmpty) {
+        throw const FormatException('分类接口返回空名单');
+      }
+      return parsed;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  TokenGatewayServer _ensureServer() {
+    return _server ??= TokenGatewayServer(
+      resolveCloudKey: () async => cloudKey,
+      selectedModel: () => selectedModelId,
+      forceSelected: () => forceSelectedModel,
+      localKeys: () => localKeys,
+      knownModelIds: () =>
+          categories?.all.map((model) => model.id).toSet() ?? const {},
+      catalogModels: () => categories?.all ?? const [],
+      onRequest: (softwareId, model, statusCode) {
+        final today = _dayKey(DateTime.now());
+        if (today != _todayKey) {
+          _todayKey = today;
+          todayRequests = 0;
+        }
+        todayRequests++;
+        unawaited(_save('requests.$_todayKey', todayRequests));
+        notifyListeners();
+      },
+    );
+  }
+
+  Future<bool> startGateway() async {
+    await load();
+    if (isIos) {
+      gatewayError = 'iOS 本地网关待真机内存验证，当前使用云端地址一键配置（Partial）';
+      notifyListeners();
+      return false;
+    }
+    if ((selectedModelId ?? '').isEmpty) {
+      gatewayError = '先选一个模型再开启网关';
+      notifyListeners();
+      return false;
+    }
+    try {
+      await _ensureServer().start(lan: lanSharing);
+      gatewayEnabled = true;
+      gatewayError = null;
+      await _save('enabled', true);
+      if (isAndroid) {
+        try {
+          await _channel.invokeMethod<void>('start');
+        } catch (_) {}
+      }
+      notifyListeners();
+      return true;
+    } on SocketException catch (error) {
+      gatewayError = '端口 $tokenGatewayPort 启动失败：${error.message}';
+      gatewayEnabled = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> stopGateway() async {
+    await _server?.stop();
+    gatewayEnabled = false;
+    await _save('enabled', false);
+    if (isAndroid) {
+      try {
+        await _channel.invokeMethod<void>('stop');
+      } catch (_) {}
+    }
+    notifyListeners();
+  }
+
+  Future<void> restoreGatewayIfEnabled() async {
+    await load();
+    if (gatewayEnabled && !running && !isIos) {
+      await startGateway();
+    }
+  }
+
+  Future<void> setLanSharing(bool value) async {
+    lanSharing = value;
+    await _save('lan', value);
+    if (running) {
+      await _server?.stop();
+      await startGateway();
+    }
+    notifyListeners();
+  }
+
+  Future<void> setForceSelectedModel(bool value) async {
+    forceSelectedModel = value;
+    await _save('forceModel', value);
+    notifyListeners();
+  }
+
+  Future<({bool ok, String message})> verifyLocalGateway(
+    String softwareId,
+  ) async {
+    if (isIos) {
+      return (ok: false, message: 'iOS 云端配置请在目标软件内发消息验证');
+    }
+    if (!running) {
+      final started = await startGateway();
+      if (!started) {
+        return (ok: false, message: gatewayError ?? '网关未启动');
+      }
+    }
+    final key = ensureLocalKey(softwareId);
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final request = await client.postUrl(
+        Uri.parse('$tokenGatewayLocalBaseUrl/chat/completions'),
+      );
+      request.headers.contentType = ContentType.json;
+      request.headers.set('authorization', 'Bearer $key');
+      request.write(
+        jsonEncode({
+          'model': tokenGatewayVirtualModel,
+          'messages': [
+            {'role': 'user', 'content': 'ping'},
+          ],
+          'max_tokens': 1,
+        }),
+      );
+      final response = await request.close().timeout(
+        const Duration(seconds: 60),
+      );
+      final text = await utf8.decoder.bind(response).join();
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return (ok: true, message: '验证成功，选定模型已响应');
+      }
+      final snippet = text.length > 180 ? text.substring(0, 180) : text;
+      return (ok: false, message: '验证失败 HTTP ${response.statusCode}：$snippet');
+    } catch (error) {
+      return (ok: false, message: '验证失败：$error');
+    } finally {
+      client.close(force: true);
+    }
+  }
+}

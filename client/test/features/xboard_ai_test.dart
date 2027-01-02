@@ -444,7 +444,7 @@ void main() {
         await tester.pump();
         expect(
           globalState.container.read(currentPageLabelProvider),
-          PageLabel.apps,
+          PageLabel.ai,
         );
         expect(find.text('联网搜索'), findsNothing);
         await tester.tap(find.bySemanticsLabel('会话'));

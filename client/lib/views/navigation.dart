@@ -1,6 +1,6 @@
 import 'package:shtong/common/app_ports.dart';
 import 'package:shtong/enum/enum.dart';
-import 'package:shtong/features/xboard/ai_app_store_view.dart';
+import 'package:shtong/features/token_gateway/connect_ai_view.dart';
 import 'package:shtong/features/xboard/openhubs_home_page.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/ui/icons/app_glyphs.dart';
@@ -9,9 +9,8 @@ import 'package:shtong/views/views.dart';
 class Navigation implements NavigationPort {
   static Navigation? _instance;
 
-  /// Fixed order （方案2第1项）: 首页 (AI chat) / 应用 (app list) /
-  /// 联网 (VPN) / 我的 (account + rules). The retired 配置 tab
-  /// is gone; its content lives in 我的.
+  /// Fixed order: 首页 (AI store shelf) / 接入AI (Token gateway) /
+  /// 联网 (VPN) / 我的 (account + rules).
   @override
   List<NavigationItem> getItems({
     bool openLogs = false,
@@ -26,8 +25,8 @@ class Navigation implements NavigationPort {
       ),
       NavigationItem(
         glyph: AppGlyphs.grid,
-        label: PageLabel.apps,
-        builder: (_) => const AiAppsTabView(),
+        label: PageLabel.connectAi,
+        builder: (_) => const ConnectAiView(),
       ),
       // Wifi arcs vs the apps grid, clearly apart.
       NavigationItem(

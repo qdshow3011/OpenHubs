@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:prism_ui/color.dart';
 
 import 'app_localizations.dart';
+import 'zh_hant_text.dart';
 
 extension PageLabelL10n on PageLabel {
   String get label => labelFor(isMobile: false);
@@ -20,6 +21,7 @@ extension PageLabelL10n on PageLabel {
       PageLabel.tools => appLocalizations.navSystemSettings,
       PageLabel.ai => appLocalizations.navHome,
       PageLabel.apps => appLocalizations.navApps,
+      PageLabel.connectAi => localizeZh('接入AI'),
       PageLabel.config => appLocalizations.navConfig,
       PageLabel.mine => appLocalizations.navMine,
       PageLabel.userCenter => appLocalizations.navUserCenter,

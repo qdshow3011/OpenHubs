@@ -624,14 +624,13 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     );
   }
 
-  /// Bottom menu （方案十二第5项）: 首页/联网/应用/我的， same icons,
-  /// words and selected style as every other page; a specific app
-  /// page highlights 应用 however it was entered.
+  /// Bottom menu: 首页/接入AI/联网/我的， same icons and words as
+  /// every other page; a specific app page highlights 首页.
   Widget _tabBar() {
     final tabs = <(Glyph, String, PageLabel)>[
       (AppGlyphs.home, '首页', PageLabel.ai),
+      (AppGlyphs.grid, '接入AI', PageLabel.connectAi),
       (AppGlyphs.wifi, '联网', PageLabel.dashboard),
-      (AppGlyphs.grid, '应用', PageLabel.apps),
       (AppGlyphs.account, '我的', PageLabel.mine),
     ];
     final safeBottom = MediaQuery.paddingOf(context).bottom;
@@ -658,7 +657,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
               Expanded(
                 child: Semantics(
                   button: true,
-                  selected: page == PageLabel.apps,
+                  selected: page == PageLabel.ai,
                   label: localizeZh(label),
                   excludeSemantics: true,
                   child: GestureDetector(
@@ -680,7 +679,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                       padding: const EdgeInsets.symmetric(horizontal: 3),
                       child: Container(
                         height: 50,
-                        decoration: page == PageLabel.apps
+                        decoration: page == PageLabel.ai
                             ? ShapeDecoration(
                                 color:
                                     context.colorScheme.surfaceContainerHighest,
@@ -692,9 +691,9 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                           children: [
                             GlyphIcon(
                               glyph,
-                              fill: page == PageLabel.apps ? 1 : 0,
+                              fill: page == PageLabel.ai ? 1 : 0,
                               size: 24,
-                              color: page == PageLabel.apps
+                              color: page == PageLabel.ai
                                   ? context.colorScheme.onSurface
                                   : context.colorScheme.onSurfaceVariant,
                             ),
@@ -706,7 +705,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                                     size: 11,
                                     leading: 14,
                                   ).copyWith(
-                                    color: page == PageLabel.apps
+                                    color: page == PageLabel.ai
                                         ? context.colorScheme.onSurface
                                         : context.colorScheme.onSurfaceVariant,
                                   ),

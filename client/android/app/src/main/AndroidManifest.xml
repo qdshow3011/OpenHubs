@@ -128,6 +128,15 @@
                 android:value="true" />
         </service>
 
+        <service
+            android:name=".TokenGatewayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="token-gateway" />
+        </service>
+
         <receiver
             android:name=".ServiceBroadcastReceiver"
             android:enabled="true"

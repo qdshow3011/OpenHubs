@@ -62,6 +62,7 @@ PageLabel shownPageLabelOf(
     PageLabel.userCenter ||
     PageLabel.account ||
     PageLabel.tools => PageLabel.mine,
+    PageLabel.apps => PageLabel.ai,
     _ => null,
   };
   if (parent != null && navigationItems.any((item) => item.label == parent)) {

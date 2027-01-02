@@ -560,6 +560,7 @@ enum PageLabel {
   tools,
   ai,
   apps,
+  connectAi,
   config,
   mine,
   userCenter,

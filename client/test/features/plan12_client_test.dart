@@ -232,13 +232,14 @@ void main() {
       final items = [
         item(PageLabel.ai),
         item(PageLabel.dashboard),
-        item(PageLabel.apps),
+        item(PageLabel.connectAi),
         item(PageLabel.mine),
       ];
       expect(shownPageLabelOf(PageLabel.config, items), PageLabel.mine);
       expect(shownPageLabelOf(PageLabel.proxies, items), PageLabel.mine);
       expect(shownPageLabelOf(PageLabel.ai, items), PageLabel.ai);
-      expect(shownPageLabelOf(PageLabel.apps, items), PageLabel.apps);
+      expect(shownPageLabelOf(PageLabel.apps, items), PageLabel.ai);
+      expect(shownPageLabelOf(PageLabel.connectAi, items), PageLabel.connectAi);
     });
   });
 

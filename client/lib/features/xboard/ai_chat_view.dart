@@ -1377,7 +1377,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
                       _setDrawer(false);
                       ref
                           .read(currentPageLabelProvider.notifier)
-                          .toPage(PageLabel.apps);
+                          .toPage(PageLabel.ai);
                     }),
                   ],
                 ),

@@ -319,7 +319,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
         },
         onBackToAi: widget.onClose,
         onTabSelected: (page) {
-          if (page == PageLabel.apps) {
+          if (page == PageLabel.ai) {
             unawaited(_backFromApp());
           } else {
             setState(() => _openApp = null);

@@ -11,6 +11,8 @@ import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../token_gateway/token_gateway_controller.dart';
+import 'ai_app_store_view.dart';
 import 'ai_chat_view.dart';
 import 'ai_common.dart';
 import 'models.dart';
@@ -35,14 +37,27 @@ class OpenHubsHomePage extends ConsumerStatefulWidget {
 
 class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
   String? _loadError;
+  var _showStore = true;
 
   @override
   void initState() {
     super.initState();
+    TokenGatewayController.instance.addListener(_onGatewayChanged);
     unawaited(_init());
   }
 
+  @override
+  void dispose() {
+    TokenGatewayController.instance.removeListener(_onGatewayChanged);
+    super.dispose();
+  }
+
+  void _onGatewayChanged() {
+    if (mounted) setState(() {});
+  }
+
   Future<void> _init() async {
+    unawaited(TokenGatewayController.instance.load());
     ref.read(xboardProvider.notifier).prewarmAiConnection();
     await ref.read(xboardProvider.notifier).init();
     if (!mounted || !ref.read(xboardProvider).authed) return;
@@ -82,6 +97,7 @@ class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _topBar(context),
+            _statusBar(context, state),
             Expanded(
               child: NullStatusSwitcher(
                 isLoading: !state.initialized,
@@ -202,10 +218,122 @@ class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
               ),
             ],
           ),
+        Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: context.listInsets.margin,
+            vertical: 4,
+          ),
+          child: Row(
+            children: [
+              _homeTab(context, 'AI应用商店', _showStore, () {
+                setState(() => _showStore = true);
+              }),
+              const SizedBox(width: 8),
+              _homeTab(context, 'AI对话', !_showStore, () {
+                setState(() => _showStore = false);
+              }),
+            ],
+          ),
+        ),
         Expanded(
-          child: AiChatTab(overview: overview, onRefresh: _refresh),
+          child: _showStore
+              ? AiAppStoreView(
+                  asTab: true,
+                  overview: overview,
+                  onClose: () => setState(() => _showStore = false),
+                )
+              : AiChatTab(overview: overview, onRefresh: _refresh),
         ),
       ],
+    );
+  }
+
+  Widget _homeTab(
+    BuildContext context,
+    String label,
+    bool selected,
+    VoidCallback onTap,
+  ) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: ShapeDecoration(
+          color: selected
+              ? context.colorScheme.primaryContainer
+              : context.colorScheme.surfaceContainer,
+          shape: AppShape.all(16),
+        ),
+        child: Text(
+          localizeZh(label),
+          style: AppTextStyle.subheadline.of(context, emphasized: selected),
+        ),
+      ),
+    );
+  }
+
+  Widget _statusBar(BuildContext context, XboardState state) {
+    final gateway = TokenGatewayController.instance;
+    final connection = homeConnectionStateOf(
+      isStart: ref.watch(isStartProvider),
+      coreStatus: ref.watch(coreStatusProvider),
+    );
+    final vpnText = switch (connection) {
+      HomeConnectionState.connected => '联网 已连接',
+      HomeConnectionState.connecting => '联网 连接中',
+      HomeConnectionState.disconnected => '联网 未连接',
+    };
+    final gatewayText = gateway.isIos
+        ? '接入AI 云端配置'
+        : gateway.running
+        ? '接入AI 监听中'
+        : gateway.selectedModelName.isEmpty
+        ? '接入AI 未选模型'
+        : '接入AI ${gateway.selectedModelName}';
+    Widget chip(String text, PageLabel page) {
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => ref.read(currentPageLabelProvider.notifier).toPage(page),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: ShapeDecoration(
+              color: context.colorScheme.surfaceContainer,
+              shape: AppShape.all(12),
+            ),
+            child: Text(
+              localizeZh(text),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.caption1.of(context),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        context.listInsets.margin,
+        6,
+        context.listInsets.margin,
+        2,
+      ),
+      child: Row(
+        children: [
+          chip(vpnText, PageLabel.dashboard),
+          const SizedBox(width: 8),
+          chip(gatewayText, PageLabel.connectAi),
+          const SizedBox(width: 8),
+          chip(
+            state.balanceCents == null
+                ? '余额 --'
+                : '余额 ${formatCents(state.balanceCents!)}',
+            PageLabel.mine,
+          ),
+        ],
+      ),
     );
   }
 
