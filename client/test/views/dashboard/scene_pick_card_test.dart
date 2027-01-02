@@ -1,6 +1,7 @@
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
+import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/models/models.dart';
@@ -41,6 +42,8 @@ class _FakeScenePick extends ScenePickNotifier {
     int? maxCandidates,
   }) async {
     calls.add((scenario, app));
+    ref.read(overseasScenarioProvider.notifier).select(scenario.canonical);
+    if (app != null) ref.read(aiAppProvider.notifier).select(app);
     return state;
   }
 }
@@ -134,6 +137,9 @@ void main() {
       ],
     );
 
+    // 完善方案3第5项：默认办公社交，先点 AI应用 才出 AI 子项.
+    await tester.tap(find.text('AI 应用'));
+    await tester.pump();
     expect(find.text('通用 AI'), findsOneWidget);
     expect(find.text('ChatGPT'), findsOneWidget);
     // Plan6 item 4: no idle 一键优选 button; the scene chips are the pick.
@@ -141,7 +147,7 @@ void main() {
 
     await tester.tap(find.text('ChatGPT'));
     await tester.pump();
-    expect(scenePick.calls, [(OverseasScenario.ai, AiApp.chatgpt)]);
+    expect(scenePick.calls.last, (OverseasScenario.ai, AiApp.chatgpt));
 
     await tester.tap(find.text('办公社交'));
     await tester.pump();

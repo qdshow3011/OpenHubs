@@ -67,15 +67,17 @@ void main() {
   test('reads every link of the release notes template', () {
     final names = releaseNotesAssetNames(_read(releaseNotesTemplate), _version);
 
-    expect(names, hasLength(9));
-    expect(names.toSet(), hasLength(9));
+    // 完善方案3第12项：便携版取消，只剩安装版链接.
+    expect(names, hasLength(7));
+    expect(names.toSet(), hasLength(7));
     expect(
       names,
       containsAll([
         'OpenHubs-0.9.5-windows-arm64-setup.exe',
-        'OpenHubs-0.9.5-windows-arm64-portable.zip',
+        'OpenHubs-0.9.5-windows-amd64-setup.exe',
       ]),
     );
+    expect(names.any((name) => name.contains('portable')), isFalse);
   });
 
   test('lists each installer the updater downloads', () {

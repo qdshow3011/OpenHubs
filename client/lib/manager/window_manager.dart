@@ -97,7 +97,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
       final prefs = await SharedPreferences.getInstance();
       if (!(prefs.getBool('openhubs.trayHintShown') ?? false)) {
         await prefs.setBool('openhubs.trayHintShown', true);
-        await dialogs.showMessage(
+        await dialogs.showAlert(
           title: localizeZh('已最小化到托盘，服务继续运行'),
           message: TextSpan(
             text: localizeZh(

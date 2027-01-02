@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/prism_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rust_api/window.dart'
     show WindowEvent, WindowListener, desktopWindow;
 
@@ -170,6 +171,7 @@ void main() {
   testWidgets('a close request is delegated to the system action', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({'openhubs.trayHintShown': true});
     final listener = await pumpWindowManager(tester);
 
     listener.onWindowClose();

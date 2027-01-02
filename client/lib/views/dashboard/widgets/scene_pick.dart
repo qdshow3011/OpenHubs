@@ -34,8 +34,6 @@ class ScenePickCard extends ConsumerStatefulWidget {
 
 class _ScenePickCardState extends ConsumerState<ScenePickCard> {
   var _ready = false;
-  var _hadStoredScene = true;
-  var _firstPickAttempted = false;
 
   @override
   void initState() {
@@ -44,34 +42,14 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
     // skeleton first, then the stored selection, then picks if this is
     // the first open.
     unawaited(_bootstrap());
-    ref.listenManual(xboardProvider, (_, _) => _maybeFirstPick());
-    ref.listenManual(groupsProvider, (_, _) => _maybeFirstPick());
   }
 
   Future<void> _bootstrap() async {
-    final hadStored = await ref
-        .read(overseasScenarioProvider.notifier)
-        .ensureLoaded();
+    await ref.read(overseasScenarioProvider.notifier).ensureLoaded();
     if (!mounted) return;
-    setState(() {
-      _ready = true;
-      _hadStoredScene = hadStored;
-    });
-    _maybeFirstPick();
-  }
-
-  void _maybeFirstPick() {
-    if (!_ready || _hadStoredScene || _firstPickAttempted || !mounted) {
-      return;
-    }
-    final xboard = ref.read(xboardProvider);
-    if (!xboard.initialized || !xboard.authed) return;
-    final hasPlan =
-        xboard.subscribe?.plan != null ||
-        (xboard.bootstrap?.planName.isNotEmpty ?? false);
-    if (!hasPlan || ref.read(groupsProvider).isEmpty) return;
-    _firstPickAttempted = true;
-    unawaited(ref.read(scenePickProvider.notifier).apply(OverseasScenario.ai));
+    setState(() => _ready = true);
+    // 完善方案3第5项：冷启动默认断开、默认办公社交，不再首开
+    // 自动优选 AI 场景；手动点场景才连接.
   }
 
   void _pick(OverseasScenario scenario, {AiApp? app}) {
