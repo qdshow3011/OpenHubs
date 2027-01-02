@@ -244,11 +244,12 @@ void main() {
       ),
     );
     await tester.pump();
-    // 电脑管家式样：品牌栏/功能导航/分类栏/状态大按钮/排行榜.
+    // 电脑管家截图式样：左图标导航/中间大标题网格/右侧分类卡，中间无分类.
     expect(find.text('OpenHubs'), findsWidgets);
     expect(find.text('首页货架'), findsOneWidget);
     expect(find.text('应用分类'), findsOneWidget);
-    expect(find.text('全部应用'), findsWidgets);
+    expect(find.text('全部应用'), findsOneWidget);
+    expect(find.text('账户状态'), findsOneWidget);
     expect(find.text('热门排行榜'), findsOneWidget);
     expect(find.text('账户余额'), findsOneWidget);
     expect(find.text('邀请好友'), findsOneWidget);

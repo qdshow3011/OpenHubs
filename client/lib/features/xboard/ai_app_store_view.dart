@@ -477,11 +477,26 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
     );
   }
 
-  /// Windows 桌面式样（用户追加更正，模仿腾讯电脑管家桌面
-  /// 布局式样，不抄商标素材）：顶部品牌栏+功能导航、左侧分类
-  /// 栏、大图标功能区、状态大按钮区、卡片式功能模块、右侧
-  /// 推荐区、清爽浅色大间距。仅布局，功能口径与移动端一致
-  /// （同一货架数据与打开/卸载动作）。
+  /// Windows 桌面式样（用户 2027-01-02 截图定版，参照腾讯
+  /// 电脑管家式样与色彩，不抄商标素材）：浅蓝渐变玻璃拟态、
+  /// 左侧窄图标导航、中间大标题与应用网格、右侧卡片区保留
+  /// 应用分类；中间应用分类取消。仅布局，功能口径不变。
+  static const _winInk = Color(0xff1b2a4a);
+  static const _winSub = Color(0xff5b6b8c);
+  static const _winAccent = Color(0xff2e7cf6);
+
+  ShapeDecoration _winGlass({double radius = 20}) => ShapeDecoration(
+    color: Colors.white.withValues(alpha: 0.72),
+    shape: AppShape.all(radius),
+    shadows: [
+      BoxShadow(
+        color: const Color(0xff7aa7e8).withValues(alpha: 0.16),
+        blurRadius: 24,
+        offset: const Offset(0, 8),
+      ),
+    ],
+  );
+
   Widget _windowsStore(
     BuildContext context,
     List<XboardAiInternalApp> apps,
@@ -503,375 +518,463 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
         newest.where((app) => visible.contains(app)).take(6).toList(),
       _ => visible,
     };
-    final sections = <(String, String)>[
-      ('all', '首页货架'),
-      ('hot', '热门应用'),
-      ('discovery', '新发现'),
-      ('new', '新上架'),
+    final sections = <(String, String, Glyph)>[
+      ('all', '首页货架', AppGlyphs.home),
+      ('hot', '热门应用', AppGlyphs.star),
+      ('discovery', '新发现', AppGlyphs.sparkle),
+      ('new', '新上架', AppGlyphs.addCircle),
     ];
-    Widget chip(String label, bool selected, VoidCallback onTap) {
-      return Semantics(
-        button: true,
-        selected: selected,
-        label: localizeZh(label),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-            decoration: ShapeDecoration(
-              color: selected
-                  ? context.colorScheme.primary
-                  : context.colorScheme.surfaceContainerLow,
-              shape: AppShape.all(20),
-            ),
-            child: Text(
-              localizeZh(label),
-              style:
-                  AppTextStyle.custom(
-                    context,
-                    size: 15,
-                    leading: 20,
-                    weight: selected ? FontWeight.w600 : FontWeight.w400,
-                  ).copyWith(
-                    color: selected
-                        ? context.colorScheme.onPrimary
-                        : context.colorScheme.onSurface,
-                  ),
-            ),
-          ),
+    return Container(
+      decoration: const ShapeDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xffd9e9ff), Color(0xffeaf2ff), Color(0xfff6f9ff)],
         ),
-      );
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // 左侧分类栏
-        Container(
-          width: 188,
-          padding: const EdgeInsets.fromLTRB(16, 18, 12, 96),
-          color: context.colorScheme.surfaceContainerLow,
-          child: ListView(
-            children: [
-              Text(
-                localizeZh('应用分类'),
-                style: AppTextStyle.custom(
-                  context,
-                  size: 17,
-                  leading: 22,
-                  weight: FontWeight.w700,
+        shape: AppShape.none,
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            top: -120,
+            left: 180,
+            child: Container(
+              width: 340,
+              height: 340,
+              decoration: ShapeDecoration(
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xff8fc0ff).withValues(alpha: 0.55),
+                    const Color(0xff8fc0ff).withValues(alpha: 0),
+                  ],
                 ),
+                shape: AppShape.all(170),
               ),
-              const SizedBox(height: 14),
-              for (final (key, label) in categories)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Semantics(
-                    button: true,
-                    selected: _winCategory == key,
-                    label: localizeZh(label),
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() => _winCategory = key),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 11,
-                        ),
-                        decoration: ShapeDecoration(
-                          color: _winCategory == key
-                              ? context.colorScheme.primaryContainer
-                              : context.colorScheme.surfaceContainerLow,
-                          shape: AppShape.all(12),
-                        ),
-                        child: Text(
-                          localizeZh(label),
-                          style: AppTextStyle.custom(
-                            context,
-                            size: 15,
-                            leading: 20,
-                            weight: _winCategory == key
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
-        ),
-        Expanded(
-          child: Column(
+          Positioned(
+            bottom: -140,
+            left: -60,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: ShapeDecoration(
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xff9fe8d8).withValues(alpha: 0.45),
+                    const Color(0xff9fe8d8).withValues(alpha: 0),
+                  ],
+                ),
+                shape: AppShape.all(150),
+              ),
+            ),
+          ),
+          Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 顶部品牌栏 + 功能导航（电脑管家式样）
-              Padding(
-                padding: const EdgeInsets.fromLTRB(28, 16, 28, 4),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: ShapeDecoration(
-                        color: context.colorScheme.primaryContainer,
-                        shape: AppShape.all(14),
-                      ),
-                      child: GlyphIcon(
-                        AppGlyphs.sparkle,
-                        size: 26,
-                        color: context.colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      localizeZh('OpenHubs'),
-                      style: AppTextStyle.custom(
-                        context,
-                        size: 22,
-                        leading: 27,
-                        weight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(width: 28),
-                    for (final (key, label) in sections) ...[
-                      chip(
-                        label,
-                        _winSection == key,
-                        () => setState(() => _winSection = key),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                  ],
-                ),
-              ),
+              _windowsRail(context, sections),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(28, 8, 28, 110),
-                  children: [
-                    _activityBanner(context),
-                    const SizedBox(height: 16),
-                    _windowsStatusArea(context, apps),
-                    const SizedBox(height: 16),
-                    _windowsFunctionArea(context, categories),
-                    const SizedBox(height: 20),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final wide = constraints.maxWidth > 980;
-                        final grid = _windowsGrid(context, visible);
-                        if (!wide) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              grid,
-                              const SizedBox(height: 24),
-                              _windowsRanking(context, apps),
-                            ],
-                          );
-                        }
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(flex: 3, child: grid),
-                            const SizedBox(width: 24),
-                            SizedBox(
-                              width: 300,
-                              child: _windowsRanking(context, apps),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                    if (_packs.isNotEmpty) ...[
-                      _sectionTitle(context, '角色形象包'),
-                      for (final pack in _packs) _packRow(context, pack),
-                    ],
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final wide = constraints.maxWidth > 1080;
+                    final center = _windowsCenter(context, visible);
+                    final right = _windowsRight(context, apps, categories);
+                    if (!wide) {
+                      return ListView(
+                        padding: const EdgeInsets.fromLTRB(24, 18, 24, 110),
+                        children: [center, const SizedBox(height: 20), right],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(30, 20, 10, 110),
+                            children: [center],
+                          ),
+                        ),
+                        SizedBox(
+                          width: 330,
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(14, 20, 24, 110),
+                            children: [right],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  /// 状态大按钮区（电脑管家式样）：AI对话大按钮 + 余额/邀请卡片。
-  Widget _windowsStatusArea(
+  Widget _windowsRail(
     BuildContext context,
-    List<XboardAiInternalApp> apps,
+    List<(String, String, Glyph)> sections,
   ) {
-    final balance = _balanceCents;
-    Widget statCard(String title, String value, VoidCallback? onTap) {
-      return Expanded(
-        child: Semantics(
-          button: onTap != null,
-          label: localizeZh(title),
+    return Container(
+      width: 96,
+      padding: const EdgeInsets.fromLTRB(10, 20, 10, 96),
+      child: Column(
+        children: [
+          const GlyphIcon(AppGlyphs.vpn, size: 30, color: _winInk),
+          const SizedBox(height: 6),
+          Text(
+            localizeZh('OpenHubs'),
+            style: AppTextStyle.custom(
+              context,
+              size: 12,
+              leading: 16,
+              weight: FontWeight.w700,
+            ).copyWith(color: _winInk),
+          ),
+          const SizedBox(height: 34),
+          for (final (key, label, glyph) in sections) ...[
+            Semantics(
+              button: true,
+              selected: _winSection == key,
+              label: localizeZh(label),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _winSection = key),
+                child: Container(
+                  width: 76,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: _winSection == key
+                      ? _winGlass(radius: 16)
+                      : const ShapeDecoration(shape: AppShape.none),
+                  child: Column(
+                    children: [
+                      GlyphIcon(
+                        glyph,
+                        size: 24,
+                        color: _winSection == key ? _winAccent : _winSub,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        localizeZh(label),
+                        style:
+                            AppTextStyle.custom(
+                              context,
+                              size: 12,
+                              leading: 16,
+                              weight: _winSection == key
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ).copyWith(
+                              color: _winSection == key ? _winInk : _winSub,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _windowsCenter(
+    BuildContext context,
+    List<XboardAiInternalApp> visible,
+  ) {
+    Widget point(Glyph glyph, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          GlyphIcon(glyph, size: 17, color: _winSub),
+          const SizedBox(width: 8),
+          Text(
+            localizeZh(text),
+            style: AppTextStyle.custom(
+              context,
+              size: 14,
+              leading: 19,
+            ).copyWith(color: _winSub),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 26),
+        Text(
+          localizeZh('AI应用加速器'),
+          style: AppTextStyle.custom(
+            context,
+            size: 36,
+            leading: 43,
+            weight: FontWeight.w700,
+          ).copyWith(color: _winInk),
+        ),
+        const SizedBox(height: 6),
+        Semantics(
+          button: true,
+          label: localizeZh('邀请好友注册，双方各得7天+10GB'),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            child: Container(
-              padding: const EdgeInsets.all(18),
-              decoration: ShapeDecoration(
-                color: context.colorScheme.surfaceContainerLow,
-                shape: AppShape.all(18),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    localizeZh(title),
-                    style: AppTextStyle.footnote
-                        .of(context)
-                        .copyWith(color: context.colorScheme.onSurfaceVariant),
+            onTap: () => unawaited(
+              BaseNavigator.push(context, const XboardInviteView()),
+            ),
+            child: Text(
+              localizeZh('（邀请好友注册，双方各得7天+10GB）'),
+              style: AppTextStyle.custom(context, size: 13, leading: 18)
+                  .copyWith(
+                    color: _winAccent,
+                    decoration: TextDecoration.underline,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    localizeZh(value),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.custom(
-                      context,
-                      size: 20,
-                      leading: 25,
-                      weight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        point(AppGlyphs.sparkle, '大模型任选：顶级、性价比、免费、图像、视频'),
+        point(AppGlyphs.tools, '常用软件一键接入，本地网关统一调用'),
+        point(AppGlyphs.wifi, '联网与 AI，一个账号全搞定'),
+        const SizedBox(height: 18),
+        Semantics(
+          button: true,
+          label: localizeZh('AI对话'),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onClose,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 20),
+              decoration: ShapeDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xff3d8bff), Color(0xff2e7cf6)],
+                ),
+                shape: AppShape.all(20),
+                shadows: [
+                  BoxShadow(
+                    color: _winAccent.withValues(alpha: 0.35),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  const GlyphIcon(
+                    AppGlyphs.sparkle,
+                    size: 34,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          localizeZh('AI对话'),
+                          style: AppTextStyle.custom(
+                            context,
+                            size: 23,
+                            leading: 28,
+                            weight: FontWeight.w700,
+                          ).copyWith(color: Colors.white),
+                        ),
+                        Text(
+                          localizeZh('顶级、性价比、免费、图像、视频大模型任选'),
+                          style: AppTextStyle.footnote
+                              .of(context)
+                              .copyWith(color: Colors.white),
+                        ),
+                      ],
                     ),
+                  ),
+                  const GlyphIcon(
+                    AppGlyphs.chevronForward,
+                    size: 24,
+                    color: Colors.white,
                   ),
                 ],
               ),
             ),
           ),
         ),
-      );
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 2,
-          child: Semantics(
-            button: true,
-            label: localizeZh('AI对话'),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onClose,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 22,
-                ),
-                decoration: ShapeDecoration(
-                  color: context.colorScheme.primary,
-                  shape: AppShape.all(20),
-                ),
-                child: Row(
-                  children: [
-                    GlyphIcon(
-                      AppGlyphs.sparkle,
-                      size: 36,
-                      color: context.colorScheme.onPrimary,
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            localizeZh('AI对话'),
-                            style: AppTextStyle.custom(
-                              context,
-                              size: 24,
-                              leading: 29,
-                              weight: FontWeight.w700,
-                            ).copyWith(color: context.colorScheme.onPrimary),
-                          ),
-                          Text(
-                            localizeZh('顶级、性价比、免费、图像、视频大模型任选'),
-                            style: AppTextStyle.footnote
-                                .of(context)
-                                .copyWith(color: context.colorScheme.onPrimary),
-                          ),
-                        ],
-                      ),
-                    ),
-                    GlyphIcon(
-                      AppGlyphs.chevronForward,
-                      size: 24,
-                      color: context.colorScheme.onPrimary,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 16),
-        statCard('账户余额', balance == null ? '—' : formatCents(balance), null),
-        const SizedBox(width: 16),
-        statCard(
-          '邀请好友',
-          '双方各得7天+10GB',
-          () =>
-              unawaited(BaseNavigator.push(context, const XboardInviteView())),
-        ),
+        const SizedBox(height: 24),
+        _windowsGrid(context, visible),
+        if (_packs.isNotEmpty) ...[
+          _sectionTitle(context, '角色形象包'),
+          for (final pack in _packs) _packRow(context, pack),
+        ],
       ],
     );
   }
 
-  /// 大图标功能区（电脑管家式样）：分类大图标平铺，点击筛选货架。
-  Widget _windowsFunctionArea(
+  Widget _windowsRight(
     BuildContext context,
+    List<XboardAiInternalApp> apps,
     List<(String?, String)> categories,
   ) {
-    return Wrap(
-      spacing: 16,
-      runSpacing: 16,
+    final balance = _balanceCents;
+    Widget cardTitle(String title) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(
+        localizeZh(title),
+        style: AppTextStyle.custom(
+          context,
+          size: 15,
+          leading: 20,
+          weight: FontWeight.w700,
+        ).copyWith(color: _winInk),
+      ),
+    );
+    Widget stat(String label, String value) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            localizeZh(label),
+            style: AppTextStyle.footnote.of(context).copyWith(color: _winSub),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            localizeZh(value),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.custom(
+              context,
+              size: 22,
+              leading: 27,
+              weight: FontWeight.w700,
+            ).copyWith(color: _winInk),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (key, label) in categories)
-          Semantics(
-            button: true,
-            selected: _winCategory == key,
-            label: localizeZh(label),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _winCategory = key),
-              child: Container(
-                width: 118,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: ShapeDecoration(
-                  color: _winCategory == key
-                      ? context.colorScheme.primaryContainer
-                      : context.colorScheme.surfaceContainerLow,
-                  shape: AppShape.all(16),
-                ),
-                child: Column(
-                  children: [
-                    GlyphIcon(
-                      key == null ? AppGlyphs.grid : AppGlyphs.sparkle,
-                      size: 34,
-                      color: context.colorScheme.primary,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      localizeZh(label),
-                      style: AppTextStyle.custom(
-                        context,
-                        size: 15,
-                        leading: 20,
-                        weight: _winCategory == key
-                            ? FontWeight.w600
-                            : FontWeight.w400,
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: _winGlass(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              cardTitle('账户状态'),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  stat('账户余额', balance == null ? '—' : formatCents(balance)),
+                  stat('应用数量', '${apps.length}'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: _winGlass(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              cardTitle('应用分类'),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final (key, label) in categories)
+                    Semantics(
+                      button: true,
+                      selected: _winCategory == key,
+                      label: localizeZh(label),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _winCategory = key),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 9,
+                          ),
+                          decoration: ShapeDecoration(
+                            color: _winCategory == key
+                                ? _winAccent
+                                : Colors.white.withValues(alpha: 0.85),
+                            shape: AppShape.all(18),
+                          ),
+                          child: Text(
+                            localizeZh(label),
+                            style:
+                                AppTextStyle.custom(
+                                  context,
+                                  size: 14,
+                                  leading: 19,
+                                  weight: _winCategory == key
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ).copyWith(
+                                  color: _winCategory == key
+                                      ? Colors.white
+                                      : _winInk,
+                                ),
+                          ),
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        _windowsRanking(context, apps),
+        const SizedBox(height: 16),
+        Semantics(
+          button: true,
+          label: localizeZh('邀请好友'),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => unawaited(
+              BaseNavigator.push(context, const XboardInviteView()),
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: _winGlass(),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          localizeZh('邀请好友'),
+                          style: AppTextStyle.custom(
+                            context,
+                            size: 16,
+                            leading: 21,
+                            weight: FontWeight.w700,
+                          ).copyWith(color: _winInk),
+                        ),
+                        Text(
+                          localizeZh('双方各得7天+10GB'),
+                          style: AppTextStyle.footnote
+                              .of(context)
+                              .copyWith(color: _winSub),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const GlyphIcon(
+                    AppGlyphs.chevronForward,
+                    size: 20,
+                    color: _winSub,
+                  ),
+                ],
               ),
             ),
           ),
+        ),
       ],
     );
   }
@@ -882,9 +985,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
         padding: const EdgeInsets.symmetric(vertical: 32),
         child: Text(
           localizeZh('该分类暂无应用'),
-          style: AppTextStyle.body
-              .of(context)
-              .copyWith(color: context.colorScheme.onSurfaceVariant),
+          style: AppTextStyle.body.of(context).copyWith(color: _winSub),
         ),
       );
     }
@@ -916,10 +1017,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                 onLongPress: () => unawaited(_uninstall(app)),
                 child: Container(
                   padding: const EdgeInsets.all(18),
-                  decoration: ShapeDecoration(
-                    color: context.colorScheme.surfaceContainerLow,
-                    shape: AppShape.all(18),
-                  ),
+                  decoration: _winGlass(radius: 18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -934,7 +1032,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                           size: 16,
                           leading: 21,
                           weight: FontWeight.w600,
-                        ),
+                        ).copyWith(color: _winInk),
                       ),
                       const SizedBox(height: 4),
                       Expanded(
@@ -944,9 +1042,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyle.footnote
                               .of(context)
-                              .copyWith(
-                                color: context.colorScheme.onSurfaceVariant,
-                              ),
+                              .copyWith(color: _winSub),
                         ),
                       ),
                       _pillButton(context, app),
@@ -963,11 +1059,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
 
   Widget _windowsRanking(BuildContext context, List<XboardAiInternalApp> apps) {
     return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: ShapeDecoration(
-        color: context.colorScheme.surfaceContainerLow,
-        shape: AppShape.all(18),
-      ),
+      padding: const EdgeInsets.all(20),
+      decoration: _winGlass(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -975,10 +1068,10 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
             localizeZh('热门排行榜'),
             style: AppTextStyle.custom(
               context,
-              size: 18,
-              leading: 23,
+              size: 15,
+              leading: 20,
               weight: FontWeight.w700,
-            ),
+            ).copyWith(color: _winInk),
           ),
           const SizedBox(height: 8),
           for (final (index, app) in apps.take(5).indexed)

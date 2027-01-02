@@ -188,6 +188,7 @@ class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
   }
 
   Widget _content(BuildContext context, XboardState state) {
+    final appOpen = ref.watch(aiDrawerOpenProvider);
     final l10n = context.appLocalizations;
     if (state.aiLocked) return _trialLocked(context, state);
     final overview = state.aiOverview;
@@ -289,7 +290,8 @@ class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
               ),
               // 完善方案3第1项：首页底部中央 AI对话按钮，悬浮于
               // 四页签之上居中；内容区已留安全边距.
-              if (_showStore)
+              // AI对话按钮仅首页显示，进入具体应用后隐藏.
+              if (_showStore && !appOpen)
                 Positioned(
                   left: 0,
                   right: 0,
