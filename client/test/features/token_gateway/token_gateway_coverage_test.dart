@@ -316,5 +316,19 @@ void main() {
       expect(parsed.byId('a')?.name, 'A');
       expect(parsed.all.length, 1);
     });
+    test('cherry deep link carries base url and key', () {
+      final link = cherryStudioDeepLink(
+        baseUrl: tokenGatewayLocalBaseUrl,
+        apiKey: 'oh-local-x',
+        model: 'm1',
+      );
+      expect(link, startsWith('cherrystudio://'));
+      final payload = link.split('data=').last;
+      final decoded = utf8.decode(
+        base64Url.decode(base64Url.normalize(payload)),
+      );
+      expect(decoded, contains('127.0.0.1:3011'));
+      expect(decoded, contains('oh-local-x'));
+    });
   });
 }
