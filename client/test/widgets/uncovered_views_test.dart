@@ -276,9 +276,7 @@ void main() {
     expect(tester.takeException(), null);
   });
 
-  testWidgets('about view sets updates below the hero', (
-    tester,
-  ) async {
+  testWidgets('about view sets updates below the hero', (tester) async {
     final container = _containerFor(tester, size: const Size(1400, 2000));
     await tester.pumpWidget(
       UncontrolledProviderScope(
