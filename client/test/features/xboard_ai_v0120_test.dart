@@ -249,7 +249,7 @@ void main() {
       expect(payload.containsKey('model'), isFalse);
       expect(payload['temperature'], 0.2);
       expect(payload['top_p'], 0.9);
-      expect(payload['max_tokens'], 4096);
+      expect(payload['max_tokens'], 8192);
       final plain = aiChatPayload(
         model: 'm',
         messages: const [XboardAiChatMessage(role: 'user', content: 'hi')],
@@ -262,6 +262,8 @@ void main() {
         'web_search_mode': 'off',
         // 方案12服务端只认布尔：off 明确传 false 不检索
         'web_search': false,
+        'max_tokens': 8192,
+        'reasoning': {'effort': 'low', 'exclude': true},
       });
     });
 

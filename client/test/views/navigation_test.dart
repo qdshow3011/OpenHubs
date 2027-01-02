@@ -61,8 +61,8 @@ void main() {
     expect(PageLabel.ai.labelFor(isMobile: false), '首页');
     expect(PageLabel.dashboard.labelFor(isMobile: true), '联网');
     expect(PageLabel.dashboard.labelFor(isMobile: false), '联网');
-    expect(PageLabel.connectAi.labelFor(isMobile: true), '接入AI');
-    expect(PageLabel.connectAi.labelFor(isMobile: false), '接入AI');
+    expect(PageLabel.connectAi.labelFor(isMobile: true), '调用AI');
+    expect(PageLabel.connectAi.labelFor(isMobile: false), '调用AI');
     expect(PageLabel.mine.labelFor(isMobile: true), '我的');
     expect(PageLabel.mine.labelFor(isMobile: false), '我的');
   });

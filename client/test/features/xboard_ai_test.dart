@@ -305,6 +305,8 @@ void main() {
           {'role': 'user', 'content': 'ping'},
         ],
         'web_search_mode': 'auto',
+        'max_tokens': 8192,
+        'reasoning': {'effort': 'low', 'exclude': true},
       });
       expect(
         adapter.requests.map((request) => request.uri.path),
@@ -469,7 +471,7 @@ void main() {
         expect(find.text('历史记录'), findsNothing);
         expect(find.bySemanticsLabel('历史记录'), findsOneWidget);
         expect(find.bySemanticsLabel('回到AI应用'), findsNothing);
-        for (final tab in ['首页', '接入AI', '联网', '我的']) {
+        for (final tab in ['首页', '调用AI', '联网', '我的']) {
           expect(find.bySemanticsLabel(tab), findsWidgets, reason: tab);
         }
         await tester.tap(find.bySemanticsLabel('首页').last);

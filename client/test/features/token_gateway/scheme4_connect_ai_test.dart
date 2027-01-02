@@ -13,7 +13,7 @@ import '../../helpers/test_app.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('完善方案4 接入AI 12-14', () {
+  group('完善方案4 调用AI 12-14', () {
     test('上次开着重启自动启动，关后停止监听且状态持久化', () async {
       HttpOverrides.global = null;
       await mockPreferences({
@@ -84,7 +84,7 @@ void main() {
 
       double scalerOf(String text) =>
           MediaQuery.of(tester.element(find.text(text))).textScaler.scale(17);
-      expect(scalerOf('Token 网关'), closeTo(15, 0.01));
+      expect(scalerOf('Token 网关'), closeTo(17, 0.01));
       expect(scalerOf('启动token网关'), closeTo(13, 0.01));
 
       await tester.tap(find.byType(Switch).first);
