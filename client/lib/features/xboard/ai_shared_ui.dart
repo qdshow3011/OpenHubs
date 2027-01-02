@@ -515,13 +515,13 @@ String aiHumanFailure(Object error) {
       lower.contains('empty')) {
     return '模型没有返回正文（思考内容可能占满了输出额度），本次未按正文计费口径结算，请重试或换一个模型。';
   }
+  if (raw.contains('联网费') || lower.contains('web_search_insufficient')) {
+    return '余额不足以支付联网费：请充值，或关闭联网后继续提问。';
+  }
   if (lower.contains('402') ||
       raw.contains('余额不足') ||
       lower.contains('insufficient')) {
     return '余额不足：请充值，或关闭联网/改选免费模型后继续。';
-  }
-  if (raw.contains('联网费') || lower.contains('web_search_insufficient')) {
-    return '余额不足以支付联网费：请充值，或关闭联网后继续提问。';
   }
   if (lower.contains('429') || raw.contains('繁忙') || lower.contains('rate')) {
     return '模型繁忙或被限流，请稍后重试，或换一个模型。';
