@@ -238,8 +238,49 @@ void main() {
       expect(find.textContaining('真自动'), findsWidgets);
       expect(find.textContaining('引导粘贴'), findsWidgets);
     });
-  });
 
+    testWidgets('connect AI renders cached models and expands', (tester) async {
+      Map<String, Object?> model(int i, String category) => {
+        'id': 'model-$category-$i',
+        'name': 'Model $category $i',
+        'company': 'Vendor',
+        'category': category,
+        'tags': ['chat'],
+        'capabilities': ['tools'],
+        'context_length': 128000,
+        'available': true,
+      };
+      final cache = jsonEncode({
+        'version': 1,
+        'updated_at': '2027-01-02',
+        'top': [for (var i = 0; i < 8; i++) model(i, 'top')],
+        'value': [for (var i = 0; i < 6; i++) model(i, 'value')],
+        'free': [for (var i = 0; i < 3; i++) model(i, 'free')],
+      });
+      await mockPreferences({'tokenGateway.categoriesCache': cache});
+      tester.view.physicalSize = const Size(1200, 9000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(
+        const TestApp(
+          locale: Locale('zh'),
+          wrapInProviderScope: true,
+          child: ConnectAiView(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Model top 0'), findsWidgets);
+      expect(find.text('Model free 0'), findsWidgets);
+      final more = find.textContaining('更多');
+      if (more.evaluate().isNotEmpty) {
+        await tester.tap(more.first);
+        await tester.pump();
+        expect(find.text('Model top 7'), findsWidgets);
+      }
+      await tester.pump(const Duration(seconds: 60));
+    });
+  });
   group('models extras', () {
     test('guided text for every software and diff preview', () {
       for (final software in tokenGatewaySoftware) {
