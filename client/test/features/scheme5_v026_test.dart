@@ -1,9 +1,13 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shtong/features/xboard/ai_shared_ui.dart';
 import 'package:shtong/features/xboard/api_client.dart';
+import 'package:shtong/features/token_gateway/token_gateway_models.dart';
 import 'package:shtong/features/xboard/models.dart';
+
+import '../helpers/test_app.dart';
 
 void main() {
   group('完善方案5 v0.2.26', () {
@@ -96,6 +100,106 @@ void main() {
         'video_url': 'https://cdn.example/d.mp4',
       });
       expect(direct.videoUrl, 'https://cdn.example/d.mp4');
+    });
+
+    testWidgets('五类选模面板同形：3/更多/点选/同步/关闭', (tester) async {
+      tester.view.physicalSize = const Size(900, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      GatewayModel m(String id, {bool available = true}) =>
+          GatewayModel(id: id, name: id, available: available);
+      String? picked;
+      String? pickedCategory;
+      var closed = 0;
+      var synced = 0;
+      await tester.pumpWidget(
+        TestApp(
+          locale: const Locale('zh'),
+          child: Stack(
+            children: [
+              AiFiveCategoryModelPanel(
+                categories: ModelCategories(
+                  top: [
+                    m('t1'),
+                    m('t2'),
+                    m('t3'),
+                    m('t4'),
+                    m('t5', available: false),
+                  ],
+                  image: [m('i1')],
+                  video: [m('v1')],
+                ),
+                selectedId: 't1',
+                onPick: (model, category) {
+                  picked = model.id;
+                  pickedCategory = category;
+                },
+                onClose: () => closed++,
+                onSync: () async => synced++,
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('选择模型'), findsOneWidget);
+      expect(find.text('顶级大模型'), findsOneWidget);
+      expect(find.text('图像大模型'), findsOneWidget);
+      expect(find.text('视频大模型'), findsOneWidget);
+      expect(find.text('后台名单为空'), findsWidgets);
+      expect(find.text('t4'), findsNothing);
+      await tester.tap(find.text('更多（共 5 个）'));
+      await tester.pump();
+      expect(find.text('t4'), findsOneWidget);
+      await tester.tap(find.text('t2'));
+      await tester.pump();
+      expect(picked, 't2');
+      expect(pickedCategory, 'top');
+      await tester.tap(find.text('同步'));
+      await tester.pump();
+      expect(synced, 1);
+      await tester.tap(find.bySemanticsLabel('关闭'));
+      await tester.pump();
+      expect(closed, 1);
+    });
+
+    testWidgets('五类选模面板名单未到与失败明示', (tester) async {
+      await tester.pumpWidget(
+        TestApp(
+          locale: const Locale('zh'),
+          child: Stack(
+            children: [
+              AiFiveCategoryModelPanel(
+                categories: null,
+                selectedId: null,
+                onPick: (_, _) {},
+                onClose: () {},
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('正在同步模型名单…'), findsOneWidget);
+      await tester.pumpWidget(
+        TestApp(
+          locale: const Locale('zh'),
+          child: Stack(
+            children: [
+              AiFiveCategoryModelPanel(
+                categories: null,
+                selectedId: null,
+                onPick: (_, _) {},
+                onClose: () {},
+                categoriesError: 'x',
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.textContaining('模型名单拉取失败'), findsOneWidget);
     });
 
     test('全表面零残留与标题字面', () {
