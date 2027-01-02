@@ -234,9 +234,10 @@ void main() {
         OverseasScenarioInfo.fromStorageKey('gemini'),
         OverseasScenario.ai,
       );
+      // 完善方案3第5项：默认场景办公社交.
       expect(
         OverseasScenarioInfo.fromStorageKey('nope'),
-        OverseasScenario.general,
+        OverseasScenario.work,
       );
       expect(OverseasScenario.ai.storageKey, 'ai');
       expect(AiAppInfo.fromStorageKey('claude'), AiApp.claude);

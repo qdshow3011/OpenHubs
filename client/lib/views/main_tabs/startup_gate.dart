@@ -41,8 +41,8 @@ class _StartupGateState extends ConsumerState<StartupGate> {
     if (state.authed) {
       await notifier.syncAccount().catchError((Object _) {});
       if (!mounted || _handled) return;
-      // OpenHub新修改方案一第2项： opening the app connects the
-      // VPN automatically on the best node, no manual step.
+      // 完善方案3第5项： cold start defaults to disconnected,
+      // stock users included; manual connect only.
       unawaited(ref.read(autoConnectProvider.notifier).startupAutoConnect());
     }
     final gate = startupGateOf(

@@ -957,15 +957,18 @@ void main() {
       },
     );
 
-    test('starts the core when autoRun is enabled', () async {
-      container.read(appSettingProvider.notifier).value = const AppSettingProps(
-        autoRun: true,
-      );
+    test(
+      'cold start stays disconnected even when autoRun was enabled',
+      () async {
+        container.read(appSettingProvider.notifier).value =
+            const AppSettingProps(autoRun: true);
 
-      await container.read(setupActionProvider.notifier).initStatus();
+        await container.read(setupActionProvider.notifier).initStatus();
 
-      expect(action.coreRunningCalls, [true]);
-    });
+        expect(action.coreRunningCalls, isEmpty);
+        expect(action.applyProfileCalls, 1);
+      },
+    );
 
     test('only applies the profile when autoRun is disabled', () async {
       container.read(appSettingProvider.notifier).value = const AppSettingProps(

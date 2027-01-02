@@ -373,7 +373,10 @@ void main() {
     testWidgets('signed out prompts to sign in first', (tester) async {
       await pumpAi(tester, const XboardState(initialized: true));
       expect(find.text('请先登录 OpenHubs账号'), findsOneWidget);
-      expect(find.text('前往账号页'), findsOneWidget);
+      // 完善方案3第8/9项：无前往账号页，宣传话语照定稿.
+      expect(find.text('前往账号页'), findsNothing);
+      expect(find.text('OpenHubs — AI 应用加速器'), findsOneWidget);
+      expect(find.textContaining('一键连接，畅通全球'), findsOneWidget);
     });
 
     testWidgets('insufficient balance shows recharge entry, chat stays', (

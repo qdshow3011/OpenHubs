@@ -18,6 +18,7 @@ import 'ai_common.dart';
 import 'models.dart';
 import 'balance_view.dart';
 import 'state.dart';
+import 'view.dart';
 
 export 'ai_models_view.dart'
     show
@@ -50,7 +51,7 @@ class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
     ref.read(xboardProvider.notifier).prewarmAiConnection();
     await ref.read(xboardProvider.notifier).init();
     if (!mounted || !ref.read(xboardProvider).authed) return;
-    // Item 2: auto-connect on open, best node, manual node kept.
+    // 完善方案3第5项：冷启动默认断开，不自动联网.
     unawaited(ref.read(autoConnectProvider.notifier).startupAutoConnect());
     await _refresh();
   }
@@ -129,21 +130,56 @@ class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
         bottom: 20 + context.bottomInset,
       ),
       children: [
+        // 完善方案3第9项：宣传话语（定稿文案照用，不改字）.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 12, 4, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                localizeZh('OpenHubs — AI 应用加速器'),
+                style: AppTextStyle.custom(
+                  context,
+                  size: 28,
+                  leading: 34,
+                  weight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                localizeZh(
+                  '一键连接，畅通全球。顶级、性价比、免费、图像、视频大模型任选，'
+                  '常用软件一键接入；联网与 AI，一个账号全搞定。',
+                ),
+                style: AppTextStyle.custom(
+                  context,
+                  size: 16,
+                  leading: 23,
+                ).copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                localizeZh('年订阅 ¥240 起 · 按量 ¥0.95/GB · 邀请好友双方各得 7 天+10GB'),
+                style: AppTextStyle.footnote
+                    .of(context)
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
         generateSection(
           items: [
-            DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.sparkle),
-              title: Text(l10n.aiLoginFirst),
-              subtitle: Text(l10n.aiLoginFirstDesc),
-            ),
+            // 完善方案3第8项：整行可点直达登录页面.
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.account),
-              title: Text(l10n.aiGoAccount),
-              onPressed: () {
-                ref
-                    .read(currentPageLabelProvider.notifier)
-                    .toPage(PageLabel.mine);
-              },
+              title: Text(
+                l10n.aiLoginFirst,
+                style: const TextStyle(decoration: TextDecoration.underline),
+              ),
+              subtitle: Text(l10n.aiLoginFirstDesc),
+              trailing: const GlyphIcon(AppGlyphs.chevronForward),
+              onPressed: () =>
+                  unawaited(BaseNavigator.push(context, const XboardView())),
             ),
           ],
         ),
@@ -207,39 +243,103 @@ class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
             ],
           ),
         Expanded(
-          child: _showStore
-              ? AiAppStoreView(
-                  asTab: true,
-                  showChatEntry: true,
-                  overview: overview,
-                  onClose: () => setState(() => _showStore = false),
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Semantics(
-                        button: true,
-                        label: localizeZh('返回'),
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => setState(() => _showStore = true),
-                          child: const SizedBox(
-                            width: 44,
-                            height: 36,
-                            child: Center(
-                              child: GlyphIcon(AppGlyphs.chevronBack, size: 22),
+          child: Stack(
+            children: [
+              IndexedStack(
+                index: _showStore ? 0 : 1,
+                children: [
+                  AiAppStoreView(
+                    asTab: true,
+                    overview: overview,
+                    onClose: () => setState(() => _showStore = false),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Semantics(
+                          button: true,
+                          label: localizeZh('返回'),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => setState(() => _showStore = true),
+                            child: const SizedBox(
+                              width: 44,
+                              height: 36,
+                              child: Center(
+                                child: GlyphIcon(
+                                  AppGlyphs.chevronBack,
+                                  size: 22,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
+                      Expanded(
+                        child: AiChatTab(
+                          overview: overview,
+                          onRefresh: _refresh,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              // 完善方案3第1项：首页底部中央 AI对话按钮，悬浮于
+              // 四页签之上居中；内容区已留安全边距.
+              if (_showStore)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 14 + context.bottomInset,
+                  child: Center(
+                    child: Semantics(
+                      button: true,
+                      label: localizeZh('AI对话'),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _showStore = false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 26,
+                            vertical: 14,
+                          ),
+                          decoration: ShapeDecoration(
+                            color: context.colorScheme.primary,
+                            shape: AppShape.all(28),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GlyphIcon(
+                                AppGlyphs.sparkle,
+                                size: 22,
+                                color: context.colorScheme.onPrimary,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                localizeZh('AI对话'),
+                                style:
+                                    AppTextStyle.custom(
+                                      context,
+                                      size: 17,
+                                      leading: 22,
+                                      weight: FontWeight.w600,
+                                    ).copyWith(
+                                      color: context.colorScheme.onPrimary,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                    Expanded(
-                      child: AiChatTab(overview: overview, onRefresh: _refresh),
-                    ),
-                  ],
+                  ),
                 ),
+            ],
+          ),
         ),
       ],
     );

@@ -13,11 +13,12 @@ import 'logic.dart';
 /// ([AiApp]) and optional [AiTask] preference.
 enum OverseasScenario { general, streaming, social, work, smart, global, ai }
 
-/// The scenes the UI offers, in display order.
+/// The scenes the UI offers, in display order （完善方案3第5项）:
+/// 办公社交 first, AI应用 second, 普通跨境 after.
 const sceneChoices = [
-  OverseasScenario.general,
   OverseasScenario.work,
   OverseasScenario.ai,
+  OverseasScenario.general,
 ];
 
 /// Level-2 under AI 应用: which AI to use.
@@ -107,7 +108,7 @@ extension OverseasScenarioInfo on OverseasScenario {
     for (final scenario in OverseasScenario.values) {
       if (scenario.name == key) return scenario.canonical;
     }
-    return OverseasScenario.general;
+    return OverseasScenario.work;
   }
 }
 

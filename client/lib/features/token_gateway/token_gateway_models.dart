@@ -284,7 +284,7 @@ const tokenGatewaySoftware = <SoftwareEntry>[
     id: 'continue',
     name: 'Continue',
     group: 'AI 编程工具',
-    level: SoftwareLevel.guided,
+    level: SoftwareLevel.auto,
     homepage: 'https://continue.dev',
     desktopOnly: true,
     guide:
@@ -295,7 +295,7 @@ const tokenGatewaySoftware = <SoftwareEntry>[
     id: 'opencode',
     name: 'opencode',
     group: 'AI 编程工具',
-    level: SoftwareLevel.guided,
+    level: SoftwareLevel.auto,
     homepage: 'https://opencode.ai',
     desktopOnly: true,
     guide:
@@ -306,7 +306,7 @@ const tokenGatewaySoftware = <SoftwareEntry>[
     id: 'aider',
     name: 'Aider',
     group: 'AI 编程工具',
-    level: SoftwareLevel.guided,
+    level: SoftwareLevel.auto,
     homepage: 'https://aider.chat',
     desktopOnly: true,
     guide:
@@ -343,6 +343,7 @@ const tokenGatewaySoftware = <SoftwareEntry>[
     homepage: 'https://zed.dev',
     desktopOnly: true,
     guide:
+        '维持引导粘贴：settings.json 为 JSONC，外部合并写入待真机核验，未验证前不冒充真自动。'
         'Zed settings.json 的 language_models.openai_compatible '
         '新增 provider：api_url 填本地地址，模型填 openhubs-auto。',
   ),
@@ -361,6 +362,7 @@ const tokenGatewaySoftware = <SoftwareEntry>[
     level: SoftwareLevel.guided,
     homepage: 'https://chatboxai.app',
     guide:
+        '维持引导粘贴：本地配置存储位置待真机核验，未验证前不冒充真自动。'
         'Chatbox 设置 → 模型供应商 → OpenAI API 兼容：'
         '填 API 域名（本地地址）、密钥，模型填 openhubs-auto。',
   ),
@@ -392,6 +394,7 @@ const tokenGatewaySoftware = <SoftwareEntry>[
     homepage: 'https://jan.ai',
     desktopOnly: true,
     guide:
+        '维持引导粘贴：本地配置目录待真机核验，未验证前不冒充真自动。'
         'Jan 设置 → Model Providers 新增 OpenAI 兼容 provider：'
         '填本地地址、密钥与 openhubs-auto。',
   ),
@@ -403,6 +406,7 @@ const tokenGatewaySoftware = <SoftwareEntry>[
     homepage: 'https://lmstudio.ai',
     desktopOnly: true,
     guide:
+        '维持引导粘贴：远程 provider 配置入口待真机核验，未验证前不冒充真自动。'
         'LM Studio 如提供远程 OpenAI 兼容 provider 入口，'
         '填本地地址与密钥；本地模型服务与本网关互不替代。',
   ),
@@ -436,6 +440,7 @@ const tokenGatewaySoftware = <SoftwareEntry>[
     desktopOnly: true,
     writesRealModel: true,
     guide:
+        '维持引导粘贴：models.json 路径随版本而异、辅助任务模型切换须真机核验，未验证前不冒充真自动。'
         'WorkBuddy 设置 → 模型 → 添加模型，供应商选「自定义」：'
         'Base URL 填到 /v1 为止（本地地址）、API Key 填本地密钥、'
         '模型名填选定模型真实名；高级项 OpenAI Responses API 保持不勾选。'
@@ -626,4 +631,103 @@ String diffPreview(String oldText, String newText) {
   }
   if (buffer.isEmpty) return '（与现有配置相同，无变更）';
   return buffer.toString().trimRight();
+}
+
+/// Continue ~/.continue/config.yaml merge （完善方案3第4项升档）:
+/// inserts/replaces only the OpenHubs model block, other models
+/// and keys untouched. Marker comment identifies our block.
+String mergeContinueYaml(
+  String existing, {
+  required String baseUrl,
+  required String apiKey,
+}) {
+  final block = [
+    '  # openhubs',
+    '  - name: OpenHubs',
+    '    provider: openai',
+    '    model: $tokenGatewayVirtualModel',
+    '    apiBase: $baseUrl',
+    '    apiKey: $apiKey',
+    '    roles: [chat, edit, apply]',
+  ];
+  final lines = existing.split('\n');
+  final marker = lines.indexWhere((line) => line.trim() == '# openhubs');
+  if (marker >= 0) {
+    var end = marker + 1;
+    while (end < lines.length &&
+        (lines[end].startsWith('    ') ||
+            lines[end].startsWith('  - name: OpenHubs') ||
+            lines[end].trim().isEmpty)) {
+      end++;
+    }
+    lines.replaceRange(marker, end, block);
+    return lines.join('\n');
+  }
+  final modelsAt = lines.indexWhere((line) => line.trim() == 'models:');
+  if (modelsAt >= 0) {
+    lines.insertAll(modelsAt + 1, block);
+    return lines.join('\n');
+  }
+  final head = existing.trim().isEmpty
+      ? 'name: OpenHubs\nversion: 1.0.0\nschema: v1\n'
+      : '${existing.trimRight()}\n';
+  return '$head'
+      'models:\n'
+      '${block.join('\n')}\n';
+}
+
+/// opencode opencode.json merge: provider.openhubs only, sets it
+/// as the default model; other providers untouched.
+Map<String, Object?> mergeOpencodeConfig(
+  Map<String, Object?> existing, {
+  required String baseUrl,
+  required String apiKey,
+}) {
+  final result = Map<String, Object?>.from(existing);
+  final provider = existing['provider'] is Map
+      ? Map<String, Object?>.from(existing['provider'] as Map)
+      : <String, Object?>{};
+  provider['openhubs'] = {
+    'npm': '@ai-sdk/openai-compatible',
+    'name': 'OpenHubs',
+    'options': {'baseURL': baseUrl, 'apiKey': apiKey},
+    'models': {
+      tokenGatewayVirtualModel: {'name': 'OpenHubs'},
+    },
+  };
+  result['provider'] = provider;
+  result['model'] = 'openhubs/$tokenGatewayVirtualModel';
+  result.putIfAbsent(r'$schema', () => 'https://opencode.ai/config.json');
+  return result;
+}
+
+/// Aider ~/.aider.conf.yml merge: top-level keys only, other
+/// lines (comments included) untouched.
+String mergeAiderYaml(
+  String existing, {
+  required String baseUrl,
+  required String apiKey,
+}) {
+  final wanted = <String, String>{
+    'model': 'openai/$tokenGatewayVirtualModel',
+    'openai-api-base': baseUrl,
+    'openai-api-key': apiKey,
+  };
+  final lines = existing.split('\n');
+  final seen = <String>{};
+  for (var i = 0; i < lines.length; i++) {
+    final match = RegExp(r'^([A-Za-z0-9_-]+):').firstMatch(lines[i]);
+    final key = match?.group(1);
+    if (key != null && wanted.containsKey(key)) {
+      lines[i] = '$key: ${wanted[key]}';
+      seen.add(key);
+    }
+  }
+  final missing = [
+    for (final entry in wanted.entries)
+      if (!seen.contains(entry.key)) '${entry.key}: ${entry.value}',
+  ];
+  final head = lines.join('\n').trimRight();
+  return '${head.isEmpty ? '' : '$head\n'}'
+      '${missing.isEmpty ? '' : '${missing.join('\n')}\n'}';
 }

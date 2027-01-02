@@ -8,15 +8,23 @@ import 'models.dart';
 /// on about 15.5pt, system text size still respected.
 const aiTextScaleFactor = 16 / 17;
 
-Widget aiSmallerText(BuildContext context, Widget child) {
+/// 完善方案3字号档：缩小1号 17->15pt，缩小2号 17->13pt（等比），
+/// 系统文字大小仍叠加生效。
+const textScaleMinus1 = 15 / 17;
+const textScaleMinus2 = 13 / 17;
+
+Widget scaledText(BuildContext context, double factor, Widget child) {
   final scaler = MediaQuery.textScalerOf(context);
   return MediaQuery(
-    data: MediaQuery.of(context).copyWith(
-      textScaler: TextScaler.linear(scaler.scale(1) * aiTextScaleFactor),
-    ),
+    data: MediaQuery.of(
+      context,
+    ).copyWith(textScaler: TextScaler.linear(scaler.scale(1) * factor)),
     child: child,
   );
 }
+
+Widget aiSmallerText(BuildContext context, Widget child) =>
+    scaledText(context, aiTextScaleFactor, child);
 
 String aiCapabilityLabel(AppLocalizations l10n, String capability) {
   return switch (capability) {

@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rust_api/window.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _windowGeometryDelay = Duration(milliseconds: 120);
 
@@ -91,6 +92,22 @@ class _WindowContainerState extends ConsumerState<WindowManager>
 
   @override
   void onWindowClose() async {
+    // 完善方案3第11项：首次关闭明示已最小化到托盘、服务继续.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!(prefs.getBool('openhubs.trayHintShown') ?? false)) {
+        await prefs.setBool('openhubs.trayHintShown', true);
+        await dialogs.showMessage(
+          title: localizeZh('已最小化到托盘，服务继续运行'),
+          message: TextSpan(
+            text: localizeZh(
+              '关闭窗口不会退出 OpenHubs：本地 Token 网关与当前联网状态'
+              '在托盘/菜单栏常驻。只有在托盘菜单点「退出」才真正停止服务。',
+            ),
+          ),
+        );
+      }
+    } catch (_) {}
     await ref.read(systemActionProvider.notifier).handleClose();
     super.onWindowClose();
   }

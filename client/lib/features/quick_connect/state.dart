@@ -156,10 +156,9 @@ final proxyMarksProvider = NotifierProvider<ProxyMarksNotifier, ProxyMarks>(
   ProxyMarksNotifier.new,
 );
 
-/// Persisted overseas app / scene selection.
+/// Scene selection （完善方案3第5项：不记忆，每次启动默认办公社交）.
 class OverseasScenarioNotifier extends Notifier<OverseasScenario> {
   var _loaded = false;
-  var _touched = false;
   var _hadStored = false;
   Future<void>? _loading;
 
@@ -167,13 +166,13 @@ class OverseasScenarioNotifier extends Notifier<OverseasScenario> {
   OverseasScenario build() {
     _loading = _load();
     unawaited(_loading);
-    // OpenHubs: AI 应用 is the default scene card; a stored
-    // selection still wins once it loads.
-    return OverseasScenario.ai;
+    // 完善方案3第5项： every cold start defaults to 办公社交； the
+    // stored selection is never restored.
+    return OverseasScenario.work;
   }
 
   /// Resolves once the stored selection has loaded, reporting whether one
-  /// was ever stored; a first open has none and defaults to the AI scene.
+  /// was ever stored (legacy value, no longer restored).
   Future<bool> ensureLoaded() async {
     await _loading;
     return _hadStored;
@@ -184,14 +183,12 @@ class OverseasScenarioNotifier extends Notifier<OverseasScenario> {
     _loaded = true;
     final stored = await Preferences().getOverseasScenario();
     _hadStored = stored != null;
-    if (!ref.mounted || _touched) return;
-    state = OverseasScenarioInfo.fromStorageKey(stored);
+    // 场景不记忆： stored value ignored, default stays 办公社交.
   }
 
   void select(OverseasScenario scenario) {
-    _touched = true;
+    // 本次运行内有效，不落盘；下次启动复位办公社交.
     state = scenario;
-    unawaited(Preferences().saveOverseasScenario(scenario.storageKey));
   }
 }
 

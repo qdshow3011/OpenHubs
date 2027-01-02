@@ -48,10 +48,11 @@ void main() {
         OverseasScenarioInfo.fromStorageKey('global'),
         OverseasScenario.general,
       );
+      // 完善方案3第5项：办公社交首位、AI应用其次.
       expect(sceneChoices, [
-        OverseasScenario.general,
         OverseasScenario.work,
         OverseasScenario.ai,
+        OverseasScenario.general,
       ]);
     });
   });

@@ -110,7 +110,12 @@ class SystemAction extends _$SystemAction {
   }
 
   Future<void> handleClose([bool exit = true]) async {
-    if (ref.read(appSettingProvider).minimizeOnExit || !exit) {
+    // 完善方案3第11项：Windows/macOS 关闭窗口默认最小化到
+    // 托盘/菜单栏常驻（存量关过该设置者同样生效），只有托盘
+    // 菜单「退出」走 handleExit 才真正停止服务.
+    if (system.isDesktop ||
+        ref.read(appSettingProvider).minimizeOnExit ||
+        !exit) {
       if (system.isDesktop) {
         await _savePreferencesSafely();
       }

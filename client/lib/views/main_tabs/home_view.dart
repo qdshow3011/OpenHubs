@@ -42,8 +42,9 @@ String homeConnectivityParagraph(
   return '${cleaned.join('; ')}.';
 }
 
-/// The five scene cards, in display order; AI 应用 is the default.
-enum OpenHubsSceneCard { ai, work, smart, global, direct }
+/// The five scene cards, in display order （完善方案3第5项）:
+/// 办公社交 first (the cold-start default), AI应用 second.
+enum OpenHubsSceneCard { work, ai, smart, global, direct }
 
 /// 方案一第6项：场景与路由是两个维度，各自独立选中、互不
 /// 顶替。scene 为 null 表示当前场景（普通跨境）不在场景行；

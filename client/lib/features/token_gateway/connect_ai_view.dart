@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/features/xboard/models.dart';
+import 'package:shtong/features/xboard/view.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/ui/icons/icons.dart';
@@ -96,84 +98,91 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
   Widget build(BuildContext context) {
     final state = ref.watch(xboardProvider);
     final categories = _gateway.categories;
-    return Scaffold(
-      title: localizeZh('接入AI'),
-      body: ListView(
-        padding: context.listInsets.page().copyWith(
-          top: context.sectionsTopPadding,
-          bottom: 20 + context.bottomInset,
-        ),
-        children: [
-          _statusSection(context, state),
-          if (!state.authed)
-            generateSection(
-              items: [
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.account),
-                  title: Text(localizeZh('登录后使用接入AI')),
-                  subtitle: Text(localizeZh('有余额即可用，计费走 OpenHubs 余额')),
-                  onPressed: () => ref
-                      .read(currentPageLabelProvider.notifier)
-                      .toPage(PageLabel.mine),
-                ),
-              ],
-            ),
-          if (_gateway.selectedModelId == null)
-            generateSection(
-              items: [
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.sparkle),
-                  title: Text(localizeZh('先选一个模型')),
-                  subtitle: Text(
-                    localizeZh('无默认模型；选定后其他软件用 openhubs-auto 接入，换模型无感'),
-                  ),
-                ),
-              ],
-            ),
-          if (categories == null)
-            generateSection(
-              items: [
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.warning),
-                  title: Text(localizeZh(_loading ? '正在同步模型名单…' : '模型名单拉取失败')),
-                  subtitle: Text(
-                    localizeZh(
-                      _loading
-                          ? '从管理后台同步五类各 20 个模型'
-                          : '无缓存可用，未显示假名单。${_gateway.categoriesError ?? ''}',
-                    ),
-                  ),
-                  trailing: _loading ? null : Text(localizeZh('重试')),
-                  onPressed: _loading ? null : () => unawaited(_init()),
-                ),
-              ],
-            )
-          else ...[
-            if (_gateway.categoriesFromCache ||
-                _gateway.categoriesError != null)
+    // 完善方案3第4项：接入AI页面所有文字缩小2号.
+    return scaledText(
+      context,
+      textScaleMinus2,
+      Scaffold(
+        title: localizeZh('接入AI'),
+        body: ListView(
+          padding: context.listInsets.page().copyWith(
+            top: context.sectionsTopPadding,
+            bottom: 20 + context.bottomInset,
+          ),
+          children: [
+            _statusSection(context, state),
+            if (!state.authed)
               generateSection(
                 items: [
                   DecorationListItem(
-                    leading: const GlyphIcon(AppGlyphs.sync),
-                    title: Text(localizeZh('离线名单')),
-                    subtitle: Text(
-                      localizeZh(
-                        '名单更新于 ${categories.updatedAt.isEmpty ? (categories.fetchedAt?.toLocal().toString() ?? '未知') : categories.updatedAt}'
-                        '${_gateway.categoriesError == null ? '' : '，本次同步失败'}',
-                      ),
+                    leading: const GlyphIcon(AppGlyphs.account),
+                    title: Text(localizeZh('登录后使用接入AI')),
+                    subtitle: Text(localizeZh('有余额即可用，计费走 OpenHubs 余额')),
+                    onPressed: () => unawaited(
+                      BaseNavigator.push(context, const XboardView()),
                     ),
-                    trailing: Text(localizeZh('重试')),
-                    onPressed: () => unawaited(_init()),
                   ),
                 ],
               ),
-            _categorySection(context, 'top', '顶级大模型', categories.top),
-            _categorySection(context, 'value', '性价比大模型', categories.value),
-            _categorySection(context, 'free', '免费大模型', categories.free),
-            _categorySection(context, 'image', '图像大模型', categories.image),
-            _categorySection(context, 'video', '视频大模型', categories.video),
+            if (_gateway.selectedModelId == null)
+              generateSection(
+                items: [
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.sparkle),
+                    title: Text(localizeZh('先选一个模型')),
+                    subtitle: Text(
+                      localizeZh('无默认模型；选定后其他软件用 openhubs-auto 接入，换模型无感'),
+                    ),
+                  ),
+                ],
+              ),
+            if (categories == null)
+              generateSection(
+                items: [
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.warning),
+                    title: Text(
+                      localizeZh(_loading ? '正在同步模型名单…' : '模型名单拉取失败'),
+                    ),
+                    subtitle: Text(
+                      localizeZh(
+                        _loading
+                            ? '从管理后台同步五类各 20 个模型'
+                            : '无缓存可用，未显示假名单。${_gateway.categoriesError ?? ''}',
+                      ),
+                    ),
+                    trailing: _loading ? null : Text(localizeZh('重试')),
+                    onPressed: _loading ? null : () => unawaited(_init()),
+                  ),
+                ],
+              )
+            else ...[
+              if (_gateway.categoriesFromCache ||
+                  _gateway.categoriesError != null)
+                generateSection(
+                  items: [
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.sync),
+                      title: Text(localizeZh('离线名单')),
+                      subtitle: Text(
+                        localizeZh(
+                          '名单更新于 ${categories.updatedAt.isEmpty ? (categories.fetchedAt?.toLocal().toString() ?? '未知') : categories.updatedAt}'
+                          '${_gateway.categoriesError == null ? '' : '，本次同步失败'}',
+                        ),
+                      ),
+                      trailing: Text(localizeZh('重试')),
+                      onPressed: () => unawaited(_init()),
+                    ),
+                  ],
+                ),
+              _categorySection(context, 'top', '顶级大模型', categories.top),
+              _categorySection(context, 'value', '性价比大模型', categories.value),
+              _categorySection(context, 'free', '免费大模型', categories.free),
+              _categorySection(context, 'image', '图像大模型', categories.image),
+              _categorySection(context, 'video', '视频大模型', categories.video),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -337,7 +346,8 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
     List<GatewayModel> models,
   ) {
     final expanded = _expanded.contains(key);
-    final shown = expanded ? models : models.take(5).toList();
+    // 完善方案3第4项：每类默认展示3个，更多展开20个口径不变.
+    final shown = expanded ? models : models.take(3).toList();
     return generateSection(
       title: localizeZh(title),
       items: [
@@ -359,7 +369,7 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
                     level: BannerLevel.warning,
                   ),
           ),
-        if (models.length > 5)
+        if (models.length > 3)
           DecorationListItem(
             title: Text(
               localizeZh(expanded ? '收起' : '更多（共 ${models.length} 个）'),
@@ -437,52 +447,57 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
     for (final software in tokenGatewaySoftware.where(_visible)) {
       groups.putIfAbsent(software.group, () => []).add(software);
     }
-    return Scaffold(
-      title: localizeZh('常用软件配置'),
-      body: ListView(
-        padding: context.listInsets.page().copyWith(
-          top: context.sectionsTopPadding,
-          bottom: 20 + context.bottomInset,
-        ),
-        children: [
-          generateSection(
-            items: [
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.sparkle),
-                title: Text(widget.model.name),
-                subtitle: Text(
-                  localizeZh(
-                    '${switch (widget.category) {
-                      'top' => '顶级大模型',
-                      'value' => '性价比大模型',
-                      'free' => '免费大模型',
-                      'image' => '图像大模型',
-                      'video' => '视频大模型',
-                      _ => '已选模型',
-                    }}'
-                    ' · ${_gateway.isIos ? tokenGatewayCloudBaseUrl : tokenGatewayLocalBaseUrl}'
-                    '${_gateway.isIos ? ' · iOS 云端配置（Partial）' : ''}',
+    // 完善方案3第4项：配置页标题与注释缩小1号（软件名/按钮随档）.
+    return scaledText(
+      context,
+      textScaleMinus1,
+      Scaffold(
+        title: localizeZh('常用软件配置'),
+        body: ListView(
+          padding: context.listInsets.page().copyWith(
+            top: context.sectionsTopPadding,
+            bottom: 20 + context.bottomInset,
+          ),
+          children: [
+            generateSection(
+              items: [
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.sparkle),
+                  title: Text(widget.model.name),
+                  subtitle: Text(
+                    localizeZh(
+                      '${switch (widget.category) {
+                        'top' => '顶级大模型',
+                        'value' => '性价比大模型',
+                        'free' => '免费大模型',
+                        'image' => '图像大模型',
+                        'video' => '视频大模型',
+                        _ => '已选模型',
+                      }}'
+                      ' · ${_gateway.isIos ? tokenGatewayCloudBaseUrl : tokenGatewayLocalBaseUrl}'
+                      '${_gateway.isIos ? ' · iOS 云端配置（Partial）' : ''}',
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          for (final entry in groups.entries)
-            generateSection(
-              title: localizeZh(entry.key),
-              items: [
-                for (final software in entry.value) ...[
-                  _softwareRow(context, software),
-                  if (_gateway.configured.containsKey(software.id))
-                    DecorationListItem(
-                      title: Text(localizeZh('撤销 ${software.name} 接入')),
-                      subtitle: Text(localizeZh('恢复备份并吊销独立本地密钥')),
-                      onPressed: () => unawaited(undoSoftware(software)),
-                    ),
-                ],
               ],
             ),
-        ],
+            for (final entry in groups.entries)
+              generateSection(
+                title: localizeZh(entry.key),
+                items: [
+                  for (final software in entry.value) ...[
+                    _softwareRow(context, software),
+                    if (_gateway.configured.containsKey(software.id))
+                      DecorationListItem(
+                        title: Text(localizeZh('撤销 ${software.name} 接入')),
+                        subtitle: Text(localizeZh('恢复备份并吊销独立本地密钥')),
+                        onPressed: () => unawaited(undoSoftware(software)),
+                      ),
+                  ],
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -511,6 +526,8 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
         localizeZh(
           _busy == software.id
               ? '处理中…'
+              : _undetectedAuto(software)
+              ? '未检测到·官网'
               : configured
               ? '重新配置'
               : '一键配置',
@@ -518,9 +535,17 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
       ),
       onPressed: _busy.isNotEmpty
           ? null
+          : _undetectedAuto(software)
+          ? () => unawaited(launchUrl(Uri.parse(software.homepage)))
           : () => unawaited(_configure(context, software)),
     );
   }
+
+  bool _undetectedAuto(SoftwareEntry software) =>
+      software.level == SoftwareLevel.auto &&
+      !_gateway.isIos &&
+      !_gateway.isAndroid &&
+      _detected[software.id] == false;
 
   Future<void> _configure(BuildContext context, SoftwareEntry software) async {
     setState(() => _busy = software.id);

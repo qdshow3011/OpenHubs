@@ -103,12 +103,20 @@ void main() {
   });
 
   group('software catalog and config merge', () {
-    test('true-auto is exactly the four', () {
+    test('true-auto is the four plus scheme3 upgrades', () {
       final auto = tokenGatewaySoftware
           .where((software) => software.level == SoftwareLevel.auto)
           .map((software) => software.id)
           .toSet();
-      expect(auto, {'claude-code', 'codex', 'cherry-studio', 'env-vars'});
+      expect(auto, {
+        'claude-code',
+        'codex',
+        'cherry-studio',
+        'env-vars',
+        'continue',
+        'opencode',
+        'aider',
+      });
     });
 
     test('workbuddy guided with auxiliary model step', () {

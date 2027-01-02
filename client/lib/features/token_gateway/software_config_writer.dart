@@ -52,9 +52,8 @@ Future<bool> detectSoftware(SoftwareEntry software) async {
     'claude-code' => ['$home/.claude'],
     'codex' => ['$home/.codex'],
     'cursor' => ['$home/.cursor'],
-    'cline' ||
-    'roo-code' ||
-    'continue' => ['$home/.continue', '$home/.config/Code/User/globalStorage'],
+    'cline' || 'roo-code' => ['$home/.config/Code/User/globalStorage'],
+    'continue' => ['$home/.continue'],
     'opencode' => ['$home/.config/opencode', '$home/.opencode'],
     'aider' => ['$home/.aider.conf.yml'],
     'windsurf' => ['$home/.windsurf'],
@@ -65,8 +64,12 @@ Future<bool> detectSoftware(SoftwareEntry software) async {
       '$home/Library/Application Support/CherryStudio',
       '$home/AppData/Roaming/CherryStudio',
     ],
-    'chatbox' => ['$home/.config/Chatbox'],
-    'jan' => ['$home/.config/Jan'],
+    'chatbox' => [
+      '$home/.config/Chatbox',
+      '$home/Library/Application Support/xyz.chatboxapp.app',
+      '$home/AppData/Roaming/xyz.chatboxapp.app',
+    ],
+    'jan' => ['$home/jan', '$home/.config/Jan'],
     'lm-studio' => ['$home/.lmstudio'],
     'anythingllm' => ['$home/.config/anythingllm'],
     'workbuddy' => [
@@ -96,6 +99,11 @@ Future<ConfigPlan?> buildConfigPlan(
     'claude-code' => _claudePlan(apiKey),
     'codex' => _codexPlan(apiKey),
     'env-vars' => _envPlan(apiKey),
+    // 完善方案3第4项升档真自动（配置文件合并写入，.bak 备份，
+    // 只动 OpenHubs 键，可撤销；真机逐款验证待验）.
+    'continue' => _continuePlan(apiKey),
+    'opencode' => _opencodePlan(apiKey),
+    'aider' => _aiderPlan(apiKey),
     _ => null,
   };
 }
@@ -254,6 +262,81 @@ Future<ConfigPlan> _envPlan(String apiKey) async {
       return backup;
     },
     undo: (backupPath) => _restore(file, backupPath),
+  );
+}
+
+Future<ConfigPlan> _filePlan(File file, String newText, String oldText) async {
+  return ConfigPlan(
+    target: file.path,
+    diff: diffPreview(oldText, newText),
+    apply: () async {
+      final backup = await _backup(file);
+      await file.parent.create(recursive: true);
+      await file.writeAsString(newText);
+      return backup;
+    },
+    undo: (backupPath) => _restore(file, backupPath),
+  );
+}
+
+Future<ConfigPlan> _continuePlan(String apiKey) async {
+  final file = File('$_home/.continue/config.yaml');
+  final oldText = await file.exists() ? await file.readAsString() : '';
+  return _filePlan(
+    file,
+    mergeContinueYaml(
+      oldText,
+      baseUrl: tokenGatewayLocalBaseUrl,
+      apiKey: apiKey,
+    ),
+    oldText,
+  );
+}
+
+Future<ConfigPlan?> _opencodePlan(String apiKey) async {
+  final candidates = [
+    File('$_home/.config/opencode/opencode.json'),
+    File('$_home/.opencode/opencode.json'),
+  ];
+  var file = candidates.first;
+  for (final candidate in candidates) {
+    if (await candidate.exists()) {
+      file = candidate;
+      break;
+    }
+  }
+  final oldText = await file.exists() ? await file.readAsString() : '';
+  Map<String, Object?> existing = {};
+  if (oldText.trim().isNotEmpty) {
+    try {
+      final decoded = jsonDecode(oldText);
+      if (decoded is! Map) return null;
+      existing = Map<String, Object?>.from(decoded);
+    } catch (_) {
+      // JSONC with comments: external merge could corrupt it,
+      // fall back to guided paste instead of guessing.
+      return null;
+    }
+  }
+  final merged = mergeOpencodeConfig(
+    existing,
+    baseUrl: tokenGatewayLocalBaseUrl,
+    apiKey: apiKey,
+  );
+  return _filePlan(
+    file,
+    '${const JsonEncoder.withIndent('  ').convert(merged)}\n',
+    oldText,
+  );
+}
+
+Future<ConfigPlan> _aiderPlan(String apiKey) async {
+  final file = File('$_home/.aider.conf.yml');
+  final oldText = await file.exists() ? await file.readAsString() : '';
+  return _filePlan(
+    file,
+    mergeAiderYaml(oldText, baseUrl: tokenGatewayLocalBaseUrl, apiKey: apiKey),
+    oldText,
   );
 }
 

@@ -122,7 +122,6 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
   static const _prefsKey = 'besthubs.autoConnect.v1';
   var _loaded = false;
   var _startupDone = false;
-  var _startupInFlight = false;
   ({bool? requiresVpn, String label, int maxAttempts})? _lastRequest;
 
   @override
@@ -394,7 +393,6 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
           return false;
         }
         if (state.phase == AutoConnectPhase.cancelled) return false;
-        if (_manualSceneChosen && _startupInFlight) return false;
         if (pick.phase == ScenePickPhase.done && pick.nodeName != null) {
           state = state.copyWith(
             phase: AutoConnectPhase.connected,
@@ -414,42 +412,19 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
     }
   }
 
-  /// 方案一第2项： on open, connect by itself on the best node,
-  /// no prompt. Manual node connected as-is; direct mode left
-  /// alone. Once per launch, silent (no 联网提示 on home).
+  /// 完善方案3第5项： cold start defaults to disconnected for
+  /// every user, stock included — never auto-connect on open.
+  /// The session starts as manual-disconnected so AI ensure()
+  /// prompts instead of silently reconnecting; a manual connect
+  /// clears it. Kept as the single startup entry point.
   Future<void> startupAutoConnect() async {
-    if (_startupDone || _startupInFlight) return;
-    _startupInFlight = true;
-    try {
-      await _load();
-      if (!ref.mounted) return;
-      if (ref.read(patchClashConfigProvider).mode == Mode.direct) {
-        _startupDone = true;
-        return;
-      }
-      // Wait (bounded) for node groups from the subscription sync.
-      for (var i = 0; i < 40; i++) {
-        if (!ref.mounted) return;
-        if (ref.read(groupsProvider).isNotEmpty) break;
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-      }
-      if (!ref.mounted) return;
-      if (state.manualDisconnected || _manualSceneChosen) {
-        _startupDone = true;
-        return;
-      }
-      // Only a landed connection closes the startup attempt: a
-      // failure (nodes not synced yet, pick failed) stays retryable
-      // by the next trigger instead of being spent for the launch.
-      final ok = await ensure(
-        requiresVpn: true,
-        targetLabel: 'VPN',
-        confirmed: true,
-      );
-      if (ok) _startupDone = true;
-    } finally {
-      _startupInFlight = false;
-    }
+    if (_startupDone) return;
+    _startupDone = true;
+    state = state.copyWith(
+      manualDisconnected: true,
+      phase: AutoConnectPhase.idle,
+      clearMessage: true,
+    );
   }
 
   /// User confirmed the prompt: one explicit auto/manual connect.

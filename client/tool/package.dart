@@ -21,7 +21,8 @@ const defaultTargets = <ReleaseOs, List<String>>{
   ReleaseOs.android: ['apk'],
   ReleaseOs.linux: ['deb', 'appimage', 'rpm'],
   ReleaseOs.macos: ['dmg'],
-  ReleaseOs.windows: ['exe', 'zip'],
+  // 完善方案3第12项：发行只保留 Windows 安装版，便携版取消.
+  ReleaseOs.windows: ['exe'],
 };
 
 ArgParser createPackageArgParser() {

@@ -211,9 +211,11 @@ class SetupAction extends _$SetupAction {
     if (running) {
       globalState.lastConfigMd5 = digest;
       await _run(true, initialize: true, resume: true);
-    } else if (ref.read(appSettingProvider).autoRun) {
-      await setRunning(true, initialize: true);
     } else {
+      // 完善方案3第5项： cold start defaults to disconnected for
+      // every user; the legacy autoRun setting no longer starts
+      // the core. A still-running resident service (tray/tunnel/
+      // foreground) above is kept, never newly started here.
       await globalState.safeRun(() => applyProfile(force: true));
     }
   }

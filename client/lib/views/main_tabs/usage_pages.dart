@@ -13,8 +13,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'stats_logic.dart';
 
-/// Range picker shared by every daily statistic: five days by default,
-/// the rest behind the more-queries toggle.
+/// Range picker shared by every daily statistic （完善方案3第10项）:
+/// entries land directly on this more-query page; last five days is
+/// only the default range, every range is shown at once.
 class StatsRangeBar extends StatefulWidget {
   const StatsRangeBar({
     super.key,
@@ -30,8 +31,6 @@ class StatsRangeBar extends StatefulWidget {
 }
 
 class _StatsRangeBarState extends State<StatsRangeBar> {
-  var _more = false;
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
@@ -50,27 +49,14 @@ class _StatsRangeBarState extends State<StatsRangeBar> {
             stretches: true,
             segments: [
               (StatsRange.last5, l10n.usageLast5Days),
-              if (_more || widget.range != StatsRange.last5) ...[
-                (StatsRange.last30, l10n.usageRange30),
-                (StatsRange.month, l10n.aiUsageRangeMonth),
-                (StatsRange.custom, l10n.usageRangeCustom),
-              ],
+              (StatsRange.last30, l10n.usageRange30),
+              (StatsRange.month, l10n.aiUsageRangeMonth),
+              (StatsRange.custom, l10n.usageRangeCustom),
             ],
             value: widget.range,
             onChanged: widget.onChanged,
           ),
         ),
-        if (!_more && widget.range == StatsRange.last5)
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: context.listInsets.margin,
-            ),
-            child: DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.moreCircle),
-              title: Text(l10n.usageMoreQuery),
-              onPressed: () => setState(() => _more = true),
-            ),
-          ),
       ],
     );
   }

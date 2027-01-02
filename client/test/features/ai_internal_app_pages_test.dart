@@ -193,8 +193,11 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('AI应用加速器'), findsNothing);
-    expect(find.text('精选推荐'), findsWidgets);
+    // 完善方案3第2/3项：标题AI应用加速器、邀请提示、无搜索无精选.
+    expect(find.text('AI应用加速器'), findsWidgets);
+    expect(find.text('（邀请好友注册，双方各得7天+10GB）'), findsWidgets);
+    expect(find.text('搜索应用'), findsNothing);
+    expect(find.text('精选推荐'), findsNothing);
     expect(find.text('热门应用'), findsWidgets);
     expect(find.text('为你推荐'), findsNothing);
     await tester.drag(find.byType(ListView).first, const Offset(0, -4000));

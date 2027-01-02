@@ -121,7 +121,7 @@ hooks:
       ReleaseOs.android: ['apk'],
       ReleaseOs.linux: ['deb', 'appimage', 'rpm'],
       ReleaseOs.macos: ['dmg'],
-      ReleaseOs.windows: ['exe', 'zip'],
+      ReleaseOs.windows: ['exe'],
     });
   });
 
