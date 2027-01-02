@@ -245,24 +245,39 @@ void main() {
       for (final software in tokenGatewaySoftware) {
         final text = guidedConfigText(
           software,
+          baseUrl: tokenGatewayLocalBaseUrl,
           apiKey: 'oh-local-x',
           model: 'm1',
         );
         expect(text, contains('oh-local-x'));
       }
-      expect(diffPreview('a', 'a'), contains('无变化'));
+      expect(diffPreview('a', 'a'), contains('无变更'));
       expect(diffPreview('a', 'b'), contains('- a'));
-      expect(gatewayEnvVars('k')['OPENAI_MODEL'], 'openhubs-auto');
+      expect(
+        gatewayEnvVars(
+          baseUrl: tokenGatewayLocalBaseUrl,
+          rootUrl: tokenGatewayLocalRootUrl,
+          apiKey: 'k',
+        )['OPENAI_MODEL'],
+        'openhubs-auto',
+      );
     });
 
     test('merge variants keep existing content', () {
       final claude = mergeClaudeSettings(
-        '{"model":"keep","env":{"X":"1"}}',
-        'k',
+        {
+          'model': 'keep',
+          'env': {'X': '1'},
+        },
+        rootUrl: tokenGatewayLocalRootUrl,
+        apiKey: 'k',
       );
-      expect(claude, contains('"X": "1"'));
-      expect(mergeClaudeSettings('bad', 'k'), contains('ANTHROPIC_MODEL'));
-      final codex = mergeCodexToml('[profile]\nname="x"\n', 'k');
+      expect((claude['env'] as Map)['X'], '1');
+      final codex = mergeCodexToml(
+        '[profile]\nname="x"\n',
+        baseUrl: tokenGatewayLocalBaseUrl,
+        apiKey: 'k',
+      );
       expect(codex, contains('[profile]'));
       expect(codex, contains('experimental_bearer_token'));
     });
@@ -286,7 +301,7 @@ void main() {
         ),
         'm1',
       );
-      final parsed = ModelCategories.parse({
+      final parsed = ModelCategories.fromJson({
         'version': 3,
         'categories': {
           'top': [
