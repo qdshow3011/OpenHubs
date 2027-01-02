@@ -239,4 +239,67 @@ void main() {
       expect(find.textContaining('引导粘贴'), findsWidgets);
     });
   });
+
+  group('models extras', () {
+    test('guided text for every software and diff preview', () {
+      for (final software in tokenGatewaySoftware) {
+        final text = guidedConfigText(
+          software,
+          apiKey: 'oh-local-x',
+          model: 'm1',
+        );
+        expect(text, contains('oh-local-x'));
+      }
+      expect(diffPreview('a', 'a'), contains('无变化'));
+      expect(diffPreview('a', 'b'), contains('- a'));
+      expect(gatewayEnvVars('k')['OPENAI_MODEL'], 'openhubs-auto');
+    });
+
+    test('merge variants keep existing content', () {
+      final claude = mergeClaudeSettings(
+        '{"model":"keep","env":{"X":"1"}}',
+        'k',
+      );
+      expect(claude, contains('"X": "1"'));
+      expect(mergeClaudeSettings('bad', 'k'), contains('ANTHROPIC_MODEL'));
+      final codex = mergeCodexToml('[profile]\nname="x"\n', 'k');
+      expect(codex, contains('[profile]'));
+      expect(codex, contains('experimental_bearer_token'));
+    });
+
+    test('resolve and parse variants', () {
+      expect(
+        resolveGatewayModel(
+          requested: '',
+          selected: 'm1',
+          forceSelected: false,
+          knownModelIds: const {},
+        ),
+        'm1',
+      );
+      expect(
+        resolveGatewayModel(
+          requested: 'unknown',
+          selected: 'm1',
+          forceSelected: false,
+          knownModelIds: const {'m2'},
+        ),
+        'm1',
+      );
+      final parsed = ModelCategories.parse({
+        'version': 3,
+        'categories': {
+          'top': [
+            {'id': 'a', 'name': 'A', 'vendor': 'V', 'context': 1000},
+          ],
+          'value': [],
+          'free': [],
+        },
+      });
+      expect(parsed.top.single.vendor, 'V');
+      expect(parsed.categoryOf('a'), 'top');
+      expect(parsed.byId('a')?.name, 'A');
+      expect(parsed.all.length, 1);
+    });
+  });
 }
