@@ -54,7 +54,7 @@ rebranded and extended. See `README.md` for the user-facing description.
   `_GRANTED`, `FLCLASH_HELPER_OWNER_UID` / `_GID`, `FLCLASH_REAP_HELPER_SLEEP`,
   `FLCLASH_HOST_ARCH_*`.
 - `flclash` deep-link scheme kept alongside `shtong`:
-  `protocolSchemes = ['clash', 'clashmeta', 'shtong', 'besthubs', 'openhubs']`
+  `protocolSchemes = ['clash', 'clashmeta', 'shtong', 'openhubs']`
   (AndroidManifest, macOS/iOS Info.plist, Linux packaging mime types).
 - `flclash` in the Xboard subscription User-Agent (`shtong flclash`) — the
   keyword is what makes Xboard panels return Mihomo YAML.
