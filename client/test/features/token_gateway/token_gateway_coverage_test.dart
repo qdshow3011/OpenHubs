@@ -258,6 +258,10 @@ void main() {
         'free': [for (var i = 0; i < 3; i++) model(i, 'free')],
       });
       await mockPreferences({'tokenGateway.categoriesCache': cache});
+      TokenGatewayController.instance.categories = ModelCategories.fromJson(
+        Map<String, Object?>.from(jsonDecode(cache) as Map),
+      );
+      TokenGatewayController.instance.categoriesFromCache = true;
       tester.view.physicalSize = const Size(1200, 9000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
