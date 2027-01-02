@@ -486,6 +486,7 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
           ),
         _AuthField(
           label: localizeZh('手机号或邮箱'),
+          hintText: localizeZh('请输入手机号或邮箱'),
           controller: _emailController,
           focusNode: _emailFocus,
           glyph: AppGlyphs.account,

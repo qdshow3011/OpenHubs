@@ -139,7 +139,7 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
                   subtitle: Text(
                     localizeZh(
                       _loading
-                          ? '从管理后台同步三类各 20 个模型'
+                          ? '从管理后台同步五类各 20 个模型'
                           : '无缓存可用，未显示假名单。${_gateway.categoriesError ?? ''}',
                     ),
                   ),
@@ -170,6 +170,8 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
             _categorySection(context, 'top', '顶级大模型', categories.top),
             _categorySection(context, 'value', '性价比大模型', categories.value),
             _categorySection(context, 'free', '免费大模型', categories.free),
+            _categorySection(context, 'image', '图像大模型', categories.image),
+            _categorySection(context, 'video', '视频大模型', categories.video),
           ],
         ],
       ),
@@ -226,9 +228,7 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
           title: Text(localizeZh('已选模型')),
           subtitle: Text(
             localizeZh(
-              selected.isEmpty
-                  ? '未选'
-                  : '$selected${_gateway.selectedIsFree ? ' · 免费·可能限流' : ''}',
+              selected.isEmpty ? '未选' : selected,
             ),
           ),
           trailing: selected.isEmpty ? null : Text(localizeZh('配置软件')),
@@ -342,11 +342,6 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
   ) {
     final expanded = _expanded.contains(key);
     final shown = expanded ? models : models.take(5).toList();
-    final tag = switch (key) {
-      'top' => '顶级',
-      'value' => '性价比',
-      _ => '免费·可能限流',
-    };
     return generateSection(
       title: localizeZh(title),
       items: [
@@ -360,15 +355,6 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
                   : AppGlyphs.sparkle,
             ),
             title: Text(model.name),
-            subtitle: Text(
-              [
-                tag,
-                if (model.vendor.isNotEmpty) model.vendor,
-                ...model.tags,
-                if (model.contextLabel.isNotEmpty) model.contextLabel,
-                if (!model.available) '暂不可用',
-              ].join(' · '),
-            ),
             trailing: const GlyphIcon(AppGlyphs.chevronForward),
             onPressed: model.available
                 ? () => unawaited(_pickModel(model, key))
@@ -473,7 +459,9 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
                     '${switch (widget.category) {
                       'top' => '顶级大模型',
                       'value' => '性价比大模型',
-                      'free' => '免费大模型 · 免费·可能限流',
+                      'free' => '免费大模型',
+                      'image' => '图像大模型',
+                      'video' => '视频大模型',
                       _ => '已选模型',
                     }}'
                     ' · ${_gateway.isIos ? tokenGatewayCloudBaseUrl : tokenGatewayLocalBaseUrl}'

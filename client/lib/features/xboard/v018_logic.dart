@@ -103,7 +103,11 @@ String syncFailureNotice(Object? error) {
       text.contains('Failed host lookup')) {
     return '同步失败：网络连接不上服务器，已保留上次数据，点按重试';
   }
-  if (text.contains('503') || text.contains('502') || text.contains('504')) {
+  if (text.contains('500') ||
+      text.contains('502') ||
+      text.contains('503') ||
+      text.contains('504') ||
+      text.contains('服务器维护中')) {
     return '同步失败：服务器暂时不可用，已保留上次数据，点按重试';
   }
   return '同步失败：已保留上次数据，点按重试';

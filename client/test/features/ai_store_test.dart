@@ -3,7 +3,7 @@ import 'package:shtong/features/xboard/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('AI应用商店第一批', () {
+  group('AI应用加速器第一批', () {
     test('8 个 A 类应用入架且为通用聊天程序', () {
       final apps = aiBuiltInInternalApps();
       const expected = {

@@ -385,7 +385,11 @@ class Xboard extends _$Xboard {
   }
 
   Future<void> refreshSubscribe() async {
-    final subscribe = await _guarded(() => _api().getSubscribe());
+    final subscribe = await retrying(
+      () => _guarded(() => _api().getSubscribe()),
+      attempts: 3,
+      backoff: const Duration(seconds: 1),
+    );
     await Preferences().saveXboardSubscribeToken(subscribe.token);
     state = state.copyWith(subscribe: subscribe);
   }

@@ -63,6 +63,8 @@ final class CoreChannel: NSObject {
                 self.setCapture(call.arguments, result: result)
             case "appGroupPath":
                 result(self.appGroupPath())
+            case "gatewayMessage":
+                self.gatewayMessage(call.arguments, result: result)
             default:
                 result(FlutterMethodNotImplemented)
             }
@@ -642,6 +644,43 @@ final class CoreChannel: NSObject {
                 return
             }
             result(FlutterStandardTypedData(bytes: response))
+        }
+    }
+
+    /// Forwards one token-gateway probe message (gatewayStatus /
+    /// gatewayReload / gatewayResetStats) to the extension and
+    /// returns its JSON status string to Dart.
+    private func gatewayMessage(
+        _ arguments: Any?,
+        result: @escaping FlutterResult
+    ) {
+        guard let type = arguments as? String,
+            ["gatewayStatus", "gatewayReload", "gatewayResetStats"]
+                .contains(type)
+        else {
+            result(
+                FlutterError(
+                    code: "transport_error",
+                    message: "gatewayMessage expects a probe message type",
+                    details: nil
+                )
+            )
+            return
+        }
+        sendProviderMessage(["type": type], result: result) { response in
+            guard let response = response,
+                let text = String(data: response, encoding: .utf8)
+            else {
+                result(
+                    FlutterError(
+                        code: "core_unavailable",
+                        message: "PacketTunnel extension did not answer",
+                        details: nil
+                    )
+                )
+                return
+            }
+            result(text)
         }
     }
 

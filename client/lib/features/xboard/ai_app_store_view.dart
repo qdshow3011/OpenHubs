@@ -57,10 +57,10 @@ Color aiInternalAppColor(String key) => switch (key) {
   _ => const Color(0xff0a84ff),
 };
 
-/// AI应用商店（2026-12-22 定稿）：原「AI应用」页面整体改为商店页，
+/// AI应用加速器（2026-12-22 定稿）：原「AI应用」页面整体改为商店页，
 /// 式样照 Pickle Mini app store——活动横幅、精选推荐大卡、热门
-/// 应用榜、新发现横滑大卡、新上架、分类热门榜，底部悬浮导航
-/// 为你推荐/娱乐/分类/搜索。目录从后台注册表同步（分类/精选/
+/// 应用榜、新发现横滑大卡、新上架、分类热门榜，无底部菜单，
+/// 娱乐等分类内容平铺。目录从后台注册表同步（分类/精选/
 /// 上下架/排序后台可配），无免费额度、无额度包；用量按 Token
 /// 扣同一余额。榜单按钮未用「开始」（安装并打开）、已用「打开」，
 /// 长按可卸载。角色形象包在商店内余额购买。
@@ -71,6 +71,7 @@ class AiAppStoreView extends ConsumerStatefulWidget {
     required this.overview,
     this.initialAppKey,
     this.asTab = false,
+    this.showChatEntry = false,
   });
 
   final VoidCallback onClose;
@@ -79,6 +80,7 @@ class AiAppStoreView extends ConsumerStatefulWidget {
   /// Open straight into one app （抽屉图像直达）.
   final String? initialAppKey;
   final bool asTab;
+  final bool showChatEntry;
 
   @override
   ConsumerState<AiAppStoreView> createState() => _AiAppStoreViewState();
@@ -92,7 +94,6 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
   bool? _trialLocked;
   int? _balanceCents;
   XboardAiInternalApp? _openApp;
-  var _tab = 0;
   var _packs = const <XboardAiPersonaPack>[];
   final _searchController = TextEditingController();
 
@@ -335,49 +336,26 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 10, 20, 6),
-            child: Row(
-              children: [
-                if (!widget.asTab)
-                  Semantics(
-                    button: true,
-                    label: '返回',
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: widget.onClose,
-                      child: const SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: Center(
-                          child: GlyphIcon(AppGlyphs.chevronBack, size: 24),
-                        ),
-                      ),
+          if (!widget.asTab)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+                button: true,
+                label: '返回',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onClose,
+                  child: const SizedBox(
+                    width: 44,
+                    height: 40,
+                    child: Center(
+                      child: GlyphIcon(AppGlyphs.chevronBack, size: 24),
                     ),
-                  )
-                else
-                  const SizedBox(width: 12),
-                Text(
-                  localizeZh('AI应用商店'),
-                  style: AppTextStyle.custom(
-                    context,
-                    size: 20,
-                    leading: 25,
-                    weight: FontWeight.w600,
                   ),
                 ),
-                const Spacer(),
-                if (balanceCents != null)
-                  Text(
-                    '${localizeZh('余额')} ¥${(balanceCents / 100).toStringAsFixed(2)}',
-                    style: AppTextStyle.footnote
-                        .of(context)
-                        .copyWith(color: context.colorScheme.onSurfaceVariant),
-                  ),
-              ],
+              ),
             ),
-          ),
-          if (trialLocked)
+          if (trialLocked)          if (trialLocked)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Text(
@@ -387,27 +365,134 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                     .copyWith(color: context.colorScheme.onSurfaceVariant),
               ),
             ),
-          Expanded(child: _tabBody(context)),
-          _bottomNav(context),
+          Expanded(child: _flatBody(context)),
         ],
       ),
     );
   }
 
-  Widget _tabBody(BuildContext context) {
-    return switch (_tab) {
-      1 => _rankedList(
-        context,
-        title: '热门娱乐',
-        apps: [
-          for (final app in _orderedApps)
-            if (app.category == 'fun' || app.category == 'culture') app,
+  Widget _flatBody(BuildContext context) {
+    final query = _searchController.text.trim();
+    if (query.isNotEmpty) {
+      final visible = aiFilterApps(_orderedApps, query);
+      return ListView(
+        padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + context.bottomInset),
+        children: [
+          _searchField(context),
+          if (visible.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                '${localizeZh('未找到相关应用')}「$query」',
+                textAlign: TextAlign.center,
+                style: AppTextStyle.body
+                    .of(context)
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          for (final app in visible) _row(context, app),
         ],
+      );
+    }
+    return _forYou(context);
+  }
+
+  Widget _searchField(BuildContext context) {
+    final query = _searchController.text.trim();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 2, 0, 10),
+      child: Container(
+        height: 46,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: ShapeDecoration(
+          color: context.colorScheme.surfaceContainer,
+          shape: AppShape.all(23),
+        ),
+        child: Row(
+          children: [
+            GlyphIcon(
+              AppGlyphs.search,
+              size: 20,
+              color: context.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                autocorrect: false,
+                style: AppTextStyle.custom(context, size: 16, leading: 21),
+                decoration: InputDecoration.collapsed(
+                  hintText: localizeZh('搜索应用'),
+                  hintStyle: AppTextStyle.custom(
+                    context,
+                    size: 16,
+                    leading: 21,
+                  ).copyWith(color: context.colorScheme.onSurfaceVariant),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            if (query.isNotEmpty)
+              Semantics(
+                button: true,
+                label: localizeZh('清空搜索'),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _searchController.clear()),
+                  child: const SizedBox(
+                    width: 36,
+                    height: 46,
+                    child: Center(child: GlyphIcon(AppGlyphs.close, size: 20)),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
-      2 => _categories(context),
-      3 => _search(context),
-      _ => _forYou(context),
-    };
+    );
+  }
+
+  Widget _chatEntry(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Semantics(
+        button: true,
+        label: localizeZh('AI对话'),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onClose,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            decoration: ShapeDecoration(
+              color: context.colorScheme.surfaceContainerLow,
+              shape: AppShape.all(20),
+            ),
+            child: Row(
+              children: [
+                const GlyphIcon(AppGlyphs.sparkle, size: 24),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    localizeZh('AI对话'),
+                    style: AppTextStyle.custom(
+                      context,
+                      size: 15,
+                      leading: 20,
+                      weight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                GlyphIcon(
+                  AppGlyphs.chevronForward,
+                  size: 18,
+                  color: context.colorScheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _forYou(BuildContext context) {
@@ -418,6 +503,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
     final newest = [...apps]
       ..sort((a, b) => aiAppReleasedRank(b).compareTo(aiAppReleasedRank(a)));
     final children = <Widget>[
+      _searchField(context),
+      if (widget.showChatEntry) _chatEntry(context),
       _activityBanner(context),
       if (featured != null) _featuredCard(context, featured),
       _sectionTitle(context, '热门应用'),
@@ -441,142 +528,15 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
       ],
       for (final entry in aiStoreCategories.entries)
         if (apps.any((app) => app.category == entry.key)) ...[
-          _sectionTitle(context, '${entry.value}热门'),
+          _sectionTitle(context, entry.value),
           for (final (index, app)
-              in apps.where((app) => app.category == entry.key).take(5).indexed)
+              in apps.where((app) => app.category == entry.key).indexed)
             _row(context, app, rank: index + 1),
         ],
     ];
     return ListView(
       padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + context.bottomInset),
       children: children,
-    );
-  }
-
-  Widget _rankedList(
-    BuildContext context, {
-    required String title,
-    required List<XboardAiInternalApp> apps,
-  }) {
-    return ListView(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + context.bottomInset),
-      children: [
-        _sectionTitle(context, title),
-        if (apps.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(
-              localizeZh('暂无应用'),
-              style: AppTextStyle.body
-                  .of(context)
-                  .copyWith(color: context.colorScheme.onSurfaceVariant),
-            ),
-          ),
-        for (final (index, app) in apps.indexed)
-          _row(context, app, rank: index + 1),
-      ],
-    );
-  }
-
-  Widget _categories(BuildContext context) {
-    final apps = _orderedApps;
-    return ListView(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + context.bottomInset),
-      children: [
-        _sectionTitle(context, '分类'),
-        for (final entry in aiStoreCategories.entries)
-          if (apps.any((app) => app.category == entry.key)) ...[
-            _sectionTitle(context, entry.value),
-            for (final (index, app)
-                in apps.where((app) => app.category == entry.key).indexed)
-              _row(context, app, rank: index + 1),
-          ],
-      ],
-    );
-  }
-
-  Widget _search(BuildContext context) {
-    final query = _searchController.text.trim();
-    final visible = aiFilterApps(_orderedApps, query);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 2, 20, 10),
-          child: Container(
-            height: 46,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: ShapeDecoration(
-              color: context.colorScheme.surfaceContainer,
-              shape: AppShape.all(23),
-            ),
-            child: Row(
-              children: [
-                GlyphIcon(
-                  AppGlyphs.search,
-                  size: 20,
-                  color: context.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    autocorrect: false,
-                    style: AppTextStyle.custom(context, size: 16, leading: 21),
-                    decoration: InputDecoration.collapsed(
-                      hintText: localizeZh('搜索应用'),
-                      hintStyle: AppTextStyle.custom(
-                        context,
-                        size: 16,
-                        leading: 21,
-                      ).copyWith(color: context.colorScheme.onSurfaceVariant),
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                if (query.isNotEmpty)
-                  Semantics(
-                    button: true,
-                    label: localizeZh('清空搜索'),
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() => _searchController.clear()),
-                      child: const SizedBox(
-                        width: 36,
-                        height: 46,
-                        child: Center(
-                          child: GlyphIcon(AppGlyphs.close, size: 20),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        Expanded(
-          child: visible.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-                  child: Text(
-                    '${localizeZh('未找到相关应用')}「$query」',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyle.body
-                        .of(context)
-                        .copyWith(color: context.colorScheme.onSurfaceVariant),
-                  ),
-                )
-              : ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    8,
-                    20,
-                    24 + context.bottomInset,
-                  ),
-                  children: [for (final app in visible) _row(context, app)],
-                ),
-        ),
-      ],
     );
   }
 
@@ -604,8 +564,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                   localizeZh('邀好友注册，双方各得 5GB'),
                   style: AppTextStyle.custom(
                     context,
-                    size: 18,
-                    leading: 23,
+                    size: 16,
+                    leading: 21,
                     weight: FontWeight.w600,
                   ),
                 ),
@@ -654,8 +614,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                       localizeZh(app.name),
                       style: AppTextStyle.custom(
                         context,
-                        size: 24,
-                        leading: 29,
+                        size: 22,
+                        leading: 27,
                         weight: FontWeight.w600,
                       ),
                     ),
@@ -738,8 +698,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
             localizeZh(title),
             style: AppTextStyle.custom(
               context,
-              size: 21,
-              leading: 26,
+              size: 19,
+              leading: 24,
               weight: FontWeight.w600,
             ),
           ),
@@ -823,8 +783,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                     '$rank',
                     style: AppTextStyle.custom(
                       context,
-                      size: 17,
-                      leading: 22,
+                      size: 15,
+                      leading: 20,
                       weight: FontWeight.w600,
                     ),
                   ),
@@ -842,8 +802,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                       style:
                           AppTextStyle.custom(
                             context,
-                            size: 17,
-                            leading: 22,
+                            size: 15,
+                            leading: 20,
                             weight: FontWeight.w600,
                           ).copyWith(
                             color: blocked
@@ -913,8 +873,8 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyle.custom(
                     context,
-                    size: 17,
-                    leading: 22,
+                    size: 15,
+                    leading: 20,
                     weight: FontWeight.w600,
                   ),
                 ),
@@ -966,71 +926,6 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
     );
   }
 
-  Widget _bottomNav(BuildContext context) {
-    final items = <(Glyph, String)>[
-      (AppGlyphs.grid, '为你推荐'),
-      (AppGlyphs.puzzle, '娱乐'),
-      (AppGlyphs.appsList, '分类'),
-      (AppGlyphs.search, '搜索'),
-    ];
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 6, 16, 10 + context.bottomInset),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: ShapeDecoration(
-          color: context.colorScheme.surfaceContainerLow,
-          shape: AppShape.all(30),
-        ),
-        child: Row(
-          children: [
-            for (final (index, item) in items.indexed)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  label: localizeZh(item.$2),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _tab = index),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      decoration: ShapeDecoration(
-                        color: _tab == index
-                            ? context.colorScheme.surfaceContainer
-                            : const Color(0x00000000),
-                        shape: AppShape.all(22),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          GlyphIcon(
-                            item.$1,
-                            size: 22,
-                            color: _tab == index
-                                ? context.colorScheme.onSurface
-                                : context.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            localizeZh(item.$2),
-                            style: AppTextStyle.caption1
-                                .of(context)
-                                .copyWith(
-                                  color: _tab == index
-                                      ? context.colorScheme.onSurface
-                                      : context.colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// 菜单「商店」tab： loads the overview the app pages need, then
@@ -1075,7 +970,7 @@ class _AiAppsTabViewState extends ConsumerState<AiAppsTabView> {
                   items: [
                     DecorationListItem(
                       leading: const GlyphIcon(AppGlyphs.grid),
-                      title: Text(localizeZh('登录后使用AI应用商店')),
+                      title: Text(localizeZh('登录后使用AI应用加速器')),
                       subtitle: Text(localizeZh('登录或注册后，应用都在这里')),
                       onPressed: () => ref
                           .read(currentPageLabelProvider.notifier)

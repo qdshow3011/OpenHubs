@@ -39,6 +39,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     private let eventLock = NSLock()
     private var bufferedEvents: [String] = []
+    private var tokenGateway: TokenGatewayServer?
 
     private var groupHome: URL? {
         FileManager.default.containerURL(
@@ -249,16 +250,31 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         )
         if started {
             clearRecordedError()
+            startTokenGateway()
             finish(nil)
         } else {
             failAndExit("core TUN did not start", finish: finish)
         }
     }
 
+    /// The local token gateway lives and dies with this extension
+    /// process: it starts after the core TUN is up (so a gateway
+    /// failure can never block the VPN) and stops with the tunnel.
+    /// Whether the 127.0.0.1:3011 listener actually binds is decided
+    /// by the app-written token-gateway.json in the app group.
+    private func startTokenGateway() {
+        guard let home = groupHome else { return }
+        if tokenGateway == nil {
+            tokenGateway = TokenGatewayServer(home: home)
+        }
+        tokenGateway?.start()
+    }
+
     override func stopTunnel(
         with reason: NEProviderStopReason,
         completionHandler: @escaping () -> Void
     ) {
+        tokenGateway?.stop(reason: "tunnel_stop_\(reason.rawValue)")
         CoreBridge.stopTun()
         CoreBridge.setEventListener(nil)
         completionHandler()
@@ -291,6 +307,20 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             invokeCoreMethod("traffic.current", completionHandler)
         case "getTotalTraffic":
             invokeCoreMethod("traffic.total", completionHandler)
+        case "gatewayStatus", "gatewayReload", "gatewayResetStats":
+            if tokenGateway == nil {
+                startTokenGateway()
+            }
+            if type == "gatewayReload" {
+                tokenGateway?.reloadConfig(force: true)
+            } else if type == "gatewayResetStats" {
+                tokenGateway?.probe.resetStats()
+            }
+            let status = tokenGateway?.status()
+                ?? ["running": false, "enabled": false]
+            completionHandler?(
+                try? JSONSerialization.data(withJSONObject: status)
+            )
         case "pollEvents":
             let events = drainEvents()
             completionHandler?(

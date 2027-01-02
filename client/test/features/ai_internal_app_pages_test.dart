@@ -172,7 +172,7 @@ void main() {
     expect(find.text('外部应用'), findsNothing);
   });
 
-  testWidgets('AI应用商店 renders sections and opens one', (tester) async {
+  testWidgets('AI应用加速器 renders sections and opens one', (tester) async {
     await mockPreferences();
     tester.view.physicalSize = const Size(1200, 4800);
     tester.view.devicePixelRatio = 1;
@@ -193,10 +193,11 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('AI应用商店'), findsWidgets);
+    expect(find.text('AI应用加速器'), findsNothing);
     expect(find.text('精选推荐'), findsWidgets);
     expect(find.text('热门应用'), findsWidgets);
-    expect(find.text('为你推荐'), findsWidgets);
+    expect(find.text('为你推荐'), findsNothing);
+    expect(find.text('娱乐'), findsWidgets);
     expect(find.text('联网搜索'), findsNothing);
     expect(find.text('雅思星图背单词'), findsNothing);
     expect(find.text('图像生成'), findsWidgets);

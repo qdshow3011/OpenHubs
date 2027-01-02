@@ -81,6 +81,13 @@ class XboardException implements ReasonedException {
 /// wrong password used to surface as a generic "server rejected" banner;
 /// every request below funnels through here instead.
 XboardException xboardExceptionFromBody(Object? body, {int? statusCode}) {
+  if (statusCode != null && statusCode >= 500) {
+    return XboardException(
+      localizeZh('服务器维护中，请稍后再试'),
+      reason: 'server_error',
+      statusCode: statusCode,
+    );
+  }
   final decoded = _decodePanelBody(body);
   final map = xboardAsMap(decoded);
   if (map != null) {

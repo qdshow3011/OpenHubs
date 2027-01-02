@@ -42,7 +42,7 @@ const aiInternalAppKeys = [
   'adcopy',
 ];
 
-/// AI应用商店分类（slug -> 中文），后台 config.category 下发优先，
+/// AI应用加速器分类（slug -> 中文），后台 config.category 下发优先，
 /// 客户端出厂归类兜底。
 const aiStoreCategories = <String, String>{
   'home': '家居生活',

@@ -77,6 +77,8 @@ class ModelCategories {
     this.top = const [],
     this.value = const [],
     this.free = const [],
+    this.image = const [],
+    this.video = const [],
     this.fetchedAt,
   });
 
@@ -96,8 +98,12 @@ class ModelCategories {
         }
       }
     }
-    List<GatewayModel> parse(String key) {
-      final raw = data[key] ?? categories[key] ?? grouped[key];
+    List<GatewayModel> parse(String key, [List<String> aliases = const []]) {
+      Object? raw = data[key] ?? categories[key] ?? grouped[key];
+      for (final alias in aliases) {
+        if (raw is List && raw.isNotEmpty) break;
+        raw = data[alias] ?? categories[alias] ?? grouped[alias];
+      }
       if (raw is! List) return const [];
       return [
         for (final item in raw)
@@ -114,6 +120,8 @@ class ModelCategories {
       top: parse('top'),
       value: parse('value'),
       free: parse('free'),
+      image: parse('image', const ['images', 'image_models', 'picture']),
+      video: parse('video', const ['videos', 'video_models']),
       fetchedAt: data['fetched_at'] is String
           ? DateTime.tryParse(data['fetched_at'] as String)
           : null,
@@ -125,15 +133,20 @@ class ModelCategories {
   final List<GatewayModel> top;
   final List<GatewayModel> value;
   final List<GatewayModel> free;
+  final List<GatewayModel> image;
+  final List<GatewayModel> video;
   final DateTime? fetchedAt;
 
-  bool get isEmpty => top.isEmpty && value.isEmpty && free.isEmpty;
-  List<GatewayModel> get all => [...top, ...value, ...free];
+  bool get isEmpty =>
+      top.isEmpty && value.isEmpty && free.isEmpty && image.isEmpty && video.isEmpty;
+  List<GatewayModel> get all => [...top, ...value, ...free, ...image, ...video];
 
   String categoryOf(String modelId) {
     if (top.any((model) => model.id == modelId)) return 'top';
     if (value.any((model) => model.id == modelId)) return 'value';
     if (free.any((model) => model.id == modelId)) return 'free';
+    if (image.any((model) => model.id == modelId)) return 'image';
+    if (video.any((model) => model.id == modelId)) return 'video';
     return '';
   }
 
@@ -153,6 +166,8 @@ class ModelCategories {
       'top': [for (final model in top) model.toJson()],
       'value': [for (final model in value) model.toJson()],
       'free': [for (final model in free) model.toJson()],
+      'image': [for (final model in image) model.toJson()],
+      'video': [for (final model in video) model.toJson()],
     },
   };
 
@@ -162,6 +177,8 @@ class ModelCategories {
     top: top,
     value: value,
     free: free,
+    image: image,
+    video: video,
     fetchedAt: time,
   );
 }

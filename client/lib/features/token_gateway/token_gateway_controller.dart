@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ios_gateway_probe.dart';
 import 'token_gateway_models.dart';
 import 'token_gateway_server.dart';
 
@@ -48,6 +49,7 @@ class TokenGatewayController extends ChangeNotifier {
   static const _prefix = 'tokenGateway.';
 
   TokenGatewayServer? _server;
+  var _iosGatewayRunning = false;
   var _loaded = false;
   var _fetching = false;
 
@@ -68,7 +70,7 @@ class TokenGatewayController extends ChangeNotifier {
 
   bool get isIos => !kIsWeb && Platform.isIOS;
   bool get isAndroid => !kIsWeb && Platform.isAndroid;
-  bool get running => _server?.running ?? false;
+  bool get running => (_server?.running ?? false) || _iosGatewayRunning;
   GatewayModel? get selectedModel => categories?.byId(selectedModelId);
   String get selectedModelName => selectedModel?.name ?? selectedModelId ?? '';
   bool get selectedIsFree =>
@@ -153,11 +155,36 @@ class TokenGatewayController extends ChangeNotifier {
     }
   }
 
+  /// Keeps the PacketTunnel extension's gateway config in step with
+  /// the app (selected model, cloud key, local keys, catalog). The
+  /// listener itself only binds while the tunnel process is alive;
+  /// software keeps the cloud address until the device memory
+  /// verdict passes (ios/PacketTunnel/GATEWAY_PROBE.md).
+  void _syncIosGatewayConfig({bool? enabled}) {
+    if (!isIos) return;
+    final on =
+        enabled ??
+        ((selectedModelId ?? '').isNotEmpty && cloudKey.isNotEmpty);
+    unawaited(
+      IosGatewayProbe.writeConfig(
+        IosGatewayProbe.configJson(
+          enabled: on,
+          cloudKey: cloudKey,
+          selectedModelId: selectedModelId,
+          forceSelected: forceSelectedModel,
+          localKeys: localKeys,
+          catalog: categories?.all ?? const [],
+        ),
+      ),
+    );
+  }
+
   Future<void> selectModel(GatewayModel model, String category) async {
     selectedModelId = model.id;
     selectedCategory = category;
     await _save('selectedModel', model.id);
     await _save('selectedCategory', category);
+    _syncIosGatewayConfig();
     notifyListeners();
   }
 
@@ -165,6 +192,7 @@ class TokenGatewayController extends ChangeNotifier {
     if (key.trim().isEmpty || key.trim() == cloudKey) return;
     cloudKey = key.trim();
     await _save('cloudKey', cloudKey);
+    _syncIosGatewayConfig();
     notifyListeners();
   }
 
@@ -176,6 +204,7 @@ class TokenGatewayController extends ChangeNotifier {
     final key = 'oh-local-${base64UrlEncode(bytes).replaceAll('=', '')}';
     localKeys = {...localKeys, softwareId: key};
     unawaited(_save('localKeys', jsonEncode(localKeys)));
+    _syncIosGatewayConfig();
     notifyListeners();
     return key;
   }
@@ -243,6 +272,7 @@ class TokenGatewayController extends ChangeNotifier {
       categoriesFromCache = categories != null;
     } finally {
       _fetching = false;
+      _syncIosGatewayConfig();
       notifyListeners();
     }
   }
@@ -314,7 +344,22 @@ class TokenGatewayController extends ChangeNotifier {
   Future<bool> startGateway() async {
     await load();
     if (isIos) {
-      gatewayError = 'iOS 本地网关待真机内存验证，当前使用云端地址一键配置（Partial）';
+      _syncIosGatewayConfig(enabled: true);
+      final status = await IosGatewayProbe.status(reload: true);
+      _iosGatewayRunning = status?['running'] == true;
+      if (_iosGatewayRunning) {
+        gatewayEnabled = true;
+        gatewayError = null;
+        await _save('enabled', true);
+        notifyListeners();
+        return true;
+      }
+      final startError = '${status?['last_start_error'] ?? ''}';
+      gatewayError = status == null
+          ? 'iOS 本地网关在 VPN 扩展内运行：先开联网/VPN，再回本页开启（内存验证期，软件仍用云端地址）'
+          : 'iOS 本地网关未启动${startError.isEmpty ? '' : '：$startError'}'
+                '（内存验证期，软件仍用云端地址）';
+      gatewayEnabled = false;
       notifyListeners();
       return false;
     }
@@ -345,6 +390,10 @@ class TokenGatewayController extends ChangeNotifier {
 
   Future<void> stopGateway() async {
     await _server?.stop();
+    if (isIos) {
+      _iosGatewayRunning = false;
+      _syncIosGatewayConfig(enabled: false);
+    }
     gatewayEnabled = false;
     await _save('enabled', false);
     if (isAndroid) {
@@ -357,7 +406,7 @@ class TokenGatewayController extends ChangeNotifier {
 
   Future<void> restoreGatewayIfEnabled() async {
     await load();
-    if (gatewayEnabled && !running && !isIos) {
+    if (gatewayEnabled && !running) {
       await startGateway();
     }
   }
@@ -382,7 +431,16 @@ class TokenGatewayController extends ChangeNotifier {
     String softwareId,
   ) async {
     if (isIos) {
-      return (ok: false, message: 'iOS 云端配置请在目标软件内发消息验证');
+      if (!running) {
+        final started = await startGateway();
+        if (!started) {
+          return (ok: false, message: gatewayError ?? 'iOS 本地网关未启动');
+        }
+      }
+      final check = await IosGatewayProbe.verifyStream(
+        ensureLocalKey(softwareId),
+      );
+      return (ok: check.ok, message: check.message);
     }
     if (!running) {
       final started = await startGateway();

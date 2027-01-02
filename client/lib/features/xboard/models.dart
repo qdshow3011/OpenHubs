@@ -3457,7 +3457,7 @@ class XboardAiInternalApp {
   final bool isBuiltin;
   final String programWelcome;
 
-  /// AI应用商店分类 slug（work/culture/health/travel/shopping/
+  /// AI应用加速器分类 slug（work/culture/health/travel/shopping/
   /// home/fun）与中文名、精选位，后台 config 下发。
   final String category;
   final String categoryLabel;
@@ -3523,7 +3523,7 @@ class XboardAiInternalApp {
   }
 }
 
-/// 角色形象包（AI应用商店）：余额购买，购买后可换助手形象/名字/语气。
+/// 角色形象包（AI应用加速器）：余额购买，购买后可换助手形象/名字/语气。
 class XboardAiPersonaPack {
   const XboardAiPersonaPack({
     required this.key,
