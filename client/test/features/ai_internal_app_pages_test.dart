@@ -199,7 +199,7 @@ void main() {
     expect(find.text('为你推荐'), findsNothing);
     await tester.drag(find.byType(ListView).first, const Offset(0, -4000));
     await tester.pump();
-    expect(find.text('娱乐'), findsWidgets);
+    expect(find.text('工作学习'), findsWidgets);
     expect(find.text('联网搜索'), findsNothing);
     expect(find.text('雅思星图背单词'), findsNothing);
     expect(find.text('图像生成'), findsWidgets);
