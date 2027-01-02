@@ -362,6 +362,12 @@ void main() {
         ),
       );
       await tester.pump();
+      // Home defaults to the AI store shelf; these tests exercise chat.
+      final chatTab = find.text('AI对话');
+      if (chatTab.evaluate().isNotEmpty) {
+        await tester.tap(chatTab);
+        await tester.pump();
+      }
     }
 
     testWidgets('signed out prompts to sign in first', (tester) async {

@@ -602,7 +602,7 @@ class _SoftwareConfigPageState extends ConsumerState<SoftwareConfigPage> {
       await _markAndVerify(software, backupPath: '');
       return;
     }
-    final plan = await buildConfigPlan(
+    final ConfigPlan? plan = await buildConfigPlan(
       software,
       apiKey: localKey,
       model: widget.model.id,

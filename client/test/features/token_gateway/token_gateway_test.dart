@@ -179,6 +179,7 @@ void main() {
     String? upstreamAuth;
 
     setUp(() async {
+      HttpOverrides.global = null;
       upstreamModel = null;
       upstreamAuth = null;
       upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
