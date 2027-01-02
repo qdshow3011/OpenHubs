@@ -782,7 +782,7 @@ void main() {
           '<html><body>Bad Gateway</body></html>',
           statusCode: 502,
         ).message,
-        contains('Bad Gateway'),
+        contains('服务器维护中'),
       );
       // Laravel's HTML 404 page: title text only, never the inline
       // normalize.css from its <style> block.

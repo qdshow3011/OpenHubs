@@ -197,6 +197,8 @@ void main() {
     expect(find.text('精选推荐'), findsWidgets);
     expect(find.text('热门应用'), findsWidgets);
     expect(find.text('为你推荐'), findsNothing);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -4000));
+    await tester.pump();
     expect(find.text('娱乐'), findsWidgets);
     expect(find.text('联网搜索'), findsNothing);
     expect(find.text('雅思星图背单词'), findsNothing);
