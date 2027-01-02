@@ -213,6 +213,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.textContaining('Token 网关'), findsWidgets);
+      await tester.pump(const Duration(seconds: 60));
     });
 
     testWidgets('software config page lists groups and levels', (tester) async {
