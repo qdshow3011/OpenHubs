@@ -118,7 +118,6 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
 
   /// 完善方案4第11项：与调用AI同源（网关五类名单）选模型，两处互通.
   final _gateway = TokenGatewayController.instance;
-  final _pickerExpanded = <String>{};
   String? _syncedGatewayPick;
   AiSettingsMode? _settingsMode;
 
@@ -732,7 +731,10 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     // instead of dead-ending the chat.
     final balance = ref.read(xboardProvider).balanceCents;
     final webPrice = _overview.tools.webSearchPriceCents;
-    if (balance != null && balance <= 0 && category != 'free' && !_modelFree(model)) {
+    if (balance != null &&
+        balance <= 0 &&
+        category != 'free' &&
+        !_modelFree(model)) {
       setState(() => _error = l10n.authInsufficientBalance);
       return;
     }
@@ -1086,8 +1088,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       _finishReply(
         history,
         '视频已生成：${job.videoUrl}',
-        toolNote:
-            '视频生成 · ${model.name} · ${formatCnyCents(job.costCents)}',
+        toolNote: '视频生成 · ${model.name} · ${formatCnyCents(job.costCents)}',
       );
     } catch (e) {
       if (!mounted) return;
@@ -1301,9 +1302,7 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
     if (session != null) {
       _updateSession(session.copyWith(messages: history));
     }
-    setState(
-      () => _error = message ?? localizeZh(aiHumanFailure(error)),
-    );
+    setState(() => _error = message ?? localizeZh(aiHumanFailure(error)));
   }
 
   void _scrollToBottom() {
@@ -2754,7 +2753,9 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       ),
       child: AiComposerBar(
         controller: _inputController,
-        hintText: localizeZh(aiModalityHint(_selectedCategory, l10n.aiChatHint)),
+        hintText: localizeZh(
+          aiModalityHint(_selectedCategory, l10n.aiChatHint),
+        ),
         onSubmitted: (_) => unawaited(_send()),
         header: headerItems.isEmpty
             ? null
@@ -2878,5 +2879,4 @@ class _AiChatTabState extends ConsumerState<AiChatTab>
       },
     );
   }
-
 }

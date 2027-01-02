@@ -498,7 +498,6 @@ class AiHistoryRow extends StatelessWidget {
   }
 }
 
-
 String aiModalityHint(String category, String fallback) => switch (category) {
   'image' => '描述你想要的画面…',
   'video' => '描述镜头内容与时长…',
@@ -511,11 +510,13 @@ bool aiIsMediaCategory(String category) =>
 String aiHumanFailure(Object error) {
   final raw = error.toString();
   final lower = raw.toLowerCase();
-  if (lower.contains('no content') || lower.contains('无正文') ||
+  if (lower.contains('no content') ||
+      lower.contains('无正文') ||
       lower.contains('empty')) {
     return '模型没有返回正文（思考内容可能占满了输出额度），本次未按正文计费口径结算，请重试或换一个模型。';
   }
-  if (lower.contains('402') || raw.contains('余额不足') ||
+  if (lower.contains('402') ||
+      raw.contains('余额不足') ||
       lower.contains('insufficient')) {
     return '余额不足：请充值，或关闭联网/改选免费模型后继续。';
   }
@@ -525,16 +526,22 @@ String aiHumanFailure(Object error) {
   if (lower.contains('429') || raw.contains('繁忙') || lower.contains('rate')) {
     return '模型繁忙或被限流，请稍后重试，或换一个模型。';
   }
-  if (lower.contains('model_not_allowed') || raw.contains('不在可用目录') ||
-      raw.contains('类型不匹配') || raw.contains('不支持')) {
+  if (lower.contains('model_not_allowed') ||
+      raw.contains('不在可用目录') ||
+      raw.contains('类型不匹配') ||
+      raw.contains('不支持')) {
     return '所选模型当前不可用或与本次调用类型不匹配，请换一个模型后重试；本次未扣费。';
   }
-  if (lower.contains('socket') || lower.contains('connection') ||
-      lower.contains('network') || raw.contains('连接失败')) {
+  if (lower.contains('socket') ||
+      lower.contains('connection') ||
+      lower.contains('network') ||
+      raw.contains('连接失败')) {
     return '网络连接失败，请检查联网后重试；本次未扣费。';
   }
-  if (lower.contains('upstream') || raw.contains('上游') ||
-      lower.contains('502') || lower.contains('503')) {
+  if (lower.contains('upstream') ||
+      raw.contains('上游') ||
+      lower.contains('502') ||
+      lower.contains('503')) {
     return 'AI 服务暂时不可用（上游未响应），请稍后重试或换一个模型。';
   }
   return raw.replaceFirst('Exception: ', '');
@@ -818,11 +825,7 @@ class _AiFiveCategoryModelPanelState extends State<AiFiveCategoryModelPanel> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   section('top', '顶级大模型', categories.top),
-                                  section(
-                                    'value',
-                                    '性价比大模型',
-                                    categories.value,
-                                  ),
+                                  section('value', '性价比大模型', categories.value),
                                   section('free', '免费大模型', categories.free),
                                   section('image', '图像大模型', categories.image),
                                   section('video', '视频大模型', categories.video),

@@ -17,6 +17,10 @@ import 'ai_internal_apps.dart';
 import 'ai_internal_apps_view.dart';
 import 'invite_view.dart';
 
+import 'models.dart';
+import 'state.dart';
+import 'view.dart';
+
 const _chatBubbleGlyph = Glyph([
   GlyphPolyline([
     GlyphVertex(4, 5, 0.8),
@@ -27,11 +31,11 @@ const _chatBubbleGlyph = Glyph([
     GlyphVertex(7, 16),
     GlyphVertex(4, 16, 0.8),
   ], closed: true),
-  GlyphPolyline([GlyphVertex(8, 10.5), GlyphVertex(16, 10.5)], role: GlyphRole.detail),
+  GlyphPolyline([
+    GlyphVertex(8, 10.5),
+    GlyphVertex(16, 10.5),
+  ], role: GlyphRole.detail),
 ]);
-import 'models.dart';
-import 'state.dart';
-import 'view.dart';
 
 Glyph aiInternalAppGlyph(String icon) => switch (icon.trim().toLowerCase()) {
   'photos' || 'photo' || 'image' => AppGlyphs.photos,

@@ -210,9 +210,7 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
     }
     final error = _gateway.gatewayError;
     if (error != null && error.isNotEmpty) return error;
-    return _gateway.isIos
-        ? '已关闭；开启需先开联网/VPN，软件暂用云端地址'
-        : '已关闭，本地调用不可用';
+    return _gateway.isIos ? '已关闭；开启需先开联网/VPN，软件暂用云端地址' : '已关闭，本地调用不可用';
   }
 
   Future<void> _toggleGateway(bool value, XboardState state) async {
@@ -271,9 +269,7 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
         DecorationListItem(
           leading: const GlyphIcon(AppGlyphs.info),
           title: Text(
-            localizeZh(
-              _gateway.iosLocalUsable ? 'iOS 本地网关地址' : 'iOS 云端地址一键配置',
-            ),
+            localizeZh(_gateway.iosLocalUsable ? 'iOS 本地网关地址' : 'iOS 云端地址一键配置'),
           ),
           subtitle: Text(
             localizeZh(

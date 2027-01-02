@@ -1129,7 +1129,7 @@ class XboardApiClient {
       'temperature': ?temperature,
       'top_p': ?topP,
       'max_tokens': maxTokens == null || maxTokens < 8192 ? 8192 : maxTokens,
-    'reasoning': {'effort': 'low', 'exclude': true},
+      'reasoning': {'effort': 'low', 'exclude': true},
     });
     return XboardAiAssistant.fromJson(data);
   }
@@ -1919,7 +1919,6 @@ AiGeneratedImages aiGeneratedImagesFromJson(Map<String, Object?> json) {
   );
 }
 
-
 typedef AiVideoJob = ({
   String jobId,
   String status,
@@ -1936,8 +1935,7 @@ AiVideoJob aiVideoJobFromJson(Map<String, Object?> json) {
     jobId: xboardAsString(data['job_id'] ?? data['id']),
     status: xboardAsString(data['status'], 'pending'),
     videoUrl: xboardAsString(
-      data['video_url'] ??
-          (urls is List && urls.isNotEmpty ? urls.first : ''),
+      data['video_url'] ?? (urls is List && urls.isNotEmpty ? urls.first : ''),
     ),
     model: xboardAsString(data['model']),
     costCents: xboardAsInt(data['cost_cents']),

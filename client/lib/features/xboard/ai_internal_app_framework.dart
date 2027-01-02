@@ -18,7 +18,6 @@ import 'package:shtong/features/token_gateway/token_gateway_models.dart';
 import 'ai_app_usage.dart';
 import 'api_client.dart';
 import 'ai_chat_store.dart';
-import 'ai_common.dart';
 import 'ai_composer_bar.dart';
 import 'ai_internal_apps.dart';
 import 'ai_markdown.dart';
@@ -170,8 +169,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     return fromList.isNotEmpty ? fromList : _gateway.selectedCategory;
   }
 
-  String get selectedModelName =>
-      _gateway.selectedModelName.isNotEmpty
+  String get selectedModelName => _gateway.selectedModelName.isNotEmpty
       ? _gateway.selectedModelName
       : (model?.name ?? '选择模型');
 
@@ -206,8 +204,9 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       setState(() => error = '当前没有可用于本应用的模型，请稍后再试。');
       return null;
     }
-    final effectiveId =
-        gatewayId != null && gatewayId.isNotEmpty ? gatewayId : picked!.id;
+    final effectiveId = gatewayId != null && gatewayId.isNotEmpty
+        ? gatewayId
+        : picked!.id;
     final category = selectedCategory;
     setState(() {
       busy = true;
@@ -219,10 +218,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       final notifier = ref.read(xboardProvider.notifier);
       final XboardAiAppRunResult result;
       if (category == 'image') {
-        final image = await notifier.aiGenerateImage(
-          input,
-          model: effectiveId,
-        );
+        final image = await notifier.aiGenerateImage(input, model: effectiveId);
         result = XboardAiAppRunResult(
           appKey: app.key,
           model: effectiveId,
@@ -356,10 +352,7 @@ abstract class AiInternalPageState<T extends AiInternalPage>
     if (mounted) setState(() => _pickerOpen = true);
   }
 
-  Future<void> _onPickGatewayModel(
-    GatewayModel picked,
-    String category,
-  ) async {
+  Future<void> _onPickGatewayModel(GatewayModel picked, String category) async {
     setState(() {
       _pickerOpen = false;
       _storedModelId = picked.id;
@@ -495,105 +488,107 @@ abstract class AiInternalPageState<T extends AiInternalPage>
       child: Stack(
         children: [
           ColoredBox(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                context.listInsets.margin,
-                8,
-                context.listInsets.margin,
-                4,
-              ),
-              child: Row(
-                children: [
-                  Semantics(
-                    button: true,
-                    label: localizeZh('返回'),
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: widget.onClose,
-                      child: const SizedBox(
-                        width: 40,
-                        height: 44,
-                        child: Center(
-                          child: GlyphIcon(AppGlyphs.chevronBack, size: 22),
-                        ),
-                      ),
-                    ),
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    context.listInsets.margin,
+                    8,
+                    context.listInsets.margin,
+                    4,
                   ),
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      label: selectedModelName,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => unawaited(pickModel()),
-                        child: SizedBox(
-                          height: 44,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  selectedModelName,
-                                  style: AppTextStyle.headline.of(context),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              Transform.rotate(
-                                angle: _pickerOpen ? 3.14159 : 0,
-                                child: const GlyphIcon(AppGlyphs.chevronDown),
-                              ),
-                            ],
+                  child: Row(
+                    children: [
+                      Semantics(
+                        button: true,
+                        label: localizeZh('返回'),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: widget.onClose,
+                          child: const SizedBox(
+                            width: 40,
+                            height: 44,
+                            child: Center(
+                              child: GlyphIcon(AppGlyphs.chevronBack, size: 22),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                  for (final action in actions) action,
-                  if (onHistory != null)
-                    Semantics(
-                      button: true,
-                      label: localizeZh('历史记录'),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onHistory,
-                        child: const SizedBox(
-                          width: 40,
-                          height: 44,
-                          child: Center(
-                            child: GlyphIcon(AppGlyphs.clock, size: 22),
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          label: selectedModelName,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => unawaited(pickModel()),
+                            child: SizedBox(
+                              height: 44,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      selectedModelName,
+                                      style: AppTextStyle.headline.of(context),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  Transform.rotate(
+                                    angle: _pickerOpen ? 3.14159 : 0,
+                                    child: const GlyphIcon(
+                                      AppGlyphs.chevronDown,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    )
-                  else
-                    const SizedBox(width: 40, height: 44),
-                ],
-              ),
-            ),
-            Expanded(child: body),
-            _autoConnectNote(),
-            if (status != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-                child: Row(
-                  children: [
-                    const GlyphIcon(AppGlyphs.sync, size: 18),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(status!)),
-                  ],
+                      for (final action in actions) action,
+                      if (onHistory != null)
+                        Semantics(
+                          button: true,
+                          label: localizeZh('历史记录'),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onHistory,
+                            child: const SizedBox(
+                              width: 40,
+                              height: 44,
+                              child: Center(
+                                child: GlyphIcon(AppGlyphs.clock, size: 22),
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        const SizedBox(width: 40, height: 44),
+                    ],
+                  ),
                 ),
-              ),
-            if (error != null) _errorNote(),
-            ?bottom,
-            // 方案十一 1.2/1.3: input sits on the tab bar's top edge;
-            // the keyboard covers the bar while it floats the input.
-            if (MediaQuery.viewInsetsOf(context).bottom == 0) _tabBar(),
-          ],
-        ),
+                Expanded(child: body),
+                _autoConnectNote(),
+                if (status != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                    child: Row(
+                      children: [
+                        const GlyphIcon(AppGlyphs.sync, size: 18),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(status!)),
+                      ],
+                    ),
+                  ),
+                if (error != null) _errorNote(),
+                ?bottom,
+                // 方案十一 1.2/1.3: input sits on the tab bar's top edge;
+                // the keyboard covers the bar while it floats the input.
+                if (MediaQuery.viewInsetsOf(context).bottom == 0) _tabBar(),
+              ],
+            ),
           ),
           if (_pickerOpen)
             AiFiveCategoryModelPanel(
@@ -787,22 +782,6 @@ abstract class AiInternalPageState<T extends AiInternalPage>
                 ),
               ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _iconButton(Glyph glyph, String label, VoidCallback onTap) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Center(child: GlyphIcon(glyph, size: 24)),
         ),
       ),
     );
