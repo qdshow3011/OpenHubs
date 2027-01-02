@@ -163,8 +163,7 @@ class TokenGatewayController extends ChangeNotifier {
   void _syncIosGatewayConfig({bool? enabled}) {
     if (!isIos) return;
     final on =
-        enabled ??
-        ((selectedModelId ?? '').isNotEmpty && cloudKey.isNotEmpty);
+        enabled ?? ((selectedModelId ?? '').isNotEmpty && cloudKey.isNotEmpty);
     unawaited(
       IosGatewayProbe.writeConfig(
         IosGatewayProbe.configJson(
@@ -212,6 +211,7 @@ class TokenGatewayController extends ChangeNotifier {
   Future<void> revokeLocalKey(String softwareId) async {
     localKeys = {...localKeys}..remove(softwareId);
     await _save('localKeys', jsonEncode(localKeys));
+    _syncIosGatewayConfig();
     notifyListeners();
   }
 
@@ -424,6 +424,7 @@ class TokenGatewayController extends ChangeNotifier {
   Future<void> setForceSelectedModel(bool value) async {
     forceSelectedModel = value;
     await _save('forceModel', value);
+    _syncIosGatewayConfig();
     notifyListeners();
   }
 

@@ -10719,7 +10719,7 @@ abstract class AppLocalizations {
   /// No description provided for @navApps.
   ///
   /// In en, this message translates to:
-  /// **'Apps'**
+  /// **'Store'**
   String get navApps;
 
   /// No description provided for @homeRouteScene.

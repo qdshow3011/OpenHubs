@@ -355,16 +355,17 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                 ),
               ),
             ),
-          if (trialLocked)          if (trialLocked)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(
-                localizeZh('试用期暂不可用，充值后即可使用全部应用'),
-                style: AppTextStyle.caption1
-                    .of(context)
-                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+          if (trialLocked)
+            if (trialLocked)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  localizeZh('试用期暂不可用，充值后即可使用全部应用'),
+                  style: AppTextStyle.caption1
+                      .of(context)
+                      .copyWith(color: context.colorScheme.onSurfaceVariant),
+                ),
               ),
-            ),
           Expanded(child: _flatBody(context)),
         ],
       ),
@@ -925,7 +926,6 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
       ),
     );
   }
-
 }
 
 /// 菜单「商店」tab： loads the overview the app pages need, then

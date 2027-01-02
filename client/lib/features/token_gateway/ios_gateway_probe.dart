@@ -35,8 +35,7 @@ class IosGatewayProbe {
     'local_keys': localKeys,
     'known_models': [for (final model in catalog) model.id],
     'catalog': [
-      for (final model in catalog)
-        {'id': model.id, 'vendor': model.vendor},
+      for (final model in catalog) {'id': model.id, 'vendor': model.vendor},
     ],
     'cloud_base_url': tokenGatewayCloudBaseUrl,
   };
@@ -76,10 +75,7 @@ class IosGatewayProbe {
         ? 'gatewayReload'
         : 'gatewayStatus';
     try {
-      final text = await _service.invokeMethod<String>(
-        'gatewayMessage',
-        type,
-      );
+      final text = await _service.invokeMethod<String>('gatewayMessage', type);
       if (text == null || text.isEmpty) return null;
       final decoded = jsonDecode(text);
       return decoded is Map ? Map<String, Object?>.from(decoded) : null;
@@ -96,9 +92,7 @@ class IosGatewayProbe {
     final home = await _homePath();
     if (home == null || home.isEmpty) return const [];
     try {
-      final lines = await File(
-        '$home/$probeLogFileName',
-      ).readAsLines();
+      final lines = await File('$home/$probeLogFileName').readAsLines();
       final tail = lines.length > maxLines
           ? lines.sublist(lines.length - maxLines)
           : lines;
@@ -161,9 +155,7 @@ class IosGatewayProbe {
         }
       }
       final ok =
-          response.statusCode >= 200 &&
-          response.statusCode < 300 &&
-          chunks > 0;
+          response.statusCode >= 200 && response.statusCode < 300 && chunks > 0;
       return IosGatewayStreamCheck(
         ok: ok,
         statusCode: response.statusCode,

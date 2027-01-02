@@ -226,11 +226,7 @@ class _ConnectAiViewState extends ConsumerState<ConnectAiView> {
         DecorationListItem(
           leading: const GlyphIcon(AppGlyphs.sparkle),
           title: Text(localizeZh('已选模型')),
-          subtitle: Text(
-            localizeZh(
-              selected.isEmpty ? '未选' : selected,
-            ),
-          ),
+          subtitle: Text(localizeZh(selected.isEmpty ? '未选' : selected)),
           trailing: selected.isEmpty ? null : Text(localizeZh('配置软件')),
           onPressed: selected.isEmpty
               ? null

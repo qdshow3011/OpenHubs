@@ -138,7 +138,11 @@ class ModelCategories {
   final DateTime? fetchedAt;
 
   bool get isEmpty =>
-      top.isEmpty && value.isEmpty && free.isEmpty && image.isEmpty && video.isEmpty;
+      top.isEmpty &&
+      value.isEmpty &&
+      free.isEmpty &&
+      image.isEmpty &&
+      video.isEmpty;
   List<GatewayModel> get all => [...top, ...value, ...free, ...image, ...video];
 
   String categoryOf(String modelId) {

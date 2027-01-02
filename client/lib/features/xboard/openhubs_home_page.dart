@@ -229,10 +229,7 @@ class _OpenHubsHomePageState extends ConsumerState<OpenHubsHomePage> {
                             width: 44,
                             height: 36,
                             child: Center(
-                              child: GlyphIcon(
-                                AppGlyphs.chevronBack,
-                                size: 22,
-                              ),
+                              child: GlyphIcon(AppGlyphs.chevronBack, size: 22),
                             ),
                           ),
                         ),
