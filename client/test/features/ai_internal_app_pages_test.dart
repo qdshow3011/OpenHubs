@@ -212,6 +212,66 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('windows layout: brand bar, status area, grid, ranking', (
+    tester,
+  ) async {
+    await mockPreferences();
+    AiAppStoreView.windowsLayoutOverride = true;
+    addTearDown(() => AiAppStoreView.windowsLayoutOverride = null);
+    tester.view.physicalSize = const Size(1600, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final container = ProviderContainer(
+      overrides: [xboardProvider.overrideWith(() => _FakeXboard())],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    var closed = false;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: TestApp(
+          locale: const Locale('zh'),
+          child: SizedBox(
+            height: 1200,
+            child: AiAppStoreView(
+              onClose: () => closed = true,
+              overview: overview,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    // 电脑管家式样：品牌栏/功能导航/分类栏/状态大按钮/排行榜.
+    expect(find.text('OpenHubs'), findsWidgets);
+    expect(find.text('首页货架'), findsOneWidget);
+    expect(find.text('应用分类'), findsOneWidget);
+    expect(find.text('全部应用'), findsWidgets);
+    expect(find.text('热门排行榜'), findsOneWidget);
+    expect(find.text('账户余额'), findsOneWidget);
+    expect(find.text('邀请好友'), findsOneWidget);
+    expect(find.text('AI应用加速器'), findsWidgets);
+    // 功能导航与分类筛选可点.
+    await tester.tap(find.text('热门应用').first);
+    await tester.pump();
+    await tester.tap(find.text('首页货架'));
+    await tester.pump();
+    final category = find.text('工作学习');
+    if (category.evaluate().isNotEmpty) {
+      await tester.tap(category.first, warnIfMissed: false);
+      await tester.pump();
+      await tester.tap(find.text('全部应用').first, warnIfMissed: false);
+      await tester.pump();
+    }
+    // 状态大按钮 AI对话 -> onClose 切对话.
+    await tester.tap(find.text('AI对话').first);
+    await tester.pump();
+    expect(closed, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final mode in AiSettingsMode.values) {
     testWidgets('ai settings $mode renders groups', (tester) async {
       await mockPreferences();

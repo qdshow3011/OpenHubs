@@ -67,6 +67,9 @@ Color aiInternalAppColor(String key) => switch (key) {
 /// 扣同一余额。榜单按钮未用「开始」（安装并打开）、已用「打开」，
 /// 长按可卸载。角色形象包在商店内余额购买。
 class AiAppStoreView extends ConsumerStatefulWidget {
+  /// Test seam for the Windows desktop layout on other hosts.
+  static bool? windowsLayoutOverride;
+
   const AiAppStoreView({
     super.key,
     required this.onClose,
@@ -381,7 +384,9 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
     final apps = _orderedApps;
     final newest = [...apps]
       ..sort((a, b) => aiAppReleasedRank(b).compareTo(aiAppReleasedRank(a)));
-    if (Platform.isWindows) return _windowsStore(context, apps, newest);
+    if (AiAppStoreView.windowsLayoutOverride ?? Platform.isWindows) {
+      return _windowsStore(context, apps, newest);
+    }
     final children = <Widget>[
       _activityBanner(context),
       // 完善方案3第3项：精选推荐（图像生成）区块取消，图像应用
@@ -659,7 +664,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
                         final grid = _windowsGrid(context, visible);
                         if (!wide) {
                           return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               grid,
                               const SizedBox(height: 24),
@@ -744,7 +749,7 @@ class _AiAppStoreViewState extends ConsumerState<AiAppStoreView> {
     }
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           flex: 2,
