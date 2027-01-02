@@ -1526,10 +1526,7 @@ class XboardApiClient {
     final error = aiChatStreamError(buffer);
     if (error != null) throw XboardException(error);
     generated = generated || aiChatStreamGenerated(buffer);
-    final webEvent = aiChatStreamWebEvent(
-      buffer,
-      metaFrame: pendingMetaFrame,
-    );
+    final webEvent = aiChatStreamWebEvent(buffer, metaFrame: pendingMetaFrame);
     if (webEvent != null) yield webEvent;
     final delta = aiChatStreamDelta(buffer);
     if (delta != null) {
@@ -1821,10 +1818,7 @@ Map<String, Object?> aiChatPayload({
 /// Shapes: `data: {"type":"web_search","status":"searching"}`,
 /// a settled `{"type":"web_search","status":"done","sources":[…]}`,
 /// or a usage chunk carrying sources/costs beside the delta.
-AiChatStreamEvent? aiChatStreamWebEvent(
-  String line, {
-  bool metaFrame = false,
-}) {
+AiChatStreamEvent? aiChatStreamWebEvent(String line, {bool metaFrame = false}) {
   final trimmed = line.trim();
   if (!trimmed.startsWith('data:')) return null;
   final payload = trimmed.substring('data:'.length).trim();

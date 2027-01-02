@@ -159,10 +159,7 @@ aiChatWebMetaFromJson(Map<String, Object?> json) {
   final web =
       xboardAsMap(data['web_search']) ?? xboardAsMap(json['web_search']);
   final sources = aiSourcesFromJson(
-    meta?['sources'] ??
-        data['sources'] ??
-        data['citations'] ??
-        web?['sources'],
+    meta?['sources'] ?? data['sources'] ?? data['citations'] ?? web?['sources'],
   );
   final used =
       sources.isNotEmpty ||
